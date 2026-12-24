@@ -7,7 +7,7 @@
 
 The folder and the name in the plugin carry the revision (Argus R1). The first lines of pedal.txt say which file and commit it was
 made from, and the plugin shows the commit under the pedal. A new revision gets a new folder, so songs saved with the old one keep it.
-Solder jumpers are as the board leaves the factory, except the Muff-TS gate (JP2), which is bridged. Trimmers are knobs here."""
+Solder jumpers are as the board leaves the factory, except the Muff-TS gate (JP2), which is a switch. Trimmers are knobs here."""
 import csv, hashlib, json, math, re, subprocess, sys
 from pathlib import Path
 
@@ -45,9 +45,10 @@ DESIGNS = {
     face=dict(title='HYPER FUZZ', subtitle='OCTAVE ON  /  OFF', background=['#7a3b8f', '#1f0d2b'], ink='#f3e6f7', lever=['OCT', 'OFF'])),
  'Muff-TS': dict(rev='R4', source='muff-ts-r1/circuit.py', about='Green Russian Big Muff with a blendable Tube Screamer in front and the gate mod',
     knobs=[('Volume', 'RV3', L, TOP, .7), ('Tone', 'RV2', M_, TOP, .5), ('Sustain', 'RV1', R_, TOP, .5), ('"TS tone"', 'RV4', L, LOW, .5), ('Blend', 'RV5', R_, LOW, .5), ('"TS drive"', 'RV6', L, IN_, .3), ('"TS level"', 'RV7', R_, IN_, .5), ('Gate', 'RV8', M_, IN_, 0)],      # Gate last: automation goes by place in this list
+    switch=('"Gate mod"', M_, 10.16, 'On', {'On': ('JP2:12',), 'Off': ()}),      # a solder jumper on the board
     models={'BC847C': BC847C, '1N4148W': 'D IS=4.352n N=1.906 RS=.6458 CJO=7.048p VJ=.869 M=.03 TT=3.48n', 'B5819W': B5819W},
-    opamp=dict(gbw=10e6, low=1.3, high=1.6, ro=75, rin='1Meg', sections={'A': (3, 2, 1), 'B': (5, 6, 7)}, supply=(8, 4), iq='8m'), closed=('JP1', 'JP2'),
-    led=(0, LOW), face=dict(title='MUFF-TS', subtitle='FUZZ  +  OVERDRIVE', background=['#2f6a45', '#0c1f13'], ink='#f3d27a')),
+    opamp=dict(gbw=10e6, low=1.3, high=1.6, ro=75, rin='1Meg', sections={'A': (3, 2, 1), 'B': (5, 6, 7)}, supply=(8, 4), iq='8m'), closed=('JP1',),
+    led=(0, 22.1), face=dict(title='MUFF-TS', subtitle='FUZZ  +  OVERDRIVE', background=['#2f6a45', '#0c1f13'], ink='#f3d27a', lever=['GATE MOD', 'OFF'])),
  'Clean Boost': dict(rev='R2', source='clean-boost-r2/circuit.py', about='Op-amp boost, 0 to +20.6 dB',
     knobs=[('Level', 'RV1', M_, 25.4, .5)], models={'B5819W': B5819W},
     opamp=dict(gbw=3e6, low=1.2, high=1.2, ro=300, sections={'A': (3, 2, 1)}, supply=(8, 4), iq='2.8m'), open=('JP1',),

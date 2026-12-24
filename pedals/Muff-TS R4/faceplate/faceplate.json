@@ -38,7 +38,13 @@
   ],
   "led": [
    0,
-   12.7
+   22.1
+  ],
+  "toggles": [
+   [
+    0,
+    10.16
+   ]
   ]
  },
  "knob_d": 15.0,
@@ -51,7 +57,11 @@
   "K5": "BLEND",
   "K6": "TS DRIVE\n(INSIDE)",
   "K7": "GATE\n(INSIDE)",
-  "K8": "TS LEVEL\n(INSIDE)"
+  "K8": "TS LEVEL\n(INSIDE)",
+  "T1": [
+   "GATE MOD",
+   "OFF"
+  ]
  },
  "front": {
   "title": "MUFF-TS",

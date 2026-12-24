@@ -16,13 +16,13 @@ TESTS = {'Argus': [{}, dict(Tone='Square', Gate=.5, Body=0, Sustain=1), dict(Ton
          'Arkaim': [{}, {'Shift': '600 Hz', 'Notch': 1, 'Slope': .2, 'More': 1}, {'Shift': '710 Hz', 'Low cut': .6, 'Input': .5, 'More': .1}],
          'Percolator': [{}, dict(Sound='Chord'), dict(Gain=.3, Tilt=.9, Mid=.1, Sub=.2), dict(Sound='Chord', Gain=.6, Tilt=.2, Mid=.8, Boost=.3, Level=.3)],
          'Hyper Fuzz': [{}, dict(Octave='Off', Gain=1, Blend=1), dict(Gain=.1, Blend=0, Treble=.9, Bass=.8)],
-         'Muff-TS': [{}, {'Blend': 1, 'TS drive': 1, 'Sustain': .3, 'TS tone': .8}, {'Blend': 0, 'Sustain': 1, 'Tone': .2}, dict(Gate=.4), dict(Gate=1, Blend=0, Sustain=1)],
+         'Muff-TS': [{}, {'Blend': 1, 'TS drive': 1, 'Sustain': .3, 'TS tone': .8}, {'Blend': 0, 'Sustain': 1, 'Tone': .2}, dict(Gate=.4), dict(Gate=1, Blend=0, Sustain=1), {'Gate mod': 'Off'}, {'Gate mod': 'Off', 'Gate': 1, 'Blend': 0, 'Sustain': 1}],
          'Clean Boost': [{}, dict(Level=1)]}
 
 def settings(name, k):
     """Every control's position, 0 to 1 or the position's name."""
     d = DESIGNS[name]; s = {n.strip('"'): v for n, _, _, _, v in d['knobs']}
-    if 'switch' in d: s[d['switch'][0]] = d['switch'][3]
+    if 'switch' in d: s[d['switch'][0].strip('"')] = d['switch'][3]
     assert set(k) <= set(s), k; return s | k
 
 # The engine and each design draw their own audio curve. The reference is turned to where its pot has the same resistance.
@@ -52,7 +52,7 @@ def deck(name, k):
         d = ['* '+name]+[{'Bin': f'Vs src 0 {src}', 'Rs': 'Rs src IN 1k'}.get(l.split()[0], l) for l in d if not l.startswith('Cload')]
     elif name == 'Muff-TS':
         import circuit
-        d = circuit.net(dict(RV3=exponent(s['Volume']), RV2=s['Tone'], RV1=exponent(s['Sustain']), RV4=s['TS tone'], RV5=s['Blend'], RV6=s['TS drive'], RV7=s['TS level'], RV8=s['Gate']), gate=True, src=1e3).splitlines()
+        d = circuit.net(dict(RV3=exponent(s['Volume']), RV2=s['Tone'], RV1=exponent(s['Sustain']), RV4=s['TS tone'], RV5=s['Blend'], RV6=s['TS drive'], RV7=s['TS level'], RV8=s['Gate']), gate=s['Gate mod'] == 'On', src=1e3).splitlines()
         d = [f'Vg G 0 {src}' if l.startswith('Vg ') else l for l in d]
     else:
         import circuit
