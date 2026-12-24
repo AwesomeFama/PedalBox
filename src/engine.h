@@ -22,7 +22,7 @@
 namespace pedal {
 using std::string; using std::vector;
 constexpr double VT = 8.617333262e-5*300.15, GMIN = 1e-12;
-constexpr int MAXP = 32, MAXX = 64, MAXF = 48, MAXITER = 30, TAPS = 32;   // junctions; capacitors and coils; delay lines and oscillators
+constexpr int MAXP = 32, MAXX = 64, MAXF = 48, MAXITER = 60, TAPS = 32;   // junctions; capacitors and coils; delay lines and oscillators
 constexpr double TOL = 1e-3;                                               // Newton stops below 1 mV at a junction (more where volts matter less); the error left is far smaller
 struct Error : std::runtime_error { using std::runtime_error::runtime_error; };
 
@@ -993,7 +993,7 @@ private:
     }
 
     template<int C> void step(const double* u, double* out) {
-        alignas(32) double room[4*MAXP+2*(MAXX+2*MAXF+8)], next[2*(MAXX+2*MAXF+12)], delta[4*MAXP]; V *p = (V*)room, *dv = (V*)delta, stop = 0.; double leap[4*MAXP]; int n = 0; bool done = false; double* x = state.data();
+        alignas(32) double room[4*MAXP+2*(MAXX+2*MAXF+8)], next[2*(MAXX+2*MAXF+12)], delta[4*MAXP]; V *p = (V*)room, *dv = (V*)delta, stop = 0.; double leap[4*MAXP], gone[4*MAXP]; int n = 0; bool done = false; double* x = state.data();
         if (NF) {
             double* to = x+(2+NX)*C; const double glide = 1/(.05*rate); for (size_t k = 0; k < lines[0].size(); k++) for (int s = 0; s < C; s++) *to++ = lines[s][k].read(glide);
             for (Wave& w : waves) { const double t = w.next(); for (int s = 0; s < C; s++) *to++ = t; }
@@ -1018,10 +1018,12 @@ private:
                 double *a = (double*)v, *b = (double*)dv; const double *T = (const double*)tight, *L = (const double*)top, *F = (const double*)far, *M = (const double*)mirror;
                 for (int r = 0; r < 4*nv; r++) {
                     const bool turn = std::signbit(M[r]) && a[r] < 0; double e = turn ? -b[r] : b[r]; const double at = turn ? -a[r] : a[r]; if (at+e > L[r] && e > T[r]) e = at > L[r] ? T[r] : std::max(L[r]-at, T[r]);
-                    const double t = T[r]/2.4; double& m = leap[r]; if (n == 4) m = 1;
+                    const double t = T[r]/2.4; double& m = leap[r]; if (n == 4) { m = 1; gone[r] = 0; }
                     if (e < -.9*t && e > -1.1*t) e *= m *= 2;              // on its way down an exponential one step only gets one thermal voltage further
                     else if (m > 1 && e > 0) { m /= 2; e = std::min(e, m*t); }
-                    const double most = F[r]*(1 << std::min(n-3, 6)); e = std::clamp(e, -most, most); if (std::signbit(M[r])) e = std::max(e, -at-L[r]); b[r] = turn ? -e : e;
+                    const double most = F[r]*(1 << std::min(n-3, 6)); e = std::clamp(e, -most, most); if (std::signbit(M[r])) e = std::max(e, -at-L[r]); e = turn ? -e : e;
+                    if (n > 7 && e*gone[r] < 0 && std::abs(e) > .7*std::abs(gone[r])) e = -.7*gone[r];   // to and fro, as between two clipping diodes back to back: a smaller step each time
+                    b[r] = gone[r] = e;
                 }
             }
             for (int g = 0; g < nv; g++) v[g] = v[g]+dv[g];
