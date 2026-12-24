@@ -106,5 +106,41 @@
   "stuck": 0,
   "worst_iterations": 7,
   "iterations": 1.12
+ },
+ "Mofeta, 0.5": {
+  "esr": 4.003306941431654e-08,
+  "band": 0.07677256507779458,
+  "load": 0.20421,
+  "ngspice_load": 10.11975077612051,
+  "stuck": 0,
+  "worst_iterations": 5,
+  "iterations": 1.302
+ },
+ "Mofeta, 1": {
+  "esr": 2.0705388207426155e-06,
+  "band": 0.2093841156754907,
+  "load": 0.2279,
+  "ngspice_load": 13.01914274626726,
+  "stuck": 0,
+  "worst_iterations": 7,
+  "iterations": 1.38
+ },
+ "Mofeta, 0.8": {
+  "esr": 1.236589340019115e-07,
+  "band": 0.22168252068937774,
+  "load": 0.22872,
+  "ngspice_load": 13.155891283581628,
+  "stuck": 0,
+  "worst_iterations": 5,
+  "iterations": 1.383
+ },
+ "Mofeta, 0": {
+  "esr": 6.96643307450752e-09,
+  "band": 0.011079839203804991,
+  "load": 0.17949,
+  "ngspice_load": 12.257434328357297,
+  "stuck": 0,
+  "worst_iterations": 4,
+  "iterations": 1.106
  }
 }

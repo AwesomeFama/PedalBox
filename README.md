@@ -16,7 +16,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 
 | Category | Pedals | What goes in |
 |---|---|---|
-| Amps and preamps | 12 | anything that needs a cabinet after it |
+| Amps and preamps | 14 | anything that needs a cabinet after it |
 | Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 4 | compressors, wahs, EQs, and later envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
@@ -152,6 +152,22 @@ These also play robine-spice's files and models unchanged.
 - **Bias 1 to 3 are the trimmers inside.** They start where each JFET's drain rests at half of the doubled supply, about 8 V. The guide gives no voltages, so that is the usual advice, not PedalPCB's.
 - **Estimated, because the guide does not say:** the doubled supply, 16.2 V. The noise of the chip that makes it is left out.
 - **The drawing contradicts itself.** The tester readings beside Q1 to Q3 do not fit a 2N5457, which its symbols and the parts list name. The 2N5457 is what plays.
+- It needs a cabinet after it, and has not been compared with a built one.
+
+## Mofeta
+
+[PedalPCB's Mofeta](https://docs.pedalpcb.com/project/Mofeta-PedalPCB.pdf) (2021) is a Sunn Model T style preamp with JFETs in place of the tubes: two channels, a gain stage and a follower with 2N5457s, the tone controls, a phase inverter with two 2N5088s, and a TL072 around the Master. It is the whole audio circuit of the document's schematic. The guitar goes into both channels at once. Turn Brite or Normal down to play the other alone.
+
+| | |
+|---|---|
+| Worst error against ngspice, four settings | 0.0002 % |
+| Worst 1/3-octave band | 0.22 dB |
+| Load, mono / stereo | about 13 / 19 %, measured in turns with three of the pedals above on a busy computer and scaled to their figures |
+
+- **Bias 1 to 3 are the trimmers inside.** The document gives no voltages. They start where the drains of Q1 to Q3 rest at 4.5 V, a figure builders mention.
+- **Estimated, because the document does not say:** the supplies, 16.7 V for the "+18V", 8.75 V and −8.5 V, after the losses in the diodes and the charge pump. The charge pump's noise is left out.
+- **The JFETs are typical ones.** Real 2N5457s differ a lot from one to the next, and the trimmers are there to even that out.
+- **It can get loud.** With every knob but the trimmers up, the peaks reach 7.8 V, 4 dB over digital full scale. Turn Out down there.
 - It needs a cabinet after it, and has not been compared with a built one.
 
 ## Sunn Model T
@@ -449,7 +465,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp and the Kewpie Fuzz, the op-amp pedals, and the tube, MOSFET and coil ones |
+| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta and the Kewpie Fuzz, the op-amp pedals, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell |
 | `check.py chips` | the delay chips and the photocell against their data sheets |
 | `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the three transformer pedals |

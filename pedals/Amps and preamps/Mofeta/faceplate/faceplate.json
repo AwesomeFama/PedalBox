@@ -1,0 +1,31 @@
+{
+ "name": "Mofeta",
+ "enclosure": "125B",
+ "layout": {
+  "pots": [[-20.32, 38.1], [0, 38.1], [20.32, 38.1], [-20.32, 12.7], [0, 12.7], [20.32, 12.7], [-20.32, -10.16], [0, -10.16], [20.32, -10.16]],
+  "led": [0, 50.8]
+ },
+ "knob_d": 15.0,
+ "notes": "For the plugin. Knobs marked INSIDE are trimmers on the board.",
+ "labels": {
+  "K1": "BRITE",
+  "K2": "NORMAL",
+  "K3": "MASTER",
+  "K4": "BASS",
+  "K5": "MID",
+  "K6": "TREBLE",
+  "K7": "BIAS 1\n(INSIDE)",
+  "K8": "BIAS 2\n(INSIDE)",
+  "K9": "BIAS 3\n(INSIDE)"
+ },
+ "front": {
+  "title": "MOFETA",
+  "subtitle": "JFET PREAMP",
+  "background": {"gradient": ["#4a4a50", "#121214"], "direction": "vertical"},
+  "grain": 6,
+  "label_color": "#f4f1e8",
+  "title_color": "#f4f1e8",
+  "subtitle_color": "#f4f1e8",
+  "shadow": true
+ }
+}

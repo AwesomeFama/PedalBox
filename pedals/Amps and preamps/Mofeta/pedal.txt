@@ -1,0 +1,138 @@
+* PedalPCB Mofeta Preamp: a Sunn Model T style preamp with JFETs in place of tubes.
+* Part names and values are those of the build document's schematic: https://docs.pedalpcb.com/project/Mofeta-PedalPCB.pdf
+* The guitar goes into both channels at once, as on the board. Turn Brite or Normal down to play the other alone.
+*
+* The document leaves these out, so they are estimates:
+* - The trimmers. It gives no voltages; builders write of about 4.5 V, taken as the drains of Q1 to Q3. The starting positions give that.
+* - The supplies. 9 V less one 1N5817 is 8.75 V; the TC1044S makes about -8.5 V and, through two more 1N5817, about 16.7 V of that ("+18V" on the drawing).
+*   The charge pump's switching noise is left out.
+* - The transistors. A 2N5457 may draw 1 to 5 mA at 0 V; this one draws 2.1. The trimmers are there to even that out.
+* Left out because they are not heard: the lamp with R100, and the supply capacitors.
+.pedal "Mofeta"
+.version 1
+.about "PedalPCB, 2021. Sunn Model T style preamp with JFETs. Needs a cabinet after it. Bias 1 to 3 are the trimmers inside"
+.face face.png 56 111
+.led 0 50.8
+.foot 0 -45.1
+.in SRC
+.out OUT
+
+*       name        x mm   y mm   start
+.knob   Brite       -20.32   38.1   0.5
+.knob   Normal        0      38.1   0.5
+.knob   Master       20.32   38.1   0.5
+.knob   Bass        -20.32   12.7   0.5
+.knob   Mid           0      12.7   0.5
+.knob   Treble       20.32   12.7   0.5
+.knob   "Bias 1"    -20.32  -10.16  0.23
+.knob   "Bias 2"      0     -10.16  0.23
+.knob   "Bias 3"     20.32  -10.16  0.14
+
+* The guitar side as a buffered pedal or an interface, the supplies, and the next input
+RSOURCE SRC IN 1k
+V18 V18 0 16.7
+V9 VP 0 8.75
+VNEG VN 0 -8.5
+RLOAD OUT 0 1Meg
+
+* Brite channel
+R1 IN 0 1Meg
+R2 IN G1 68k
+C1 G1 0 100p
+J1 D1 G1 S1 j2n5457
+R4 S1 0 680
+C4 S1 0 47u
+P_BIAS1 D1 D1 V18 20k B "Bias 1"
+C3 D1 BR 22n
+P_BRITE 0 BW BR 1Meg A Brite
+R7 BW MIX 470k
+C7 BW MIX 470p
+
+* Normal channel
+R3 IN G2 68k
+C2 G2 0 100p
+J2 D2 G2 S2 j2n5457
+R5 S2 0 680
+C6 S2 0 47u
+P_BIAS2 D2 D2 V18 20k B "Bias 2"
+C5 D2 NR 22n
+P_NORMAL 0 NW NR 1Meg A Normal
+R6 NW MIX 470k
+
+* Third stage and the follower in front of the tone controls
+C8 MIX 0 680p
+J3 D3 MIX S3 j2n5457
+R8 S3 0 820
+C9 S3 0 4.7u
+C10 S3 S3B 47u
+R9 S3B 0 680
+P_BIAS3 D3 D3 V18 20k B "Bias 3"
+C11 D3 V18 2.2n
+J4 V18 D3 TS j2n5457
+R10 TS 0 3.3k
+
+* Tone controls
+C12 TS TT 270p
+R11 TS SL 56k
+C13 SL TB 22n
+C14 SL MW 22n
+P_TREBLE TB TW TT 250k B Treble
+P_BASS MT TB TB 1Meg A Bass
+P_MID 0 MW MT 25k B Mid
+C15 TW PI 100n
+R12 PI B5 100k
+
+* Phase inverter
+Q5 C5 B5 E q2n5088
+R13 V18 C5 47k
+R14 C5 B5 562k
+R15 B5 T 100k
+Q6 C6 B6 E q2n5088
+R20 V18 C6 47k
+R21 C6 B6 562k
+R19 B6 T 100k
+R18 E T 1k
+R16 T W 1k
+R22 W 0 47k
+C16 W WB 1u
+R17 WB 0 22k
+C17 B6 W 1u
+
+* The two halves put together again, IC1.2
+C18 C5 A1 100n
+R23 A1 AN 100k
+R26 AN AO 100k
+C20 AN AO 470p
+C19 C6 A2 100n
+R24 A2 AP 100k
+R25 AP 0 100k
+X1B AP AN AO VP VN tl072
+
+* Master and the output amplifier, IC1.1
+R27 AO MH 22k
+C21 MH 0 1n
+P_MASTER 0 MO MH 50k A Master
+X1A MO ON OO VP VN tl072
+R28 ON 0 10k
+R29 ON OO 10k
+C22 ON OO 1n
+C23 OO OC 2.2u
+R30 OC 0 100k
+R31 OC OUT 1k
+
+* 2N5457: VTO, BETA and LAMBDA as in robine-spice's Orange Squeezer; the capacitances give the datasheet's typical 4.5 pF in and 1.5 pF back at 15 V
+.model j2n5457 NJF(VTO=-1.372 BETA=1.125m LAMBDA=2.3m IS=1e-14 CGS=3p CGD=6p PB=1)
+.model q2n5088 NPN(IS=5.9e-15 BF=1120 VAF=62 IKF=15m ISE=5.9e-15 NE=1.39 RB=10 RC=1.6 CJE=5p CJC=4p TF=.82n TR=5n)
+* TL072: robine-spice's, as in the Klon Centaur. 3 MHz, clips 1.4 V inside its supplies
+.subckt tl072 inp inn out vcc vee
+Rin inp inn 1e12
+Ggain 0 stage inp inn 2e2
+Rstage stage 0 1e3
+Cstage stage 0 1.0610329539459689e-5
+Vhigh vcc top DC 2
+Dhigh stage top clamp
+Vlow bottom vee DC 2
+Dlow bottom stage clamp
+Gout 0 out stage out 1e-2
+.ends
+.model clamp D(IS=8e-16 N=1)
