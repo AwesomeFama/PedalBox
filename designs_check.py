@@ -50,6 +50,7 @@ def deck(name, k):
         import simulate
         d = simulate.new('0', GAIN=taper(s['Gain'])**.5, LEVEL=taper(s['Level'])**.5, BLEND=s['Blend'], TREBLE=s['Treble'], BASS=s['Bass'], OCTAVE=int(s['Octave'] == 'On'))
         d = ['* '+name]+[{'Bin': f'Vs src 0 {src}', 'Rs': 'Rs src IN 1k'}.get(l.split()[0], l) for l in d if not l.startswith('Cload')]
+        d.append('.nodeset '+' '.join(f'V(xu{n}.x)=0' for n in (11, 17, 21, 27)))      # else ngspice starts with the op-amps stuck at a rail, and takes a second to come back
     elif name == 'Muff-TS':
         import circuit
         d = circuit.net(dict(RV3=exponent(s['Volume']), RV2=s['Tone'], RV1=exponent(s['Sustain']), RV4=s['TS tone'], RV5=s['Blend'], RV6=s['TS drive'], RV7=s['TS level'], RV8=s['Gate']), gate=s['Gate mod'] == 'On', src=1e3).splitlines()

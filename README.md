@@ -39,7 +39,7 @@ A project saves the pedal's name, the knobs and a copy of `pedal.txt`. If you la
 | Argus R1 | [Argus-v1](../Argus-v1/README.md) | 0.007 % | 0.06 dB | 9 to 10 % |
 | Arkaim R1 (Megalith) | [Arkaim-Megalith-v1](../Arkaim-Megalith-v1/README.md) | 0.03 % | 0.15 dB | 9 to 13 % |
 | Percolator R1 | [Percolator-v1](../Percolator-v1/build-r1/README.md) | 0.001 % | 0.02 dB | 18 to 23 % |
-| Hyper Fuzz R1 (FZ-2) | [Hyper-Fuzz-v1](../Hyper-Fuzz-v1/build-r1/README.md) | 0.002 % | 0.14 dB | 17 to 21 % |
+| Hyper Fuzz R1 (FZ-2) | [Hyper-Fuzz-v1](../Hyper-Fuzz-v1/build-r1/README.md) | 0.006 % | 0.12 dB | 32 to 35 % |
 | Muff-TS R4 | [muff-ts-r1](../muff-ts-r1/README.md) | 0.001 % | 0.04 dB | 31 to 40 % |
 | Clean Boost R2 | [clean-boost-r2](../clean-boost-r2/README.md) | 0.008 % | 4.2 dB | 4 % |
 

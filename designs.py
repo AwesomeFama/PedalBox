@@ -38,10 +38,11 @@ DESIGNS = {
     opamp=dict(gbw=2.2e6, low=.05, high=.05, ro=10, sections={'A': (3, 2, 1), 'B': (5, 6, 7), 'C': (10, 9, 8)}, supply=(4, 11), iq='4.4m'),
     led=(0, 7.62), face=dict(title='PERCOLATOR', subtitle='RIFF  /  CHORD', background=['#b98a4e', '#3a2110'], ink='#fbf0d9', lever=['RIFF', 'CHORD'])),
  'Hyper Fuzz': dict(rev='R1', source='Hyper-Fuzz-v1/build-r1/netlist.csv', about='Boss FZ-2 with a blend knob',
-    knobs=[('Gain', 'GAIN', L, TOP, .5), ('Blend', 'BLEND', M_, TOP, .5), ('Level', 'LEVEL', R_, TOP, .7), ('Treble', 'TREBLE', L, LOW, .5), ('Bass', 'BASS', R_, LOW, .5)],
+    knobs=[('Gain', 'GAIN', R_, LOW, .5), ('Blend', 'BLEND', R_, TOP, .5), ('Level', 'LEVEL', L, LOW, .7), ('Treble', 'TREBLE', M_, TOP, .5), ('Bass', 'BASS', L, TOP, .5)],      # places as on the board
     switch=('Octave', M_, LOW, 'On', {'On': ('OCTAVE:12',), 'Off': ()}),
     models={'BC847C': 'NPN IS=1e-14 BF=500 VAF=100 CJE=8p CJC=3p TF=.4n RB=100', '1N4148W': 'D IS=2.52n RS=.568 N=1.752 CJO=4p TT=20n', 'B5819W': 'D IS=390n RS=.115 N=1 CJO=200p'},
-    opamp=dict(gbw=2.5e6, low=.2, high=.2, ro=100, sections={'A': (3, 2, 1), 'B': (5, 6, 7), 'C': (10, 9, 8), 'D': (12, 13, 14)}, supply=(4, 11), iq='4.4m'),
+    opamp={u: dict(gbw=2.5e6, low=1.5, high=1.5, ro=100, sections={'A': (3, 2, 1), 'B': (5, 6, 7)}, supply=(8, 4), iq=iq) for u, iq in (('TL072', '2.8m'), ('NE5532', '8m'))},
+    values={'C1': '12u', 'C25': '12u', 'C26': '12u', 'C3': '18u', 'C11': '44u'},      # what is left of the big ceramics at their DC voltage, as in the design's own simulation
     face=dict(title='HYPER FUZZ', subtitle='OCTAVE ON  /  OFF', background=['#7a3b8f', '#1f0d2b'], ink='#f3e6f7', lever=['OCT', 'OFF'])),
  'Muff-TS': dict(rev='R4', source='muff-ts-r1/circuit.py', about='Green Russian Big Muff with a blendable Tube Screamer in front and the gate mod',
     knobs=[('Volume', 'RV3', L, TOP, .7), ('Tone', 'RV2', M_, TOP, .5), ('Sustain', 'RV1', R_, TOP, .5), ('"TS tone"', 'RV4', L, LOW, .5), ('Blend', 'RV5', R_, LOW, .5), ('"TS drive"', 'RV6', L, IN_, .3), ('"TS level"', 'RV7', R_, IN_, .5), ('Gate', 'RV8', M_, IN_, 0)],      # Gate last: automation goes by place in this list
@@ -67,7 +68,7 @@ def parts(d, text):
         for r in csv.DictReader(text.splitlines()):
             p = r['part']; n = {k: node(v) for k, v in (q.split('=') for q in r['pins'].split())}
             if r['block'] == 'bypass' or p.startswith('DC jack') or 'LED1_A' in n.values() or 'not fitted' in p: continue
-            kind = next(k for k, words in dict(R=('resistor',), C=('capacitor', 'electrolytic'), P=('pot', 'trimmer'), S=('switch', 'toggle'), Q=('Si NPN', 'Ge PNP'), M=('N-MOSFET',), U=('quad op-amp',), D=('Schottky', 'zener', 'LED', 'Ge diode', 'Si diode')).items() if p.startswith(words))
+            kind = next(k for k, words in dict(R=('resistor',), C=('capacitor', 'electrolytic'), P=('pot', 'trimmer'), S=('switch', 'toggle'), Q=('Si NPN', 'Ge PNP'), M=('N-MOSFET',), U=('quad op-amp', 'dual op-amp'), D=('Schottky', 'zener', 'LED', 'Ge diode', 'Si diode')).items() if p.startswith(words))
             if kind == 'Q': n = [n[k] for k in 'CBE']
             elif kind == 'M': n = [n[k] for k in 'DGS']
             elif kind == 'D': n = [n[k] for k in 'AK']
@@ -94,11 +95,11 @@ def germanium():
         f.write_text(json.dumps(re.search(r'PNP\((.*)\)', r)[1]))
     return 'PNP '+' '.join(q for q in json.loads(f.read_text()).split() if q.split('=')[0] not in ('EG', 'XTI', 'TNOM'))
 
-def amplifier(o):
+def amplifier(o, name='opamp'):
     """One op-amp: a single pole, an output that stops at its distance from each rail, an output resistance. .6 V is the drop of the limiting diodes."""
-    return ['', f"* Op-amp: {o['gbw']/1e6:g} MHz, output stops {o['low']} V above the lower and {o['high']} V below the upper supply",
-            '.subckt opamp plus minus out vcc vee', f"Rin plus minus {o.get('rin', '1e9')}", 'Ggain 0 stage plus minus 1m', 'Rgain stage 0 1e8', f"Cgain stage 0 {1e-3/(2*3.14159265*o['gbw']):.4g}",
-            f"Vhigh vcc top {o['high']+.6:g}", 'Dhigh stage top opamp_limit', f"Vlow bottom vee {o['low']+.6:g}", 'Dlow bottom stage opamp_limit', f"Gout 0 out stage out {1/o['ro']:.4g}", '.ends', '.model opamp_limit D IS=1e-14 N=1']
+    return ['', f"* {'Op-amp' if name == 'opamp' else name}: {o['gbw']/1e6:g} MHz, output stops {o['low']} V above the lower and {o['high']} V below the upper supply",
+            f'.subckt {name} plus minus out vcc vee', f"Rin plus minus {o.get('rin', '1e9')}", 'Ggain 0 stage plus minus 1m', 'Rgain stage 0 1e8', f"Cgain stage 0 {1e-3/(2*3.14159265*o['gbw']):.4g}",
+            f"Vhigh vcc top {o['high']+.6:g}", 'Dhigh stage top opamp_limit', f"Vlow bottom vee {o['low']+.6:g}", 'Dlow bottom stage opamp_limit', f"Gout 0 out stage out {1/o['ro']:.4g}", '.ends']
 
 def circuit(d, text):
     """Knob lines and circuit lines."""
@@ -112,7 +113,7 @@ def circuit(d, text):
         if ref in d.get('open', ()): seen.add(ref); continue
         name = ref if ref[0] == kind else kind+'_'+ref
         if kind in 'RC':
-            a, b = n.values(); v = value(v); c.append(f'{ref} {a} {b} {".001" if v == "0" else v}')
+            a, b = n.values(); v = value(d.get('values', {}).get(ref, v)); c.append(f'{ref} {a} {b} {".001" if v == "0" else v}')
         elif kind == 'P': c.append(f"{'P_'+ref} {n['1']} {n['2']} {n['3']} {value(v[1:])} {v[0]} {knob[ref]}"); seen.add(ref)
         elif kind == 'S':
             if ref in d.get('closed', ()): c.append(f"{ref.replace('JP', 'R_JP')} {n['1']} {n['2']} .001")
@@ -121,8 +122,8 @@ def circuit(d, text):
         elif kind == 'M':
             c += [f'* {ref} {v}: a JFET with 5 V in its gate follows the same curve as the MOSFET', f'J_{ref} {n[0]} {ref}_G {n[2]} {model(v)}', f'V_{ref} {n[1]} {ref}_G 5', f'C_{ref}GS {n[1]} {n[2]} 25p', f'C_{ref}GD {n[1]} {n[0]} 12p']; used.add(v)
         elif kind == 'U':
-            o = d['opamp']; up, down = (n[str(q)] for q in o['supply'])
-            c += [f'X{ref}{s} {" ".join(n[str(q)] for q in pins)} {up} {down} opamp' for s, pins in o['sections'].items()]+[f"I_{ref} {up} {down} {o['iq']}"]
+            many = v in d['opamp']; o = d['opamp'][v] if many else d['opamp']; up, down = (n[str(q)] for q in o['supply'])
+            c += [f'X{ref}{s} {" ".join(n[str(q)] for q in pins)} {up} {down} {v if many else "opamp"}' for s, pins in o['sections'].items()]+[f"I_{ref} {up} {down} {o['iq']}"]
         else: raise ValueError(ref)
     assert set(knob) <= set(P) and not set(knob)-seen, (knob, seen)
     if sw:
@@ -135,7 +136,8 @@ def circuit(d, text):
             if 'NC' not in (n[a], n[b]): c.append(f'S{i} {n[a]} {n[b]} {sw[0]} '+' '.join(f'"{p}"' for p in pos))
         assert {p[0] for p in P.values() if p[1] == 'S'}-set(d.get('open', ()))-set(d.get('closed', ())) == {q.split(':')[0] for q in at}
     c += ['']+[f'.model {model(k)} {m or germanium()}' for k, m in d['models'].items() if k in used]; assert used == set(d['models']), used
-    return head, c+(amplifier(d['opamp']) if 'opamp' in d else [])
+    o = d.get('opamp', {}); many = o if 'gbw' not in o else {'opamp': o}      # one op-amp for all of the design, or one for each part name
+    return head, c+[l for n, q in many.items() for l in amplifier(q, n)]+(['.model opamp_limit D IS=1e-14 N=1'] if o else [])
 
 # ---------------------------------------------------------------- the version marks
 def git(*a): return subprocess.run(['git', *a], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()

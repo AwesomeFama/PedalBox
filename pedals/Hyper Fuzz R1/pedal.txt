@@ -1,11 +1,11 @@
 * Made by designs.py from the design's own part list. Change it there and run: python designs.py build
 * design Hyper-Fuzz-v1/build-r1/netlist.csv
 * revision R1
-* commit e0e001e 2026-12-24
-* circuit ba0e589a
+* commit e235f41 2026-12-24
+* circuit 2323adf9
 .pedal "Hyper Fuzz R1"
-.version "R1 e0e001e"
-.about "R1, 2026-12-24, e0e001e. Boss FZ-2 with a blend knob"
+.version "R1 e235f41"
+.about "R1, 2026-12-24, e235f41. Boss FZ-2 with a blend knob"
 .face face.png 56 111
 .led 0 -7.62
 .foot 0 -45.1
@@ -13,11 +13,11 @@
 .out OUT
 
 *       name        x mm   y mm   start
-.knob   Gain        -20.32   38.1   0.5
-.knob   Blend            0   38.1   0.5
-.knob   Level        20.32   38.1   0.7
-.knob   Treble      -20.32   12.7   0.5
-.knob   Bass         20.32   12.7   0.5
+.knob   Gain         20.32   12.7   0.5
+.knob   Blend        20.32   38.1   0.5
+.knob   Level       -20.32   12.7   0.7
+.knob   Treble           0   38.1   0.5
+.knob   Bass        -20.32   38.1   0.5
 .switch Octave           0   12.7   "On"  "On" "Off"
 * The guitar side as a buffered pedal or an interface, a 9 V supply, and the next input
 RSOURCE SRC IN 1k
@@ -26,16 +26,21 @@ RLOAD OUT 0 1Meg
 
 D1 V9 D1_K B5819W
 R1 D1_K VA 47
-C1 VA 0 100u
+C1 VA 0 12u
 C2 VA 0 100n
+C24 VA 0 100n
+R37 VA VT 330
+C25 VT 0 12u
+C26 VT 0 12u
 R2 VA VREF 10k
 R3 VREF 0 10k
-C3 VREF 0 47u
-XU1A G_P G_N G_O VA 0 opamp
-XU1B REC_P REC_N REC VA 0 opamp
-XU1C EQ_P EQ_N EQ VA 0 opamp
-XU1D GY_P GY_O GY_O VA 0 opamp
-I_U1 VA 0 4.4m
+C3 VREF 0 18u
+XU1A G_P G_N G_O VA 0 TL072
+XU1B REC_P REC_N REC VA 0 TL072
+I_U1 VA 0 2.8m
+XU2A EQ_P EQ_N EQ VA 0 NE5532
+XU2B GY_P GY_O GY_O VA 0 NE5532
+I_U2 VA 0 8m
 R5 IN IN_C 1k
 C4 IN_C G_P 47n
 R6 G_P VREF 1Meg
@@ -47,25 +52,25 @@ C6 G_N G_O 47p
 R9 G_O LP 10k
 C7 LP 0 33n
 C8 LP Q1_B 1u
-R10 VA Q1_B 220k
+R10 VT Q1_B 220k
 R11 Q1_B 0 100k
 Q1 Q1_C Q1_B Q1_E BC847C
-R12 VA Q1_C 4.7k
+R12 VT Q1_C 4.7k
 R13 Q1_E 0 10k
 R14 Q1_C UP 1k
 C9 UP Q2_B 1u
-R15 VA Q2_B 100k
+R15 VT Q2_B 100k
 R16 Q2_B 0 27k
 Q2 PAIR_C Q2_B PAIR_E BC847C
 R17 Q1_E OCT 1Meg
 R18 OCT DN 1k
 C10 DN Q3_B 1u
-R19 VA Q3_B 100k
+R19 VT Q3_B 100k
 R20 Q3_B 0 27k
 Q3 PAIR_C Q3_B PAIR_E BC847C
 R21 PAIR_E 0 1.8k
-C11 PAIR_E 0 47u
-R22 VA PAIR_C 10k
+C11 PAIR_E 0 44u
+R22 VT PAIR_C 10k
 C12 PAIR_C CLIP 1u
 D2 CLIP 0 1N4148W
 D3 0 CLIP 1N4148W
@@ -92,7 +97,8 @@ P_TREBLE EQ_P TR_W EQ_N 50k B Treble
 C20 TR_W TR_R 15n
 R34 TR_R 0 3.3k
 P_BASS EQ_P BS_W EQ_N 50k B Bass
-C21 BS_W GY 150n
+C21 BS_W GY 100n
+C27 BS_W GY 47n
 C22 GY GY_P 47n
 R35 GY_P VREF 100k
 R36 GY GY_O 3.3k
@@ -104,15 +110,28 @@ S1 Q1_E OCT Octave "On"
 .model 1N4148W D IS=2.52n RS=.568 N=1.752 CJO=4p TT=20n
 .model B5819W D IS=390n RS=.115 N=1 CJO=200p
 
-* Op-amp: 2.5 MHz, output stops 0.2 V above the lower and 0.2 V below the upper supply
-.subckt opamp plus minus out vcc vee
+* TL072: 2.5 MHz, output stops 1.5 V above the lower and 1.5 V below the upper supply
+.subckt TL072 plus minus out vcc vee
 Rin plus minus 1e9
 Ggain 0 stage plus minus 1m
 Rgain stage 0 1e8
 Cgain stage 0 6.366e-11
-Vhigh vcc top 0.8
+Vhigh vcc top 2.1
 Dhigh stage top opamp_limit
-Vlow bottom vee 0.8
+Vlow bottom vee 2.1
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+
+* NE5532: 2.5 MHz, output stops 1.5 V above the lower and 1.5 V below the upper supply
+.subckt NE5532 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 6.366e-11
+Vhigh vcc top 2.1
+Dhigh stage top opamp_limit
+Vlow bottom vee 2.1
 Dlow bottom stage opamp_limit
 Gout 0 out stage out 0.01
 .ends

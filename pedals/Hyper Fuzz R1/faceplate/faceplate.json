@@ -38,11 +38,11 @@
  "knob_d": 15.0,
  "notes": "For the plugin, made by designs.py. Knobs marked INSIDE are trimmers on the board.",
  "labels": {
-  "K1": "GAIN",
-  "K2": "BLEND",
-  "K3": "LEVEL",
-  "K4": "TREBLE",
-  "K5": "BASS",
+  "K1": "BASS",
+  "K2": "TREBLE",
+  "K3": "BLEND",
+  "K4": "LEVEL",
+  "K5": "GAIN",
   "T1": [
    "OCT",
    "OFF"
