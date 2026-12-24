@@ -2,7 +2,7 @@
 * The mode that is not playing is left out and its supply current is kept (the IDLE lines), so the plugin only works on what is heard.
 .pedal "Silicon Bender"
 .version 1
-.about "Silicon Tone Bender with Mk I, Mk 1.5 and Mk II on one toggle"
+.about "Tone Bender Mk I, Mk 1.5 and Mk II on one toggle"
 .face face.png 56 111
 .led 0 -7.62
 .foot 0 -45.1

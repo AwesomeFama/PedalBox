@@ -1,9 +1,11 @@
-"""Builds the test program. Usage: python build.py [render]"""
-import subprocess, sys
+"""Builds the plugin and the test program. Usage: python build.py [plugin] [render]
+Makes a pedal's face picture from its FaceplateMaker spec: python build.py face "Silicon Bender" """
+import shutil, subprocess, sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent; OUT = HERE.parent/'tmp/pedal-box'
 VCVARS = r'E:\Ohjelmat\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat'
+FACEPLATES = r'F:\Claude Code\FaceplateMaker\packages\cli\src\main.ts'
 FLAGS = '/nologo /O2 /Oi /fp:fast /arch:AVX2 /std:c++20 /EHsc /MT /W3 /utf-8'
 
 def cl(args):
@@ -14,5 +16,17 @@ def cl(args):
 
 def render(): print(cl(f'"{HERE/"src/render.cpp"}" /Fe:render.exe').strip()); return OUT/'render.exe'
 
+def plugin():
+    print(cl(f'/LD "{HERE/"src/plugin.cpp"}" /Fe:pedal-box.dll').strip()); to = HERE/'plugin/Pedal Box.clap'; to.parent.mkdir(exist_ok=True)
+    try: shutil.copyfile(OUT/'pedal-box.dll', to)
+    except PermissionError: sys.exit(f'{to} is in use: close the program that has the plugin open, then build again')
+    return to
+
+def face(pedal):
+    from PIL import Image
+    d = HERE/'pedals'/pedal; subprocess.run(['node', FACEPLATES, 'build', str(d/'faceplate/faceplate.json')], check=True)
+    im = Image.open(d/'faceplate/build/front.png').convert('RGB'); im.resize((900, round(900*im.height/im.width)), Image.LANCZOS).save(d/'face.png', optimize=True)
+
 if __name__ == '__main__':
-    for part in sys.argv[1:] or ['render']: globals()[part]()
+    if sys.argv[1:2] == ['face']: face(sys.argv[2])
+    else: [globals()[part]() for part in sys.argv[1:] or ['render', 'plugin']]

@@ -1,0 +1,191 @@
+"""A tiny plugin host for checking the built plugin. Usage: python host.py sound|state|hands|reaper|window [pedal]   (python build.py first)"""
+import ctypes as C, os, sys, time
+from ctypes import wintypes as W
+from pathlib import Path
+import numpy as np
+
+HERE = Path(__file__).resolve().parent; CLAP = HERE/'plugin/Pedal Box.clap'; OUT = HERE.parent/'tmp/pedal-box'
+u32, vp, cp, dbl = C.c_uint32, C.c_void_p, C.c_char_p, C.c_double
+F = C.CFUNCTYPE
+
+class Host(C.Structure): _fields_ = [('version', u32*3), ('data', vp), ('name', cp), ('vendor', cp), ('url', cp), ('release', cp), ('get_extension', F(vp, vp, cp)), ('request_restart', F(None, vp)), ('request_process', F(None, vp)), ('request_callback', F(None, vp))]
+class HostParams(C.Structure): _fields_ = [('rescan', F(None, vp, u32)), ('clear', F(None, vp, u32, u32)), ('request_flush', F(None, vp))]
+class HostState(C.Structure): _fields_ = [('mark_dirty', F(None, vp))]
+class HostGui(C.Structure): _fields_ = [('hints', F(None, vp)), ('resize', F(C.c_bool, vp, u32, u32)), ('show', F(C.c_bool, vp)), ('hide', F(C.c_bool, vp)), ('closed', F(None, vp, C.c_bool))]
+class Header(C.Structure): _fields_ = [('size', u32), ('time', u32), ('space', C.c_uint16), ('type', C.c_uint16), ('flags', u32)]
+class Value(C.Structure): _fields_ = [('header', Header), ('id', u32), ('cookie', vp), ('note', C.c_int32), ('port', C.c_int16), ('channel', C.c_int16), ('key', C.c_int16), ('value', dbl)]
+class InEvents(C.Structure): _fields_ = [('ctx', vp), ('size', F(u32, vp)), ('get', F(vp, vp, u32))]
+class OutEvents(C.Structure): _fields_ = [('ctx', vp), ('push', F(C.c_bool, vp, vp))]
+class Buffer(C.Structure): _fields_ = [('data32', C.POINTER(C.POINTER(C.c_float))), ('data64', vp), ('channels', u32), ('latency', u32), ('constant', C.c_uint64)]
+class Process(C.Structure): _fields_ = [('steady', C.c_int64), ('frames', u32), ('transport', vp), ('ins', C.POINTER(Buffer)), ('outs', C.POINTER(Buffer)), ('nin', u32), ('nout', u32), ('in_events', C.POINTER(InEvents)), ('out_events', C.POINTER(OutEvents))]
+class Plugin(C.Structure): _fields_ = [('desc', vp), ('data', vp), ('init', F(C.c_bool, vp)), ('destroy', F(None, vp)), ('activate', F(C.c_bool, vp, dbl, u32, u32)), ('deactivate', F(None, vp)), ('start', F(C.c_bool, vp)), ('stop', F(None, vp)), ('reset', F(None, vp)), ('process', F(C.c_int32, vp, C.POINTER(Process))), ('get_extension', F(vp, vp, cp)), ('on_main_thread', F(None, vp))]
+class Factory(C.Structure): _fields_ = [('count', F(u32, vp)), ('descriptor', F(vp, vp, u32)), ('create', F(vp, vp, C.POINTER(Host), cp))]
+class Entry(C.Structure): _fields_ = [('version', u32*3), ('init', F(C.c_bool, cp)), ('deinit', F(None)), ('get_factory', F(vp, cp))]
+class Info(C.Structure): _fields_ = [('id', u32), ('flags', u32), ('cookie', vp), ('name', C.c_char*256), ('module', C.c_char*1024), ('min', dbl), ('max', dbl), ('default', dbl)]
+class Params(C.Structure): _fields_ = [('count', F(u32, vp)), ('info', F(C.c_bool, vp, u32, C.POINTER(Info))), ('value', F(C.c_bool, vp, u32, C.POINTER(dbl))), ('text', F(C.c_bool, vp, u32, dbl, vp, u32)), ('parse', F(C.c_bool, vp, u32, cp, C.POINTER(dbl))), ('flush', F(None, vp, C.POINTER(InEvents), C.POINTER(OutEvents)))]
+class Stream(C.Structure): _fields_ = [('ctx', vp), ('move', F(C.c_int64, vp, vp, C.c_uint64))]
+class State(C.Structure): _fields_ = [('save', F(C.c_bool, vp, C.POINTER(Stream))), ('load', F(C.c_bool, vp, C.POINTER(Stream)))]
+class Latency(C.Structure): _fields_ = [('get', F(u32, vp))]
+class Window(C.Structure): _fields_ = [('api', cp), ('handle', vp)]
+class Gui(C.Structure): _fields_ = [('supported', F(C.c_bool, vp, cp, C.c_bool)), ('preferred', vp), ('create', F(C.c_bool, vp, cp, C.c_bool)), ('destroy', F(None, vp)), ('set_scale', F(C.c_bool, vp, dbl)), ('get_size', F(C.c_bool, vp, C.POINTER(u32), C.POINTER(u32))), ('can_resize', F(C.c_bool, vp)), ('hints', vp), ('adjust', F(C.c_bool, vp, C.POINTER(u32), C.POINTER(u32))), ('set_size', F(C.c_bool, vp, u32, u32)), ('set_parent', F(C.c_bool, vp, C.POINTER(Window))), ('transient', vp), ('title', vp), ('show', F(C.c_bool, vp)), ('hide', F(C.c_bool, vp))]
+
+LIB = C.CDLL(str(CLAP)); ENTRY = Entry.in_dll(LIB, 'clap_entry'); assert ENTRY.init(str(CLAP).encode())
+
+class Box:
+    """One plugin the way a host sees it."""
+    def __init__(self):
+        self.log, self.callback, self.told, self.resized = [], False, [], None
+        self.hp = HostParams(F(None, vp, u32)(lambda h, f: self.log.append(f'rescan {f}')), F(None, vp, u32, u32)(lambda h, a, b: None), F(None, vp)(lambda h: self.log.append('flush')))
+        self.hs = HostState(F(None, vp)(lambda h: self.log.append('dirty')))
+        def resize(h, w, q): self.resized = (w, q); return True
+        self.hg = HostGui(F(None, vp)(lambda h: None), F(C.c_bool, vp, u32, u32)(resize), F(C.c_bool, vp)(lambda h: True), F(C.c_bool, vp)(lambda h: True), F(None, vp, C.c_bool)(lambda h, b: None))
+        ext = {b'clap.params': self.hp, b'clap.state': self.hs, b'clap.gui': self.hg}
+        def again(h): self.callback = True
+        nothing = F(None, vp)(lambda h: None); self.host = Host((1, 2, 0), None, b'check', b'', b'', b'1', F(vp, vp, cp)(lambda h, n: C.addressof(ext[n]) if n in ext else None), nothing, nothing, F(None, vp)(again))
+        f = C.cast(ENTRY.get_factory(b'clap.plugin-factory'), C.POINTER(Factory)); assert f.contents.count(f) == 1
+        self.p = f.contents.create(f, C.byref(self.host), b'pcbstuff.pedal-box'); self.v = Plugin.from_address(self.p); assert self.v.init(self.p)
+        e = lambda n, t: C.cast(self.v.get_extension(self.p, n), C.POINTER(t)).contents
+        self.params, self.stateful, self.latency, self.gui = e(b'clap.params', Params), e(b'clap.state', State), e(b'clap.latency', Latency), e(b'clap.gui', Gui); self.running = False
+        def push(o, h):
+            t = Header.from_address(h).type; self.told.append((t, Value.from_address(h).id if t == 5 else C.c_uint32.from_address(h+16).value, Value.from_address(h).value if t == 5 else None)); return True
+        self.out = OutEvents(None, F(C.c_bool, vp, vp)(push))
+    def names(self):
+        r = {}
+        for i in range(self.params.count(self.p)):
+            q = Info(); assert self.params.info(self.p, i, C.byref(q)); 
+            if not q.flags & 4: r[q.name.decode()] = q
+        return r
+    def get(self, name): x = dbl(); assert self.params.value(self.p, self.names()[name].id, C.byref(x)); return x.value
+    def text(self, name, x=None): b = C.create_string_buffer(256); assert self.params.text(self.p, self.names()[name].id, self.get(name) if x is None else x, b, 256); return b.value.decode()
+    def events(self, items):
+        self.vals = [Value(Header(C.sizeof(Value), t, 0, 5, 0), i, None, -1, -1, -1, -1, x) for t, i, x in items]
+        return InEvents(None, F(u32, vp)(lambda s: len(self.vals)), F(vp, vp, u32)(lambda s, i: C.addressof(self.vals[i])))
+    def put(self, **k): n = self.names(); ev = self.events([(0, n[q.replace('_', ' ')].id, x) for q, x in k.items()]); self.params.flush(self.p, C.byref(ev), C.byref(self.out))
+    def start(self, rate=48000, block=512): assert self.v.activate(self.p, rate, 1, block) and self.v.start(self.p); self.running = True
+    def stop(self): self.v.stop(self.p); self.v.deactivate(self.p); self.running = False
+    def run(self, x, block=512, moves=()):
+        """moves: (sample, knob name, value)"""
+        x = np.asarray(x, np.float32); y = np.zeros((2, len(x)), np.float32); ids = {q: i.id for q, i in self.names().items()}; self.peak = 0; t0 = time.perf_counter(); inside = 0
+        for a in range(0, len(x), block):
+            n = min(block, len(x)-a); i = (np.ascontiguousarray(x[a:a+n]), np.full(n, .5, np.float32)); o = np.zeros((2, n), np.float32)
+            P = C.POINTER(C.c_float); ip = (P*2)(*(q.ctypes.data_as(P) for q in i)); op = (P*2)(*(q.ctypes.data_as(P) for q in o)); bi, bo = Buffer(ip, None, 2, 0, 0), Buffer(op, None, 2, 0, 0)
+            ev = self.events([(t-a, ids[q], v) for t, q, v in moves if a <= t < a+n]); c = Process(a, n, None, C.pointer(bi), C.pointer(bo), 1, 1, C.pointer(ev), C.pointer(self.out))
+            t = time.perf_counter(); assert self.v.process(self.p, C.byref(c)) == 1; t = time.perf_counter()-t; inside += t; self.peak = max(self.peak, t); y[:, a:a+n] = o
+            if self.callback: self.callback = False; self.v.on_main_thread(self.p)
+        self.took = inside; return y
+    def save(self):
+        b = bytearray()
+        def w(s, q, n): n = min(n, 1000); b.extend(C.string_at(q, n)); return n
+        s = Stream(None, F(C.c_int64, vp, vp, C.c_uint64)(w)); assert self.stateful.save(self.p, C.byref(s)); return bytes(b)
+    def load(self, d):
+        at = [0]
+        def r(s, q, n): n = min(n, 777, len(d)-at[0]); C.memmove(q, d[at[0]:at[0]+n], n); at[0] += n; return n
+        s = Stream(None, F(C.c_int64, vp, vp, C.c_uint64)(r)); return self.stateful.load(self.p, C.byref(s))
+    def close(self):
+        if self.running: self.stop()
+        self.v.destroy(self.p)
+
+def pedal(folder):
+    """The project data of a freshly chosen pedal: what the plugin would have saved."""
+    return f'PEDALBOX 1\nfile {folder}\nbypass 0\ninput 0\noutput 0\ntext\n'.encode()+(HERE/'pedals'/folder/'pedal.txt').read_bytes()
+
+def diff(a, b): return float(np.sum((a-b)**2)/np.sum(b**2))
+
+def sound():
+    sys.path.insert(0, str(HERE)); from check import play, feed, SPANS, BENDER, BOARD
+    u = feed(SPANS['second chord'])[:96000]; x = (u/5).astype(np.float32); fine = lambda ok: 'ok ' if ok else 'BAD'
+    def same(label, file, folder, rate=48000, block=512, **k):
+        b = Box(); assert b.load(pedal(folder)); b.start(rate, block)
+        n = b.names(); b.put(**{q: (v/2 if q == 'Mode' else v) for q, v in k.items()}); b.v.reset(b.p); b.run(np.zeros(rate//5, np.float32), block); y = b.run(x, block)
+        ref, s = play(file, np.concatenate([np.zeros(rate//5), x.astype(float)*5]), 'host', rate=rate, **k); ref = ref[rate//5:]; late = b.latency.get(b.p); e = diff(y[0][late:], ref[:len(x)-late]/5)
+        print(fine(e < 1e-9 and np.array_equal(y[0], y[1])), f'{label}: differs from the test program by {e:.1e}, delay {late}, load {100*b.took/(len(x)/rate):.1f} %, slowest block {100*b.peak/(block/rate):.0f} %'); b.close()
+    for m in range(3): same(f'Silicon Bender mode {m}', BENDER, 'Silicon Bender', Mode=m, Attack=.5, Bias=.5, Tone=1, Input=1, Level=.7)
+    same('breadboard, blocks of 37', BOARD, 'Silicon Bender breadboard', block=37, Attack=1, Bias=.2, Level=.5); same('96 kHz', BENDER, 'Silicon Bender', rate=96000, Mode=2, Attack=.3, Bias=.6, Tone=.5, Input=1, Level=.7)
+
+    # knob events, block size must not matter; a switch flipped while playing settles into the other circuit
+    def moved(block):
+        b = Box(); b.load(pedal('Silicon Bender')); b.start(48000, block); y = b.run(x, block, [(10000, 'Attack', .1), (20000, 'Mode', 0), (30000, 'Mode', .5), (30010, 'Mode', 1), (50000, 'Bypass', 1), (60000, 'Bypass', 0), (70000, 'Output trim', -6), (80000, 'Attack', .9)])[0]; b.close(); return y
+    a, c = moved(512), moved(480); print(fine(diff(a, c) < 1e-3), f'same moves in blocks of 512 and 480: {diff(a, c):.1e}'); d = x[50000-31:60000-31]
+    print(fine(np.array_equal(a[51000:60000], d[1000:])), 'bypassed: the dry signal, untouched, with the same delay'); print(fine(np.isfinite(a).all() and abs(a).max() < 2), f'peak {abs(a).max():.2f}')
+    jump = np.abs(np.diff(a)); print(fine(jump[49990:50600].max() < 1.2*jump.max()), 'no click at bypass')
+    b = Box(); b.load(pedal('Silicon Bender')); b.start(); b.run(x[:20000]); b.put(Mode=0); s = b.run(x[20000:])[0]; q = Box(); q.load(pedal('Silicon Bender')); q.start(); q.put(Mode=0); q.v.reset(q.p); q.run(x[:20000]); r = q.run(x[20000:])[0]
+    print(fine(diff(s[-40000:], r[-40000:]) < 1e-3), f'switched to Mk I while playing against Mk I all along, last part: {diff(s[-40000:], r[-40000:]):.1e}')
+    b.load(pedal('Silicon Bender breadboard')); s = b.run(x)[0]; r = Box(); r.load(pedal('Silicon Bender breadboard')); r.start(); r = r.run(x)[0]; print(fine(diff(s[-40000:], r[-40000:]) < 1e-3 and sorted(b.names()) == sorted(['Bypass', 'Input trim', 'Output trim', 'Attack', 'Bias', 'Level'])), f'another pedal put on while playing: {diff(s[-40000:], r[-40000:]):.1e}, knobs {list(b.names())}')
+    n = b.run(np.full(20000, np.nan, np.float32))[0]; print(fine(np.isfinite(n).all()), 'broken input (not a number) gives silence, not noise')
+
+def state():
+    ok = lambda y, t: print('ok ' if y else 'BAD', t)
+    b = Box(); ok(b.names().keys() >= {'Bypass', 'Input', 'Attack', 'Bias', 'Tone', 'Level', 'Mode'}, f'opens with {list(b.names())}, delay {b.latency.get(b.p)}')
+    print('   ', {q: b.text(q) for q in b.names()}); b.put(Attack=.33, Mode=.5, Bypass=1, Input_trim=-3.5); s = b.save(); c = Box(); ok(c.load(s) and c.save() == s, f'saved and loaded: the same {len(s)} bytes'); ok(c.text('Mode') == 'Mk 1.5' and abs(c.get('Attack')-.33) < 1e-12 and c.get('Bypass') == 1, 'knobs come back')
+    x = dbl(); ok(c.params.parse(c.p, c.names()['Mode'].id, b'mk i', C.byref(x)) and x.value == 0, 'typed switch position'); ok(c.params.parse(c.p, c.names()['Tone'].id, b'25 %', C.byref(x)) and x.value == .25, 'typed knob value')
+    gone = s.replace(b'file Silicon Bender\n', b'file Nowhere\n'); ok(c.load(gone) and 'Attack' in c.names(), 'plays from the project when the file is gone'); away = s.replace(b'file Silicon Bender\n', b'file ..\\..\n'); ok(c.load(away), 'a folder name that points elsewhere is ignored')
+    for label, d in (('empty', b''), ('other data', b'hello'), ('cut short', s[:60]), ('broken pedal', s[:s.index(b'text\n')+5]+b'.pedal X\nR1 a b\n')): ok(not c.load(d) and c.get('Attack') == b.get('Attack'), f'{label} is refused and the pedal stays')
+    c.start(); c.run(np.zeros(2000, np.float32)); c.close(); b.close()
+
+def window(folder='Silicon Bender', size=None, off=False, hover=None):
+    from PIL import Image
+    u, g = C.WinDLL('user32'), C.WinDLL('gdi32'); u.SetProcessDpiAwarenessContext.argtypes = [vp]; u.SetProcessDpiAwarenessContext(vp(-4 & (2**64-1)))
+    u.CreateWindowExW.restype = u.GetDC.restype = u.FindWindowExW.restype = g.CreateCompatibleDC.restype = g.CreateCompatibleBitmap.restype = vp; u.CreateWindowExW.argtypes = [W.DWORD, W.LPCWSTR, W.LPCWSTR, W.DWORD, C.c_int, C.c_int, C.c_int, C.c_int, vp, vp, vp, vp]
+    u.FindWindowExW.argtypes = [vp, vp, W.LPCWSTR, W.LPCWSTR]; u.SendMessageW.argtypes = [vp, C.c_uint, C.c_size_t, C.c_ssize_t]; u.GetDC.argtypes = [vp]; u.PrintWindow.argtypes = [vp, vp, C.c_uint]; u.DestroyWindow.argtypes = [vp]
+    g.CreateCompatibleDC.argtypes = [vp]; g.CreateCompatibleBitmap.argtypes = [vp, C.c_int, C.c_int]; g.SelectObject.argtypes = [vp, vp]; g.GetDIBits.argtypes = [vp, vp, C.c_uint, C.c_uint, vp, vp, C.c_uint]
+    b = Box(); assert b.load(pedal(folder)), 'pedal refused'; assert b.gui.create(b.p, b'win32', False); w, h = u32(), u32(); assert b.gui.get_size(b.p, C.byref(w), C.byref(h))
+    if size: w.value, h.value = size; b.gui.adjust(b.p, C.byref(w), C.byref(h)); b.gui.set_size(b.p, w, h)
+    parent = u.CreateWindowExW(0x08000080, 'Static', 'check', 0x80000000, -4000, 0, w.value, h.value, None, None, None, None); assert b.gui.set_parent(b.p, C.byref(Window(b'win32', parent))); u.ShowWindow(vp(parent), 4)   # off screen, takes no focus
+    child = u.FindWindowExW(parent, None, 'PcbstuffPedalBox', None); assert child; at = lambda x, y: (int(y)&0xffff)<<16 | (int(x)&0xffff); send = lambda m, x=0, y=0, k=0: u.SendMessageW(child, m, k, at(x, y))
+    def shot(name):
+        d = g.CreateCompatibleDC(None); s = u.GetDC(child); m = g.CreateCompatibleBitmap(s, w.value, h.value); g.SelectObject(d, m); u.PrintWindow(child, d, 0); head = (C.c_int32*10)(40, w.value, -h.value, 1|32<<16, 0, 0, 0, 0, 0, 0); q = C.create_string_buffer(w.value*h.value*4); g.GetDIBits(d, m, 0, h.value, q, head, 0)
+        f = OUT/f'{name}.png'; Image.frombuffer('RGB', (w.value, h.value), q.raw, 'raw', 'BGRX', 0, 1).save(f); print(f, w.value, h.value)
+    return b, send, shot, (w.value, h.value), lambda: (b.gui.destroy(b.p), b.close(), u.DestroyWindow(parent))
+
+def hands():
+    """A hand in the window: drag, wheel, double click, toggle, footswitch, and what the host hears of it."""
+    ok = lambda y, t: print('ok ' if y else 'BAD', t); DOWN, UP, DOUBLE, MOVE = 0x201, 0x202, 0x203, 0x200
+    b, send, shot, (w, h), end = window(); s = h/700; at = {'Input': (71, 155), 'Attack': (177, 155), 'Bias': (283, 155), 'Tone': (71, 288), 'Level': (283, 288), 'Mode': (177, 288), 'Bypass': (177, 589)}; at = {k: (x*s, y*s) for k, (x, y) in at.items()}
+    def heard(): b.told.clear(); b.params.flush(b.p, None, C.byref(b.out)); return [t for t, _, _ in b.told]
+    x, y = at['Attack']; send(DOWN, x, y, 1); send(MOVE, x, y-55*s, 1); send(UP, x, y-55*s); ok(abs(b.get('Attack')-.75) < .01, f"dragged Attack up: {b.text('Attack')}"); t = heard(); ok(t[0] == 7 and t[-1] == 8 and 5 in t, 'the host hears touch, value, release')
+    send(DOUBLE, x, y, 1); ok(b.get('Attack') == .5, 'double click puts it back'); send(DOWN, x, y, 1); send(MOVE, x, y-55*s, 5); send(UP, x, y); ok(.52 < b.get('Attack') < .55, f"with Shift it moves finely: {b.text('Attack')}")
+    m = [];
+    for _ in range(3): send(DOWN, *at['Mode'], 1); send(UP, *at['Mode']); m.append(b.text('Mode'))
+    ok(m == ['Mk I', 'Mk 1.5', 'Mk II'], f'clicks on the toggle: {m}'); send(DOWN, *at['Bypass'], 1); send(UP, *at['Bypass']); ok(b.get('Bypass') == 1, 'footswitch bypasses'); b.put(Input=.2, Bias=.8, Tone=.35, Mode=.5); shot('window-off'); send(DOWN, *at['Bypass'], 1); send(UP, *at['Bypass']); shot('window'); heard(); end()
+    b, send, shot, size, end = window('Silicon Bender breadboard', (900, 1000)); shot('window-plain'); ok(abs(size[1]-1000) < 2, f'resized to {size}'); b.load(pedal('Silicon Bender').replace(b'Q2 ', b'* Q2 ')); send(0x113); shot('window-changed'); end()
+
+def reaper():
+    """In REAPER itself, in a setup of its own: put on by a script, played, saved, then opened again and played."""
+    import subprocess, warnings
+    from scipy.io import wavfile; warnings.filterwarnings('ignore', message='Chunk')
+    from PIL import Image
+    ok = lambda y, t: print('ok ' if y else 'BAD', t); d = OUT/'reaper'; d.mkdir(exist_ok=True); none = d/'no plugins'; none.mkdir(exist_ok=True); ini = d/'reaper.ini'
+    if not ini.exists(): ini.write_text(f'[REAPER]\nvstpath64={none}\nclap_path_win64={CLAP.parent}\nsplash=0\nofflineinact=0\nverchk=0\nerrnowarn=65535\nrenderclosewhendone=4\nvstfullstate=49989\n[audioconfig]\nmode=4\n')
+    sys.path.insert(0, str(HERE)); from check import feed, SPANS
+    x = (feed(SPANS['second chord'])[:144000]/5).astype(np.float32); wavfile.write(d/'in.wav', 48000, x); log = d/'log.txt'
+    for f in ('one.wav', 'two.wav', 'log.txt'): (d/f).unlink(missing_ok=True)
+    rpp = lambda out: f'<REAPER_PROJECT 0.1 "7.39/win64" 0\nSAMPLERATE 48000 0 0\nRENDER_FILE "{d/out}"\nRENDER_FMT 0 2 48000\nRENDER_1X 0\nRENDER_RANGE 0 0 3 0 0\nRENDER_ADDTOPROJ 0\nRENDER_DITHER 0\n<RENDER_CFG\nZXZhdyAAAA==\n>\n<TRACK\nNAME "t"\n<ITEM\nPOSITION 0\nLENGTH 3\nLOOP 1\n<SOURCE WAVE\nFILE "in.wav"\n>\n>\n>\n>\n'
+    (d/'t.RPP').write_text(rpp('one.wav')); q = str(log).replace('\\', '/')
+    (d/'go.lua').write_text(f"""local f = io.open('{q}', 'w'); local tr = reaper.GetTrack(0, 0); local fx = reaper.TrackFX_AddByName(tr, 'Pedal Box', false, -1); f:write('fx ', fx, '\\n')
+local set = {{Attack = .9, Bias = .3, Mode = 0}}
+for i = 0, reaper.TrackFX_GetNumParams(tr, fx)-1 do local _, n = reaper.TrackFX_GetParamName(tr, fx, i); if set[n] then reaper.TrackFX_SetParam(tr, fx, i, set[n]) end end
+reaper.TrackFX_Show(tr, fx, 3); local t = reaper.time_precise()
+function go() if reaper.time_precise()-t < 4 then reaper.defer(go) else for i = 0, reaper.TrackFX_GetNumParams(tr, fx)-1 do local _, n = reaper.TrackFX_GetParamName(tr, fx, i); local _, v = reaper.TrackFX_GetFormattedParamValue(tr, fx, i); if v ~= '-' then f:write(n, ' = ', v, '\\n') end end; f:close(); reaper.Main_SaveProject(0, false); reaper.Main_OnCommand(42230, 0); reaper.Main_OnCommand(40004, 0) end end
+go()
+""")
+    exe = 'C:/Program Files/REAPER (x64)/reaper.exe'; env = os.environ | {'__COMPAT_LAYER': 'RunAsInvoker'}; p = subprocess.Popen([exe, '-newinst', '-nosplash', '-cfgfile', str(ini), str(d/'t.RPP'), str(d/'go.lua')], env=env)
+    u, g = C.WinDLL('user32'), C.WinDLL('gdi32'); u.SetProcessDpiAwarenessContext.argtypes = [vp]; u.SetProcessDpiAwarenessContext(vp(-4 & (2**64-1))); E = F(C.c_bool, vp, vp); found = []; u.EnumWindows.argtypes = [E, vp]; u.EnumChildWindows.argtypes = [vp, E, vp]; u.GetClassNameW.argtypes = [vp, W.LPWSTR, C.c_int]; u.GetWindowRect.argtypes = [vp, vp]
+    def child(h, top): n = C.create_unicode_buffer(64); u.GetClassNameW(h, n, 64); found.append((top, h)) if n.value == 'PcbstuffPedalBox' else None; return True
+    end = time.time()+40
+    while not found and time.time() < end and p.poll() is None: time.sleep(.3); u.EnumWindows(E(lambda h, _: bool(u.EnumChildWindows(h, E(lambda c, t: child(c, t)), h)) or True), None)
+    if found:
+        time.sleep(.8); top = found[0][0]; r = (C.c_long*4)(); u.GetWindowRect(top, r); w, h = r[2]-r[0], r[3]-r[1]; u.GetDC.restype = g.CreateCompatibleDC.restype = g.CreateCompatibleBitmap.restype = vp; g.CreateCompatibleDC.argtypes = [vp]; g.CreateCompatibleBitmap.argtypes = [vp, C.c_int, C.c_int]; g.SelectObject.argtypes = [vp, vp]; g.GetDIBits.argtypes = [vp, vp, C.c_uint, C.c_uint, vp, vp, C.c_uint]; u.PrintWindow.argtypes = [vp, vp, C.c_uint]
+        m = g.CreateCompatibleDC(None); b = g.CreateCompatibleBitmap(u.GetDC(None), w, h); g.SelectObject(m, b); u.PrintWindow(top, m, 2); head = (C.c_int32*10)(40, w, -h, 1|32<<16, 0, 0, 0, 0, 0, 0); q = C.create_string_buffer(w*h*4); g.GetDIBits(m, b, 0, h, q, head, 0); Image.frombuffer('RGB', (w, h), q.raw, 'raw', 'BGRX', 0, 1).save(d/'window.png')
+    ok(found, f"its window opens in REAPER: {d/'window.png'}")
+    try: p.wait(40)
+    except subprocess.TimeoutExpired: p.kill(); print('BAD REAPER did not finish')
+    print('    '+log.read_text().replace('\n', ' | '))
+    (d/'again.RPP').write_text((d/'t.RPP').read_text().replace('one.wav', 'two.wav')); subprocess.run([exe, '-newinst', '-nosplash', '-cfgfile', str(ini), '-renderproject', str(d/'again.RPP')], env=env, timeout=40)
+    b = Box(); b.load(pedal('Silicon Bender')); b.put(Attack=.9, Bias=.3, Mode=0); b.start(); ref = b.run(np.append(x, np.zeros(31, np.float32)))[0][31:]; b.close()
+    for f, t in (('one.wav', 'played by REAPER'), ('two.wav', 'project saved, opened again and played')): y = wavfile.read(d/f)[1][:, 0]; n = min(len(y), len(ref)); ok(diff(y[:n], ref[:n]) < 1e-6, f'{t}: differs from the test host by {diff(y[:n], ref[:n]):.1e}, delay made up for')
+
+if __name__ == '__main__':
+    OUT.mkdir(parents=True, exist_ok=True)
+    if sys.argv[1] == 'window':
+        b, send, shot, size, end = window(*sys.argv[2:3]); shot('window'); end()
+    else: globals()[sys.argv[1]]()

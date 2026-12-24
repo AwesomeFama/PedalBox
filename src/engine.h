@@ -281,9 +281,10 @@ public:
     void fold() { fold(values); }
 
     // Start from the resting voltages, as if the pedal had been on for a while.
-    void rest() {
-        vector<double> node; dc(node); operating = node;
-        for (int k = 0; k < NX; k++) state[2+k] = gc[k]*across(node, caps[k].a, caps[k].b);
+    // warm: search from the last resting point. Allocates nothing after the first time, so the audio thread may call it.
+    void rest(bool warm = false) {
+        if (!warm || !dc(true)) if (!dc(false)) throw Error("no resting point found");
+        for (int k = 0; k < NX; k++) state[2+k] = gc[k]*across(operating, caps[k].a, caps[k].b);
         state[0] = 1; state[1] = 0; memset(q1, 0, sizeof q1); memset(iq, 0, sizeof iq);
         double g[4], h[4]; for (const Device& d : devices) pedal::device(d, v+d.port, i+d.port, g, q1+d.port, h);
         memcpy(vold, v, sizeof v); memset(hist, 0, sizeof hist); hp = 0; std::fill(std::begin(lowbuf), std::end(lowbuf), operating[outNode]); lp = 0;
@@ -395,7 +396,7 @@ private:
         for (int r = 0; r < stride; r += 4) { __m256d s = _mm256_setzero_pd(); const double* m = M+r; for (int c = 0; c < cols; c++, m += stride) s = _mm256_fmadd_pd(_mm256_loadu_pd(m), _mm256_broadcast_sd(x+c), s); _mm256_storeu_pd(y+r, s); }
     }
 
-    double guard(double y) { if (std::isfinite(y) && std::abs(y) < 1e4) return y; memcpy(v, vrest, sizeof v); rest(); stuck++; return operating[outNode]; }
+    double guard(double y) { if (std::isfinite(y) && std::abs(y) < 1e4) return y; stuck++; try { rest(true); } catch (...) {} return operating[outNode]; }
 
     template<int... M> void choose(std::integer_sequence<int, M...>) { ((NP == M ? run = &Circuit::step<M> : run), ...); if (!run) run = &Circuit::step<0>; }
 
@@ -468,14 +469,15 @@ private:
 
     // Resting point: the supply is turned up in 20 steps so that Newton's method never has to jump.
     double vrest[MAXP+4] = {};
-    void dc(vector<double>& node) {
-        vector<double> S = S0, R(N*(NP+1), 0); withPots(S, values); const int m = NP+1; for (int k = 0; k < nodes; k++) S[k*N+k] += 1e-13;
+    vector<double> dcS, dcR;
+    bool dc(bool warm) {
+        vector<double> &S = dcS, &R = dcR; S = S0; R.assign(N*(NP+1), 0); withPots(S, values); const int m = NP+1; for (int k = 0; k < nodes; k++) S[k*N+k] += 1e-13;
         for (int r = 0; r < N; r++) R[r*m] = b0[r];
         for (int k = 0; k < NP; k++) { if (ports[k].a >= 0) R[ports[k].a*m+1+k] -= 1; if (ports[k].b >= 0) R[ports[k].b*m+1+k] += 1; }
         solve(S, R, N, m);
         auto pick = [&](const Link& l, int c) { return (l.a >= 0 ? R[l.a*m+c] : 0)-(l.b >= 0 ? R[l.b*m+c] : 0); };
-        double H[4], dv[MAXP+4]; memset(v, 0, sizeof v);
-        for (int s = 1; s <= 20; s++) {
+        double H[4], dv[MAXP+4]; if (warm) memcpy(v, vrest, sizeof v); else memset(v, 0, sizeof v);
+        for (int s = warm ? 20 : 1; s <= 20; s++) {                         // the supply comes up in twenty steps
             bool done = false;
             for (int t = 0; t < 2000 && !done; t++) {
                 for (size_t k = 0; k < devices.size(); k++) pedal::device(devices[k], v+devices[k].port, i+devices[k].port, G[k], q+devices[k].port, H);
@@ -489,12 +491,12 @@ private:
                 }
                 gauss<0>(J, dv); double big = 0;
                 for (const Device& d : devices) for (int r = d.port; r < d.port+(d.kind == 'D' ? 1 : 2); r++) { big = std::max(big, std::abs(dv[r])); const double lim = d.kind == 'T' ? 20 : 3.2*d.nf; v[r] += std::clamp(dv[r], -std::max(lim, 1.), lim); }
-                done = big < 1e-10; if (!std::isfinite(big)) throw Error("no resting point found");
+                done = big < 1e-10; if (!std::isfinite(big)) return false;
             }
-            if (!done) throw Error("no resting point found");
+            if (!done) return false;
         }
-        node.assign(N, 0); for (int r = 0; r < N; r++) { node[r] = R[r*m]; for (int k = 0; k < NP; k++) node[r] += R[r*m+1+k]*i[k]; }
-        memcpy(vrest, v, sizeof v);
+        operating.assign(N, 0); for (int r = 0; r < N; r++) { operating[r] = R[r*m]; for (int k = 0; k < NP; k++) operating[r] += R[r*m+1+k]*i[k]; }
+        memcpy(vrest, v, sizeof v); return true;
     }
 };
 }
