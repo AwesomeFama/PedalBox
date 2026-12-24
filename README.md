@@ -21,7 +21,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Compressors and filters | 4 | compressors, wahs, EQs, and later envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
 | Distortions | 2 | hard clipping |
-| Fuzzes | 7 | fuzzes, octave fuzzes and the Big Muff family |
+| Fuzzes | 8 | fuzzes, octave fuzzes and the Big Muff family |
 | Modulation | 5 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
 | Testing circuits | 1 | breadboards and experiments |
 
@@ -198,6 +198,28 @@ N.E. Williams's TTTSNB (2021) is a Mesa Mark IIC+ lead channel with op-amps in p
 - The preamp's 0.33 dB is at 16 kHz. Below 8 kHz it is under 0.1 dB.
 - The loads were measured on a busy computer, in turns with four of the pedals above, and scaled to their figures.
 - Neither has been compared with a built one.
+
+## Kewpie Fuzz
+
+[This Big Muff with three toggles](pedals/Fuzzes/Kewpie%20Fuzz/pedal.txt) is read from [PedalPCB's build document](https://docs.pedalpcb.com/project/KewpieFuzz-PedalPCB.pdf), revised 12/29/23. Knobs, toggles and lamp are where its drill template has them.
+
+| | |
+|---|---|
+| Worst error against ngspice, all eight toggle positions and three knob settings | 0.0009 % |
+| Worst 1/3-octave band | 0.06 dB |
+| Load, mono / stereo | about 8 / 13 %, measured in turns with Muff-TS R4 and Percolator R1 on a busy computer and scaled to their figures |
+
+ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a slip in typing would have shown. A misread drawing would not.
+
+| Toggle | On, against Off with the knobs at their starting positions |
+|---|---|
+| Mode | the bass is clipped as hard as the treble: a chord comes out 3 dB quieter, and quiet notes are unchanged |
+| Doping | fills in the dip in the mids: 5 dB more at 1 kHz, 1 dB less below 200 Hz |
+| 1979 | more treble and bass into the clipping: on quiet notes 10 dB more at 2.5 kHz and 4 dB more at 60 Hz |
+
+- **On and Off are our names.** The drawing only numbers the positions: Off is position 1, as drawn, and On is position 3. Which way up they sit on a built pedal is not known.
+- **The transistors and diodes are typical models**, not measured parts. The 2N5088 is the one in Argus R1.
+- It has not been compared with a built pedal.
 
 ## Delay, reverb, tremolo and optical pedals
 
@@ -427,7 +449,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part, the op-amp pedals, and the tube, MOSFET and coil ones |
+| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp and the Kewpie Fuzz, the op-amp pedals, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell |
 | `check.py chips` | the delay chips and the photocell against their data sheets |
 | `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the three transformer pedals |

@@ -88,5 +88,23 @@
   "stuck": 0,
   "worst_iterations": 8,
   "iterations": 1.346
+ },
+ "Kewpie Fuzz, 1": {
+  "esr": 3.172602417818081e-07,
+  "band": 0.05085978841549466,
+  "load": 0.17896,
+  "ngspice_load": 8.823229432835351,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 1.097
+ },
+ "Kewpie Fuzz, 0.7": {
+  "esr": 1.288139697093234e-06,
+  "band": 0.044946095694585464,
+  "load": 0.21599,
+  "ngspice_load": 9.078013164179362,
+  "stuck": 0,
+  "worst_iterations": 7,
+  "iterations": 1.12
  }
 }

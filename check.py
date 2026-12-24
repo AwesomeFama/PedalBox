@@ -125,7 +125,8 @@ def deck(file, **knobs):
     return out+[f'.model {a} {t}({" ".join(q)})' for a, (t, q) in models.items() if t not in ('TRIODE', 'DZTRIODE', 'CLTRIODE', 'PENTODE', 'BBD', 'OPTO', 'CORE')]+([] if name == 'OUT' else [f'EOUT OUT 0 {name} 0 1'])
 
 TESTS = {'jfet': [dict(Gain=1), dict(Gain=.4)], 'tube': [dict(Gain=1), dict(Gain=.5)], 'pnp': [dict(Boost=1)], 'diodes': [dict(Sustain=1), dict(Sustain=.4)],
-         'Figment Preamp': [dict(Volume=.5), dict(Volume=1, Treble=.8, Mid=.2, Bass=.9), dict(Volume=.2, Treble=.1, Mid=1, Bass=.1)]}
+         'Figment Preamp': [dict(Volume=.5), dict(Volume=1, Treble=.8, Mid=.2, Bass=.9), dict(Volume=.2, Treble=.1, Mid=1, Bass=.1)],
+         'Kewpie Fuzz': [dict(Sustain=1), {'Sustain': .7, 'Mode': 0, 'Doping': 0, '1979': 0}]}   # 0 is On
 tested = lambda n: q if (q := HERE/f'tests/{n}.txt').exists() else where(n)/'pedal.txt'
 
 def device_truth(a):

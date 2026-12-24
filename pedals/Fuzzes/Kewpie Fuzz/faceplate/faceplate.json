@@ -1,0 +1,15 @@
+{
+  "name": "Kewpie-Fuzz",
+  "enclosure": "125B",
+  "layout": {"pots": [[-20.32, 38.1], [20.32, 38.1], [0, 12.7]], "toggles": [[0, 38.1], [-20.32, 12.7], [20.32, 12.7]], "led": [0, -27.3]},
+  "knob_d": 15.0,
+  "notes": "For the plugin. Controls as on PedalPCB's drill template, positions as in ../pedal.txt.",
+  "labels": {"K1": "VOLUME", "K2": "SUSTAIN", "K3": "TONE", "T1": ["MODE", "OFF"], "T2": ["DOPING", "OFF"], "T3": ["1979", "OFF"]},
+  "front": {
+    "background": {"gradient": ["#f2b8b5", "#d9707f"], "direction": "vertical"},
+    "grain": 6,
+    "label_color": "#4a1626",
+    "items": [{"text": "KEWPIE", "at": [0, -8.5], "cap": 8, "color": "#4a1626"}, {"text": "FUZZ", "at": [0, -18.5], "cap": 8, "color": "#4a1626"}],
+    "shadow": true
+  }
+}
