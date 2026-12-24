@@ -18,8 +18,8 @@ static std::wstring wide(const string& s) { const int n = MultiByteToWideChar(CP
 static HINSTANCE module() { HMODULE m = nullptr; GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)&module, &m); return m; }
 
 class View {
-    static constexpr double BAR = 34, FOOT = 26, ROOM = 640, PAD = 14, SKIRT = 3.35;   // sizes at 100 %: top bar, bottom line, height for the pedal, margins; the enclosure shows this many mm around the face
-    Box& b; HWND hwnd = nullptr; ULONG_PTR token = 0; std::unique_ptr<gp::Bitmap> face, back; double backScale = 0, drawn[SLOTS+3] = {}; string shownPedal, shownNote; bool shownChanged = false;
+    static constexpr double BAR = 34, FOOT = 26, ROOM = 640, PAD = 14, SIDES = 50, SKIRT = 3.35;   // sizes at 100 %: top bar, bottom line, height for the pedal, margins, the Mono/Stereo button; the enclosure shows this many mm around the face
+    Box& b; HWND hwnd = nullptr; ULONG_PTR token = 0; std::unique_ptr<gp::Bitmap> face, back; double backScale = 0, drawn[SLOTS+4] = {}; string shownPedal, shownNote; bool shownChanged = false;
     int hot = -1, held = -1; int lastY = 0; double grip = 0;               // parameter number under the mouse, and the one being turned
 
     double W() const { return std::max(330., (b.pedal.faceW+2*SKIRT)*mm()+2*PAD); }
@@ -92,19 +92,20 @@ class View {
         gp::SolidBrush bar(rgb(24, 24, 26)); g.FillRectangle(&bar, 0.f, 0.f, (float)W(), (float)BAR); g.FillRectangle(&bar, 0.f, float(H()-FOOT), (float)W(), (float)FOOT);
         const auto pale = rgb(236, 236, 238), dim = rgb(160, 160, 166); write(g, "\xE2\x96\xBE", 10, 0, 18, BAR, 14, dim, -1); write(g, p.name.empty() || !b.engine ? "Choose a pedal" : p.name, 28, 0, W()-204, BAR, 14, hot == 900 ? rgb(255, 255, 255) : pale, -1, true);
         write(g, "In "+b.text(ID_IN, b.in), W()-176, 0, 80, BAR, 11.5, hot == (int)ID_IN ? pale : dim, 1); write(g, "Out "+b.text(ID_OUT, b.out), W()-92, 0, 80, BAR, 11.5, hot == (int)ID_OUT ? pale : dim, 1);
-        write(g, note(), 12, H()-FOOT, W()-24, FOOT, 12, !b.problem.empty() || (b.changed && line() < 0) ? rgb(255, 196, 92) : dim, -1);
+        { const bool two = b.stereo > .5; gp::GraphicsPath q; round(q, W()-SIDES-8, H()-FOOT+4.5, SIDES, FOOT-9, 4); if (two) { gp::SolidBrush c(rgb(70, 70, 76)); g.FillPath(&c, &q); } gp::Pen w(rgb(92, 92, 98), 1); g.DrawPath(&w, &q); write(g, b.text(ID_STEREO, b.stereo), W()-SIDES-8, H()-FOOT, SIDES, FOOT, 11.5, two || hot == (int)ID_STEREO ? pale : dim); }
+        write(g, note(), 12, H()-FOOT, W()-SIDES-28, FOOT, 12, !b.problem.empty() || (b.changed && line() < 0) ? rgb(255, 196, 92) : dim, -1);
     }
     int line() const { return held >= 0 ? held : hot >= 0 && hot < 900 ? hot : -1; }
     string note() const {                                                  // the bottom line
         if (!b.problem.empty()) return b.problem;
-        const int i = line(); if (i == (int)ID_OFF) return b.off < .5 ? "On" : "Bypassed";
+        const int i = line(); if (i == (int)ID_OFF) return b.off < .5 ? "On" : "Bypassed"; if (i == (int)ID_STEREO) return b.stereo > .5 ? "A pedal for each side. Click for mono." : "Plays the left side. Click for stereo.";
         if (i == (int)ID_IN) return "Input trim "+b.text(ID_IN, b.in)+"  (0 dB: full scale is "+std::to_string((int)std::lround(b.pedal.volts))+" V)"; if (i == (int)ID_OUT) return "Output trim "+b.text(ID_OUT, b.out)+"  (0 dB: full scale is "+std::to_string((int)std::lround(b.pedal.voltsOut))+" V)";
         if (i >= 0) if (const auto* c = b.control(i)) return c->name+"  "+b.text(i, *b.find(i));
-        return b.changed ? "Pedal file changed since saved. Click to use it." : b.pedal.about;
+        return b.changed ? "Pedal file has changed. Click to use it." : b.pedal.about;
     }
 
     int under(double x, double y) const {                                  // parameter number, 900 for the name, 901 for the bottom line, else -1
-        if (y < BAR) return x < W()-180 ? 900 : x < W()-94 ? (int)ID_IN : (int)ID_OUT; if (y > H()-FOOT) return 901;
+        if (y < BAR) return x < W()-180 ? 900 : x < W()-94 ? (int)ID_IN : (int)ID_OUT; if (y > H()-FOOT) return x > W()-SIDES-10 ? (int)ID_STEREO : 901;
         const auto& p = b.pedal; const double m = mm(); if (std::hypot(x-X(p.footX), y-Y(p.footY)) < 7*m) return ID_OFF;
         for (size_t k = 0; k < p.controls.size(); k++) if (std::hypot(x-X(p.controls[k].x), y-Y(p.controls[k].y)) < (lever(p.controls[k]) ? 6.5 : knobSize()/2)*m) return int(ID_SLOT+k);
         return -1;
@@ -128,7 +129,7 @@ class View {
     }
 
     void refresh(bool force = false) {                                     // draw again when something moved
-        double now[SLOTS+3]; for (int k = 0; k < SLOTS; k++) now[k] = b.value[k]; now[SLOTS] = b.in; now[SLOTS+1] = b.out; now[SLOTS+2] = b.off;
+        double now[SLOTS+4]; for (int k = 0; k < SLOTS; k++) now[k] = b.value[k]; now[SLOTS] = b.in; now[SLOTS+1] = b.out; now[SLOTS+2] = b.off; now[SLOTS+3] = b.stereo;
         if (force || shownPedal != b.pedal.text) { load(); if (b.gui && hwnd) { RECT r; GetClientRect(hwnd, &r); const double s = r.bottom/H(); if (std::abs(W()*s-r.right) > 2) b.gui->request_resize(b.host, (uint32_t)std::lround(W()*s), (uint32_t)r.bottom); } force = true; }
         const string t = note(); if (force || memcmp(now, drawn, sizeof now) || t != shownNote || b.changed != shownChanged) { memcpy(drawn, now, sizeof now); shownNote = t; shownChanged = b.changed; if (hwnd) InvalidateRect(hwnd, nullptr, FALSE); }
     }
@@ -158,6 +159,7 @@ class View {
             if (i < 0) return 0;
             const pedal::Control* c = b.control(i);
             if (i == (int)ID_OFF) { held = i; SetCapture(hwnd); one(ID_OFF, b.off < .5); }
+            else if (i == (int)ID_STEREO) one(ID_STEREO, b.stereo < .5);
             else if (c && c->isSwitch()) { const int n = (int)c->positions.size(); one(i, box::place(*c, (box::position(*c, *b.find(i))+1)%n)); }
             else if (m == WM_LBUTTONDBLCLK) one(i, b.startOf(i));
             else { held = i; lastY = GET_Y_LPARAM(l); grip = *b.find(i); SetCapture(hwnd); b.touch('b', i); }
@@ -172,7 +174,7 @@ class View {
         case WM_LBUTTONUP: if (held >= 0) { if (held != (int)ID_OFF) b.touch('e', held); held = -1; ReleaseCapture(); refresh(true); } return 0;
         case WM_CAPTURECHANGED: if (held >= 0 && (HWND)l != hwnd) { if (held != (int)ID_OFF) b.touch('e', held); held = -1; refresh(true); } return 0;
         case WM_MOUSEWHEEL: {
-            POINT q{GET_X_LPARAM(l), GET_Y_LPARAM(l)}; ScreenToClient(hwnd, &q); const double z = scale(); const int i = under(q.x/z, q.y/z); if (i < 0 || i >= 900 || i == (int)ID_OFF || held >= 0) return 0;
+            POINT q{GET_X_LPARAM(l), GET_Y_LPARAM(l)}; ScreenToClient(hwnd, &q); const double z = scale(); const int i = under(q.x/z, q.y/z); if (i < 0 || i >= 900 || i == (int)ID_OFF || i == (int)ID_STEREO || held >= 0) return 0;
             const double turn = GET_WHEEL_DELTA_WPARAM(w)/120.; const pedal::Control* c = b.control(i); const double v = *b.find(i);
             if (c && c->isSwitch()) one(i, box::place(*c, std::clamp(box::position(*c, v)-(turn > 0 ? 1 : -1), 0, (int)c->positions.size()-1))); else one(i, i < (int)ID_SLOT ? std::clamp(v+turn*.5, -TRIM, TRIM) : std::clamp(v+turn*(w&MK_SHIFT ? .005 : .03), 0., 1.));
             refresh(); return 0;

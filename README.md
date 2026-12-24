@@ -2,7 +2,7 @@
 
 One plugin that plays any pedal described in a text file. Each pedal is a folder with its circuit and its face; adding one needs no programming and no rebuild.
 
-It is a 64-bit Windows CLAP plugin, tested in REAPER 7.39. It is mono: it listens to the left channel and plays on both.
+It is a 64-bit Windows CLAP plugin, tested in REAPER 7.39. It plays in mono (the left channel in, both out) or in stereo.
 
 ## Install
 
@@ -29,6 +29,14 @@ To add, rename or remove a category, do it to the folder. A pedal folder straigh
 
 Drag a knob up or down. Shift moves it finely, double click resets it, the wheel works too. Drag **In** and **Out** at the top for level.
 
+**Click Mono at the bottom right for stereo.** Each side then goes through a pedal of its own, and one set of knobs, switches and trims moves both.
+
+- The sides never mix. Each one is exactly what the pedal gives in mono with that side's signal.
+- Chorus, phaser and tremolo swing in step on both sides, so they do not widen a mono signal.
+- It takes twice the processor load. The heaviest measured in the plugin at 48 kHz were Muff-TS R4 (60 % of one core), the JCM800 (54 %) and the AC30 (52 %). With blocks of 128 samples, the slowest block of the Muff-TS took 93 % of its time, so use larger blocks if it crackles.
+- Switching starts the pedal afresh with a 20 ms fade, which cuts off echo and reverb tails. The setting cannot be automated.
+- The project remembers it, and it stays when you change pedal. Projects from before it open in mono.
+
 **Set In once for your interface.** A fuzz reacts to real volts, and the plugin takes digital full scale as 5 V peak. If your interface's instrument input clips at another peak voltage V at the gain you use, set In to 20 × log10(V / 5) dB. For example, an input that clips at 2.5 V peak needs −6 dB.
 
 **An interface input does not load the guitar as this pedal would.** The plugin sounds like the pedal with a buffer in front, which is also how the Quad Cortex capture and the breadboard recordings were made.
@@ -43,7 +51,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 **Or use a robine-spice circuit file as it is.** Put the `.cir` file in a folder of its own in a category: the plugin draws a plain face with its knobs. All 64 files in robine-spice load. For a face, a name or better knob names, add a `pedal.txt` with a `.circuit` line, as in [Orange Squeezer](pedals/Compressors%20and%20filters/Orange%20Squeezer/pedal.txt).
 
-A project saves the pedal's name, the knobs and a copy of `pedal.txt`. If you later edit the file, old projects keep the old sound until you click the notice at the bottom of the window. A window that is already open shows no notice and plays on with its copy: click the name at the top, then **Read this pedal's file again**. Both ways keep the knobs. Choosing the pedal from the list again also loads the new file, but puts the knobs back to their starting positions.
+A project saves the pedal's name, the knobs, mono or stereo, and a copy of `pedal.txt`. If you later edit the file, old projects keep the old sound until you click the notice at the bottom of the window. A window that is already open shows no notice and plays on with its copy: click the name at the top, then **Read this pedal's file again**. Both ways keep the knobs. Choosing the pedal from the list again also loads the new file, but puts the knobs back to their starting positions.
 
 ## Our own pedals and their versions
 
@@ -356,6 +364,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the three transformer pedals |
 | `check.py knobs`, `rates` | moving knobs, other sample rates |
 | `host.py sound`, `state`, `hands` | the built plugin: sound, saved projects, mouse |
+| `host.py stereo` | each side against the same pedal in mono, to the bit, and switching while it plays |
 | `host.py reaper` | the plugin inside REAPER, in a setup of its own |
 | `host.py window "Name"` | makes a picture of the window |
 
@@ -364,7 +373,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | File | What it is |
 |---|---|
 | `src/engine.h`, `src/vec.h` | reads a pedal file and solves the circuit |
-| `src/box.h` | knob smoothing, switch fades, the pedal folder |
+| `src/box.h` | knob smoothing, switch fades, one pedal or two for stereo, the pedal folder |
 | `src/plugin.cpp`, `src/window.h` | the plugin and its window |
 | `src/clap.h` | the parts of the [CLAP](https://github.com/free-audio/clap) plugin interface used here, written out by hand |
 | `designs.py`, `designs_check.py` | our own pedals: written from the designs, versions, comparison with ngspice |
