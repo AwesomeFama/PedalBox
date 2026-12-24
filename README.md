@@ -343,7 +343,7 @@ ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a 
 
 ## Flock
 
-[This harmonizing fuzz](pedals/Fuzzes/Flock/pedal.txt) is read from PedalPCB's schematic. It turns the guitar into a square wave, and a phase-locked loop (CD4046) runs an oscillator at an exact multiple of its pitch. Like the original it follows one note at a time. A chord makes it jump about.
+[This harmonizing fuzz](pedals/Fuzzes/Flock/pedal.txt) is read from PedalPCB's schematic. It turns the guitar into a square wave, and a phase-locked loop (CD4046) runs an oscillator at an exact multiple of its pitch. It follows one note at a time, so it is meant for single notes, not chords.
 
 **Track's range and the glide are estimates.** No CD4046 has been measured with these parts, so the numbers for them below come from the data sheet's formula. The data sheet itself allows that formula an error of up to 4 times, and gives it for a C1 up to 10 nF and an R1 from 10 k. Here C1 is 100 nF and R1 at most 10 k. A built pedal may need Track somewhere else and glide faster or slower. The intervals are not estimates: once the loop has caught a note they are exact.
 
