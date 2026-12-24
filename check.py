@@ -91,6 +91,7 @@ def deck(file, **knobs):
         if k == '.knob': value[un(w[1])] = float(w[4])
         elif k == '.switch': value[w[1]] = [un(q) for q in w[5:]].index(un(w[4])); value[w[1]+'?'] = [un(q) for q in w[5:]]
         elif k == '.model': models[w[1]] = (w[2].upper(), w[3:])
+    tubes = {a.lower(): (t.lower(), {b.split('=')[0].lower(): old.dk.num(b.split('=')[1]) for b in q}) for a, (t, q) in models.items() if t in ('DZTRIODE', 'CLTRIODE', 'PENTODE')}
     coils = {w[0]: (w[1], w[2], old.dk.num(w[3])) for w in raw if w[0][0] in 'lL'}; cored = {c for w in raw if w[0][0] in 'kK' and w[-1] in models for c in w[1:-2]}
     value |= knobs; at = lambda c, names: value[c+'?'][int(value[c])] in [un(q) for q in names]
     for w in raw:
@@ -113,12 +114,15 @@ def deck(file, **knobs):
             P, G, K = f'V({w[1]},{w[3]})', f'V({w[2]},{w[3]})', w[3]
             out += [f'BE{n} e{n} 0 V=max({P},0)/{kp}*ln(1+exp(min({kp}*(1/{mu}+{G}/sqrt({kvb}+max({P},0)^2)),200)))', f'B{n} {w[1]} {K} I=2/{kg}*pwr(V(e{n}),{ex})', f'BG{n} {w[2]} {K} I={gg}*pwr(ln(1+exp(min({cg}*{G},200)))/{cg},{xg})',
                     *(f'C{n}{q} {a} {b} {m[q]}' for q, a, b in (('cgk', w[2], K), ('cgp', w[2], w[1]), ('cpk', w[1], K)) if q in m)]
+        elif k == 'U': out += tube(w, tubes)
+        elif k == 'A' and w[5].lower().startswith('delay='): out += line(w, old.dk.num(w[5].split('=')[1]))
+        elif k == 'L' and tubes and n not in cored: out += [f'R{n}s {w[1]} {n}_s .001', f'{n} {n}_s {w[2]} {w[3]}']   # as in native()
         elif k == 'A': m, q = models[w[5]][1], old.dk.num(w[6].split('=')[1]); out += buckets(w, int(m[0].split('=')[1]), q, 1/(4*SR))
         elif k == 'O': out += cell(w)
         elif k == 'K': out += core(w, coils, models) if w[-1] in models else [f'{n}{a}{b} {w[a]} {w[b]} {w[-1]}' for a in range(1, len(w)-1) for b in range(1, a)]
         elif n in cored: pass
         else: out.append(' '.join(w))
-    return out+[f'.model {a} {t}({" ".join(q)})' for a, (t, q) in models.items() if t not in ('TRIODE', 'BBD', 'OPTO', 'CORE')]+([] if name == 'OUT' else [f'EOUT OUT 0 {name} 0 1'])
+    return out+[f'.model {a} {t}({" ".join(q)})' for a, (t, q) in models.items() if t not in ('TRIODE', 'DZTRIODE', 'CLTRIODE', 'PENTODE', 'BBD', 'OPTO', 'CORE')]+([] if name == 'OUT' else [f'EOUT OUT 0 {name} 0 1'])
 
 TESTS = {'jfet': [dict(Gain=1), dict(Gain=.4)], 'tube': [dict(Gain=1), dict(Gain=.5)], 'pnp': [dict(Boost=1)], 'diodes': [dict(Sustain=1), dict(Sustain=.4)]}
 
@@ -200,17 +204,18 @@ def opamps():
 TUBED = {'Dunlop Cry Baby': [dict(), dict(Filter=0), dict(Filter=1)], 'Fulltone OCD': [dict(), dict(Drive=1, Tone=.9)], 'MOSFET Overdrive': [dict(), dict(Gain=1)], 'Bassman Preamp': [dict(), dict(Volume=1, Treble=.8, Bass=.2)],
          'JCM800 Preamp': [dict(), dict(Gain=1, Treble=.8), dict(Gain=.2, Bass1=.9)], 'JCM2000 Preamp': [dict(), dict(Gain=1, Middle=.1)], 'Rockerverb Preamp': [dict(), dict(Gain=1, Treble=.8)],
          'Fender 5E3': [dict(), dict(Volume=1), dict(Volume=.2, Tone=.3)], 'Dumble ODS': [dict(), dict(Channel=1, Drive=.8, ODLevel=.4), dict(Volume=.9, CleanMaster=.8, Presence=1)], 'Vox AC30': [dict(), dict(Volume=1, Cut=.9), dict(Volume=.2)], 'Marshall JCM800': [dict(), dict(Gain=1, Presence=1), dict(Master=.2)],
+         'Orange Rockerverb 50': [dict(Springs=0), dict(), dict(Springs=0, Gain=1, Volume=1, Treble=.8), {'Channel': 0, 'Springs': 0, 'Clean volume': .9, 'Feedback': 0}, dict(Channel=0)],
          'Sunn Model T': [dict(), dict(Brite=1, Normal=1, Bass=1, Mid=1, Treble=1, Volume=1, Presence=1), dict(Volume=.15, Presence=0)]}
 
 def tube_feed(n):                                                            # whole amps take ngspice over a minute for each second, so they play the chord alone
-    u = feed(SPANS[SPAN]); return u[int(1.1*SR):int(1.9*SR)] if n in ('Fender 5E3', 'Dumble ODS', 'Vox AC30', 'Marshall JCM800', 'Sunn Model T') else u[SR:2*SR]
+    u = feed(SPANS[SPAN]); return u[int(1.1*SR):int(1.9*SR)] if n in ('Fender 5E3', 'Dumble ODS', 'Vox AC30', 'Marshall JCM800', 'Orange Rockerverb 50', 'Sunn Model T') else u[SR:2*SR]
 
-SHUNT = [('Marshall JCM800', 0), ('Marshall JCM800', 1), ('Marshall JCM800', 2), ('Fender 5E3', 2), ('Dumble ODS', 1), ('Dumble ODS', 2), ('Vox AC30', 1)]   # here ngspice stops (timestep too small) without 0.1 pF from each node to ground
+SHUNT = [('Marshall JCM800', 0), ('Marshall JCM800', 1), ('Marshall JCM800', 2), ('Fender 5E3', 2), ('Dumble ODS', 1), ('Dumble ODS', 2), ('Vox AC30', 1), ('Orange Rockerverb 50', 1), ('Orange Rockerverb 50', 2), ('Orange Rockerverb 50', 3), ('Orange Rockerverb 50', 4)]   # here ngspice stops (timestep too small) without 0.1 pF from each node to ground
 
 def tube_truth(a):
-    n, k = a; f = netlist(n); d = native(f, **k)
-    if (n, TUBED[n].index(k)) in SHUNT: d[1] = '.options reltol=.001 method=trap cshunt=1e-13'
-    return old.cached('box_tube_'+f.stem+'_'+'_'.join(f'{q}{v}' for q, v in k.items()), tube_feed(n), {}, deck=d, step=2e-6, reltol=1e-4)
+    n, k = a; f = netlist(n); d = native(f, **k) if f.suffix == '.cir' else deck(f, **k)
+    if (n, TUBED[n].index(k)) in SHUNT: d[1] = '.options reltol=.001 method=trap cshunt=1e-13' if n != 'Orange Rockerverb 50' else '.options reltol=1e-4 abstol=1e-9 vntol=1e-6 itl4=200 method=gear cshunt=1e-13'   # that one stops with trap even so
+    return old.cached('box_tube_'+(f.stem if f.suffix == '.cir' else n)+'_'+'_'.join(f'{q}{v}' for q, v in k.items()), tube_feed(n), {}, deck=d, step=2e-6, reltol=1e-4)
 
 def tubes():
     """The pedals and amps with tubes, MOSFETs and coils from robine-spice's files against ngspice reading the same files. About three minutes the first time."""

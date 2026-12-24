@@ -277,5 +277,50 @@
   "stuck": 0,
   "worst_iterations": 10,
   "iterations": 1.056
+ },
+ "Orange Rockerverb 50, {'Springs': 0}": {
+  "esr": 5.638122647850283e-06,
+  "band": 0.06798921666551482,
+  "load": 0.54887,
+  "ngspice_load": 85.62987949999297,
+  "stuck": 0,
+  "worst_iterations": 9,
+  "iterations": 1.204
+ },
+ "Orange Rockerverb 50, start": {
+  "esr": 5.296817427336899e-06,
+  "band": 0.05031982048697922,
+  "load": 0.99988,
+  "ngspice_load": 232.917558500003,
+  "stuck": 0,
+  "worst_iterations": 9,
+  "iterations": 1.214
+ },
+ "Orange Rockerverb 50, {'Springs': 0, 'Gain': 1, 'Volume': 1, 'Treble': 0.8}": {
+  "esr": 0.0007068692201184266,
+  "band": 0.5345684116218725,
+  "load": 0.89155,
+  "ngspice_load": 163.14368975000434,
+  "stuck": 0,
+  "worst_iterations": 12,
+  "iterations": 1.598
+ },
+ "Orange Rockerverb 50, {'Channel': 0, 'Springs': 0, 'Clean volume': 0.9, 'Feedback': 0}": {
+  "esr": 3.6721053594611633e-06,
+  "band": 0.01411338515157053,
+  "load": 0.49043,
+  "ngspice_load": 103.6264412499986,
+  "stuck": 0,
+  "worst_iterations": 7,
+  "iterations": 1.201
+ },
+ "Orange Rockerverb 50, {'Channel': 0}": {
+  "esr": 1.6778541698144657e-06,
+  "band": 0.04778307412419129,
+  "load": 0.71802,
+  "ngspice_load": 267.2976868749993,
+  "stuck": 0,
+  "worst_iterations": 5,
+  "iterations": 1.089
  }
 }
