@@ -33,7 +33,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 - The sides never mix. Each one is what the pedal gives in mono with that side's signal.
 - Chorus, phaser and tremolo swing in step on both sides, so they do not widen a mono signal.
-- It takes about 1.4 times the processor load of mono, 1.8 times at most. The heaviest are the Sunn Model T (about 30 % of one core), the JCM800 (28 %), the AC30 (25 %) and Muff-TS R4 (22 %).
+- It takes about 1.4 times the processor load of mono, 1.8 times at most. The heaviest are the Orange Rockerverb 50 (about 55 % of one core with its springs on, 30 % without), the Sunn Model T (about 30 %), the JCM800 (28 %), the AC30 (25 %) and Muff-TS R4 (22 %).
 - **Muff-TS R4 and a whole amp fit on one track in stereo**, though REAPER runs a track's effects on one core. At 48 kHz with blocks of 128 samples, one after the other:
 
   | Muff-TS R4 into | Average, one core | Slowest block |
@@ -196,6 +196,29 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 - **Supply A is no test.** The supply was set to give those two voltages.
 - **Estimated, because the drawing does not say:** the output transformer (2.2k from a maker of replacements, the rest typical values), and which way the Presence knob turns.
 - **One value is a reading of handwriting:** the capacitor across R13, 22 µF. If it is 2.2 µF, the amp is 3 dB quieter at 30 and 60 Hz.
+- It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
+
+## Orange Rockerverb 50
+
+[This whole amp](pedals/Amps%20and%20preamps/Orange%20Rockerverb%2050/pedal.txt) is read from [Orange's own drawings](https://www.scribd.com/document/353017945/Orange-Rockerverb-Guitar-Amplifier-Schematic) of 2004 ([a sharper copy](https://el34world.com/charts/Schematics/files/Orange/Orange_rockreverb_50w.pdf)): the clean and the dirty channel, the spring reverb with its own two tube stages, the phase inverter and four 6V6s, 50 W into 8 ohm. The Rockerverb Preamp above is only the dirty channel, from robine-spice.
+
+**Channel** picks the channel, **Springs** turns the reverb off and saves its load, and **Feedback** picks how much of the output goes back into the phase inverter. The channel that does not play is left out of the work.
+
+| Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
+|---|---|---|---|
+| Dirty, springs on (as it starts) | 0.0005 % | 0.05 dB | about 38 / 55 % |
+| Clean, springs on | 0.0002 % | 0.05 dB | about 30 / 50 % |
+| Dirty, springs off | 0.0006 % | 0.07 dB | about 24 / 30 % |
+| Clean, springs off (compared with Clean volume at 0.9 and less feedback) | 0.0004 % | 0.01 dB | about 16 / 25 % |
+| Dirty, springs off, Gain and Volume full (compared with Treble at 0.8) | 0.07 % | 0.54 dB, at 16 kHz | about 30 / 50 % |
+
+- **In stereo with the springs on, single blocks can take nearly all of a core.** Turn the springs off, or use a larger block, if it crackles.
+- The loads were measured in turns with the other whole amps on a busy computer and scaled to their figures.
+- **Estimated, because the drawings do not say:** the supply voltage (400 V), the bias, the output transformer, the reverb transformer and the tank. All the test voltages on the drawings are printed "???V", so there is nothing to check the idle voltages against.
+- **The output tubes' supply does not sag.** A fully squared tone gives 120 W, more than the real amp could. At 49 W a 1 kHz tone has 9 % distortion.
+- **The springs are a model of a tank, not a measured one:** two springs, 33 and 41 ms long, with about 2.2 s of decay.
+- The effects loop is wired straight through.
+- With the springs on and the clean channel's reverb high, ngspice stops after about half a second. The first 0.4 s of that agree to 0.004 %.
 - It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
 
 ## TTTSNB Preamp and TTTSNB EQ
