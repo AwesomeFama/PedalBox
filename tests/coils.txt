@@ -1,0 +1,27 @@
+* Coupled coils without a core of their own: a transformer with a centre tap that feeds two diodes, coupled .98; then a pair coupled completely, one of them turned round.
+.pedal "Coil test"
+.knob Drive 0 38 1
+.in SRC
+.out OUT
+.model DG D IS=.2u N=1.3 RS=7
+RS SRC IN 1k
+P1 0 W IN 10k B Drive
+E1 A 0 W 0 10
+R1 A B 600
+L1 B 0 2
+L2 C 0 .8
+L3 0 D .8
+K1 L1 L2 L3 .98
+D1 C X DG
+D2 D X DG
+R2 X 0 22k
+C1 X Y 100n
+E2 Z 0 Y 0 1
+R3 Y 0 100k
+R4 Z P 1k
+L4 P 0 5
+L5 Q 0 1.25
+K2 L4 L5 -1
+R5 Q OUT 470
+C2 OUT 0 47n
+R6 OUT 0 10k

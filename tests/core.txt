@@ -1,0 +1,22 @@
+* A small line transformer with a core that saturates, played far beyond its rating, and a coil alone on a core of its own.
+.pedal "Core test"
+.knob Drive 0 38 1
+.in SRC
+.out OUT
+.model IRON CORE VOLTS=2 HERTZ=50 POWER=7 AIR=.002
+.model WAH CORE FLUX=2m POWER=4 AIR=.01
+RS SRC IN 1k
+P1 0 W IN 10k B Drive
+E1 A 0 W 0 30
+R1 A B 600
+L1 B 0 6
+L2 C M 1.5
+L3 M 0 1.5
+K1 L1 L2 L3 .999 IRON
+R2 C 0 10k
+R3 C X 4.7k
+L4 X Y .5
+K2 L4 1 WAH
+R4 Y OUT 100
+C1 OUT 0 22n
+R5 OUT 0 10k

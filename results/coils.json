@@ -1,0 +1,38 @@
+{
+ "coils, 1": {
+  "esr": 1.0621647612581678e-08,
+  "band": 0.07474639920391547,
+  "load": 0.05182,
+  "ngspice_load": 5.1709134000011545,
+  "stuck": 0,
+  "worst_iterations": 3,
+  "iterations": 1.104
+ },
+ "coils, 0.3": {
+  "esr": 8.283020642017234e-09,
+  "band": 0.01998192714390454,
+  "load": 0.05182,
+  "ngspice_load": 5.273396000000503,
+  "stuck": 0,
+  "worst_iterations": 2,
+  "iterations": 1.007
+ },
+ "core, 1": {
+  "esr": 1.3179665954756083e-08,
+  "band": 0.015543972261184718,
+  "load": 0.04167,
+  "ngspice_load": 9.36722860000009,
+  "stuck": 0,
+  "worst_iterations": 1,
+  "iterations": 1.0
+ },
+ "core, 0.3": {
+  "esr": 1.3252027747208287e-08,
+  "band": 0.015599399039379347,
+  "load": 0.0405,
+  "ngspice_load": 9.459344200000487,
+  "stuck": 0,
+  "worst_iterations": 1,
+  "iterations": 1.0
+ }
+}

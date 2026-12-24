@@ -1,4 +1,4 @@
-"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|tubes|delays|chips|knobs|rates"""
+"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|tubes|delays|coils|chips|knobs|rates"""
 import json, re, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
@@ -69,6 +69,14 @@ def cell(w):
     return [f'V{n} {n}a {n}k 0', f'D{n} {w[1]} {n}a {n}d', f'R{n}s {n}k {w[2]} 1e-3', f'.model {n}d D(IS=1.5e-28 N=1)', f'B{n}s {n}s 0 V=.1+1e6/(17740*pwr({I}*1e3,-1.673)+12540*pwr({I}*1e3,-.723))',
             f'C{n}l {n}l 0 1u', f'B{n}l 0 {n}l I=1e-6/.00165*({loss(f"V({n}s)")}-V({n}l))', f'C{n}g {n}g 0 1u', f'R{n}g {n}g 0 1e10', f'B{n}g 0 {n}g I=1e-3*(V({n}l)-{loss(f"V({n}g)")})', f'B{n}c {w[3]} {w[4]} I=V({w[3]},{w[4]})*V({n}g)*1e-6']
 
+def core(w, coils, models):
+    """Coils on a core that saturates: a perfect transformer behind each leakage, and a coil and a B source at the node that stands for the core."""
+    n, names, k = w[0], [q for q in w[1:] if q[0] in 'lL'], old.dk.num(w[-2]); m = {a.lower(): old.dk.num(b) for a, b in (q.split('=') for q in models[w[-1]][1])}; first = coils[names[0]][2]
+    knee = (m['flux'] if 'flux' in m else 2**.5*m['volts']/(2*np.pi*m['hertz']))/(abs(k)*first); out = [f'L{n}m {n}c {n}m {abs(k)*first:.12g}', f'V{n}m {n}m 0 0']   # counted in turns of the first coil
+    for j, c in enumerate(names):
+        a, b, L = coils[c]; r = (L/first)**.5*(-1 if k < 0 and j else 1); out += [f'V{c}s {a} {c}x 0', f'L{c}s {c}x {c}y {max(1-abs(k), 1e-9)*L:.12g}', f'E{c}s {c}y {b} {n}c 0 {r:.12g}', f'F{c}s 0 {n}c V{c}s {r:.12g}']
+    s = f'(I(V{n}m)/{knee:.12g})'; p = m.get('power', 7)-1; return out+[f'B{n}m {n}c 0 I={knee:.12g}*{s}*pwr(abs({s}),{p:g})/(1+{m.get("air", .001):g}*pwr(abs({s}),{p:g}))']
+
 def deck(file, **knobs):
     """The same pedal file as an ngspice deck. A triode becomes two B sources."""
     raw = [re.findall(r'"[^"]*"|[^\s(),]+', l.split(';')[0]) for l in Path(file).read_text().splitlines() if l.strip() and l[0] != '*']; un = lambda q: q.strip('"')
@@ -78,6 +86,7 @@ def deck(file, **knobs):
         if k == '.knob': value[w[1]] = float(w[4])
         elif k == '.switch': value[w[1]] = [un(q) for q in w[5:]].index(un(w[4])); value[w[1]+'?'] = [un(q) for q in w[5:]]
         elif k == '.model': models[w[1]] = (w[2].upper(), w[3:])
+    coils = {w[0]: (w[1], w[2], old.dk.num(w[3])) for w in raw if w[0][0] in 'lL'}; cored = {c for w in raw if w[0][0] in 'kK' and w[-1] in models for c in w[1:-2]}
     value |= knobs; at = lambda c, names: value[c+'?'][int(value[c])] in [un(q) for q in names]
     for w in raw:
         k, n = w[0][0].upper(), w[0]
@@ -98,8 +107,10 @@ def deck(file, **knobs):
                     *(f'C{n}{q} {a} {b} {m[q]}' for q, a, b in (('cgk', w[2], K), ('cgp', w[2], w[1]), ('cpk', w[1], K)) if q in m)]
         elif k == 'A': m, q = models[w[5]][1], old.dk.num(w[6].split('=')[1]); out += buckets(w, int(m[0].split('=')[1]), q, 1/(4*SR))
         elif k == 'O': out += cell(w)
+        elif k == 'K': out += core(w, coils, models) if w[-1] in models else [f'{n}{a}{b} {w[a]} {w[b]} {w[-1]}' for a in range(1, len(w)-1) for b in range(1, a)]
+        elif n in cored: pass
         else: out.append(' '.join(w))
-    return out+[f'.model {a} {t}({" ".join(q)})' for a, (t, q) in models.items() if t not in ('TRIODE', 'BBD', 'OPTO')]+([] if name == 'OUT' else [f'EOUT OUT 0 {name} 0 1'])
+    return out+[f'.model {a} {t}({" ".join(q)})' for a, (t, q) in models.items() if t not in ('TRIODE', 'BBD', 'OPTO', 'CORE')]+([] if name == 'OUT' else [f'EOUT OUT 0 {name} 0 1'])
 
 TESTS = {'jfet': [dict(Gain=1), dict(Gain=.4)], 'tube': [dict(Gain=1), dict(Gain=.5)], 'pnp': [dict(Boost=1)], 'diodes': [dict(Sustain=1), dict(Sustain=.4)]}
 
@@ -241,6 +252,18 @@ def chips():
     for ms, r in ((2, 2.9e3), (4, 1.35e3)): show(f'VTL5C3, {ms} ms after 40 mA comes on, ohm', y[R+R*ms//1000], r)
     for ms, r in ((10, 14e3), (20, 90e3), (40, 290e3), (100, 900e3)): show(f'VTL5C3, {ms} ms after it goes off, ohm', y[2*R+R*ms//1000], r)
     save('chips', out)
+
+def coil_truth(a):
+    n, k, u = a; return old.cached(f'box_coil_{n}_'+'_'.join(map(str, k.values())), u, {}, deck=deck(HERE/f'tests/{n}.txt', **k), step=2e-6, reltol=1e-5)
+
+def coils():
+    """Coupled coils and cores that saturate against ngspice."""
+    guitar = feed(SPANS[SPAN]); jobs = [(n, dict(Drive=x), guitar[int(1.1*SR):int(2.1*SR)]) for n in ('coils', 'core') for x in (1, .3)]; out = {}
+    with ProcessPoolExecutor(4) as ex: refs = list(ex.map(coil_truth, jobs))
+    for (n, k, u), (y0, took) in zip(jobs, refs):
+        y, s = play(HERE/f'tests/{n}.txt', u, 'coil', **k); r = dict(esr=esr(y0, y), band=worst(y0, y), load=s['load'], ngspice_load=took/(len(u)/SR), stuck=s['stuck'], worst_iterations=s['worst'], iterations=s['iterations']); out[f'{n}, {k["Drive"]}'] = r
+        print(f"{n:6s} {str(k):14s} ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB  peak {abs(y).max():.2f} V (ngspice {abs(y0).max():.2f})  load {100*s['load']:.1f} %  (ngspice {100*r['ngspice_load']:.0f} %)  {s['iterations']:.2f} iterations, worst {s['worst']}, stuck {s['stuck']}")
+    save('coils', out)
 
 def knobs():
     """A knob turned from 0 to 1 over 3 s. Around three moments the sound must be that of the same knob standing still there."""
