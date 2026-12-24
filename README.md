@@ -82,6 +82,23 @@ Loads are on a Ryzen 5 5600X. The Mk I's 0.2 dB is not explained yet.
 
 This only shows that the plugin solves the circuit correctly. Whether the circuit matches the real pedal has been measured for the Mk II alone: about 1.2 % error with schematic values, see [Realtime-Model-v1](../Realtime-Model-v1/README.md). **No real JFET or tube circuit has been compared.**
 
+## Compared with robine-spice
+
+[robine-spice](https://github.com/bailleul-dev/robine-spice) (MIT, commit `81be102`) solves circuits the same way and knows more parts. Both engines played the same 3 s of guitar on 2026-12-24, one solve per sample at 192 kHz, on a Ryzen 5 5600X. Load is the median of three runs, in % of one core.
+
+| Circuit | Pedal Box | robine-spice, built for AVX2 | robine-spice, default build |
+|---|---|---|---|
+| Big Muff, four settings | 18–24 | 31–38 | 69–83 |
+| Silicon Bender, three modes | 8–11 | 34–54 | 41–68 |
+| PNP booster | 3 | 12 | 13 |
+| Two JFET stages | 7 | 16 | 20 |
+| Diode clipper | 9 | 39 | 51 |
+
+- Both are equally close to ngspice (error 0.01 % or less). The JFET circuit differs slightly because robine-spice leaves out `RD` and `RS`.
+- Neither failed to solve a sample with 10 V square waves, 5 V noise or 20 V clicks.
+- robine-spice keeps solving to 1 µV, Pedal Box to 1 mV. With 1 mV in both, its Big Muff costs 1.2–1.3 times ours, the Silicon Bender 3.2 times, and its accuracy stays the same.
+- Its op-amp pedals are cheap: TS9 4 %, SD-1 7 %, Rat 9 %, Klon 14 %. Tube amps: 5E3 58 %, JCM800 with power amp 120 %, AC30 148 %.
+
 ## Checks
 
 Run with `../tmp/nam/venv/Scripts/python`. Built files and pictures go to `tmp/pedal-box/`.
