@@ -632,10 +632,11 @@ private:
 // --- One circuit at one position of its switches ---------------------------------------------------
 struct alignas(32) Filter { double up[4][TAPS], down[4*TAPS]; };
 
-// The guitar in front of a pedal: its pickup, winding and cable capacitance, and its volume and tone pots, all at full.
-// An audio interface has heard it through 1 megohm already, so between that signal and the pedal goes the guitar's own output impedance beside that
-// megohm (Thevenin), and minus one megohm at the pedal takes the interface away. What the pedal gets is then what the guitar would give it directly.
-struct Pickup { double henry = 0, ohms = 0, farads = 0, pots = 0; static constexpr double INTERFACE = 1e6; };
+// The guitar in front of a pedal: its pickup, the capacitance of its winding and cable, and its volume and tone pots, two alike, given by what they come to side by side.
+// volume and tone say where they start; turn() moves them as the two controls after the pedal's own.
+// An audio interface has heard this guitar with both full up, through 1 megohm. So that signal goes through the pickup once more, and a copy of all that loaded the pickup then sends its
+// current after it (Norton). That gives what the pickup would do with nothing on it; the pots where they stand now, the cable and the pedal load it anew.
+struct Pickup { double henry = 0, ohms = 0, farads = 0, pots = 0, volume = 1, tone = 1; static constexpr double INTERFACE = 1e6, WINDING = 130e-12, TREBLE = 22e-9; };   // TREBLE: the capacitor at the tone pot
 
 class Circuit {
 public:
@@ -686,8 +687,12 @@ public:
         }
         int source = node(p.in);
         if (guitar.henry > 0 && source >= 0) {
-            const int in = source, coilEnd = inner("the pickup"); source = inner("the guitar"); caps.push_back({source, coilEnd, guitar.henry}); coil.push_back(coils++); cap(source, in, guitar.farads);
-            fixed.push_back({coilEnd, in, 1/guitar.ohms}); fixed.push_back({source, in, 1/guitar.pots+1/Pickup::INTERFACE}); fixed.push_back({in, -1, -1/Pickup::INTERFACE});
+            const int in = source, coilEnd = inner("the coil"), pickup = inner("the pickup"), treble = inner("the tone capacitor"), load = inner("the load heard"), trebleHeard = inner("the tone capacitor heard"), n = (int)knobs.size(); source = inner("the guitar heard");
+            const double pot = 2*guitar.pots, cable = guitar.farads-Pickup::WINDING;
+            caps.push_back({source, coilEnd, guitar.henry}); coil.push_back(coils++); fixed.push_back({coilEnd, pickup, 1/guitar.ohms}); cap(source, pickup, Pickup::WINDING);
+            named["the load heard"] = (int)sources.size(); sources.push_back({source, load, 0, false}); controlled.push_back({'F', -1, pickup, 0, 0, 1, "the load heard"});
+            fixed.push_back({load, -1, 1/pot+1/Pickup::INTERFACE}); fixed.push_back({load, trebleHeard, 1/pot}); cap(trebleHeard, -1, Pickup::TREBLE); cap(load, -1, cable);
+            pots.push_back({-1, in, pickup, pot, 'A', n, 1}); pots.push_back({pickup, treble, treble, pot, 'A', n+1, 1}); cap(treble, -1, Pickup::TREBLE); cap(in, -1, cable);
         }
         couple(p, parts, wound, inner); sources.push_back({source, -1, 0, true}); const int o = node(p.out);
         nodes = (int)index.size(); N = nodes+(int)sources.size()+coils; NX = (int)caps.size(); NP = (int)ports.size(); NT = (int)taps.size();
@@ -738,7 +743,7 @@ public:
             for (const auto& [port, f] : frictions) { drags.push_back({port, slot[port]*C+s, std::make_unique<Friction>(*f)}); moving(port, s).friction = drags.back().friction.get(); }
         }
         if (C == 2) { lines[1] = lines[0]; logic[1] = logic[0]; }
-        filters(); sizes(std::make_integer_sequence<int, MAXP>()); values = knobs; fold(values); rest();
+        filters(); sizes(std::make_integer_sequence<int, MAXP>()); values = knobs; values.push_back(guitar.volume); values.push_back(guitar.tone); fold(values); rest();
     }
 
     void turn(int control, double value) { values[control] = value; }      // then fold()

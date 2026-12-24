@@ -396,48 +396,56 @@ def rates():
     save('rates', out)
 
 GUITARS = {'Single coil': (2.4, 6e3, 610e-12, 125e3), 'Humbucker': (4.4, 8e3, 630e-12, 250e3), 'Hot humbucker': (8, 16e3, 650e-12, 250e3)}   # those of src/box.h: henries, ohms, farads with the cable, volume and tone pots side by side
+WINDING, TREBLE = 130e-12, 22e-9                                           # those of src/engine.h: the pickup's share of the farads, and the capacitor at the tone pot
+DOWN = (.6, .3)                                                            # a guitar's volume and tone, both turned down a good way
 
-def wired(file, guitar):
+def parts(guitar, n, volume=1, tone=1):
+    """A guitar's own parts from its pickup's voltage, EMF, to node n: the winding, a volume pot, a tone pot with its capacitor, and the cable."""
+    L, R, C, P = guitar; w = taper(volume); some = lambda r: repr(float(max(2*P*r, .02)))
+    return f'LGUITAR EMF COIL {L!r}\nRGUITAR COIL PICKUP {R!r}\nCWINDING PICKUP 0 {WINDING!r}\nRTONE PICKUP TREBLE {some(taper(tone))}\nCTONE TREBLE 0 {TREBLE!r}\nRVOLUME1 PICKUP {n} {some(1-w)}\nRVOLUME2 {n} 0 {some(w)}\nCCABLE {n} 0 {C-WINDING!r}\n'
+
+def wired(file, guitar, volume=1, tone=1):
     """The same pedal with the guitar's own parts in front of it, and nothing else: no interface, no loading setting."""
-    raw = Path(file).read_text(encoding='utf-8'); inp = re.search(r'(?mi)^\.in\s+(\S+).*$', raw); L, R, C, P = guitar; parts = lambda n: f'.in EMF\nLGUITAR EMF COIL {L!r}\nRGUITAR COIL {n} {R!r}\nCGUITAR {n} 0 {C!r}\nRPOTS {n} 0 {P!r}\n'
-    if inp: raw = raw.replace(inp[0], parts(inp[1]).rstrip('\n'), 1)
+    raw = Path(file).read_text(encoding='utf-8'); inp = re.search(r'(?mi)^\.in\s+(\S+).*$', raw); head = lambda n: '.in EMF\n'+parts(guitar, n, volume, tone)
+    if inp: raw = raw.replace(inp[0], head(inp[1]).rstrip('\n'), 1)
     def netlist(m):
         s = (Path(file).parent/m[1]).read_text(encoding='utf-8'); v = re.search(r'(?mi)^\.input\s+(\S+)', s)[1]; a, b = re.search(rf'(?mi)^{v}\s+(\S+)\s+(\S+)', s).groups(); assert b == '0', f'{file}: the input is not to ground'
-        return f'.spice "{m[1]}"\n{s}\n.endspice\n'+('' if inp else parts(a))
+        return f'.spice "{m[1]}"\n{s}\n.endspice\n'+('' if inp else head(a))
     return re.sub(r'(?mi)^\.circuit "(.*)"\s*$', netlist, raw)
 
 def heard(u, guitar, rate):
-    """What an interface of 1 megohm hears from that guitar, worked out by frequency."""
-    L, R, C, P = guitar; n = 2*len(u); s = 2j*np.pi*np.fft.rfftfreq(n, 1/rate); return np.fft.irfft(np.fft.rfft(u, n)/(1+(s*L+R)*(s*C+1/P+1e-6)), n)[:len(u)]
+    """What an interface of 1 megohm hears from that guitar with both pots full up, worked out by frequency."""
+    L, R, C, P = guitar; n = 2*len(u); s = 2j*np.pi*np.fft.rfftfreq(n, 1/rate); return np.fft.irfft(np.fft.rfft(u, n)/(1+(s*L+R)*(s*C+1/(2*P)+s*TREBLE/(1+2*P*s*TREBLE)+1e-6)), n)[:len(u)]
 
 def pickup_truth(a):
-    n, k, g = a; f = OUT/f'wired {n} {g}.txt'; t = wired(where(n)/'pedal.txt', GUITARS[g]); u = feed(SPANS[SPAN])[int(1.1*SR):int(2.3*SR)]
+    n, k, g, at = a; f = OUT/f'wired {n} {g} {at}.txt'; t = wired(where(n)/'pedal.txt', GUITARS[g], *at); u = feed(SPANS[SPAN])[int(1.1*SR):int(2.3*SR)]
     f.write_text(t if re.search(r'(?m)^\.out OUT\b', t) else re.sub(r'\bOUT\b', 'OUT_', t), encoding='utf-8')   # deck() calls the output OUT, so no other node may have that name
     d = deck(f, **k); d[1] += ' rshunt=1e12' if n == 'Argus R1' else ''      # a capacitor at an open switch
-    return old.cached(f'box_pickup_{n}_{g}_'+'_'.join(map(str, k.values())), u, {}, deck=d, step=2e-6, reltol=1e-4)
+    return old.cached(f'box_guitar_{n}_{g}_'+'_'.join(map(str, [*at, *k.values()])), u, {}, deck=d, step=2e-6, reltol=1e-4)
 
 def pickup():
-    """Pickup loading: what an interface heard, played with the setting on, against the guitar wired straight into the pedal. In ngspice for the pedals that load it most, in the engine for all."""
+    """Pickup loading: what an interface heard from a guitar with both pots full up, played with the setting on, against the guitar wired straight into the pedal, its pots where they are said to be. In ngspice for the pedals that load it most, in the engine for all."""
     from scipy.signal import resample_poly
-    OUT.mkdir(parents=True, exist_ok=True); u = feed(SPANS[SPAN])[int(1.1*SR):int(2.3*SR)]; arg = lambda g: 'pickup='+':'.join(map(repr, GUITARS[g])); out = {}
-    jobs = [('Kewpie Fuzz', {'1979': 0}, g) for g in GUITARS]+[(n, {}, 'Humbucker') for n in ('Silicon Bender', 'Percolator R1', 'Arkaim R1', 'Argus R1')]
+    OUT.mkdir(parents=True, exist_ok=True); u = feed(SPANS[SPAN])[int(1.1*SR):int(2.3*SR)]; arg = lambda g, at: 'pickup='+':'.join(map(repr, [*GUITARS[g], *at])); out = {}; full = (1, 1)
+    jobs = [('Kewpie Fuzz', {'1979': 0}, g, full) for g in GUITARS]+[(n, {}, 'Humbucker', full) for n in ('Silicon Bender', 'Percolator R1', 'Arkaim R1', 'Argus R1')]
+    jobs += [(n, k, 'Humbucker', at) for n, k in (('Kewpie Fuzz', {'1979': 0}), ('Silicon Bender', {})) for at in ((.8, 1), (.5, 1), (1, 0), DOWN)]
     with ProcessPoolExecutor(7) as ex: refs = list(ex.map(pickup_truth, jobs))
-    for (n, k, g), (y0, _) in zip(jobs, refs):
-        f = where(n)/'pedal.txt'; x = heard(u, GUITARS[g], SR); y, s = play(f, x, 'pickup', extra=[arg(g)], **k); off, _ = play(f, x, 'pickup', **k); r = dict(esr=esr(y0, y), band=worst(y0, y), without=esr(y0, off), band_without=worst(y0, off), stuck=s['stuck']); out[f'{n}, {g}'] = r
-        print(f"{n:16s} {g:14s} against ngspice: ESR {r['esr']:.1e}, worst band {r['band']:.3f} dB. Without the setting {r['without']:.1e}, {r['band_without']:.1f} dB. stuck {s['stuck']}")
+    for (n, k, g, at), (y0, _) in zip(jobs, refs):
+        f = where(n)/'pedal.txt'; x = heard(u, GUITARS[g], SR); y, s = play(f, x, 'pickup', extra=[arg(g, at)], **k); off, _ = play(f, x, 'pickup', **k); r = dict(esr=esr(y0, y), band=worst(y0, y), without=esr(y0, off), band_without=worst(y0, off), stuck=s['stuck']); where_ = '' if at == full else f', volume {at[0]}, tone {at[1]}'; out[f'{n}, {g}{where_}'] = r
+        print(f"{n:16s} {g+where_:35s} against ngspice: ESR {r['esr']:.1e}, worst band {r['band']:.3f} dB. Without the setting {r['without']:.1e}, {r['band_without']:.1f} dB. stuck {s['stuck']}")
     q = resample_poly(u[:SR//2], 4, 1); bad = 0                            # at 192 kHz the engine adds no filters, so both ways must give the same numbers
     def one(job):
-        f, g = job; n = f.parent.name; w = OUT/f'wired all {n} {g}.txt'; w.write_text(wired(f, GUITARS[g]), encoding='utf-8'); guitar = OUT/f'guitar {n} {g}.txt'
-        guitar.write_text(wired_alone(GUITARS[g])); x, _ = play(guitar, q, f'heard {n} {g}', 4*SR); a, _ = play(w, q, f'wired {n} {g}', 4*SR); b, s = play(f, x, f'loaded {n} {g}', 4*SR, extra=[arg(g)]); w.unlink(); guitar.unlink()
-        return n, g, float(((a-b)**2).sum()/(a**2).sum()), s['stuck']
+        f, g, at = job; n = f.parent.name; tag = f'{n} {g} {at[0]}'; w = OUT/f'wired all {tag}.txt'; w.write_text(wired(f, GUITARS[g], *at), encoding='utf-8'); guitar = OUT/f'guitar {tag}.txt'
+        guitar.write_text(wired_alone(GUITARS[g])); x, _ = play(guitar, q, f'heard {tag}', 4*SR); a, _ = play(w, q, f'wired {tag}', 4*SR); b, s = play(f, x, f'loaded {tag}', 4*SR, extra=[arg(g, at)]); w.unlink(); guitar.unlink()
+        return n, g+('' if at == full else f', volume {at[0]}, tone {at[1]}'), float(((a-b)**2).sum()/(a**2).sum()), s['stuck']
     files = sorted((HERE/'pedals').glob('*/*/pedal.txt'))
-    with ThreadPoolExecutor(6) as pool: rows = list(pool.map(one, [(f, g) for f in files for g in GUITARS]))
-    for n, g, e, stuck in sorted(rows, key=lambda r: -r[2])[:8]: print(f'{n:22s} {g:14s} against the same engine with the guitar wired in: ESR {e:.1e}, stuck {stuck}')
+    with ThreadPoolExecutor(6) as pool: rows = list(pool.map(one, [(f, g, at) for f in files for g in GUITARS for at in (full, DOWN)]))
+    for n, g, e, stuck in sorted(rows, key=lambda r: -r[2])[:8]: print(f'{n:22s} {g:35s} against the same engine with the guitar wired in: ESR {e:.1e}, stuck {stuck}')
     out['every pedal, worst'] = max(r[2] for r in rows); print(f'{len(files)} pedals, {len(GUITARS)} guitars'); save('pickup', out)
 
 def wired_alone(guitar):
     """The guitar into an interface of 1 megohm."""
-    L, R, C, P = guitar; return f'.pedal "Guitar"\n.in EMF\n.out IN\nLGUITAR EMF COIL {L!r}\nRGUITAR COIL IN {R!r}\nCGUITAR IN 0 {C!r}\nRPOTS IN 0 {P!r}\nRINTERFACE IN 0 1Meg\n'
+    return '.pedal "Guitar"\n.in EMF\n.out IN\n'+parts(guitar, 'IN')+'RINTERFACE IN 0 1Meg\n'
 
 def loud():
     """Every pedal with a guitar at its normal level, three times that and a fifth: no sample may be left without a solution."""
