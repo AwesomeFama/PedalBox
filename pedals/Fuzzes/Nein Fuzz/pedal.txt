@@ -1,0 +1,73 @@
+* PedalPCB's Nein Fuzz, revised 11/15/26: https://docs.pedalpcb.com/project/NeinFuzz-PedalPCB.pdf
+* A JFET with a second one as its load, a third JFET that distorts, and a follower. Part names and values as in its schematic and parts list, places as on its drill template.
+* The three J201s are fitted to the readings printed on the schematic, one model for each: the volts at 5 uA and at 1.2 mA and the current with gate and source joined.
+* Not in the drawing: the models of the other parts, and the capacitances and LAMBDA of the J201s.
+.pedal "Nein Fuzz"
+.version 1
+.face face.png 56 111
+.about "Fuzz with three JFETs, from PedalPCB"
+.led 0 25.4
+.foot 0 -45.1
+*       name     x mm    y mm  start
+.knob   Volume  -16.5    38.1  0.5
+.knob   Fuzz     16.5    38.1  0.7
+.knob   Bias    -16.5    12.7  0.3
+.knob   Input    16.5    12.7  0.7
+.in SRC
+.out OUT
+
+.model J201_Q1 NJF VTO=-.865 BETA=.863m LAMBDA=5m IS=30f CGS=4p CGD=4p RD=5 RS=5
+.model J201_Q2 NJF VTO=-.748 BETA=.927m LAMBDA=5m IS=30f CGS=4p CGD=4p RD=5 RS=5
+.model J201_Q3 NJF VTO=-.8 BETA=.933m LAMBDA=5m IS=30f CGS=4p CGD=4p RD=5 RS=5
+.model 2N3904 NPN IS=6.734f VAF=74.03 BF=416.4 NE=1.259 ISE=6.734f IKF=66.78m BR=.7371 NC=2 RC=1 CJC=3.638p MJC=.3085 VJC=.75 CJE=4.493p MJE=.2593 VJE=.75 TR=239.5n TF=301.2p RB=10
+.model 1N5817 D IS=3.2u N=1.04 RS=.05 CJO=190p
+
+* Supply. The lamp sits before D100 and changes nothing
+V9 V9 0 9
+D100 V9 V9_D 1N5817
+R100 V9_D VCC 47
+C100 VCC 0 220u
+C101 VCC 0 100n
+C102 VCC 0 100n
+
+* Input. R6 keeps Input from turning down to silence
+RSOURCE SRC IN 1k
+R1 IN 0 1Meg
+C1 IN 0 220p
+C2 IN C2_R 10n
+R2 C2_R INPUT_H 47k
+PINPUT INPUT_L G1 INPUT_H 1Meg A Input
+R6 INPUT_L 0 10k
+
+* First stage: Q1, with Q2 above it as its load. C4 makes Q2's gate follow Q1's drain
+R8 S1 0 47
+J1 D1 G1 S1 J201_Q1
+R7 D1 S2 1k
+J2 VCC G2 S2 J201_Q2
+R3 VCC HALF 3.3k
+R4 HALF 0 3.3k
+C3 HALF 0 22u
+R5 HALF G2 4.7Meg
+C4 D1 G2 100n
+
+* Second stage. Bias up is more resistance above Q3: a lower voltage at its drain. R10 keeps Fuzz from turning down to silence
+C5 S2 C5_R 100n
+R9 C5_R FUZZ_H 270k
+PFUZZ FUZZ_L G3 FUZZ_H 100k A Fuzz
+R10 FUZZ_L 0 10k
+R11 VCC BIAS_H 2.2k
+PBIAS BIAS_H D3 D3 50k B Bias
+J3 D3 G3 S3 J201_Q3
+R12 S3 0 470
+C7 S3 0 22u
+
+* Follower
+C6 D3 B4 100n
+C8 B4 0 220p
+R13 VCC B4 150k
+R14 B4 0 470k
+Q4 VCC B4 E4 2N3904
+R15 E4 0 1k
+C9 E4 VOL_H 1u
+PVOLUME 0 OUT VOL_H 10k A Volume
+RLOAD OUT 0 1Meg
