@@ -1,0 +1,15 @@
+* The circuit is the file orange-rockerverb-50-preamp.cir from robine-spice, unchanged. See ../../robine-spice licence.txt.
+.pedal "Rockerverb Preamp"
+.version 1
+.about "Orange Rockerverb 50 preamp; needs a power amp or cabinet after it"
+.size 119 94
+.led 0 -9
+.foot 0 -36
+.volts 5 55
+.rename Bass1 Bass
+.knob Volume            -44    24
+.knob Treble            -22    24
+.knob Middle              0    24
+.knob Bass               22    24
+.knob Gain               44    24
+.circuit "orange-rockerverb-50-preamp.cir"

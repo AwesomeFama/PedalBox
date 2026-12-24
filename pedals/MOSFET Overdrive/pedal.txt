@@ -1,9 +1,0 @@
-* The circuit is the file robine-mosfet-overdrive.cir from robine-spice, unchanged. See ../robine-spice licence.txt.
-.pedal "MOSFET Overdrive"
-.version 1
-.about "robine-spice's own overdrive, not a copy of a pedal"
-.led 0 12.7
-.foot 0 -45.1
-.knob Gain              -15  38.1
-.knob Volume             15  38.1
-.circuit "robine-mosfet-overdrive.cir"

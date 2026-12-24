@@ -1,9 +1,0 @@
-* The circuit is the file dunlop-cry-baby-gcb-95.cir from robine-spice, unchanged. See ../robine-spice licence.txt.
-.pedal "Dunlop Cry Baby"
-.version 1
-.about "Wah circuit with its coil; Pedal is the treadle"
-.led 0 12.7
-.foot 0 -45.1
-.rename Filter Pedal
-.knob Pedal               0    35
-.circuit "dunlop-cry-baby-gcb-95.cir"

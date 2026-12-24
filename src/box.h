@@ -57,7 +57,8 @@ private:
 };
 
 // --- The folder -----------------------------------------------------------------------------------
-struct Found { string name; fs::path file; string problem; };              // problem: why the file cannot be played
+// A folder in it is a pedal, or a category with pedals of its own.
+struct Found { string name; fs::path file; string problem, group; };       // problem: why the file cannot be played; group: the category's name
 
 inline string utf8(const fs::path& p) { const auto s = p.u8string(); return string(s.begin(), s.end()); }
 
@@ -76,10 +77,33 @@ inline fs::path fileIn(const fs::path& dir) {
 }
 inline vector<Found> scan(const fs::path& dir) {
     vector<Found> r; std::error_code e;
-    for (fs::directory_iterator i(dir, e), end; !e && i != end; i.increment(e)) {
-        const fs::path f = fileIn(i->path()); if (f.empty()) continue;
-        try { r.push_back({pedal::parse(pedal::load(f)).name, f, ""}); } catch (const std::exception& q) { r.push_back({utf8(i->path().filename()), f, q.what()}); }
-    }
+    auto add = [&](const fs::path& at, const string& group) {
+        const fs::path f = fileIn(at); if (f.empty()) return false;
+        try { r.push_back({pedal::parse(pedal::load(f)).name, f, "", group}); } catch (const std::exception& q) { r.push_back({utf8(at.filename()), f, q.what(), group}); }
+        return true;
+    };
+    for (fs::directory_iterator i(dir, e), end; !e && i != end; i.increment(e)) if (!add(i->path(), ""))
+        { std::error_code x; for (fs::directory_iterator k(i->path(), x), stop; !x && k != stop; k.increment(x)) add(k->path(), utf8(i->path().filename())); }
     std::sort(r.begin(), r.end(), [](const Found& a, const Found& b) { return pedal::low(a.name) < pedal::low(b.name); }); return r;
+}
+// What a project remembers of a pedal's place: "Category/Pedal", or just "Pedal".
+inline string placeOf(const fs::path& dir, const fs::path& file) {
+    if (file.empty()) return ""; const fs::path at = file.parent_path(), up = at.parent_path(); std::error_code e;
+    return (up.empty() || fs::equivalent(up, dir, e) ? "" : utf8(up.filename())+"/")+utf8(at.filename());
+}
+// And back. A pedal that has moved to another category since is found by its own folder's name.
+inline fs::path find(const fs::path& dir, const string& place) {
+    const size_t cut = place.find('/'); const string group = cut == string::npos ? "" : place.substr(0, cut), name = cut == string::npos ? place : place.substr(cut+1);
+    auto bad = [](const string& s) { return s.empty() || s.find_first_not_of(". ") == string::npos || s.find_first_of("/\\:") != string::npos; }; if (bad(name) || (cut != string::npos && bad(group))) return {};
+    auto in = [&](const fs::path& d) { return fileIn(d/fs::path(std::u8string(name.begin(), name.end()))); }; std::error_code e;
+    if (!group.empty()) if (const fs::path f = in(dir/fs::path(std::u8string(group.begin(), group.end()))); !f.empty()) return f;
+    if (const fs::path f = in(dir); !f.empty()) return f;
+    for (fs::directory_iterator i(dir, e), end; !e && i != end; i.increment(e)) if (fileIn(i->path()).empty()) if (const fs::path f = in(i->path()); !f.empty()) return f;
+    return {};
+}
+// Whether two pedal files say the same: comments do not count.
+inline bool same(const string& a, const string& b) {
+    auto bare = [](const string& s) { string r; for (size_t at = 0; at < s.size();) { const size_t e = std::min(s.find('\n', at), s.size()), w = s.find_first_not_of(" \t", at); if (w >= e || s[w] != '*') { r.append(s, at, e-at); r += '\n'; } at = e+1; } return r; };
+    return a == b || bare(a) == bare(b);
 }
 }

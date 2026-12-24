@@ -1,0 +1,13 @@
+* The circuit is the file robine-analog-delay.cir from robine-spice, unchanged. See ../../robine-spice licence.txt.
+* .chip puts bucket brigades where the file has an ideal delay. Two MN3005 in a row have 8192 stages; loss and distortion are estimated from the MN3007 and V3205D sheets.
+.pedal "Analog Delay"
+.version 1
+.about "Two MN3005 delay chips, 30 to 600 ms"
+.led 0 12.7
+.foot 0 -45.1
+.knob Time         -20.32  38.1  0.6
+.knob Repeat            0  38.1  0.45
+.knob Mix           20.32  38.1  0.4
+.model TWO3005 BBD STAGES=8192 SMEAR=1.2 K2=.015 K3=.02 FULL=1.9
+.chip ATime TWO3005
+.circuit "robine-analog-delay.cir"

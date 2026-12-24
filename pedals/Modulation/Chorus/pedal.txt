@@ -1,0 +1,14 @@
+* The circuit is the file robine-chorus.cir from robine-spice, unchanged. See ../../robine-spice licence.txt.
+* .chip puts an MN3007 where the file has an ideal delay. Loss and distortion follow its data sheet; delays under 5 ms run it above its rated clock.
+.pedal "Chorus"
+.version 1
+.about "MN3007 delay chip, 2.5 to 10 ms"
+.led 0 -9
+.foot 0 -45.1
+.knob Rate         -20.32  38.1  0.5
+.knob Depth             0  38.1  0.5
+.knob Mix           20.32  38.1  0.5
+.knob Delay             0  12.7  0.5
+.model MN3007 BBD STAGES=1024 SMEAR=.15 K2=.0075 K3=.01 FULL=2.03
+.chip ADelay MN3007
+.circuit "robine-chorus.cir"

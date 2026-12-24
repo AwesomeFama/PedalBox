@@ -3,6 +3,7 @@ import ctypes as C, os, sys, time, re
 from ctypes import wintypes as W
 from pathlib import Path
 import numpy as np
+from build import where
 
 HERE = Path(__file__).resolve().parent; CLAP = HERE/'plugin/Pedal Box.clap'; OUT = HERE.parent/'tmp/pedal-box'
 u32, vp, cp, dbl = C.c_uint32, C.c_void_p, C.c_char_p, C.c_double
@@ -87,7 +88,7 @@ class Box:
 
 def pedal(folder):
     """The project data of a freshly chosen pedal: what the plugin would have saved."""
-    return f'PEDALBOX 1\nfile {folder}\nbypass 0\ninput 0\noutput 0\ntext\n'.encode()+re.sub(rb'(?m)^\.circuit "(.+?)"\r?\n', lambda m: b'.spice "'+m[1]+b'"\n'+(HERE/'pedals'/folder/m[1].decode()).read_bytes()+b'.endspice\n', (HERE/'pedals'/folder/'pedal.txt').read_bytes())
+    return f'PEDALBOX 1\nfile {folder}\nbypass 0\ninput 0\noutput 0\ntext\n'.encode()+re.sub(rb'(?m)^\.circuit "(.+?)"\r?\n', lambda m: b'.spice "'+m[1]+b'"\n'+(where(folder)/m[1].decode()).read_bytes()+b'.endspice\n', (where(folder)/'pedal.txt').read_bytes())
 
 def diff(a, b): return float(np.sum((a-b)**2)/np.sum(b**2))
 
@@ -102,13 +103,13 @@ def sound():
     for m in range(3): same(f'Silicon Bender mode {m}', BENDER, 'Silicon Bender', Mode=m, Attack=.5, Bias=.5, Tone=1, Input=1, Level=.7)
     same('breadboard, blocks of 37', BOARD, 'Silicon Bender breadboard', block=37, Attack=1, Bias=.2, Level=.5); same('96 kHz', BENDER, 'Silicon Bender', rate=96000, Mode=2, Attack=.3, Bias=.6, Tone=.5, Input=1, Level=.7)
 
-    box = lambda n: next((HERE/'pedals'/n).glob('*.cir'))                    # op-amp pedals: the plugin's pedal.txt against the bare netlist
+    box = lambda n: next(where(n).glob('*.cir'))                    # op-amp pedals: the plugin's pedal.txt against the bare netlist
     same('Tube Screamer TS9', box('Tube Screamer TS9'), 'Tube Screamer TS9', Drive=.8, Tone=.3, Level=.6); same('Klon Centaur', box('Klon Centaur'), 'Klon Centaur', Gain=.7, Treble=.6, Output=.4)
-    same('Orange Squeezer, knobs renamed', HERE/'pedals/Orange Squeezer/pedal.txt', 'Orange Squeezer', Bias=.3, Volume=.8); same('MXR Phase 90', box('MXR Phase 90'), 'MXR Phase 90', Speed=.9, Trimmer=.56)
-    tube = lambda n, full=5, **k: same(n, HERE/'pedals'/n/'pedal.txt', n, full=full, **k)   # tubes, MOSFETs and coils
-    tube('Dunlop Cry Baby', Pedal=.8); tube('Fulltone OCD', Drive=.9); tube('JCM800 Preamp', 75, Gain=.8); tube('Fender 5E3', 30, Volume=.6); tube('Fender 5E3 Iron', 50, Volume=1); tube('Dumble ODS', 55, Channel=1); tube('Vox AC30', 30, Cut=.7); tube('Marshall JCM800', 55, Master=.4)
-    for n, k in {'Analog Delay': dict(Time=.3), 'Chorus': {}, 'Tape Echo': {}, 'Ambient Reverb': dict(Mod=1), 'PT2399 Echo': dict(Time=.2), 'Optical Tremolo': {}, 'Optical Compressor': {}, 'Transformer Octave': dict(Boost=.9), 'Ring Modulator': dict(Mix=1)}.items(): same(n, HERE/'pedals'/n/'pedal.txt', n, **k)   # delay lines, chips, oscillators, photocells, transformers
-    for n in ('Arkaim R1', 'Percolator R1'): same(n, HERE/'pedals'/n/'pedal.txt', n)   # nodes that only transistors and capacitors reach
+    same('Orange Squeezer, knobs renamed', where('Orange Squeezer')/'pedal.txt', 'Orange Squeezer', Bias=.3, Volume=.8); same('MXR Phase 90', box('MXR Phase 90'), 'MXR Phase 90', Speed=.9, Trimmer=.56)
+    tube = lambda n, full=5, **k: same(n, where(n)/'pedal.txt', n, full=full, **k)   # tubes, MOSFETs and coils
+    tube('Dunlop Cry Baby', Pedal=.8); tube('Fulltone OCD', Drive=.9); tube('JCM800 Preamp', 75, Gain=.8); tube('Fender 5E3', 30, Volume=.6); tube('Fender 5E3 Iron', 30, Volume=1); tube('Dumble ODS', 55, Channel=1); tube('Vox AC30', 30, Cut=.7); tube('Marshall JCM800', 55, Master=.4)
+    for n, k in {'Analog Delay': dict(Time=.3), 'Chorus': {}, 'Tape Echo': {}, 'Ambient Reverb': dict(Mod=1), 'PT2399 Echo': dict(Time=.2), 'Optical Tremolo': {}, 'Optical Compressor': {}, 'Transformer Octave': dict(Boost=.9), 'Ring Modulator': dict(Mix=1)}.items(): same(n, where(n)/'pedal.txt', n, **k)   # delay lines, chips, oscillators, photocells, transformers
+    for n in ('Arkaim R1', 'Percolator R1'): same(n, where(n)/'pedal.txt', n)   # nodes that only transistors and capacitors reach
 
     # knob events, block size must not matter; a switch flipped while playing settles into the other circuit
     def moved(block):
@@ -122,12 +123,14 @@ def sound():
     n = b.run(np.full(20000, np.nan, np.float32))[0]; print(fine(np.isfinite(n).all()), 'broken input (not a number) gives silence, not noise')
 
 def state():
-    ok = lambda y, t: print('ok ' if y else 'BAD', t)
+    ok = lambda y, t: print('ok ' if y else 'BAD', t); file = lambda s: re.search(rb'\nfile (.*)\n', s)[1].decode()
     b = Box(); ok(len(b.names()) > 3, f'opens with the first pedal in the folder: {list(b.names())}, delay {b.latency.get(b.p)}')
     b.load(pedal('Silicon Bender')); ok(b.names().keys() >= {'Bypass', 'Input', 'Attack', 'Bias', 'Tone', 'Level', 'Mode'}, f'Silicon Bender put on: {list(b.names())}')
     print('   ', {q: b.text(q) for q in b.names()}); b.put(Attack=.33, Mode=.5, Bypass=1, Input_trim=-3.5); s = b.save(); c = Box(); ok(c.load(s) and c.save() == s, f'saved and loaded: the same {len(s)} bytes'); ok(c.text('Mode') == 'Mk 1.5' and abs(c.get('Attack')-.33) < 1e-12 and c.get('Bypass') == 1, 'knobs come back')
     x = dbl(); ok(c.params.parse(c.p, c.names()['Mode'].id, b'mk i', C.byref(x)) and x.value == 0, 'typed switch position'); ok(c.params.parse(c.p, c.names()['Tone'].id, b'25 %', C.byref(x)) and x.value == .25, 'typed knob value')
-    gone = s.replace(b'file Silicon Bender\n', b'file Nowhere\n'); ok(c.load(gone) and 'Attack' in c.names(), 'plays from the project when the file is gone'); away = s.replace(b'file Silicon Bender\n', b'file ..\\..\n'); ok(c.load(away), 'a folder name that points elsewhere is ignored')
+    gone = s.replace(b'file Fuzzes/Silicon Bender\n', b'file Nowhere\n'); ok(s != gone and c.load(gone) and 'Attack' in c.names() and file(c.save()) == '', 'plays from the project when the file is gone')
+    for name, to in (('Silicon Bender', 'Fuzzes/Silicon Bender'), ('Distortions/Silicon Bender', 'Fuzzes/Silicon Bender'), ('Gone/Silicon Bender', 'Fuzzes/Silicon Bender'), ('Silicon Bender breadboard', 'Testing circuits/Silicon Bender breadboard'), ('Fuzzes', ''), ('..\\..', ''), ('../pedals/Fuzzes/Silicon Bender', ''), ('../Silicon Bender', ''), ('Fuzzes/..', ''), ('/', ''), ('', '')):
+        ok(c.load(s.replace(b'file Fuzzes/Silicon Bender\n', f'file {name}\n'.encode())) and file(c.save()) == to, f'saved as "{name}": '+(f'found in {to}' if to else 'ignored, plays from the project'))
     for label, d in (('empty', b''), ('other data', b'hello'), ('cut short', s[:60]), ('broken pedal', s[:s.index(b'text\n')+5]+b'.pedal X\nR1 a b\n')): ok(not c.load(d) and c.get('Attack') == b.get('Attack'), f'{label} is refused and the pedal stays')
     c.start(); c.run(np.zeros(2000, np.float32)); c.close(); b.close()
 
@@ -156,7 +159,43 @@ def hands():
     m = [];
     for _ in range(3): send(DOWN, *at['Mode'], 1); send(UP, *at['Mode']); m.append(b.text('Mode'))
     ok(m == ['Mk I', 'Mk 1.5', 'Mk II'], f'clicks on the toggle: {m}'); send(DOWN, *at['Bypass'], 1); send(UP, *at['Bypass']); ok(b.get('Bypass') == 1, 'footswitch bypasses'); b.put(Input=.2, Bias=.8, Tone=.35, Mode=.5); shot('window-off'); send(DOWN, *at['Bypass'], 1); send(UP, *at['Bypass']); shot('window'); heard(); end()
-    b, send, shot, size, end = window('Silicon Bender breadboard', (900, 1000)); shot('window-plain'); ok(abs(size[1]-1000) < 2, f'resized to {size}'); b.load(pedal('Silicon Bender').replace(b'Q2 ', b'* Q2 ')); send(0x113); shot('window-changed'); end()
+    b, send, shot, size, end = window('Silicon Bender breadboard', (900, 1000)); shot('window-plain'); ok(abs(size[1]-1000) < 2, f'resized to {size}'); b.load(pedal('Silicon Bender').replace(b'Q2 ', b'* Q2 ')); send(0x113); shot('window-changed'); old = pedal('Silicon Bender breadboard'); looks = []
+    for s in (old, old.replace(b'\ntext\n', b'\ntext\n* another comment\n'), old.replace(b'C12 VF 0 470u', b'C12 VF 0 47u')): b.load(s); send(0x113); shot('window-compare'); looks.append((OUT/'window-compare.png').read_bytes())
+    ok(looks[0] == looks[1] != looks[2], 'another comment in the pedal file gives no notice, another part does'); end()
+    shut, listed = menu([]); names = [t for t, *_ in listed]; groups = {t: [q for q, *_ in s] for t, s, _ in listed if s}; here = {d.name: sorted(p.name for p in d.iterdir() if p.is_dir()) for d in (HERE/'pedals').iterdir() if d.is_dir()}
+    ok(list(groups) == sorted(here) and all(len(groups[g]) == len(here[g]) for g in here), f"the menu has a sub-menu for each category: {', '.join(f'{g} {len(q)}' for g, q in groups.items())}"); ok([(t, [q for q, _, k in s if k]) for t, s, k in listed if k] == [('Fuzzes', ['Silicon Bender'])], 'the pedal that is on has its mark, and so has its category'); ok(shut == 'Fuzzes/Silicon Bender', 'closing the menu leaves the pedal')
+    at = names.index('Distortions'); got, _ = menu([0x28]*(at+1)+[0x27, 0x28, 0x0d]); ok(got == 'Distortions/'+here['Distortions'][1], f'chosen from a sub-menu: {got}')
+
+def menu(keys):
+    """Opens the pedal menu, reads it, presses these keys in it and tells which pedal is on after that. A picture of the menu is taken before the last key."""
+    from PIL import Image
+    from threading import Thread
+    b, send, shot, size, end = window(); u, g = C.WinDLL('user32'), C.WinDLL('gdi32'); u.GetWindowThreadProcessId.argtypes = [vp, vp]; u.GetMenuStringW.argtypes = [vp, C.c_uint, W.LPWSTR, C.c_int, C.c_uint]; u.GetSubMenu.argtypes = [vp, C.c_int]; u.GetSubMenu.restype = vp; u.GetMenuState.argtypes = [vp, C.c_uint, C.c_uint]; u.GetMenuItemCount.argtypes = [vp]; u.PostMessageW.argtypes = [vp, C.c_uint, C.c_size_t, C.c_ssize_t]; u.GetWindowRect.argtypes = [vp, vp]; u.IsWindowVisible.argtypes = [vp]
+    seen, main = [], C.WinDLL('kernel32').GetCurrentThreadId()
+    def read(m):
+        r = []
+        for k in range(u.GetMenuItemCount(m)): t = C.create_unicode_buffer(300); u.GetMenuStringW(m, k, t, 300, 0x400); s = u.GetSubMenu(m, k); r += [(t.value, read(s) if s else None, bool(u.GetMenuState(m, k, 0x400) & 8))] if t.value else []
+        return r
+    def menus():                                                             # the menu windows of this program, the first one first
+        r, h = [], None
+        while h := u.FindWindowExW(None, h, '#32768', None):
+            if u.GetWindowThreadProcessId(h, None) == main and u.IsWindowVisible(h): r.append(h)
+        return r[::-1]
+    def picture():
+        shots = []
+        for h in menus():
+            r = (C.c_long*4)(); u.GetWindowRect(h, r); w, q = r[2]-r[0], r[3]-r[1]; s = u.GetDC(h); d = g.CreateCompatibleDC(None); m = g.CreateCompatibleBitmap(s, w, q); g.SelectObject(d, m); u.PrintWindow(h, d, 2); head = (C.c_int32*10)(40, w, -q, 1|32<<16, 0, 0, 0, 0, 0, 0); o = C.create_string_buffer(w*q*4); g.GetDIBits(d, m, 0, q, o, head, 0); shots.append((r[0], r[1], Image.frombuffer('RGB', (w, q), o.raw, 'raw', 'BGRX', 0, 1)))
+        if shots: x, y = min(s[0] for s in shots), min(s[1] for s in shots); im = Image.new('RGB', (max(s[0]-x+s[2].width for s in shots), max(s[1]-y+s[2].height for s in shots)), 'white'); [im.paste(s[2], (s[0]-x, s[1]-y)) for s in shots]; im.save(OUT/'menu.png')
+    def hand():
+        try:
+            end = time.time()+5
+            while not menus() and time.time() < end: time.sleep(.05)
+            u.SendMessageW.restype = C.c_ssize_t; time.sleep(.6); m = menus()[0]; seen.extend(read(vp(u.SendMessageW(m, 0x1e1, 0, 0))))
+            for k, key in enumerate(keys):
+                if k == len(keys)-1: time.sleep(.6); picture()
+                u.PostMessageW(m, 0x100, key, 1); time.sleep(.05)
+        finally: time.sleep(.1); [u.PostMessageW(h, 0x100, 0x1b, 1) for h in menus() for _ in (0, 1)] ; time.sleep(.1); u.PostThreadMessageW(main, 0x1f, 0, 0)
+    t = Thread(target=hand); t.start(); send(0x201, 20, 10, 1); t.join(); r = re.search(rb'\nfile (.*)\n', b.save())[1].decode(); end(); return r, seen
 
 def reaper():
     """In REAPER itself, in a setup of its own: put on by a script, played, saved, then opened again and played."""

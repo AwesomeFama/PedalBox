@@ -114,7 +114,11 @@ class View {
 
     void menu() {
         const auto list = box::scan(b.dir = box::folder(here)); HMENU m = CreatePopupMenu(); UINT n = 1;
-        for (const auto& f : list) { AppendMenuW(m, MF_STRING|(f.problem.empty() ? 0 : MF_GRAYED)|(f.file == b.file ? MF_CHECKED : 0), n++, wide(f.problem.empty() ? f.name : f.name+": "+f.problem).c_str()); }
+        struct Group { string name; HMENU menu = nullptr; bool on = false; }; std::map<string, Group> groups;   // a sub-menu for each category, then the pedals outside them
+        auto label = [](string s) { for (size_t at = 0; (at = s.find('&', at)) != string::npos; at += 2) s.insert(at, 1, '&'); return wide(s); };
+        for (const auto& f : list) if (!f.group.empty()) { Group& g = groups[pedal::low(f.group)]; if (!g.menu) { g.name = f.group; g.menu = CreatePopupMenu(); } g.on |= f.file == b.file; }
+        for (const auto& [k, g] : groups) AppendMenuW(m, MF_POPUP|(g.on ? MF_CHECKED : 0), (UINT_PTR)g.menu, label(g.name).c_str());
+        for (const auto& f : list) AppendMenuW(f.group.empty() ? m : groups[pedal::low(f.group)].menu, MF_STRING|(f.problem.empty() ? 0 : MF_GRAYED)|(f.file == b.file ? MF_CHECKED : 0), n++, label(f.problem.empty() ? f.name : f.name+": "+f.problem).c_str());
         if (list.empty()) AppendMenuW(m, MF_STRING|MF_GRAYED, 0, L"No pedals in the folder yet");
         AppendMenuW(m, MF_SEPARATOR, 0, nullptr); AppendMenuW(m, MF_STRING|(b.file.empty() ? MF_GRAYED : 0), 1000, L"Read this pedal's file again"); AppendMenuW(m, MF_STRING, 1001, L"Open the pedals folder");
         POINT at{(LONG)(8*scale()), (LONG)(BAR*scale())}; ClientToScreen(hwnd, &at); const HWND w = hwnd; const int c = TrackPopupMenu(m, TPM_RETURNCMD|TPM_NONOTIFY, at.x, at.y, 0, hwnd, nullptr); DestroyMenu(m);

@@ -162,7 +162,7 @@ static const clap_plugin_params PARAMS = {
 static const clap_plugin_state STATE = {
     [](const clap_plugin* p, const clap_ostream* s) {
         Box& b = self(p); char n[64]; auto num = [&](double x) { snprintf(n, sizeof n, "%.17g", x); return string(n); };
-        string t = "PEDALBOX 1\nfile "+box::utf8(b.file.parent_path().filename())+"\nbypass "+num(b.off)+"\ninput "+num(b.in)+"\noutput "+num(b.out)+"\n";
+        string t = "PEDALBOX 1\nfile "+box::placeOf(b.dir, b.file)+"\nbypass "+num(b.off)+"\ninput "+num(b.in)+"\noutput "+num(b.out)+"\n";
         for (size_t k = 0; k < b.pedal.controls.size(); k++) { const auto& c = b.pedal.controls[k]; t += "knob "+(c.isSwitch() ? c.positions[box::position(c, b.value[k])] : num(b.value[k]))+"\t"+c.name+"\n"; }
         t += "text\n"+b.pedal.text;
         for (size_t at = 0; at < t.size();) { const int64_t w = s->write(s, t.data()+at, t.size()-at); if (w <= 0) return false; at += (size_t)w; }
@@ -180,7 +180,7 @@ static const clap_plugin_state STATE = {
         }
         if (!found) return false;
         const string text = t.substr(at); b.dir = box::folder(here); box::fs::path file; bool changed = false;
-        if (!folder.empty() && folder != ".." && folder.find_first_of("/\\:") == string::npos) { const auto f = box::fileIn(b.dir/box::fs::path(std::u8string(folder.begin(), folder.end()))); if (!f.empty()) { file = f; try { changed = pedal::load(f) != text; } catch (...) {} } }
+        if (const auto f = box::find(b.dir, folder); !f.empty()) { file = f; try { changed = !box::same(pedal::load(f), text); } catch (...) {} }
         b.off = off > .5; b.in = std::clamp(in, -TRIM, TRIM); b.out = std::clamp(out, -TRIM, TRIM);
         if (!b.wear(text, file, &knobs, false)) return false;
         b.changed = changed; return true;

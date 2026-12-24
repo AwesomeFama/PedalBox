@@ -1,0 +1,13 @@
+* The circuit is the file robine-ambient-reverb.cir from robine-spice, unchanged. See ../../robine-spice licence.txt.
+.pedal "Ambient Reverb"
+.version 1
+.about "Large slow reverb with movement in the tail"
+.led 0 -9
+.foot 0 -45.1
+.knob Predelay     -20.32  38.1  0.3
+.knob Decay             0  38.1  0.5
+.knob Mix           20.32  38.1  0.4
+.knob Size         -20.32  12.7  0.402
+.knob Damping           0  12.7  0.3
+.knob Mod           20.32  12.7  0.4
+.circuit "robine-ambient-reverb.cir"

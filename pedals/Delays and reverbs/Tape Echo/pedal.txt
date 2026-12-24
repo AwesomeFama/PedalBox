@@ -1,0 +1,11 @@
+* The circuit is the file robine-tape-echo.cir from robine-spice, unchanged. See ../../robine-spice licence.txt.
+.pedal "Tape Echo"
+.version 1
+.about "60 ms to 1.2 s, with wow and flutter"
+.led 0 -9
+.foot 0 -45.1
+.knob Time         -20.32  38.1  0.45
+.knob Repeat            0  38.1  0.4
+.knob Mix           20.32  38.1  0.4
+.knob Age               0  12.7  0.3
+.circuit "robine-tape-echo.cir"

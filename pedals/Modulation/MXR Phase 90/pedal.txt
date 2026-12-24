@@ -1,0 +1,9 @@
+* The circuit is the file mxr-phase-90-sweeping.cir from robine-spice, unchanged. See ../../robine-spice licence.txt.
+.pedal "MXR Phase 90"
+.version 1
+.about "Phase 90 circuit with its own oscillator"
+.led 0 12.7
+.foot 0 -45.1
+.knob Speed         -15  38.1  0.7
+.knob Trimmer        15  38.1  0.56
+.circuit "mxr-phase-90-sweeping.cir"

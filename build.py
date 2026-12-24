@@ -8,6 +8,10 @@ VCVARS = r'E:\Ohjelmat\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\v
 FACEPLATES = r'F:\Claude Code\FaceplateMaker\packages\cli\src\main.ts'
 FLAGS = '/nologo /O2 /Oi /fp:fast /arch:AVX2 /std:c++20 /EHsc /MT /W3 /utf-8'
 
+def where(pedal):
+    """The folder of a pedal, in whichever category it is."""
+    return next((d for d in [HERE/'pedals'/pedal, *(HERE/'pedals').glob('*/'+pedal)] if d.is_dir()), None) or sys.exit(f'there is no pedal folder called {pedal}')
+
 def cl(args):
     OUT.mkdir(parents=True, exist_ok=True)
     r = subprocess.run(f'"{VCVARS}" >nul && cl {FLAGS} {args}', shell=True, cwd=OUT, capture_output=True, text=True, errors='replace')
@@ -24,7 +28,7 @@ def plugin():
 
 def face(pedal):
     from PIL import Image
-    d = HERE/'pedals'/pedal; subprocess.run(['node', FACEPLATES, 'build', str(d/'faceplate/faceplate.json')], check=True)
+    d = where(pedal); subprocess.run(['node', FACEPLATES, 'build', str(d/'faceplate/faceplate.json')], check=True)
     im = Image.open(d/'faceplate/build/front.png').convert('RGB'); im.resize((900, round(900*im.height/im.width)), Image.LANCZOS).save(d/'face.png', optimize=True)
 
 if __name__ == '__main__':

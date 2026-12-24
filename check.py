@@ -3,6 +3,7 @@ import json, re, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
+from build import where
 
 HERE = Path(__file__).resolve().parent; ROOT = HERE.parent; OUT = ROOT/'tmp/pedal-box'; EXE = OUT/'render.exe'
 sys.path.insert(0, str(ROOT/'Realtime-Model-v1'))
@@ -10,7 +11,7 @@ import pedal as old
 from pedal import esr, thirds, mt, SR
 from measure import feed, SPANS, worst
 
-BENDER, BOARD = HERE/'pedals/Silicon Bender/pedal.txt', HERE/'pedals/Silicon Bender breadboard/pedal.txt'
+BENDER, BOARD = where('Silicon Bender')/'pedal.txt', where('Silicon Bender breadboard')/'pedal.txt'
 
 def play(file, u, name='x', rate=SR, extra=(), **knobs):
     """Output volts and the program's numbers; the delay of the oversampling is taken out."""
@@ -173,7 +174,7 @@ def native(cir, **knobs):
 OPAMPS = {'Tube Screamer TS9': [dict(), dict(Drive=1, Tone=.8)], 'Boss SD-1': [dict(), dict(Drive=1)], 'Pro Co Rat': [dict(), dict(Distortion=1, Tone=.8)], 'Klon Centaur': [dict(), dict(Gain=1), dict(Gain=.1, Treble=.8)],
           'MXR Distortion+': [dict(), dict(Drive=1)], 'Marshall Blues Breaker': [dict(), dict(Drive=1)], 'MXR Phase 90': [dict()], 'Orange Squeezer': [dict(), dict(R5=.2)]}
 
-netlist = lambda n: next((HERE/'pedals'/n).glob('*.cir'))
+netlist = lambda n: next(where(n).glob('*.cir'))
 
 def opamp_truth(a):
     n, k = a; u = feed(SPANS[SPAN]); f = netlist(n); d = native(f, **k)
@@ -218,7 +219,7 @@ DELAYS = {'robine-analog-delay': [dict(), dict(Time=0, Repeat=.8)], 'robine-chor
 def delay_truth(a):
     n, k, u = a
     if n in ('chip', 'opto'): return old.cached(f'box_{n}_'+'_'.join(map(str, k.values())), u, {}, deck=deck(HERE/f'tests/{n}.txt', **k), step=5e-6 if n == 'chip' else 2e-6, reltol=1e-4)
-    return old.cached('box_delay_'+n+'_'+'_'.join(f'{q}{v}' for q, v in k.items()), u, {}, deck=native(next((HERE/'pedals').glob(f'*/{n}.cir')), **k), step=4e-6, reltol=1e-4)
+    return old.cached('box_delay_'+n+'_'+'_'.join(f'{q}{v}' for q, v in k.items()), u, {}, deck=native(next((HERE/'pedals').glob(f'*/*/{n}.cir')), **k), step=4e-6, reltol=1e-4)
 
 def delays():
     """Delay lines, oscillators, a bucket brigade and a photocell against ngspice. The brigade is built there from switches and capacitors."""
@@ -227,7 +228,7 @@ def delays():
     with ProcessPoolExecutor(6) as ex: refs = list(ex.map(delay_truth, jobs))
     for (n, k, u), (y0, took) in zip(jobs, refs):
         if n == 'chip': y, s = play(HERE/'tests/chip.txt', resample_poly(u, 4, 1), 'delay', 4*SR); y = resample_poly(y, 1, 4)   # one solve for each sample, so that both clocks tick at the same moments
-        else: y, s = play(HERE/f'tests/{n}.txt' if n == 'opto' else next((HERE/'pedals').glob(f'*/{n}.cir')), u, 'delay', **k)
+        else: y, s = play(HERE/f'tests/{n}.txt' if n == 'opto' else next((HERE/'pedals').glob(f'*/*/{n}.cir')), u, 'delay', **k)
         r = dict(esr=esr(y0, y), band=worst(y0, y), load=s['load'], ngspice_load=took/(len(u)/SR), stuck=s['stuck'], worst_iterations=s['worst'], iterations=s['iterations']); out[f'{n}, {k or "start"}'] = r
         print(f"{n:22s} {str(k or 'start'):28s} ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB  peak {abs(y).max():.2f} V (ngspice {abs(y0).max():.2f})  load {100*s['load']:.1f} %  (ngspice {100*r['ngspice_load']:.0f} %)  worst {s['worst']}, stuck {s['stuck']}")
     save('delays', out)
@@ -256,9 +257,9 @@ def chips():
     for ms, r in ((10, 14e3), (20, 90e3), (40, 290e3), (100, 900e3)): show(f'VTL5C3, {ms} ms after it goes off, ohm', y[2*R+R*ms//1000], r)
     save('chips', out)
 
-COILS = {'tests/coils.txt': [dict(Drive=1), dict(Drive=.3)], 'tests/core.txt': [dict(Drive=1), dict(Drive=.3)], 'pedals/Transformer Octave/pedal.txt': [dict(), dict(Boost=1), dict(Octave=0)], 'pedals/Ring Modulator/pedal.txt': [dict(), dict(Mix=1, Frequency=.9)], 'tests/iron.txt': [dict(Volume=1)]}
+COILS = {'tests/coils.txt': [dict(Drive=1), dict(Drive=.3)], 'tests/core.txt': [dict(Drive=1), dict(Drive=.3)], 'pedals/Fuzzes/Transformer Octave/pedal.txt': [dict(), dict(Boost=1), dict(Octave=0)], 'pedals/Modulation/Ring Modulator/pedal.txt': [dict(), dict(Mix=1, Frequency=.9)], 'tests/iron.txt': [dict(Volume=1)]}
 
-AMP = HERE/'pedals/Fender 5E3 Iron/fender-5e3-iron.cir'
+AMP = where('Fender 5E3 Iron')/'fender-5e3-iron.cir'
 def iron():
     """tests/iron.txt with the amp's netlist written into it, as the plugin does when it saves a project."""
     OUT.mkdir(parents=True, exist_ok=True); f = OUT/'iron.txt'; f.write_text((HERE/'tests/iron.txt').read_text(encoding='utf-8').replace('.amp\n', f'.spice "{AMP.name}"\n{AMP.read_text(encoding="utf-8")}.endspice\n'), encoding='utf-8'); return f
@@ -279,7 +280,7 @@ def coils():
     for (n, k, u), (y0, took) in zip(jobs, refs):
         if 'Ring' in n: y, s = play(HERE/n, resample_poly(u, 4, 1), 'coil', 4*SR, **k); y = resample_poly(y, 1, 4)   # one solve for each sample, so that the oscillator is not late against the guitar
         else: y, s = play(HERE/n if 'iron' not in n else iron(), u, 'coil', **k)
-        r = dict(esr=esr(y0, y), band=worst(y0, y), load=s['load'], ngspice_load=took/(len(u)/SR), stuck=s['stuck'], worst_iterations=s['worst'], iterations=s['iterations']); n = n.split('/')[1].removesuffix('.txt'); out[f'{n}, {k or "start"}'] = r
+        r = dict(esr=esr(y0, y), band=worst(y0, y), load=s['load'], ngspice_load=took/(len(u)/SR), stuck=s['stuck'], worst_iterations=s['worst'], iterations=s['iterations']); n = n.split('/')[-2] if n.endswith('/pedal.txt') else Path(n).stem; out[f'{n}, {k or "start"}'] = r
         print(f"{n:18s} {str(k or 'start'):28s} ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB  peak {abs(y).max():.2f} V (ngspice {abs(y0).max():.2f})  load {100*s['load']:.1f} %  (ngspice {100*r['ngspice_load']:.0f} %)  {s['iterations']:.2f} iterations, worst {s['worst']}, stuck {s['stuck']}")
     save('coils', out)
 
