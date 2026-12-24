@@ -51,6 +51,7 @@ struct clap_istream { void* ctx; int64_t (*read)(const clap_istream*, void*, uin
 struct clap_ostream { void* ctx; int64_t (*write)(const clap_ostream*, const void*, uint64_t); };
 struct clap_plugin_state { bool (*save)(const clap_plugin*, const clap_ostream*); bool (*load)(const clap_plugin*, const clap_istream*); };
 struct clap_host_state { void (*mark_dirty)(const clap_host*); };
+struct clap_plugin_render { bool (*has_hard_realtime_requirement)(const clap_plugin*); bool (*set)(const clap_plugin*, int32_t); };   // 0: as it plays, 1: offline
 struct clap_plugin_latency { uint32_t (*get)(const clap_plugin*); };
 
 struct clap_window { const char* api; void* handle; };
