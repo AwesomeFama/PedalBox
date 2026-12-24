@@ -142,5 +142,32 @@
   "stuck": 0,
   "worst_iterations": 4,
   "iterations": 1.106
+ },
+ "Beatle Juice Fuzz, 0.5": {
+  "esr": 2.4682830043886356e-06,
+  "band": 0.14167227810353147,
+  "load": 0.10587,
+  "ngspice_load": 6.185889432835306,
+  "stuck": 0,
+  "worst_iterations": 11,
+  "iterations": 1.127
+ },
+ "Beatle Juice Fuzz, 0": {
+  "esr": 2.240789561146865e-06,
+  "band": 0.02134435194629095,
+  "load": 0.10938,
+  "ngspice_load": 5.9242548358191405,
+  "stuck": 0,
+  "worst_iterations": 11,
+  "iterations": 1.129
+ },
+ "Beatle Juice Fuzz, 1": {
+  "esr": 3.3096180558516666e-06,
+  "band": 0.144166457521346,
+  "load": 0.10036,
+  "ngspice_load": 5.975271880597575,
+  "stuck": 0,
+  "worst_iterations": 10,
+  "iterations": 1.114
  }
 }

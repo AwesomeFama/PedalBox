@@ -1,0 +1,71 @@
+* PedalPCB's Beatle Juice Fuzz, revised 12/30/23: https://docs.pedalpcb.com/project/BeatleJuiceFuzz-PedalPCB.pdf
+* Two transistor stages, a pair of silicon diodes to ground and a follower. Part names and values as in its schematic and parts list, places as on its drill template.
+* Not in the drawing: the models of the transistors and diodes.
+* BC547A: NXP's model of the BC847A, the same gain grade in a smaller case.
+* OA200: through the data book's typical 0.52 V at 0.1 mA, 0.80 V at 10 mA and 0.90 V at 30 mA (Valvo 1965). The drawing asks for one of 0.62 V and one of 0.61 V.
+* Both follow the same curve, which passes 0.62 V at 0.6 mA, and D2 sits 10 mV below it.
+.pedal "Beatle Juice Fuzz"
+.version 1
+.face face.png 56 111
+.about "Two-stage fuzz, from PedalPCB"
+.led 0 38.1
+.foot 0 -45.1
+*       name     x mm    y mm  start
+.knob   Volume  -16.5    38.1  0.5
+.knob   Bias     16.5    38.1  0.5
+.knob   Tone      0      12.7  0.5
+.in SRC
+.out OUT
+
+.model BC547A NPN IS=9.677f NF=.9922 ISE=5.44f NE=2 BF=182.1 IKF=.14 VAF=143.8 NR=.9935 ISC=5.236p NC=1.53 BR=7.004 IKR=.06 VAR=31.15 RB=10 RC=.656 RE=.78 CJE=14.43p VJE=.733 MJE=.3514 CJC=3.287p VJC=.5444 MJC=.3954 TF=.604n TR=110n
+.model OA200_062 D IS=10.6n N=2.197 RS=1.88
+.model OA200_061 D IS=12.6n N=2.197 RS=1.88
+.model 1N5817 D IS=3.2u N=1.04 RS=.05 CJO=190p
+
+* Supply. The lamp sits before D100 and changes nothing
+V9 V9 0 9
+D100 V9 V9_D 1N5817
+R15 V9_D VCC 120
+C4 VCC 0 220u
+C11 VCC 0 100n
+
+* First stage
+RSOURCE SRC IN 1k
+R1 IN 0 1Meg
+R2 IN IN_C 33k
+C1 IN_C B1 2.2u
+R3 VCC B1 220k
+R4 B1 0 100k
+R5 VCC C1 22k
+R6 E1 0 10k
+C2 E1 0 10u
+Q1 C1 B1 E1 BC547A
+
+* Second stage. Bias up is more resistance to the base: less current in Q2
+C3 C1 B2 10u
+PBIAS BIAS_L VCC VCC 10k B Bias
+R7 BIAS_L B2 5.6k
+R8 B2 0 3.3k
+R9 VCC C2 3.3k
+R10 E2 0 1.2k
+C6 E2 0 220u
+Q2 C2 B2 E2 BC547A
+
+* Clipping, then the treble cut
+C5 C2 CLIP 1u
+D1 0 CLIP OA200_062
+D2 CLIP 0 OA200_061
+PTONE TONE_OUT TONE_OUT CLIP 10k B Tone
+C7 TONE_OUT 0 10n
+
+* Follower, biased from half the supply
+R13 VCC HALF 10k
+R12 HALF 0 10k
+C9 HALF 0 10u
+C8 TONE_OUT B3 10u
+R11 B3 HALF 1Meg
+Q3 VCC B3 E3 BC547A
+R14 E3 0 10k
+C10 E3 VOL_H 10u
+PVOLUME 0 OUT VOL_H 10k B Volume
+RLOAD OUT 0 1Meg

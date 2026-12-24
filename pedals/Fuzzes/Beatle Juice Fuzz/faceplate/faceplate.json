@@ -1,0 +1,15 @@
+{
+  "name": "Beatle-Juice-Fuzz",
+  "enclosure": "125B",
+  "layout": {"pots": [[-16.5, 38.1], [16.5, 38.1], [0, 12.7]], "toggles": [], "led": [0, 38.1]},
+  "knob_d": 20.0,
+  "notes": "For the plugin. Controls as on PedalPCB's drill template, positions as in ../pedal.txt.",
+  "labels": {"K1": "VOLUME", "K2": "BIAS", "K3": "TONE"},
+  "front": {
+    "background": {"gradient": ["#7fa650", "#1f4a35"], "direction": "vertical"},
+    "grain": 6,
+    "label_color": "#f4efd8",
+    "items": [{"text": "BEATLE", "at": [0, -8.5], "cap": 7, "color": "#f4efd8"}, {"text": "JUICE", "at": [0, -18.5], "cap": 7, "color": "#f4efd8"}, {"text": "FUZZ", "at": [0, -28.5], "cap": 7, "color": "#f4efd8"}],
+    "shadow": true
+  }
+}

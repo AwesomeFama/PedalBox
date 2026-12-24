@@ -128,7 +128,8 @@ TESTS = {'jfet': [dict(Gain=1), dict(Gain=.4)], 'tube': [dict(Gain=1), dict(Gain
          'Figment Preamp': [dict(Volume=.5), dict(Volume=1, Treble=.8, Mid=.2, Bass=.9), dict(Volume=.2, Treble=.1, Mid=1, Bass=.1)],
          'Mofeta': [dict(Brite=.5), dict(Brite=1, Normal=1, Bass=1, Mid=1, Treble=1, Master=1), dict(Brite=.8, Normal=0, Bass=.2, Mid=.3, Treble=.9, Master=.3),
                     {'Brite': 0, 'Normal': .3, 'Mid': 0, 'Bias 1': .5, 'Bias 2': .5, 'Bias 3': .5}],
-         'Kewpie Fuzz': [dict(Sustain=1), {'Sustain': .7, 'Mode': 0, 'Doping': 0, '1979': 0}]}   # 0 is On
+         'Kewpie Fuzz': [dict(Sustain=1), {'Sustain': .7, 'Mode': 0, 'Doping': 0, '1979': 0}],   # 0 is On
+         'Beatle Juice Fuzz': [dict(Bias=.5), dict(Bias=0, Tone=1, Volume=1), dict(Bias=1, Tone=0, Volume=.3)]}
 tested = lambda n: q if (q := HERE/f'tests/{n}.txt').exists() else where(n)/'pedal.txt'
 
 def device_truth(a):

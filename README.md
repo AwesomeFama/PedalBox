@@ -21,7 +21,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Compressors and filters | 4 | compressors, wahs, EQs, and later envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
 | Distortions | 2 | hard clipping |
-| Fuzzes | 8 | fuzzes, octave fuzzes and the Big Muff family |
+| Fuzzes | 9 | fuzzes, octave fuzzes and the Big Muff family |
 | Modulation | 5 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
 | Testing circuits | 1 | breadboards and experiments |
 
@@ -301,6 +301,27 @@ ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a 
 - **The transistors and diodes are typical models**, not measured parts. The 2N5088 is the one in Argus R1.
 - It has not been compared with a built pedal.
 
+## Beatle Juice Fuzz
+
+[This two-stage fuzz](pedals/Fuzzes/Beatle%20Juice%20Fuzz/pedal.txt) is read from [PedalPCB's build document](https://docs.pedalpcb.com/project/BeatleJuiceFuzz-PedalPCB.pdf), revised 12/30/23. Knobs and lamp are where its drill template has them.
+
+| | |
+|---|---|
+| Worst error against ngspice, six knob settings | 0.0005 % |
+| Worst 1/3-octave band | 0.15 dB, at 16 kHz. Below 8 kHz it is under 0.05 dB |
+| Load, mono / stereo | about 7 / 11 %, measured in turns with Muff-TS R4 and Percolator R1 on a busy computer and scaled to their figures |
+
+ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a slip in typing would have shown. A misread drawing would not.
+
+| Knob | What it does |
+|---|---|
+| Bias | fully down it chokes the second stage: quiet notes nearly vanish and a chord comes out 4 dB quieter. From about 0.15 up it is subtle, under 1 dB on a chord |
+| Tone | treble cut: fully down takes off 9 dB at 5 kHz and 2 dB at 1 kHz, and nothing below 200 Hz |
+
+- **The transistors are typical BC547As.** The model is NXP's for the BC847A, the same gain grade in a smaller case. Across the gains that grade may have, 110 to 220, a chord comes out up to 0.6 dB quieter or 0.15 dB louder.
+- **The OA200 diodes are fitted to three typical points from a 1965 data book.** With 1N4148s instead, a chord is 0.7 dB quieter.
+- It has not been compared with a built pedal.
+
 ## Delay, reverb, tremolo and optical pedals
 
 The first seven play robine-spice's circuit files unchanged. It has delay lines, but they are ideal ones, and it has no delay chip or optical part. Those are ours, made from data sheets, and so are the last three circuits.
@@ -529,7 +550,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta and the Kewpie Fuzz, the op-amp pedals with the Intersound IVP, and the tube, MOSFET and coil ones |
+| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz and the Beatle Juice Fuzz, the op-amp pedals with the Intersound IVP, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell |
 | `check.py chips` | the delay chips and the photocell against their data sheets |
 | `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the three transformer pedals |
