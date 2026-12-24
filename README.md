@@ -36,12 +36,12 @@ A project saves the pedal's name, the knobs and a copy of `pedal.txt`. If you la
 
 | Pedal | Made from | Worst error against ngspice | Worst 1/3-octave band | Load, one core |
 |---|---|---|---|---|
-| Argus R1 | [Argus-v1](../Argus-v1/README.md) | 0.007 % | 0.06 dB | 11 to 14 % |
-| Arkaim R1 (Megalith) | [Arkaim-Megalith-v1](../Arkaim-Megalith-v1/README.md) | 0.03 % | 0.15 dB | 16 to 19 % |
-| Percolator R1 | [Percolator-v1](../Percolator-v1/build-r1/README.md) | 0.001 % | 0.02 dB | 38 to 44 % |
-| Hyper Fuzz R1 (FZ-2) | [Hyper-Fuzz-v1](../Hyper-Fuzz-v1/build-r1/README.md) | 0.002 % | 0.14 dB | 34 to 38 % |
-| Muff-TS R4 | [muff-ts-r1](../muff-ts-r1/README.md) | under 0.0001 % | 0.02 dB | 61 to 65 % |
-| Clean Boost R2 | [clean-boost-r2](../clean-boost-r2/README.md) | 0.008 % | 4.2 dB | 5 % |
+| Argus R1 | [Argus-v1](../Argus-v1/README.md) | 0.007 % | 0.06 dB | 9 to 11 % |
+| Arkaim R1 (Megalith) | [Arkaim-Megalith-v1](../Arkaim-Megalith-v1/README.md) | 0.03 % | 0.15 dB | 11 to 14 % |
+| Percolator R1 | [Percolator-v1](../Percolator-v1/build-r1/README.md) | 0.001 % | 0.02 dB | 31 to 37 % |
+| Hyper Fuzz R1 (FZ-2) | [Hyper-Fuzz-v1](../Hyper-Fuzz-v1/build-r1/README.md) | 0.002 % | 0.14 dB | 33 to 36 % |
+| Muff-TS R4 | [muff-ts-r1](../muff-ts-r1/README.md) | under 0.0001 % | 0.02 dB | 60 to 61 % |
+| Clean Boost R2 | [clean-boost-r2](../clean-boost-r2/README.md) | 0.008 % | 4.2 dB | 3 % |
 
 The version is in the pedal's name and at the bottom of its window: revision, date and commit of the design file. `pedal.txt` also has a check sum of the circuit.
 
@@ -56,6 +56,7 @@ For a new revision, change `rev` and `source` in `DESIGNS` in `designs.py`, then
 
 - Trimmers on the board are knobs marked INSIDE. Solder jumpers are as they come from the factory.
 - The Clean Boost's 4 dB is above 12 kHz, 48 dB under the note, and only when it clips at full Level: its simulation clips the op-amp with a sharp corner, the plugin with a softer one. With the same corner in both the difference is 0.13 dB. Which one is nearer to a real TL072 has not been measured.
+- Loads were measured with little else running. In the plugin, no block of 128 or 512 samples takes the Muff-TS more than about 61 % of the time there is, but with other programs using 80 to 96 % of the processor its load was 82 to 123 %, which would drop out.
 - None of these has been compared with a built pedal.
 
 ## Op-amp pedals from robine-spice

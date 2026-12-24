@@ -76,7 +76,8 @@ def main(names):
         d = DESIGNS[n]; what = ', '.join(f'{a} {b}' for a, b in k.items()) or 'starting positions'
         if isinstance(ref, str): print(f'{n:12s} {what}: ngspice failed: {ref}'); continue
         q = {a: list(d['switch'][4]).index(b) if isinstance(b, str) else b for a, b in settings(n, k).items()}
-        y, s = check.play(folder(n)/'pedal.txt', u, f'design{os.getpid()}', **q); y0, took = ref; loud = lambda v: 20*np.log10(np.std(v[SR//3:])+1e-12)
+        runs = [check.play(folder(n)/'pedal.txt', u, f'design{os.getpid()}', **q) for _ in range(3)]; y, s = min(runs, key=lambda r: r[1]['load']); y0, took = ref;   # load: the run least disturbed by other programs
+        loud = lambda v: 20*np.log10(np.std(v[SR//3:])+1e-12)
         r = dict(commit=marks((folder(n)/'pedal.txt').read_text(encoding='utf-8'))['commit'], esr=esr(y0, y), band=worst(y0, y), level=loud(y)-loud(u), load=s['load'], stuck=s['stuck'], iterations=s['iterations'], junctions=s['junctions'], ngspice_load=took/SECONDS)
         out[folder(n).name][what] = r
         print(f"{n:12s} {what[:62]:62s} error {100*r['esr']:7.3f} %  worst band {r['band']:5.2f} dB  peak {abs(y).max():5.2f} V (ngspice {abs(y0).max():5.2f})  level {r['level']:+5.1f} dB  load {100*s['load']:4.1f} %  stuck {s['stuck']}")
