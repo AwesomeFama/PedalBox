@@ -49,7 +49,21 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 **Set In once for your interface.** A fuzz reacts to real volts, and the plugin takes digital full scale as 5 V peak. If your interface's instrument input clips at another peak voltage V at the gain you use, set In to 20 × log10(V / 5) dB. For example, an input that clips at 2.5 V peak needs −6 dB.
 
-**An interface input does not load the guitar as this pedal would.** The plugin sounds like the pedal with a buffer in front, which is also how the Quad Cortex capture and the breadboard recordings were made.
+**Click Pickup at the bottom to load the guitar as the real pedal would.** An interface input of 1 megohm hardly loads the pickups, but a fuzz with a low input impedance takes much of their treble. With the setting off, the plugin sounds like the pedal with a buffer in front, which is also how the Quad Cortex capture and the breadboard recordings were made.
+
+- Choose the pickup nearest to yours. What matters most is its inductance, which sets where the treble starts to go. A P90 lies between Humbucker and Hot humbucker.
+
+  | Choice | Inductance | Resistance | Winding and cable | Volume and tone pots together |
+  |---|---|---|---|---|
+  | Single coil | 2.4 H | 6 k | 610 pF | 125 k |
+  | Humbucker | 4.4 H | 8 k | 630 pF | 250 k |
+  | Hot humbucker | 8 H | 16 k | 650 pF | 250 k |
+
+- **Use it only on the first pedal after the guitar.** Turn it off when something else comes first, also in the plugin chain.
+- It takes the guitar's volume and tone as fully up. A real fuzz also cleans up when you turn the guitar down, and this does not copy that.
+- It assumes an interface input of 1 megohm and about 5 m of cable.
+- Expect a lot on fuzzes and little elsewhere. With a humbucker and the starting knobs the Silicon Bender loses 21 dB at 2 kHz and the Kewpie Fuzz 9 dB. Pedals with a high input impedance, such as the Klon, the Blues Breaker and the JCM800, change by less than 1 dB.
+- Like stereo, it starts the pedal afresh with a 20 ms fade, cannot be automated, is saved with the project and stays when you change pedal. Older projects open with it off.
 
 ## Add a pedal
 
@@ -61,7 +75,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 **Or use a robine-spice circuit file as it is.** Put the `.cir` file in a folder of its own in a category: the plugin draws a plain face with its knobs. All 64 files in robine-spice load. For a face, a name or better knob names, add a `pedal.txt` with a `.circuit` line, as in [Orange Squeezer](pedals/Compressors%20and%20filters/Orange%20Squeezer/pedal.txt).
 
-A project saves the pedal's name, the knobs, mono or stereo, and a copy of `pedal.txt`. If you later edit the file, old projects keep the old sound until you click the notice at the bottom of the window. A window that is already open shows no notice and plays on with its copy: click the name at the top, then **Read this pedal's file again**. Both ways keep the knobs. Choosing the pedal from the list again also loads the new file, but puts the knobs back to their starting positions.
+A project saves the pedal's name, the knobs, mono or stereo, the pickup setting, and a copy of `pedal.txt`. If you later edit the file, old projects keep the old sound until you click the notice at the bottom of the window. A window that is already open shows no notice and plays on with its copy: click the name at the top, then **Read this pedal's file again**. Both ways keep the knobs. Choosing the pedal from the list again also loads the new file, but puts the knobs back to their starting positions.
 
 ## Our own pedals and their versions
 
@@ -110,6 +124,7 @@ These play robine-spice's circuit files and op-amp models unchanged ([licence](p
 
 - **A small error against ngspice does not mean it sounds like the pedal.** It means the plugin solves the file correctly. We have not compared any of these with a real pedal.
 - An ideal op-amp never clips. The TS9, SD-1 and Blues Breaker clip in their diodes instead, but where a real op-amp would run out of supply voltage, these do not.
+- The circuit files of the TS9 and the SD-1 start after the input buffer. Their `pedal.txt` adds a buffer with the input resistance of the pedal (440 k and 1 M), which only matters with the pickup setting on.
 - Knobs turn as their files say, which may differ from the real pots.
 - The Klon could need a full core with extreme input (10 V noise, or 5 V at 15 kHz), and 24 % with the guitar 20 times louder. That was before the engine got faster; its normal load has since dropped by about a third.
 
@@ -463,7 +478,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `.switch Name x y "start" "pos 1" "pos 2"` | two or more positions |
 | `.led x y` `.foot x y` | light and footswitch |
 | `.volts 5 40` | volts at digital full scale, in and out; 5 if left out, and out is the same as in if only one is given |
-| `.in NODE` `.out NODE` | where the signal enters and leaves |
+| `.in NODE` `.out NODE` | where the signal enters and leaves. Beside a `.circuit` line, `.in` puts your own parts in front of that file, as in the [TS9](pedals/Boosts%20and%20overdrives/Tube%20Screamer%20TS9/pedal.txt) |
 | `.only Switch "pos"` … `.always` | the parts between exist only in that position |
 | `R1 a b 10k`, also `C`, `V`, `I` | resistor, capacitor, fixed voltage, fixed current |
 | `V1 a b SIN(middle height Hz)` | oscillator; also `PULSE(low high 0 rise fall width period)` |
@@ -604,9 +619,11 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `check.py chips` | the delay chips and the photocell against their data sheets |
 | `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the three transformer pedals |
 | `check.py knobs`, `rates` | moving knobs, other sample rates |
+| `check.py pickup` | the pickup setting against the guitar wired into the pedal: in ngspice for five fuzzes, in the engine for every pedal |
 | `check.py loud` | every pedal at three levels: no sample may be left unsolved |
 | `host.py sound`, `state`, `hands` | the built plugin: sound, saved projects, mouse |
 | `host.py stereo` | each side against the same pedal in mono, and switching while it plays |
+| `host.py pickup` | the pickup setting: sound, switching while it plays, saved projects |
 | `host.py reaper` | the plugin inside REAPER, in a setup of its own |
 | `host.py window "Name"` | makes a picture of the window |
 
@@ -615,7 +632,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | File | What it is |
 |---|---|
 | `src/engine.h`, `src/vec.h` | reads a pedal file and solves the circuit |
-| `src/box.h` | knob smoothing, switch fades, mono and stereo, the pedal folder |
+| `src/box.h` | knob smoothing, switch fades, mono and stereo, the pickups, the pedal folder |
 | `src/plugin.cpp`, `src/window.h` | the plugin and its window |
 | `src/clap.h` | the parts of the [CLAP](https://github.com/free-audio/clap) plugin interface used here, written out by hand |
 | `designs.py`, `designs_check.py` | our own pedals: written from the designs, versions, comparison with ngspice |

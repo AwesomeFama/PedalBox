@@ -13,12 +13,19 @@ inline int position(const pedal::Control& c, double x) { return (int)std::lround
 inline double place(const pedal::Control& c, int at) { return c.positions.size() < 2 ? 0 : at/double(c.positions.size()-1); }
 inline double startOf(const pedal::Control& c) { return c.isSwitch() ? place(c, (int)c.start) : c.start; }
 
+// The guitars the plugin can put in front of a pedal: typical inductance and resistance, 130 pF of winding and 5 m of cable, pots of 250 k for single coils and 500 k for humbuckers.
+// Projects keep the place in this list, so new ones go last.
+struct Guitar { const char* name; pedal::Pickup parts; };
+inline const Guitar GUITARS[] = {{"Off", {}}, {"Single coil", {2.4, 6e3, 610e-12, 125e3}}, {"Humbucker", {4.4, 8e3, 630e-12, 250e3}}, {"Hot humbucker", {8, 16e3, 650e-12, 250e3}}};
+constexpr int PICKUPS = 4;
+inline int guitar(double x) { return (int)std::lround(std::clamp(x, 0., PICKUPS-1.)); }
+
 // Every combination of switch positions is its own circuit, all worked out when the pedal is loaded, so nothing is built while audio runs.
 // Combinations that connect the same parts share one, like the other channel's switches in an amp.
 // In stereo a circuit has two sides that share the knobs and whatever swings by itself.
 class Rig {
 public:
-    Rig(const pedal::Pedal& p, const vector<double>& x, double sampleRate, bool two) : pedal(p), hz(sampleRate), sides(1+two) {
+    Rig(const pedal::Pedal& p, const vector<double>& x, double sampleRate, bool two, int pickup) : pedal(p), hz(sampleRate), sides(1+two), pickup(pickup) {
         if (p.controls.size() > SLOTS) throw pedal::Error("too many knobs and switches (limit "+std::to_string(SLOTS)+")");
         size_t n = 1; for (auto& c : p.controls) if (c.isSwitch() && (n *= c.positions.size()) > 65536) throw pedal::Error("too many switch positions together");
         std::map<string, size_t> known;
@@ -28,10 +35,11 @@ public:
             for (size_t k = 0; k < v.size(); k++) if (p.controls[k].isSwitch()) { v[k] = double(rest%p.controls[k].positions.size()); rest /= p.controls[k].positions.size(); }
             const auto [i, fresh] = known.try_emplace(wiring(v), all.size()); circuit.push_back(i->second); if (!fresh) continue;
             if (all.size() == COMBOS) throw pedal::Error("too many different circuits behind the switches (limit "+std::to_string(COMBOS)+")");
-            all.push_back(std::make_unique<pedal::Circuit>(p, v, hz, sides));
+            all.push_back(std::make_unique<pedal::Circuit>(p, v, hz, sides, GUITARS[pickup].parts));
         }
         now = chosen(); length = (int)(.02*hz); glide = 1-std::exp(-STEP/(.02*hz));
     }
+    int form() const { return sides-1+2*pickup; }                          // what the settings beside the knobs made of it
     bool stereo() const { return sides > 1; } double rate() const { return hz; } double volts() const { return pedal.volts; } double voltsOut() const { return pedal.voltsOut; } int latency() const { return all[0]->latency(); }
     void jump(const double* target) { for (size_t k = 0; k < pedal.controls.size(); k++) at[k] = target[k]; now = chosen(); wake(); }   // no gliding: nothing is playing
     void wake() { fade = 0; tune(*now); try { now->rest(true); } catch (...) {} }
@@ -57,7 +65,7 @@ public:
     }
 
 private:
-    pedal::Pedal pedal; double hz; int sides; vector<std::unique_ptr<pedal::Circuit>> all; vector<size_t> circuit; pedal::Circuit *now, *old = nullptr; double at[SLOTS] = {}, glide; int fade = 0, length;
+    pedal::Pedal pedal; double hz; int sides, pickup; vector<std::unique_ptr<pedal::Circuit>> all; vector<size_t> circuit; pedal::Circuit *now, *old = nullptr; double at[SLOTS] = {}, glide; int fade = 0, length;
     pedal::Circuit* chosen() const { size_t s = 0, m = 1; for (size_t k = 0; k < pedal.controls.size(); k++) if (pedal.controls[k].isSwitch()) { s += m*position(pedal.controls[k], at[k]); m *= pedal.controls[k].positions.size(); } return all[circuit[s]].get(); }
     string wiring(const vector<double>& v) const {                         // what the switches connect: the parts in use, the closed contacts, and the position where a part turns with a switch
         auto on = [&](const string& c, const vector<int>& at) { return std::find(at.begin(), at.end(), (int)v[pedal.control(c)]) != at.end(); };

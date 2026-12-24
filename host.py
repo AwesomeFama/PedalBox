@@ -1,4 +1,4 @@
-"""A tiny plugin host for checking the built plugin. Usage: python host.py sound|stereo|state|hands|reaper|window [pedal]   (python build.py first)"""
+"""A tiny plugin host for checking the built plugin. Usage: python host.py sound|stereo|pickup|state|hands|reaper|window [pedal]   (python build.py first)"""
 import ctypes as C, os, sys, time, re
 from ctypes import wintypes as W
 from pathlib import Path
@@ -122,7 +122,7 @@ def sound():
     jump = np.abs(np.diff(a)); print(fine(jump[49990:50600].max() < 1.2*jump.max()), 'no click at bypass')
     b = Box(); b.load(pedal('Silicon Bender')); b.start(); b.run(x[:20000]); b.put(Mode=0); s = b.run(x[20000:])[0]; q = Box(); q.load(pedal('Silicon Bender')); q.start(); q.put(Mode=0); q.v.reset(q.p); q.run(x[:20000]); r = q.run(x[20000:])[0]
     print(fine(diff(s[-40000:], r[-40000:]) < 1e-3), f'switched to Mk I while playing against Mk I all along, last part: {diff(s[-40000:], r[-40000:]):.1e}')
-    b.load(pedal('Silicon Bender breadboard')); s = b.run(x)[0]; r = Box(); r.load(pedal('Silicon Bender breadboard')); r.start(); r = r.run(x)[0]; print(fine(diff(s[-40000:], r[-40000:]) < 1e-3 and sorted(b.names()) == sorted(['Bypass', 'Input trim', 'Output trim', 'Attack', 'Bias', 'Level', 'Stereo'])), f'another pedal put on while playing: {diff(s[-40000:], r[-40000:]):.1e}, knobs {list(b.names())}')
+    b.load(pedal('Silicon Bender breadboard')); s = b.run(x)[0]; r = Box(); r.load(pedal('Silicon Bender breadboard')); r.start(); r = r.run(x)[0]; print(fine(diff(s[-40000:], r[-40000:]) < 1e-3 and sorted(b.names()) == sorted(['Bypass', 'Input trim', 'Output trim', 'Attack', 'Bias', 'Level', 'Stereo', 'Pickup loading'])), f'another pedal put on while playing: {diff(s[-40000:], r[-40000:]):.1e}, knobs {list(b.names())}')
     n = b.run(np.full(20000, np.nan, np.float32))[0]; print(fine(np.isfinite(n).all()), 'broken input (not a number) gives silence, not noise')
 
 def stereo():
@@ -145,6 +145,24 @@ def stereo():
     b.put(Bypass=0, Stereo=1); b.load(pedal('Percolator R1')); ok(b.get('Stereo') == 0, 'project data without the line means mono'); b.put(Stereo=1); b.run(x[:2000]); s = b.save(); b.close(); b = Box(); b.load(s); ok(b.get('Stereo') == 1 and b.text('Stereo') == 'Stereo' and b.save() == s, 'stereo is saved'); b.load(b'broken'); ok(b.get('Stereo') == 1, 'refused data leaves it')
     b.start(); y = b.run(x, right=z); ok(near((y[0], one('Percolator R1', x)[0][0]), (y[1], one('Percolator R1', z)[0][0])), 'and plays in stereo when opened'); b.stop(); b.start(96000); y = b.run(x, right=z); ok(near((y[1], one('Percolator R1', z, rate=96000)[0][0])), 'also after the sample rate changes'); b.stop(); b.put(Stereo=0); b.start(96000); y = b.run(x, right=z); ok(same(y[0], y[1]), 'turned off while nothing plays'); b.close()
     b = Box(); b.load(pedal(n)); b.put(Stereo=1); b.start(); y = b.run(x, wires=1); ok(near((y[0], mono)) and not y[1].any(), 'a host with one channel gets the left side'); b.close()
+
+def pickup():
+    """Pickup loading: against the test program with the same guitar in front, switched while playing, and kept by the project."""
+    sys.path.insert(0, str(HERE)); from check import play, feed, SPANS, GUITARS
+    ok = lambda y, t: print('ok ' if y else 'BAD', t); x = (feed(SPANS['second chord'])[:96000]/5).astype(np.float32); z = (.6*x[::-1]).astype(np.float32); same = np.array_equal; P = 'Pickup loading'; names = ['Off', *GUITARS]
+    def one(n, left, right=None, guitar=0, two=0, rate=48000, moves=()): b = Box(); assert b.load(pedal(n)); b.put(Stereo=two, Pickup_loading=guitar); b.start(rate); b.run(np.zeros(rate//5, np.float32), right=np.zeros(rate//5)); y = b.run(left, 512, moves, right); b.close(); return y
+    b = Box(); b.load(pedal('Kewpie Fuzz')); ok([b.text(P, k) for k in range(4)] == names and b.get(P) == 0, f'the choices are {names}, off at first'); q = b.names()[P]; ok((q.min, q.max, q.flags) == (0, 3, 1), 'four steps, not automatable'); v = dbl(); ok(all(b.params.parse(b.p, q.id, t.encode(), C.byref(v)) and v.value == k for k, t in enumerate(names)), 'typed by name'); b.close()
+    for n, full in (('Kewpie Fuzz', 5), ('Silicon Bender', 5), ('Tube Screamer TS9', 5), ('Fender 5E3', 30)):
+        off = one(n, x)[0]
+        for k, g in enumerate(GUITARS, 1):
+            y = one(n, x, guitar=k)[0]; ref, s = play(where(n)/'pedal.txt', np.concatenate([np.zeros(9600), x.astype(float)*5]), 'host', extra=['pickup='+':'.join(map(repr, GUITARS[g]))]); late = s['latency']; e = diff(y[late:], ref[9600:][:len(x)-late]/full)
+            ok(e < 1e-9 and not s['stuck'], f'{n}, {g}: differs from the test program by {e:.1e}, and from the same pedal without loading by {diff(off, y):.1e}')
+    n = 'Kewpie Fuzz'; both = one(n, x, z, 2, 1); left, right, plain = one(n, x, guitar=2)[0], one(n, z, guitar=2)[0], one(n, x)[0]; e = max(diff(both[0], left), diff(both[1], right)); ok(e < 1e-9, f'in stereo each side has a guitar of its own: {e:.1e}')
+
+    y = one(n, x, moves=[(20000, P, 2), (60000, P, 0)])[0]; ok(same(y[:20000], plain[:20000]), 'nothing changes until it is turned on'); ok(diff(y[40000:60000], left[40000:60000]) < 1e-3, f'turned on while playing: {diff(y[40000:60000], left[40000:60000]):.1e}'); ok(diff(y[80000:], plain[80000:]) < 1e-3, f'and off again: {diff(y[80000:], plain[80000:]):.1e}')
+    jump = lambda q: np.abs(np.diff(q)).max(); ok(max(jump(y[19990:23000]), jump(y[59990:63000])) < 1.2*max(jump(plain), jump(left)), 'without a click')
+    b = Box(); b.load(pedal(n)); b.put(Pickup_loading=3, Stereo=1); s = b.save(); c = Box(); c.load(s); ok(c.text(P) == 'Hot humbucker' and c.save() == s, 'saved with the project'); ok(not c.load(b'broken') and c.get(P) == 3, 'refused data leaves it'); c.load(s.replace(b'pickup 3', b'pickup 99')); ok(c.get(P) == 3, 'a number past the last one becomes the last'); c.load(s.replace(b'pickup 3', b'pickup nan')); ok(c.get(P) == 0, 'and no number means off'); c.load(s); c.load(pedal(n)); ok(c.get(P) == 0, 'older projects open without loading'); c.close(); b.close()
+    b = Box(); b.load(pedal(n)); b.put(Pickup_loading=2); b.start(); b.run(np.zeros(9600, np.float32)); ok(diff(b.run(x)[0], left) < 1e-9, 'turned on while nothing plays'); b.stop(); b.start(96000); b.run(np.zeros(19200, np.float32)); ok(diff(b.run(x)[0], one(n, x, guitar=2, rate=96000)[0]) < 1e-9, 'and still on after the sample rate changes'); b.close()
 
 def state():
     ok = lambda y, t: print('ok ' if y else 'BAD', t); file = lambda s: re.search(rb'\nfile (.*)\n', s)[1].decode()
@@ -176,23 +194,24 @@ def window(folder='Silicon Bender', size=None, off=False, hover=None):
 def hands():
     """A hand in the window: drag, wheel, double click, toggle, footswitch, and what the host hears of it."""
     ok = lambda y, t: print('ok ' if y else 'BAD', t); DOWN, UP, DOUBLE, MOVE = 0x201, 0x202, 0x203, 0x200
-    b, send, shot, (w, h), end = window(); s = h/700; at = {'Input': (71, 155), 'Attack': (177, 155), 'Bias': (283, 155), 'Tone': (71, 288), 'Level': (283, 288), 'Mode': (177, 288), 'Bypass': (177, 589), 'Stereo': (321, 687)}; at = {k: (x*s, y*s) for k, (x, y) in at.items()}
+    b, send, shot, (w, h), end = window(); s = h/700; W, X = w/s, w/s/2; at = {'Input': (X-106, 155), 'Attack': (X, 155), 'Bias': (X+106, 155), 'Tone': (X-106, 288), 'Level': (X+106, 288), 'Mode': (X, 288), 'Bypass': (X, 589), 'Stereo': (W-33, 687), 'Pickup': (W-106, 687)}; at = {k: (x*s, y*s) for k, (x, y) in at.items()}
     def heard(): b.told.clear(); b.params.flush(b.p, None, C.byref(b.out)); return [t for t, _, _ in b.told]
     x, y = at['Attack']; send(DOWN, x, y, 1); send(MOVE, x, y-55*s, 1); send(UP, x, y-55*s); ok(abs(b.get('Attack')-.75) < .01, f"dragged Attack up: {b.text('Attack')}"); t = heard(); ok(t[0] == 7 and t[-1] == 8 and 5 in t, 'the host hears touch, value, release')
     send(DOUBLE, x, y, 1); ok(b.get('Attack') == .5, 'double click puts it back'); send(DOWN, x, y, 1); send(MOVE, x, y-55*s, 5); send(UP, x, y); ok(.52 < b.get('Attack') < .55, f"with Shift it moves finely: {b.text('Attack')}")
     m = [];
     for _ in range(3): send(DOWN, *at['Mode'], 1); send(UP, *at['Mode']); m.append(b.text('Mode'))
     ok(m == ['Mk I', 'Mk 1.5', 'Mk II'], f'clicks on the toggle: {m}'); send(DOWN, *at['Bypass'], 1); send(UP, *at['Bypass']); ok(b.get('Bypass') == 1, 'footswitch bypasses'); b.put(Input=.2, Bias=.8, Tone=.35, Mode=.5); shot('window-off'); send(DOWN, *at['Bypass'], 1); send(UP, *at['Bypass']); shot('window'); heard()
-    send(MOVE, *at['Stereo']); shot('window-mono'); send(DOWN, *at['Stereo'], 1); send(UP, *at['Stereo']); ok(b.get('Stereo') == 1 and heard() == [7, 5, 8], 'the button in the corner turns stereo on, and the host hears of it'); shot('window-stereo'); b.start(); z = np.sin(np.arange(4000)/20)/9; y = b.run(z, right=.5*z); ok(not np.array_equal(y[0], y[1]), 'the sides differ'); send(DOWN, *at['Stereo'], 1); send(UP, *at['Stereo']); y = b.run(np.tile(z, 3), right=.5*np.tile(z, 3))[:, 4000:]; ok(b.get('Stereo') == 0 and np.array_equal(y[0], y[1]), 'another click while it plays: mono'); end()
+    send(MOVE, *at['Stereo']); shot('window-mono'); send(DOWN, *at['Stereo'], 1); send(UP, *at['Stereo']); ok(b.get('Stereo') == 1 and heard() == [7, 5, 8], 'the button in the corner turns stereo on, and the host hears of it'); shot('window-stereo'); b.start(); z = np.sin(np.arange(4000)/20)/9; y = b.run(z, right=.5*z); ok(not np.array_equal(y[0], y[1]), 'the sides differ'); send(DOWN, *at['Stereo'], 1); send(UP, *at['Stereo']); y = b.run(np.tile(z, 3), right=.5*np.tile(z, 3))[:, 4000:]; ok(b.get('Stereo') == 0 and np.array_equal(y[0], y[1]), 'another click while it plays: mono'); send(MOVE, *at['Pickup']); b.put(Pickup_loading=3); shot('window-pickup'); end()
     b, send, shot, size, end = window('Silicon Bender breadboard', (900, 1000)); shot('window-plain'); ok(abs(size[1]-1000) < 2, f'resized to {size}'); b.load(pedal('Silicon Bender').replace(b'Q2 ', b'* Q2 ')); send(0x113); shot('window-changed'); old = pedal('Silicon Bender breadboard'); looks = []
     for s in (old, old.replace(b'\ntext\n', b'\ntext\n* another comment\n'), old.replace(b'C12 VF 0 470u', b'C12 VF 0 47u')): b.load(s); send(0x113); shot('window-compare'); looks.append((OUT/'window-compare.png').read_bytes())
     ok(looks[0] == looks[1] != looks[2], 'another comment in the pedal file gives no notice, another part does'); end()
-    shut, listed = menu([]); names = [t for t, *_ in listed]; groups = {t: [q for q, *_ in s] for t, s, _ in listed if s}; here = {d.name: sorted(p.name for p in d.iterdir() if p.is_dir()) for d in (HERE/'pedals').iterdir() if d.is_dir()}
+    _, listed, got = menu([0x28]*3+[0x0d], at['Pickup']); names = [t for t, *_ in listed]; ok(got == 'Humbucker' and names[1:4] == ['Single coil', 'Humbucker', 'Hot humbucker'] and [k for *_, k in listed] == [True]+4*[False], f'the pickup button has a menu: {names}; chosen: {got}'); (OUT/'menu.png').replace(OUT/'menu-pickup.png')
+    shut, listed, _ = menu([]); names = [t for t, *_ in listed]; groups = {t: [q for q, *_ in s] for t, s, _ in listed if s}; here = {d.name: sorted(p.name for p in d.iterdir() if p.is_dir()) for d in (HERE/'pedals').iterdir() if d.is_dir()}
     ok(list(groups) == sorted(here) and all(len(groups[g]) == len(here[g]) for g in here), f"the menu has a sub-menu for each category: {', '.join(f'{g} {len(q)}' for g, q in groups.items())}"); ok([(t, [q for q, _, k in s if k]) for t, s, k in listed if k] == [('Fuzzes', ['Silicon Bender'])], 'the pedal that is on has its mark, and so has its category'); ok(shut == 'Fuzzes/Silicon Bender', 'closing the menu leaves the pedal')
-    at = names.index('Distortions'); got, _ = menu([0x28]*(at+1)+[0x27, 0x28, 0x0d]); ok(got == 'Distortions/'+here['Distortions'][1], f'chosen from a sub-menu: {got}')
+    at = names.index('Distortions'); got, *_ = menu([0x28]*(at+1)+[0x27, 0x28, 0x0d]); ok(got == 'Distortions/'+here['Distortions'][1], f'chosen from a sub-menu: {got}')
 
-def menu(keys):
-    """Opens the pedal menu, reads it, presses these keys in it and tells which pedal is on after that. A picture of the menu is taken before the last key."""
+def menu(keys, at=(20, 10)):
+    """Opens the menu under this place, reads it, presses these keys in it and tells which pedal and pickup are on after that. A picture of the menu is taken before the last key."""
     from PIL import Image
     from threading import Thread
     b, send, shot, size, end = window(); u, g = C.WinDLL('user32'), C.WinDLL('gdi32'); u.GetWindowThreadProcessId.argtypes = [vp, vp]; u.GetMenuStringW.argtypes = [vp, C.c_uint, W.LPWSTR, C.c_int, C.c_uint]; u.GetSubMenu.argtypes = [vp, C.c_int]; u.GetSubMenu.restype = vp; u.GetMenuState.argtypes = [vp, C.c_uint, C.c_uint]; u.GetMenuItemCount.argtypes = [vp]; u.PostMessageW.argtypes = [vp, C.c_uint, C.c_size_t, C.c_ssize_t]; u.GetWindowRect.argtypes = [vp, vp]; u.IsWindowVisible.argtypes = [vp]
@@ -219,11 +238,13 @@ def menu(keys):
             for k, key in enumerate(keys):
                 if k == len(keys)-1: time.sleep(.6); picture()
                 u.PostMessageW(m, 0x100, key, 1); time.sleep(.05)
-        finally: time.sleep(.1); [u.PostMessageW(h, 0x100, 0x1b, 1) for h in menus() for _ in (0, 1)] ; time.sleep(.1); u.PostThreadMessageW(main, 0x1f, 0, 0)
-    t = Thread(target=hand); t.start(); send(0x201, 20, 10, 1); t.join(); r = re.search(rb'\nfile (.*)\n', b.save())[1].decode(); end(); return r, seen
+        finally:
+            time.sleep(.1); end = time.time()+10
+            while menus() and time.time() < end: [u.PostMessageW(h, 0x100, 0x1b, 1) for h in menus()]; time.sleep(.2)   # a key can come too early on a busy computer, and an open menu would wait for ever
+    t = Thread(target=hand); t.start(); send(0x201, *at, 1); t.join(); guitar = b.text('Pickup loading'); r = re.search(rb'\nfile (.*)\n', b.save())[1].decode(); end(); return r, seen, guitar
 
 def reaper():
-    """In REAPER itself, in a setup of its own: put on by a script, played in stereo, saved, then opened again and played."""
+    """In REAPER itself, in a setup of its own: put on by a script, played in stereo with a pickup in front, saved, then opened again and played."""
     import base64, subprocess, warnings
     from scipy.io import wavfile; warnings.filterwarnings('ignore', message='Chunk')
     from PIL import Image
@@ -235,7 +256,7 @@ def reaper():
     rpp = lambda out: f'<REAPER_PROJECT 0.1 "7.39/win64" 0\nSAMPLERATE 48000 0 0\nRENDER_FILE "{d/out}"\nRENDER_FMT 0 2 48000\nRENDER_1X 0\nRENDER_RANGE 0 0 3 0 0\nRENDER_ADDTOPROJ 0\nRENDER_DITHER 0\n<RENDER_CFG\nZXZhdyAAAA==\n>\n<TRACK\nNAME "t"\n<ITEM\nPOSITION 0\nLENGTH 3\nLOOP 1\n<SOURCE WAVE\nFILE "in.wav"\n>\n>\n>\n>\n'
     (d/'t.RPP').write_text(rpp('one.wav')); q = str(log).replace('\\', '/')
     (d/'go.lua').write_text(f"""local f = io.open('{q}', 'w'); local tr = reaper.GetTrack(0, 0); local fx = reaper.TrackFX_AddByName(tr, 'Pedal Box', false, -1); f:write('fx ', fx, '\\n'); f:write('put on ', tostring(reaper.TrackFX_SetNamedConfigParm(tr, fx, 'clap_chunk', '{base64.b64encode(pedal('Silicon Bender')).decode()}')), '\\n')
-local set = {{Attack = .9, Bias = .3, Mode = 0, Stereo = 1}}
+local set = {{Attack = .9, Bias = .3, Mode = 0, Stereo = 1, ['Pickup loading'] = 2}}
 for i = 0, reaper.TrackFX_GetNumParams(tr, fx)-1 do local _, n = reaper.TrackFX_GetParamName(tr, fx, i); if set[n] then reaper.TrackFX_SetParam(tr, fx, i, set[n]) end end
 reaper.TrackFX_Show(tr, fx, 3); local t = reaper.time_precise()
 function go() if reaper.time_precise()-t < 4 then reaper.defer(go) else for i = 0, reaper.TrackFX_GetNumParams(tr, fx)-1 do local _, n = reaper.TrackFX_GetParamName(tr, fx, i); local _, v = reaper.TrackFX_GetFormattedParamValue(tr, fx, i); if v ~= '-' then f:write(n, ' = ', v, '\\n') end end; f:close(); reaper.Main_SaveProject(0, false); reaper.Main_OnCommand(42230, 0); reaper.Main_OnCommand(40004, 0) end end
@@ -254,7 +275,7 @@ go()
     except subprocess.TimeoutExpired: p.kill(); print('BAD REAPER did not finish')
     print('    '+log.read_text().replace('\n', ' | '))
     (d/'again.RPP').write_text((d/'t.RPP').read_text().replace('one.wav', 'two.wav')); subprocess.run([exe, '-newinst', '-nosplash', '-cfgfile', str(ini), '-renderproject', str(d/'again.RPP')], env=env, timeout=40)
-    b = Box(); b.load(pedal('Silicon Bender')); b.put(Attack=.9, Bias=.3, Mode=0, Stereo=1); b.start(); late = np.zeros(31, np.float32); ref = b.run(np.append(x, late), right=np.append(z, late))[:, 31:]; b.close()
+    b = Box(); b.load(pedal('Silicon Bender')); b.put(Attack=.9, Bias=.3, Mode=0, Stereo=1, Pickup_loading=2); b.start(); late = np.zeros(31, np.float32); ref = b.run(np.append(x, late), right=np.append(z, late))[:, 31:]; b.close()
     for f, t in (('one.wav', 'played by REAPER'), ('two.wav', 'project saved, opened again and played')): y = wavfile.read(d/f)[1].T; n = min(y.shape[1], ref.shape[1]); e = [diff(y[s][:n], ref[s][:n]) for s in (0, 1)]; ok(max(e) < 1e-6 and diff(ref[0], ref[1]) > .1, f'{t}: left and right differ from the test host by {e[0]:.1e} and {e[1]:.1e}, delay made up for')
 
 if __name__ == '__main__':
