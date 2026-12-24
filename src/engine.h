@@ -206,7 +206,8 @@ inline Pedal parse(const string& text) {
     if (!title.empty() && !named) { p.name = title; if (const size_t e = low(title).rfind(".schx"); e != string::npos) p.name.resize(e); }
     if (!input.empty()) {                                                  // the source a netlist calls its input becomes the plugin's
         size_t k = 0; while (k < parts.size() && !(parts[k].kind == 'V' && low(parts[k].name) == input)) k++; if (k == parts.size()) throw Error(".input: no voltage source "+input);
-        Part& v = parts[k]; const string b = low(v.nodes[1]); if (b == "0" || b == "gnd") { p.in = v.nodes[0]; parts.erase(parts.begin()+k); } else { v.kind = 'E'; v.value = 1; v.nodes.push_back(p.in = ".in"); v.nodes.push_back("0"); }
+        Part& v = parts[k]; const string b = low(v.nodes[1]); const bool own = !p.in.empty();   // a .in of its own puts parts of pedal.txt in front of the netlist
+        if (b == "0" || b == "gnd") { if (!own) p.in = v.nodes[0]; parts.erase(parts.begin()+k); } else { v.kind = 'E'; v.value = 1; if (!own) p.in = ".in"; v.nodes.push_back(p.in); v.nodes.push_back("0"); }
     }
     if (output.size() > 1) { Part e; e.kind = 'E'; e.name = "E.out"; e.value = 1; e.nodes = {p.out = ".out", "0", output[0], output[1]}; parts.push_back(e); } else if (!output.empty()) p.out = output[0];
     unpack(parts, blocks, "", {}, nullptr, 0, p.parts);
@@ -563,6 +564,11 @@ struct Line {
 // --- One circuit at one position of its switches ---------------------------------------------------
 struct alignas(32) Filter { double up[4][TAPS], down[4*TAPS]; };
 
+// The guitar in front of a pedal: its pickup, winding and cable capacitance, and its volume and tone pots, all at full.
+// An audio interface has heard it through 1 megohm already, so between that signal and the pedal goes the guitar's own output impedance beside that
+// megohm (Thevenin), and minus one megohm at the pedal takes the interface away. What the pedal gets is then what the guitar would give it directly.
+struct Pickup { double henry = 0, ohms = 0, farads = 0, pots = 0; static constexpr double INTERFACE = 1e6; };
+
 class Circuit {
 public:
     int NP = 0, NX = 0, N = 0, over = 1; double rate = 48000; long long iterations = 0, stuck = 0, steps = 0; int worst = 0;
@@ -570,7 +576,7 @@ public:
     vector<double> operating;                                              // node voltages at rest
 
     // knobs: 0..1 per control, for switches the position number
-    Circuit(const Pedal& p, const vector<double>& knobs, double sampleRate, int sides = 1) : sides(sides) {
+    Circuit(const Pedal& p, const vector<double>& knobs, double sampleRate, int sides = 1, const Pickup& guitar = {}) : sides(sides) {
         if (knobs.size() != p.controls.size()) throw Error("wrong number of knobs");
         over = std::clamp((int)std::lround(192000/sampleRate), 1, 4); rate = sampleRate*over;
         auto on = [&](const string& c, const vector<int>& at) { return std::find(at.begin(), at.end(), (int)std::lround(knobs[p.control(c)])) != at.end(); };
@@ -604,7 +610,12 @@ public:
             else if (q->kind == 'P') { const int c = p.control(q->control); pots.push_back({n[0], n[1], n[2], q->value, q->taper, c, p.controls[c].isSwitch() ? 1/std::max(p.controls[c].positions.size()-1., 1.) : 1.}); }
             else device(p, *q, n, inner, cap);
         }
-        couple(p, parts, wound, inner); sources.push_back({node(p.in), -1, 0, true}); const int o = node(p.out);
+        int source = node(p.in);
+        if (guitar.henry > 0 && source >= 0) {
+            const int in = source, coilEnd = inner("the pickup"); source = inner("the guitar"); caps.push_back({source, coilEnd, guitar.henry}); coil.push_back(coils++); cap(source, in, guitar.farads);
+            fixed.push_back({coilEnd, in, 1/guitar.ohms}); fixed.push_back({source, in, 1/guitar.pots+1/Pickup::INTERFACE}); fixed.push_back({in, -1, -1/Pickup::INTERFACE});
+        }
+        couple(p, parts, wound, inner); sources.push_back({source, -1, 0, true}); const int o = node(p.out);
         nodes = (int)index.size(); N = nodes+(int)sources.size()+coils; NX = (int)caps.size(); NP = (int)ports.size(); NF = (int)(lines[0].size()+waves.size()); NT = (int)taps.size();
         if (NP > MAXP) throw Error("too many transistors, tubes and diodes at once ("+std::to_string(NP)+" junctions, limit "+std::to_string(MAXP)+")");
         if (NX > MAXX) throw Error("too many capacitors and coils at once"); if (NF > MAXF) throw Error("too many delay lines and oscillators at once"); if (N > 400) throw Error("too many nodes at once");

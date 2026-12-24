@@ -8,3 +8,7 @@
 .knob Tone            0  38.1  0.5
 .knob Level       20.32  38.1  0.5
 .circuit "ibanez-tube-screamer-ts-9.cir"
+* The circuit file starts after the pedal's input buffer. This is the buffer as the guitar meets it: 510k beside the base of a transistor.
+.in GUITAR
+RIN GUITAR 0 440k
+EIN in 0 GUITAR 0 1

@@ -1,0 +1,52 @@
+{
+ "Kewpie Fuzz, Single coil": {
+  "esr": 5.473741498790717e-07,
+  "band": 0.05423303022507483,
+  "without": 0.08745953817981085,
+  "band_without": 1.6040260484425173,
+  "stuck": 0
+ },
+ "Kewpie Fuzz, Humbucker": {
+  "esr": 5.639033682226272e-07,
+  "band": 0.05337531540541471,
+  "without": 0.17416217496132824,
+  "band_without": 3.9957799489682455,
+  "stuck": 0
+ },
+ "Kewpie Fuzz, Hot humbucker": {
+  "esr": 3.4156544785314647e-07,
+  "band": 0.05122791366751974,
+  "without": 0.24845693784706432,
+  "band_without": 3.798367499903538,
+  "stuck": 0
+ },
+ "Silicon Bender, Humbucker": {
+  "esr": 6.702292116093256e-06,
+  "band": 0.038323713941708436,
+  "without": 0.9861666787536635,
+  "band_without": 5.900063275951069,
+  "stuck": 0
+ },
+ "Percolator R1, Humbucker": {
+  "esr": 2.8019195977745516e-07,
+  "band": 0.009909136623746467,
+  "without": 1.4343205376007981,
+  "band_without": 11.511178570260267,
+  "stuck": 0
+ },
+ "Arkaim R1, Humbucker": {
+  "esr": 9.919465454013556e-05,
+  "band": 0.11325414449139212,
+  "without": 0.421541057070516,
+  "band_without": 4.377724552331904,
+  "stuck": 0
+ },
+ "Argus R1, Humbucker": {
+  "esr": 1.4521066750200763e-05,
+  "band": 0.025642447003359603,
+  "without": 0.2934788519641697,
+  "band_without": 4.106829257973636,
+  "stuck": 0
+ },
+ "every pedal, worst": 1.1076063828870184e-15
+}

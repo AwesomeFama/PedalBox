@@ -1,4 +1,4 @@
-"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|tubes|delays|coils|chips|knobs|rates"""
+"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|tubes|delays|coils|chips|knobs|rates|pickup|loud"""
 import json, re, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
@@ -329,6 +329,50 @@ def rates():
         y, s = play(BENDER, resample(u, len(u)*rate//SR), 'rate', rate); r = esr(low(y0), low(resample(y, len(u)))); out[rate] = dict(esr=r, load=s['load'], over=s['over'], latency=s['latency'], stuck=s['stuck'])
         print(f"{rate:6d} Hz  oversampling {s['over']}  ESR against 48 kHz {r:.1e}  load {100*s['load']:.1f} %  delay {s['latency']} samples  stuck {s['stuck']}")
     save('rates', out)
+
+GUITARS = {'Single coil': (2.4, 6e3, 610e-12, 125e3), 'Humbucker': (4.4, 8e3, 630e-12, 250e3), 'Hot humbucker': (8, 16e3, 650e-12, 250e3)}   # those of src/box.h: henries, ohms, farads with the cable, volume and tone pots side by side
+
+def wired(file, guitar):
+    """The same pedal with the guitar's own parts in front of it, and nothing else: no interface, no loading setting."""
+    raw = Path(file).read_text(encoding='utf-8'); inp = re.search(r'(?mi)^\.in\s+(\S+).*$', raw); L, R, C, P = guitar; parts = lambda n: f'.in EMF\nLGUITAR EMF COIL {L!r}\nRGUITAR COIL {n} {R!r}\nCGUITAR {n} 0 {C!r}\nRPOTS {n} 0 {P!r}\n'
+    if inp: raw = raw.replace(inp[0], parts(inp[1]).rstrip('\n'), 1)
+    def netlist(m):
+        s = (Path(file).parent/m[1]).read_text(encoding='utf-8'); v = re.search(r'(?mi)^\.input\s+(\S+)', s)[1]; a, b = re.search(rf'(?mi)^{v}\s+(\S+)\s+(\S+)', s).groups(); assert b == '0', f'{file}: the input is not to ground'
+        return f'.spice "{m[1]}"\n{s}\n.endspice\n'+('' if inp else parts(a))
+    return re.sub(r'(?mi)^\.circuit "(.*)"\s*$', netlist, raw)
+
+def heard(u, guitar, rate):
+    """What an interface of 1 megohm hears from that guitar, worked out by frequency."""
+    L, R, C, P = guitar; n = 2*len(u); s = 2j*np.pi*np.fft.rfftfreq(n, 1/rate); return np.fft.irfft(np.fft.rfft(u, n)/(1+(s*L+R)*(s*C+1/P+1e-6)), n)[:len(u)]
+
+def pickup_truth(a):
+    n, k, g = a; f = OUT/f'wired {n} {g}.txt'; t = wired(where(n)/'pedal.txt', GUITARS[g]); u = feed(SPANS[SPAN])[int(1.1*SR):int(2.3*SR)]
+    f.write_text(t if re.search(r'(?m)^\.out OUT\b', t) else re.sub(r'\bOUT\b', 'OUT_', t), encoding='utf-8')   # deck() calls the output OUT, so no other node may have that name
+    d = deck(f, **k); d[1] += ' rshunt=1e12' if n == 'Argus R1' else ''      # a capacitor at an open switch
+    return old.cached(f'box_pickup_{n}_{g}_'+'_'.join(map(str, k.values())), u, {}, deck=d, step=2e-6, reltol=1e-4)
+
+def pickup():
+    """Pickup loading: what an interface heard, played with the setting on, against the guitar wired straight into the pedal. In ngspice for the pedals that load it most, in the engine for all."""
+    from scipy.signal import resample_poly
+    OUT.mkdir(parents=True, exist_ok=True); u = feed(SPANS[SPAN])[int(1.1*SR):int(2.3*SR)]; arg = lambda g: 'pickup='+':'.join(map(repr, GUITARS[g])); out = {}
+    jobs = [('Kewpie Fuzz', {'1979': 0}, g) for g in GUITARS]+[(n, {}, 'Humbucker') for n in ('Silicon Bender', 'Percolator R1', 'Arkaim R1', 'Argus R1')]
+    with ProcessPoolExecutor(7) as ex: refs = list(ex.map(pickup_truth, jobs))
+    for (n, k, g), (y0, _) in zip(jobs, refs):
+        f = where(n)/'pedal.txt'; x = heard(u, GUITARS[g], SR); y, s = play(f, x, 'pickup', extra=[arg(g)], **k); off, _ = play(f, x, 'pickup', **k); r = dict(esr=esr(y0, y), band=worst(y0, y), without=esr(y0, off), band_without=worst(y0, off), stuck=s['stuck']); out[f'{n}, {g}'] = r
+        print(f"{n:16s} {g:14s} against ngspice: ESR {r['esr']:.1e}, worst band {r['band']:.3f} dB. Without the setting {r['without']:.1e}, {r['band_without']:.1f} dB. stuck {s['stuck']}")
+    q = resample_poly(u[:SR//2], 4, 1); bad = 0                            # at 192 kHz the engine adds no filters, so both ways must give the same numbers
+    def one(job):
+        f, g = job; n = f.parent.name; w = OUT/f'wired all {n} {g}.txt'; w.write_text(wired(f, GUITARS[g]), encoding='utf-8'); guitar = OUT/f'guitar {n} {g}.txt'
+        guitar.write_text(wired_alone(GUITARS[g])); x, _ = play(guitar, q, f'heard {n} {g}', 4*SR); a, _ = play(w, q, f'wired {n} {g}', 4*SR); b, s = play(f, x, f'loaded {n} {g}', 4*SR, extra=[arg(g)]); w.unlink(); guitar.unlink()
+        return n, g, float(((a-b)**2).sum()/(a**2).sum()), s['stuck']
+    files = sorted((HERE/'pedals').glob('*/*/pedal.txt'))
+    with ThreadPoolExecutor(6) as pool: rows = list(pool.map(one, [(f, g) for f in files for g in GUITARS]))
+    for n, g, e, stuck in sorted(rows, key=lambda r: -r[2])[:8]: print(f'{n:22s} {g:14s} against the same engine with the guitar wired in: ESR {e:.1e}, stuck {stuck}')
+    out['every pedal, worst'] = max(r[2] for r in rows); print(f'{len(files)} pedals, {len(GUITARS)} guitars'); save('pickup', out)
+
+def wired_alone(guitar):
+    """The guitar into an interface of 1 megohm."""
+    L, R, C, P = guitar; return f'.pedal "Guitar"\n.in EMF\n.out IN\nLGUITAR EMF COIL {L!r}\nRGUITAR COIL IN {R!r}\nCGUITAR IN 0 {C!r}\nRPOTS IN 0 {P!r}\nRINTERFACE IN 0 1Meg\n'
 
 def loud():
     """Every pedal with a guitar at its normal level, three times that and a fifth: no sample may be left without a solution."""
