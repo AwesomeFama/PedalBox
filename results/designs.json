@@ -1,0 +1,212 @@
+{
+ "Argus R1": {
+  "starting positions": {
+   "commit": "37efe28 2026-12-23",
+   "esr": 1.4533150435075278e-05,
+   "band": 0.017115868529596928,
+   "level": 0.6461915757510894,
+   "load": 0.12907,
+   "stuck": 0,
+   "iterations": 1.504,
+   "junctions": 7,
+   "ngspice_load": 7.6386857000006785
+  },
+  "Tone Square, Gate 0.5, Body 0, Sustain 1": {
+   "commit": "37efe28 2026-12-23",
+   "esr": 6.958713888065692e-05,
+   "band": 0.0421644417953666,
+   "level": -8.027367721912249,
+   "load": 0.14223,
+   "stuck": 0,
+   "iterations": 1.606,
+   "junctions": 7,
+   "ngspice_load": 7.936934649999785
+  },
+  "Tone Sine, Input 0.4, Sustain 0.2, Body 1": {
+   "commit": "37efe28 2026-12-23",
+   "esr": 1.8971358706592549e-07,
+   "band": 0.06427111110322395,
+   "level": -5.92952245610406,
+   "load": 0.11265,
+   "stuck": 0,
+   "iterations": 1.154,
+   "junctions": 7,
+   "ngspice_load": 7.1390949500000715
+  }
+ },
+ "Arkaim R1": {
+  "starting positions": {
+   "commit": "7b6c642 2026-12-23",
+   "esr": 0.0002808274620862726,
+   "band": 0.1544037578549026,
+   "level": 9.782630413822579,
+   "load": 0.17219,
+   "stuck": 0,
+   "iterations": 1.37,
+   "junctions": 8,
+   "ngspice_load": 4.751145449999967
+  },
+  "Shift 600 Hz, Notch 1, Slope 0.2, More 1": {
+   "commit": "7b6c642 2026-12-23",
+   "esr": 0.00013225784730765724,
+   "band": 0.012199226911683342,
+   "level": 12.416647669787006,
+   "load": 0.19074,
+   "stuck": 0,
+   "iterations": 1.58,
+   "junctions": 8,
+   "ngspice_load": 4.729987850000725
+  },
+  "Shift 710 Hz, Low cut 0.6, Input 0.5, More 0.1": {
+   "commit": "7b6c642 2026-12-23",
+   "esr": 1.968683424632748e-05,
+   "band": 0.14261425042761985,
+   "level": -1.8218505042922217,
+   "load": 0.15616,
+   "stuck": 0,
+   "iterations": 1.145,
+   "junctions": 8,
+   "ngspice_load": 4.685642899999948
+  }
+ },
+ "Percolator R1": {
+  "starting positions": {
+   "commit": "9c72a1a 2026-12-23",
+   "esr": 8.004372069467897e-06,
+   "band": 0.007797731380541329,
+   "level": 7.208047916999931,
+   "load": 0.44017,
+   "stuck": 0,
+   "iterations": 1.134,
+   "junctions": 16,
+   "ngspice_load": 11.82527835000019
+  },
+  "Sound Chord": {
+   "commit": "9c72a1a 2026-12-23",
+   "esr": 1.0843695790993598e-07,
+   "band": 0.016783722475169658,
+   "level": 17.706998013608946,
+   "load": 0.43199,
+   "stuck": 0,
+   "iterations": 1.096,
+   "junctions": 16,
+   "ngspice_load": 11.716640800000278
+  },
+  "Gain 0.3, Tilt 0.9, Mid 0.1, Sub 0.2": {
+   "commit": "9c72a1a 2026-12-23",
+   "esr": 5.889030688633685e-06,
+   "band": 0.0118206930699552,
+   "level": -3.5596923414120987,
+   "load": 0.43212,
+   "stuck": 0,
+   "iterations": 1.06,
+   "junctions": 16,
+   "ngspice_load": 11.580764600000293
+  },
+  "Sound Chord, Gain 0.6, Tilt 0.2, Mid 0.8, Boost 0.3, Level 0.3": {
+   "commit": "9c72a1a 2026-12-23",
+   "esr": 9.86645907809796e-09,
+   "band": 0.0018389422244305376,
+   "level": 16.653997702736373,
+   "load": 0.37896,
+   "stuck": 0,
+   "iterations": 1.094,
+   "junctions": 16,
+   "ngspice_load": 11.515819100000044
+  }
+ },
+ "Hyper Fuzz R1": {
+  "starting positions": {
+   "commit": "e0e001e 2026-12-24",
+   "esr": 6.218489369349005e-06,
+   "band": 0.1400858824824098,
+   "level": 3.6813027503829616,
+   "load": 0.37651,
+   "stuck": 0,
+   "iterations": 1.145,
+   "junctions": 17,
+   "ngspice_load": 8.82109175000005
+  },
+  "Octave Off, Gain 1, Blend 1": {
+   "commit": "e0e001e 2026-12-24",
+   "esr": 1.9274435169618882e-05,
+   "band": 0.043410554257500136,
+   "level": 8.358089808079466,
+   "load": 0.34835,
+   "stuck": 0,
+   "iterations": 1.175,
+   "junctions": 17,
+   "ngspice_load": 8.683952899999895
+  },
+  "Gain 0.1, Blend 0, Treble 0.9, Bass 0.8": {
+   "commit": "e0e001e 2026-12-24",
+   "esr": 1.638437034451239e-05,
+   "band": 0.09879926688917691,
+   "level": 4.080628074334552,
+   "load": 0.34317,
+   "stuck": 0,
+   "iterations": 1.087,
+   "junctions": 17,
+   "ngspice_load": 8.94968340000014
+  }
+ },
+ "Muff-TS R4": {
+  "starting positions": {
+   "commit": "1dbc58c 2026-12-21",
+   "esr": 4.281491065075829e-08,
+   "band": 0.01863665478892682,
+   "level": 0.4931811509296793,
+   "load": 0.60685,
+   "stuck": 0,
+   "iterations": 1.089,
+   "junctions": 23,
+   "ngspice_load": 9.43463520000023
+  },
+  "Blend 1, TS drive 1, Sustain 0.3, TS tone 0.8": {
+   "commit": "1dbc58c 2026-12-21",
+   "esr": 3.324509241348579e-08,
+   "band": 0.024061135837611988,
+   "level": -0.6958941360409554,
+   "load": 0.60656,
+   "stuck": 0,
+   "iterations": 1.086,
+   "junctions": 23,
+   "ngspice_load": 9.185082049999437
+  },
+  "Blend 0, Sustain 1, Tone 0.2": {
+   "commit": "1dbc58c 2026-12-21",
+   "esr": 6.200447464920633e-08,
+   "band": 0.01980248815421655,
+   "level": 9.523122988127106,
+   "load": 0.64956,
+   "stuck": 0,
+   "iterations": 1.106,
+   "junctions": 23,
+   "ngspice_load": 9.191460349999943
+  }
+ },
+ "Clean Boost R2": {
+  "starting positions": {
+   "commit": "6f9b8d4 2026-12-22",
+   "esr": 8.374471360093523e-06,
+   "band": 0.013943170078497099,
+   "level": 6.627323583876876,
+   "load": 0.04618,
+   "stuck": 0,
+   "iterations": 1.009,
+   "junctions": 3,
+   "ngspice_load": 7.703159100000448
+  },
+  "Level 1": {
+   "commit": "6f9b8d4 2026-12-22",
+   "esr": 7.976228239369132e-05,
+   "band": 4.145530174115655,
+   "level": 19.823214891026193,
+   "load": 0.0442,
+   "stuck": 0,
+   "iterations": 1.102,
+   "junctions": 3,
+   "ngspice_load": 7.983731400000579
+  }
+ }
+}

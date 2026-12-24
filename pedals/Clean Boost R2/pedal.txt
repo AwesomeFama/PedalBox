@@ -1,0 +1,60 @@
+* Made by designs.py from the design's own part list. Change it there and run: python designs.py build
+* design clean-boost-r2/circuit.py
+* revision R2
+* commit 6f9b8d4 2026-12-22
+* circuit 833643a7
+.pedal "Clean Boost R2"
+.version "R2 6f9b8d4"
+.about "R2, 2026-12-22, 6f9b8d4. Op-amp boost, 0 to +20.6 dB"
+.face face.png 56 111
+.led 0 -7.62
+.foot 0 -45.1
+.in SRC
+.out OUT
+
+*       name        x mm   y mm   start
+.knob   Level            0   25.4   0.5
+* The guitar side as a buffered pedal or an interface, a 9 V supply, and the next input
+RSOURCE SRC IN 1k
+VSUPPLY BAT 0 9
+RLOAD OUT 0 1Meg
+
+R1 IN 0 2Meg
+C1 IN A 100n
+R2 A B 22k
+C2 B 0 100p
+R3 B REF 1Meg
+XU1A B N O V 0 opamp
+I_U1 V 0 2.8m
+P_RV1 N O O 100k A Level
+C3 O N 22p
+R4 N G 10k
+C5 G 0 22u
+C6 O M 22u
+R5 M 0 22k
+R6 M OUT 1k
+C7 OUT 0 2.2n
+R8 OUT P 470
+R9 V REF 68k
+R10 REF 0 100k
+C8 REF 0 22u
+D1 BAT PROT B5819W
+R7 PROT V 100
+C4 V 0 22u
+C9 V 0 100n
+
+.model B5819W D IS=31.7u N=1.373 RS=.051 CJO=110p M=.35
+
+* Op-amp: 3 MHz, output stops 1.2 V above the lower and 1.2 V below the upper supply
+.subckt opamp plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 5.305e-11
+Vhigh vcc top 1.8
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.8
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.003333
+.ends
+.model opamp_limit D IS=1e-14 N=1

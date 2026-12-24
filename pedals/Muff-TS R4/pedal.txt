@@ -1,0 +1,142 @@
+* Made by designs.py from the design's own part list. Change it there and run: python designs.py build
+* design muff-ts-r1/circuit.py
+* revision R4
+* commit 1dbc58c 2026-12-21
+* circuit ad040523
+.pedal "Muff-TS R4"
+.version "R4 1dbc58c"
+.about "R4, 2026-12-21, 1dbc58c. Green Russian Big Muff with a blendable Tube Screamer in front"
+.face face.png 56 111
+.led 0 12.7
+.foot 0 -45.1
+.in SRC
+.out OUT
+
+*       name        x mm   y mm   start
+.knob   Volume      -20.32   38.1   0.7
+.knob   Tone             0   38.1   0.5
+.knob   Sustain      20.32   38.1   0.5
+.knob   "TS tone"   -20.32   12.7   0.5
+.knob   Blend        20.32   12.7   0.5
+.knob   "TS drive"  -20.32 -10.16   0.3
+.knob   "TS level"   20.32 -10.16   0.5
+* The guitar side as a buffered pedal or an interface, a 9 V supply, and the next input
+RSOURCE SRC IN 1k
+VSUPPLY BAT 0 9
+RLOAD OUT 0 1Meg
+
+D201 BAT PROT B5819W
+R201 PROT V 22
+R204 PROT VM 220
+C14 V 0 22u
+C204 V 0 22u
+C205 VM 0 22u
+C201 V 0 100n
+C202 V 0 100n
+R202 V VR 10k
+R203 VR 0 10k
+C203 VR 0 22u
+R101 IN 0 2.2Meg
+C101 IN 0 100p
+R102 IN I1 1k
+C102 I1 BB 22n
+R103 BB VR 510k
+Q101 V BB BE BC847C
+R104 BE 0 10k
+R115 BE BL 2k
+C110 BL 0 3.3n
+Q102 V BL DE BC847C
+R114 DE 0 2k
+C103 DE DRY 22u
+C104 BL TP 1u
+R105 TP VR 100k
+XU1A TP TN TO V 0 opamp
+XU1B T1 TN2 TOUT2 V 0 opamp
+I_U1 V 0 8m
+R106 TN TX 4.7k
+C105 TX 0 47n
+R107 TO DR 51k
+P_RV6 DR TN TN 100k B "TS drive"
+C106 TO TN 100p
+R_JP1 TO TD .001
+D101 TD TN 1N4148W
+D102 TN TD 1N4148W
+R108 TO T1 1k
+C107 T1 0 220n
+R113 T1 VR 10k
+P_RV4 T1 TW TR 20k B "TS tone"
+R109 TR TN2 .001
+C108 TW TZ 220n
+R110 TZ 0 220
+R111 TOUT2 TN2 1k
+C109 TOUT2 TL 1u
+R112 TL LV 10k
+P_RV7 0 WET LV 10k B "TS level"
+P_RV5 DRY MUFF_IN WET 50k B Blend
+C15 MUFF_IN 0 100p
+R26 MUFF_IN 0 1.5Meg
+R1 MUFF_IN M1 39k
+C1 M1 B1 100n
+R2 B1 0 100k
+R3 K1 B1 470k
+C2 K1 B1 470p
+R4 E1 0 390
+R5 VM K1 12k
+Q1 K1 B1 E1 BC847C
+C3 K1 S1 100n
+P_RV1 S2 SW S1 100k A Sustain
+R7 S2 0 1k
+C4 SW S3 100n
+R8 S3 B2 10k
+R9 B2 0 100k
+R10 K2 B2 470k
+C5 K2 B2 470p
+D1 X2 B2 1N4148W
+D2 B2 X2 1N4148W
+C6 X2 K2 47n
+R11 VM K2 12k
+R12 E2 0 390
+Q2 K2 B2 E2 BC847C
+C7 K2 S4 100n
+R13 S4 B3 10k
+R14 B3 0 100k
+R15 K3 B3 470k
+C8 K3 B3 470p
+D3 X3 B3 1N4148W
+D4 B3 X3 1N4148W
+C9 X3 K3 47n
+R16 E3 0 390
+R17 VM K3 12k
+Q3 K3 B3 E3 BC847C
+C10 K3 TA 3.3n
+C16 K3 TA 470p
+R18 TA 0 22k
+R19 K3 TB 20k
+C11 TB 0 10n
+P_RV2 TB TWM TA 100k B Tone
+C12 TWM B4 100n
+R21 B4 0 100k
+R22 VM B4 470k
+R23 E4 0 2k
+R24 VM K4 10k
+Q4 K4 B4 E4 BC847C
+C13 K4 VO 100n
+P_RV3 0 OUT VO 100k A Volume
+
+.model BC847C NPN IS=1.822E-14 BF=600 NF=.9932 ISE=2.894E-16 NE=1.4 IKF=.1357 VAF=82 NR=.9931 ISC=1.784E-14 NC=1.4 BR=10.04 IKR=.105 VAR=17 RB=10 RE=.649 RC=.7014 CJE=1.244E-11 VJE=.7579 MJE=.3656 TF=4.908E-10 CJC=3.347E-12 VJC=.5463 MJC=.391
+.model 1N4148W D IS=4.352n N=1.906 RS=.6458 CJO=7.048p VJ=.869 M=.03 TT=3.48n
+.model B5819W D IS=31.7u N=1.373 RS=.051 CJO=110p M=.35
+
+* Op-amp: 10 MHz, output stops 1.3 V above the lower and 1.6 V below the upper supply
+.subckt opamp plus minus out vcc vee
+Rin plus minus 1Meg
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 1.592e-11
+Vhigh vcc top 2.2
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.9
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01333
+.ends
+.model opamp_limit D IS=1e-14 N=1

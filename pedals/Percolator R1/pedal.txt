@@ -1,0 +1,131 @@
+* Made by designs.py from the design's own part list. Change it there and run: python designs.py build
+* design Percolator-v1/build-r1/netlist.csv
+* revision R1
+* commit 9c72a1a 2026-12-23
+* circuit ab3cacc4
+.pedal "Percolator R1"
+.version "R1 9c72a1a"
+.about "R1, 2026-12-23, 9c72a1a. Harmonic Percolator with a riff and a chord sound"
+.face face.png 56 111
+.led 0 7.62
+.foot 0 -45.1
+.in SRC
+.out TOUT
+
+*       name        x mm   y mm   start
+.knob   Volume      -20.32   38.1   1
+.knob   Gain         20.32   38.1   1
+.knob   Tilt        -20.32   12.7   0.5
+.knob   Mid          20.32   12.7   0.5
+.knob   Boost       -20.32 -10.16   0.75
+.knob   Sub              0 -10.16   1
+.knob   Level        20.32 -10.16   1
+.switch Sound            0   25.4   "Riff"  "Riff" "Chord"
+* The guitar side as a buffered pedal or an interface, a 9 V supply, and the next input
+RSOURCE SRC IN 1k
+VSUPPLY JACK9 0 9
+RLOAD TOUT 0 1Meg
+
+D100 JACK9 V9 B5819W
+C100 V9 0 22u
+C101 V9 0 22u
+C102 V9 0 100n
+R101 V9 VCC 4.7k
+C103 VCC 0 22u
+C104 VCC 0 22u
+R102 V9 VREF 47k
+R103 VREF 0 47k
+C105 VREF 0 22u
+C1 IN GTR 47n
+R1 GTR 0 1Meg
+C2 IN MG 100n
+R2 MG MD 10Meg
+D1 MS MG zener
+* Q3 2N7002: a JFET with 5 V in its gate follows the same curve as the MOSFET
+J_Q3 MD Q3_G MS 2N7002
+V_Q3 MG Q3_G 5
+C_Q3GS MG MS 25p
+C_Q3GD MG MD 12p
+R3 V9 MD 10k
+R4 MS 0 10k
+R5 MS LOWS 5.1k
+C3 LOWS 0 220n
+C4 MD BST 100n
+R6 BST 0 1Meg
+P_BOOST BOO BOO BST 100k B Boost
+R7 GAIN_3 0 56k
+P_GAIN GAIN_W GAIN_W GAIN_3 500k C Gain
+C5 GAIN_W Q1_B 1u
+Q1 Q1_C Q1_B EE germanium
+R8 Q1_B Q1_C 220k
+R9 Q1_B HC 12k
+R10 HC HW 10Meg
+C6 HW Q1_C 47n
+R11 Q1_C 0 15k
+C7 Q1_C 0 1n
+C8 EE 0 47u
+C9 Q1_C Q2_B 100n
+Q2 Q2_C Q2_B EE BC847C
+C18 Q2_B Q2_C 100p
+R12 VCC Q2_C 91k
+R13 BIAS Q2_B 750k
+R14 BIAS SUB 2.2Meg
+P_SUB SUB Q2_C Q2_C 2Meg B Sub
+C10 Q2_C CLIP 100n
+R15 CLIP GE_X 4.7k
+D2 GE_X DG 1N34A
+D3 DG CLIP 1N34A
+P_VOLUME 0 OUT CLIP 100k A Volume
+R27 OUT PX 220k
+P_LEVEL PD PX PX 500k B Level
+C11 PX BUFIN 10n
+R16 BUFIN VREF 1Meg
+XU1A BUFIN T0 T0 V9 0 opamp
+XU1B VREF TW T1 V9 0 opamp
+XU1C VREF MN T2 V9 0 opamp
+I_U1 V9 0 4.4m
+R17 T0 TA 4.7k
+C12 TA TH 10n
+R18 T0 TL 22k
+P_TILT TL TW TH 100k B Tilt
+R19 TH T1 22k
+C13 TL TB 10n
+R20 TB T1 4.7k
+R21 T1 MA 1.5k
+P_MID MB MW MA 10k B Mid
+R22 MB T2 1.5k
+C14 MA MB 33n
+C15 MW MN 3.3n
+R23 T1 MN 220k
+R24 MN T2 220k
+C16 MN T2 100p
+C17 T2 T3 1u
+R25 T3 TOUT 470
+R26 TOUT 0 100k
+S1 GAIN_3 GTR Sound "Riff"
+S4 DG 0 Sound "Riff"
+S5 GAIN_3 BOO Sound "Chord"
+S6 HC HW Sound "Chord"
+S7 BIAS Q2_C Sound "Chord"
+S8 PD 0 Sound "Chord"
+
+.model B5819W D IS=3u N=1.05 RS=.1 CJO=110p M=.4
+.model BC847C NPN IS=18.2f BF=525 NF=.9932 VAF=82 IKF=.109 ISE=.29f NE=1.4 BR=8.3 RB=10 RC=1 CJE=12.4p CJC=3.35p TF=.49n TR=90n
+.model zener D IS=1f N=1 RS=10 CJO=40p
+.model 1N34A D IS=.2u N=1.3 RS=7 CJO=.5p VJ=.1 M=.27
+.model 2N7002 NJF BETA=.075 VTO=-2.9 LAMBDA=.01 IS=1e-18
+.model germanium PNP BF=39.8892 IS=1u ISC=0.0561538u BR=20 NF=1.03 NR=1.03 NC=1.5 VAF=80 IKF=30m RB=10 RE=.5 RC=2 CJE=200p CJC=50p TF=150n TR=500n
+
+* Op-amp: 2.2 MHz, output stops 0.05 V above the lower and 0.05 V below the upper supply
+.subckt opamp plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 7.234e-11
+Vhigh vcc top 0.65
+Dhigh stage top opamp_limit
+Vlow bottom vee 0.65
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.1
+.ends
+.model opamp_limit D IS=1e-14 N=1
