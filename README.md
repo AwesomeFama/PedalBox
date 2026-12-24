@@ -150,6 +150,8 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 - **Pedals are data, not code.** A bad file can give an error, but it cannot run anything on the computer, and one fix to the engine helps every pedal.
 - **The host sees 16 fixed slots**, named after the current pedal's knobs, because hosts do not expect a plugin's list of knobs to change. So automation belongs to a slot, not a name: draw it after picking the pedal.
 - **Every switch position is worked out when the pedal loads.** Flipping one while playing fades over 20 ms.
+- **Big circuits are solved with fewer unknowns.** A tube without grid current has one current that answers to its voltages, not two, and a diode that blocks has none. Leaving those out makes the whole amps take about half the time they did. Circuits with a few transistors are quicker the direct way and keep it.
+- **The first guess follows the last two changes**, which is close enough that most samples of an amp need one round of solving.
 - **The plugin adds 31 samples of delay** (0.65 ms at 48 kHz), which the host makes up for. It runs at 4× the sample rate at 44.1 and 48 kHz, 2× at 88.2 and 96.
 
 ## How accurate it is
