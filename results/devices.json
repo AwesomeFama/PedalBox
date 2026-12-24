@@ -62,6 +62,24 @@
   "worst_iterations": 2,
   "iterations": 1.0
  },
+ "lm13700, 1": {
+  "esr": 2.5138227985445082e-08,
+  "band": 0.009783595304709562,
+  "load": 0.04819,
+  "ngspice_load": 4.052959671641488,
+  "stuck": 0,
+  "worst_iterations": 2,
+  "iterations": 1.01
+ },
+ "lm13700, 0.6": {
+  "esr": 4.9985157975465914e-08,
+  "band": 0.009797926926630686,
+  "load": 0.05049,
+  "ngspice_load": 4.22853080596846,
+  "stuck": 0,
+  "worst_iterations": 2,
+  "iterations": 1.001
+ },
  "Figment Preamp, 0.5": {
   "esr": 4.0257531800562933e-07,
   "band": 0.047646079173689126,

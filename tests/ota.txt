@@ -1,0 +1,28 @@
+* An LM13700 with 1 mA into its bias pin for each volt at the input. Input sets the volts between its two inputs, Measure what goes to the output: the amplifier's volts with nothing on it, its current through 1k, the bias pin above the negative supply, or the current into the minus input through 1 ohm.
+.pedal "LM13700"
+.switch Input 0 0 "1 mV" "1 mV" "+0.3 V" "-0.3 V"
+.switch Measure 40 0 "Current" "Current" "Voltage" "Bias pin" "Input pin"
+.in SRC
+.out OUT
+.model LM13700 OTA
+V1 VCC 0 15
+V2 VEE 0 -15
+G1 0 BIAS SRC 0 1m
+V3 A 0 1m
+V4 B 0 .3
+V5 C 0 -.3
+S1 A PLUS Input "1 mV"
+S2 B PLUS Input "+0.3 V"
+S3 C PLUS Input "-0.3 V"
+R1 MINUS 0 1
+Y1 X PLUS MINUS BIAS VCC VEE LM13700
+S4 X LOAD Measure "Current"
+R2 LOAD 0 1k
+E1 M1 0 X 0 1
+E2 M2 0 BIAS VEE 1
+E3 M3 0 0 MINUS 1
+S5 M1 OUT Measure "Current"
+S6 M1 OUT Measure "Voltage"
+S7 M2 OUT Measure "Bias pin"
+S8 M3 OUT Measure "Input pin"
+R3 OUT 0 1meg
