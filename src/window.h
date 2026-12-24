@@ -18,11 +18,11 @@ static std::wstring wide(const string& s) { const int n = MultiByteToWideChar(CP
 static HINSTANCE module() { HMODULE m = nullptr; GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS|GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT, (LPCWSTR)&module, &m); return m; }
 
 class View {
-    static constexpr double BAR = 34, FOOT = 26, ROOM = 640, PAD = 14, SIDES = 50, GUITAR = 84, SKIRT = 3.35;   // sizes at 100 %: top bar, bottom line, height for the pedal, margins, the Mono/Stereo button, the pickup button; the enclosure shows this many mm around the face
-    Box& b; HWND hwnd = nullptr; ULONG_PTR token = 0; std::unique_ptr<gp::Bitmap> face, back; double backScale = 0, drawn[SLOTS+5] = {}; string shownPedal, shownNote; bool shownChanged = false;
+    static constexpr double BAR = 34, FOOT = 26, ROOM = 640, PAD = 14, SIDES = 50, GUITAR = 84, NOISE = 52, SKIRT = 3.35;   // sizes at 100 %: top bar, bottom line, height for the pedal, margins, the Mono/Stereo button, the pickup button, the gate button; the enclosure shows this many mm around the face
+    Box& b; HWND hwnd = nullptr; ULONG_PTR token = 0; std::unique_ptr<gp::Bitmap> face, back; double backScale = 0, drawn[SLOTS+6] = {}; string shownPedal, shownNote; bool shownChanged = false;
     int hot = -1, held = -1; int lastY = 0; double grip = 0;               // parameter number under the mouse, and the one being turned
 
-    double W() const { return std::max(410., (b.pedal.faceW+2*SKIRT)*mm()+2*PAD); }
+    double W() const { return std::max(468., (b.pedal.faceW+2*SKIRT)*mm()+2*PAD); }
     static double H() { return BAR+ROOM+FOOT; }
     double mm() const { return (ROOM-2*PAD)/(b.pedal.faceH+2*SKIRT); }     // dots per millimetre at 100 %
     double X(double x) const { return W()/2+x*mm(); } double Y(double y) const { return BAR+ROOM/2-y*mm(); }
@@ -100,21 +100,22 @@ class View {
         const auto pale = rgb(236, 236, 238), dim = rgb(160, 160, 166); write(g, "\xE2\x96\xBE", 10, 0, 18, BAR, 14, dim, -1); write(g, p.name.empty() || !b.engine ? "Choose a pedal" : p.name, 28, 0, W()-204, BAR, 14, hot == 900 ? rgb(255, 255, 255) : pale, -1, true);
         write(g, "In "+b.text(ID_IN, b.in), W()-176, 0, 80, BAR, 11.5, hot == (int)ID_IN ? pale : dim, 1); write(g, "Out "+b.text(ID_OUT, b.out), W()-92, 0, 80, BAR, 11.5, hot == (int)ID_OUT ? pale : dim, 1);
         auto button = [&](uint32_t id, const string& s, double x, double wide) { const bool lit = *b.find(id) > .5; gp::GraphicsPath q; round(q, x, H()-FOOT+4.5, wide, FOOT-9, 4); if (lit) { gp::SolidBrush c(rgb(70, 70, 76)); g.FillPath(&c, &q); } gp::Pen w(rgb(92, 92, 98), 1); g.DrawPath(&w, &q); write(g, s, x, H()-FOOT, wide, FOOT, 11.5, lit || hot == (int)id ? pale : dim); };
-        button(ID_STEREO, b.text(ID_STEREO, b.stereo), W()-SIDES-8, SIDES); button(ID_PICKUP, b.pickup > .5 ? b.text(ID_PICKUP, b.pickup) : "Pickup", W()-SIDES-GUITAR-14, GUITAR);
-        write(g, note(), 12, H()-FOOT, W()-SIDES-GUITAR-34, FOOT, 12, !b.problem.empty() || (b.changed && line() < 0) ? rgb(255, 196, 92) : dim, -1);
+        button(ID_STEREO, b.text(ID_STEREO, b.stereo), W()-SIDES-8, SIDES); button(ID_PICKUP, b.pickup > .5 ? b.text(ID_PICKUP, b.pickup) : "Pickup", W()-SIDES-GUITAR-14, GUITAR); button(ID_GATE, b.noise > .5 ? "Gate "+std::to_string(gateLevel(gateAt(b.noise))) : "Gate", W()-SIDES-GUITAR-NOISE-20, NOISE);
+        write(g, note(), 12, H()-FOOT, W()-SIDES-GUITAR-NOISE-40, FOOT, 12, !b.problem.empty() || (b.changed && line() < 0) ? rgb(255, 196, 92) : dim, -1);
     }
     int line() const { return held >= 0 ? held : hot >= 0 && hot < 900 ? hot : -1; }
     string note() const {                                                  // the bottom line
         if (!b.problem.empty()) return b.problem;
         const int i = line(); if (i == (int)ID_OFF) return b.off < .5 ? "On" : "Bypassed"; if (i == (int)ID_STEREO) return b.stereo > .5 ? "A pedal for each side. Click for mono." : "Plays the left side. Click for stereo.";
         if (i == (int)ID_PICKUP) return b.pickup > .5 ? "Loads the guitar like the real pedal." : "Pickup loading is off. Click to choose.";
+        if (i == (int)ID_GATE) return b.noise > .5 ? "Silences an input below "+b.text(ID_GATE, b.noise)+"." : "The noise gate is off. Click to choose.";
         if (i == (int)ID_IN) return "Input trim "+b.text(ID_IN, b.in)+"  (0 dB: full scale is "+std::to_string((int)std::lround(b.pedal.volts))+" V)"; if (i == (int)ID_OUT) return "Output trim "+b.text(ID_OUT, b.out)+"  (0 dB: full scale is "+std::to_string((int)std::lround(b.pedal.voltsOut))+" V)";
         if (i >= 0) if (const auto* c = b.control(i)) return c->name+"  "+b.text(i, *b.find(i));
         return b.changed ? "Pedal file has changed. Click to use it." : b.pedal.about;
     }
 
     int under(double x, double y) const {                                  // parameter number, 900 for the name, 901 for the bottom line, else -1
-        if (y < BAR) return x < W()-180 ? 900 : x < W()-94 ? (int)ID_IN : (int)ID_OUT; if (y > H()-FOOT) return x > W()-SIDES-10 ? (int)ID_STEREO : x > W()-SIDES-GUITAR-16 ? (int)ID_PICKUP : 901;
+        if (y < BAR) return x < W()-180 ? 900 : x < W()-94 ? (int)ID_IN : (int)ID_OUT; if (y > H()-FOOT) return x > W()-SIDES-10 ? (int)ID_STEREO : x > W()-SIDES-GUITAR-16 ? (int)ID_PICKUP : x > W()-SIDES-GUITAR-NOISE-22 ? (int)ID_GATE : 901;
         const auto& p = b.pedal; const double m = mm(); if (std::hypot(x-X(p.footX), y-Y(p.footY)) < 7*m) return ID_OFF;
         for (size_t k = 0; k < p.controls.size(); k++) if (const auto& c = p.controls[k]; c.dip) { if (std::abs(x-X(c.x)) < DIPW/2*m && std::abs(y-Y(c.y)) < DIPH/2*m) return int(ID_SLOT+k); } else if (std::hypot(x-X(p.controls[k].x), y-Y(p.controls[k].y)) < (lever(p.controls[k]) ? 6.5 : knobSize()/2)*m) return int(ID_SLOT+k);
         return -1;
@@ -137,17 +138,17 @@ class View {
         refresh(true);
     }
 
-    void guitars() {                                                       // the menu of the pickup button
-        HMENU m = CreatePopupMenu(); for (int k = 0; k < box::PICKUPS; k++) AppendMenuW(m, MF_STRING|(k == box::guitar(b.pickup) ? MF_CHECKED : 0), k+1, wide(k ? box::GUITARS[k].name : "Off: the pedal does not load the guitar").c_str());
-        AppendMenuW(m, MF_SEPARATOR, 0, nullptr); AppendMenuW(m, MF_STRING|MF_GRAYED, 0, L"For the first pedal after the guitar, volume and tone full up");
-        POINT at{(LONG)((W()-SIDES-14)*scale()), (LONG)((H()-FOOT)*scale())}; ClientToScreen(hwnd, &at); const HWND w = hwnd; const int c = TrackPopupMenu(m, TPM_RETURNCMD|TPM_NONOTIFY|TPM_RIGHTALIGN|TPM_BOTTOMALIGN, at.x, at.y, 0, hwnd, nullptr); DestroyMenu(m);
+    void choose(uint32_t id, int count, const char* none, const wchar_t* about, double right) {   // the menu of the pickup button or the gate button
+        const int now = (int)std::lround(*b.find(id)); HMENU m = CreatePopupMenu(); for (int k = 0; k < count; k++) AppendMenuW(m, MF_STRING|(k == now ? MF_CHECKED : 0), k+1, wide(k ? b.text(id, k) : none).c_str());
+        AppendMenuW(m, MF_SEPARATOR, 0, nullptr); AppendMenuW(m, MF_STRING|MF_GRAYED, 0, about);
+        POINT at{(LONG)(right*scale()), (LONG)((H()-FOOT)*scale())}; ClientToScreen(hwnd, &at); const HWND w = hwnd; const int c = TrackPopupMenu(m, TPM_RETURNCMD|TPM_NONOTIFY|TPM_RIGHTALIGN|TPM_BOTTOMALIGN, at.x, at.y, 0, hwnd, nullptr); DestroyMenu(m);
         if (!IsWindow(w)) return;                                          // closed while the menu was open
-        if (c > 0 && c-1 != box::guitar(b.pickup)) one(ID_PICKUP, c-1);
+        if (c > 0 && c-1 != now) one(id, c-1);
         refresh(true);
     }
 
     void refresh(bool force = false) {                                     // draw again when something moved
-        double now[SLOTS+5]; for (int k = 0; k < SLOTS; k++) now[k] = b.value[k]; now[SLOTS] = b.in; now[SLOTS+1] = b.out; now[SLOTS+2] = b.off; now[SLOTS+3] = b.stereo; now[SLOTS+4] = b.pickup;
+        double now[SLOTS+6]; for (int k = 0; k < SLOTS; k++) now[k] = b.value[k]; now[SLOTS] = b.in; now[SLOTS+1] = b.out; now[SLOTS+2] = b.off; now[SLOTS+3] = b.stereo; now[SLOTS+4] = b.pickup; now[SLOTS+5] = b.noise;
         if (force || shownPedal != b.pedal.text) { load(); if (b.gui && hwnd) { RECT r; GetClientRect(hwnd, &r); const double s = r.bottom/H(); if (std::abs(W()*s-r.right) > 2) b.gui->request_resize(b.host, (uint32_t)std::lround(W()*s), (uint32_t)r.bottom); } force = true; }
         const string t = note(); if (force || memcmp(now, drawn, sizeof now) || t != shownNote || b.changed != shownChanged) { memcpy(drawn, now, sizeof now); shownNote = t; shownChanged = b.changed; if (hwnd) InvalidateRect(hwnd, nullptr, FALSE); }
     }
@@ -178,7 +179,8 @@ class View {
             const pedal::Control* c = b.control(i);
             if (i == (int)ID_OFF) { held = i; SetCapture(hwnd); one(ID_OFF, b.off < .5); }
             else if (i == (int)ID_STEREO) one(ID_STEREO, b.stereo < .5);
-            else if (i == (int)ID_PICKUP) { guitars(); return 0; }
+            else if (i == (int)ID_PICKUP) { choose(ID_PICKUP, box::PICKUPS, "Off: the pedal does not load the guitar", L"For the first pedal after the guitar, volume and tone full up", W()-SIDES-14); return 0; }
+            else if (i == (int)ID_GATE) { choose(ID_GATE, GATES, "Off", L"The input falls silent below this peak level, measured before the In trim", W()-SIDES-GUITAR-20); return 0; }
             else if (c && c->isSwitch()) { const int n = (int)c->positions.size(); one(i, box::place(*c, (box::position(*c, *b.find(i))+1)%n)); }
             else if (m == WM_LBUTTONDBLCLK) one(i, b.startOf(i));
             else { held = i; lastY = GET_Y_LPARAM(l); grip = *b.find(i); SetCapture(hwnd); b.touch('b', i); }
@@ -193,7 +195,7 @@ class View {
         case WM_LBUTTONUP: if (held >= 0) { if (held != (int)ID_OFF) b.touch('e', held); held = -1; ReleaseCapture(); refresh(true); } return 0;
         case WM_CAPTURECHANGED: if (held >= 0 && (HWND)l != hwnd) { if (held != (int)ID_OFF) b.touch('e', held); held = -1; refresh(true); } return 0;
         case WM_MOUSEWHEEL: {
-            POINT q{GET_X_LPARAM(l), GET_Y_LPARAM(l)}; ScreenToClient(hwnd, &q); const double z = scale(); const int i = under(q.x/z, q.y/z); if (i < 0 || i >= 900 || i == (int)ID_OFF || i == (int)ID_STEREO || i == (int)ID_PICKUP || held >= 0) return 0;
+            POINT q{GET_X_LPARAM(l), GET_Y_LPARAM(l)}; ScreenToClient(hwnd, &q); const double z = scale(); const int i = under(q.x/z, q.y/z); if (i < 0 || i >= 900 || i == (int)ID_OFF || i == (int)ID_STEREO || i == (int)ID_PICKUP || i == (int)ID_GATE || held >= 0) return 0;
             const double turn = GET_WHEEL_DELTA_WPARAM(w)/120.; const pedal::Control* c = b.control(i); const double v = *b.find(i);
             if (c && c->isSwitch()) one(i, box::place(*c, std::clamp(box::position(*c, v)-((turn > 0) == c->dip ? -1 : 1), 0, (int)c->positions.size()-1))); else one(i, i < (int)ID_SLOT ? std::clamp(v+turn*.5, -TRIM, TRIM) : std::clamp(v+turn*(w&MK_SHIFT ? .005 : .03), 0., 1.));
             refresh(); return 0;

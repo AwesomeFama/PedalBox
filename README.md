@@ -65,6 +65,14 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 - Expect a lot on fuzzes and little elsewhere. With a humbucker and the starting knobs the Silicon Bender loses 21 dB at 2 kHz and the Kewpie Fuzz 9 dB. Pedals with a high input impedance, such as the Klon, the Blues Breaker and the JCM800, change by less than 1 dB.
 - Like stereo, it starts the pedal afresh with a 20 ms fade, cannot be automated, is saved with the project and stays when you change pedal. Older projects open with it off.
 
+**Click Gate at the bottom to silence hiss between notes.** The simulated parts make no noise of their own. The hiss you hear is your guitar's and interface's, and a pedal with a lot of gain makes it much louder. The gate silences the input in front of the pedal while it stays below the level you choose, from −80 to −40 dB.
+
+- Start at −80 dB and raise it until the hiss stops between notes. Too high a setting cuts off notes as they fade.
+- It reads the peak level of the input as it comes from the interface, before In. It opens within 1 ms and fades out over 0.1 s once the input is 6 dB below the chosen level.
+- It does nothing about hiss while a note sounds.
+- Echoes and reverb ring out after it closes. In stereo each side has a gate of its own.
+- It can be automated and switches while you play. It is saved with the project and stays when you change pedal. Older projects open with it off, and off leaves the sound exactly as it was.
+
 ## Add a pedal
 
 1. Make a folder with the pedal's name in one of the categories in `pedals/`.
@@ -75,7 +83,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 **Or use a robine-spice circuit file as it is.** Put the `.cir` file in a folder of its own in a category: the plugin draws a plain face with its knobs. All 64 files in robine-spice load. For a face, a name or better knob names, add a `pedal.txt` with a `.circuit` line, as in [Orange Squeezer](pedals/Compressors%20and%20filters/Orange%20Squeezer/pedal.txt).
 
-A project saves the pedal's name, the knobs, mono or stereo, the pickup setting, and a copy of `pedal.txt`. If you later edit the file, old projects keep the old sound until you click the notice at the bottom of the window. A window that is already open shows no notice and plays on with its copy: click the name at the top, then **Read this pedal's file again**. Both ways keep the knobs. Choosing the pedal from the list again also loads the new file, but puts the knobs back to their starting positions.
+A project saves the pedal's name, the knobs, mono or stereo, the pickup setting, the gate, and a copy of `pedal.txt`. If you later edit the file, old projects keep the old sound until you click the notice at the bottom of the window. A window that is already open shows no notice and plays on with its copy: click the name at the top, then **Read this pedal's file again**. Both ways keep the knobs. Choosing the pedal from the list again also loads the new file, but puts the knobs back to their starting positions.
 
 ## Our own pedals and their versions
 
@@ -730,6 +738,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `host.py stereo` | each side against the same pedal in mono, and switching while it plays |
 | `host.py switches` | a pedal with more switch combinations than can be worked out at once: sound, switching while it plays, offline render |
 | `host.py pickup` | the pickup setting: sound, switching while it plays, saved projects |
+| `host.py gate` | the noise gate: hiss, notes, echoes, saved projects |
 | `host.py reaper` | the plugin inside REAPER, in a setup of its own |
 | `host.py window "Name"` | makes a picture of the window |
 
