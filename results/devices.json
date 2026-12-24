@@ -169,5 +169,50 @@
   "stuck": 0,
   "worst_iterations": 10,
   "iterations": 1.114
+ },
+ "Blender, 1": {
+  "esr": 2.896697720015265e-05,
+  "band": 0.08494340986174133,
+  "load": 0.25356,
+  "ngspice_load": 7.863514268655267,
+  "stuck": 0,
+  "worst_iterations": 15,
+  "iterations": 1.641
+ },
+ "Blender, 0.7": {
+  "esr": 1.872294151777486e-05,
+  "band": 0.10749296894038933,
+  "load": 0.23754,
+  "ngspice_load": 7.862774776121073,
+  "stuck": 0,
+  "worst_iterations": 13,
+  "iterations": 1.431
+ },
+ "Blender, 0.4": {
+  "esr": 1.5007052860836445e-05,
+  "band": 0.0818696363219297,
+  "load": 0.22313,
+  "ngspice_load": 7.92967838805982,
+  "stuck": 0,
+  "worst_iterations": 11,
+  "iterations": 1.338
+ },
+ "Blender, 0": {
+  "esr": 1.0932479617652062e-06,
+  "band": 0.12638286902293078,
+  "load": 0.20828,
+  "ngspice_load": 7.732457164179798,
+  "stuck": 0,
+  "worst_iterations": 11,
+  "iterations": 1.208
+ },
+ "Blender, 0.9": {
+  "esr": 1.258842889445967e-08,
+  "band": 0.02562194999892001,
+  "load": 0.27691,
+  "ngspice_load": 7.7752688358196425,
+  "stuck": 0,
+  "worst_iterations": 13,
+  "iterations": 1.59
  }
 }

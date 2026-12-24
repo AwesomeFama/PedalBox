@@ -21,7 +21,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Compressors and filters | 4 | compressors, wahs, EQs, and later envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
 | Distortions | 2 | hard clipping |
-| Fuzzes | 9 | fuzzes, octave fuzzes and the Big Muff family |
+| Fuzzes | 10 | fuzzes, octave fuzzes and the Big Muff family |
 | Modulation | 5 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
 | Testing circuits | 1 | breadboards and experiments |
 
@@ -322,6 +322,30 @@ ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a 
 - **The OA200 diodes are fitted to three typical points from a 1965 data book.** With 1N4148s instead, a chord is 0.7 dB quieter.
 - It has not been compared with a built pedal.
 
+## Blender
+
+[This octave fuzz of the Fender Blender kind](pedals/Fuzzes/Blender/pedal.txt) is read from [PedalPCB's build document](https://docs.pedalpcb.com/project/Blender.pdf), revision 12.25.17. Knobs, footswitches and the main lamp are where its drill template has them.
+
+| | |
+|---|---|
+| Worst error against ngspice, both Boost positions and five knob settings | 0.003 % |
+| Worst 1/3-octave band | 0.13 dB |
+| Load, mono / stereo | about 17 / 26 %, measured in turns with Muff-TS R4 and Percolator R1 on a busy computer and scaled to their figures |
+
+ngspice read the same `pedal.txt`, so that does not check the typing. The part values were compared with the document's parts list by a script, and the connections with a second reading of the drawing, net by net.
+
+| Control | What it does |
+|---|---|
+| Sustain | how hard the octave and the fuzz are driven. It does not go down to silence |
+| Tone | bass to treble around a deep dip in the mids |
+| Blend | clean on the left, fuzz on the right. It starts at full fuzz |
+| Boost | fills in the dip by letting sound past Tone: up to 19 dB more around 400 to 500 Hz, half a dB more at 10 kHz. Level sets both |
+
+- **Boost is a toggle here.** On the pedal it is a second footswitch with a lamp of its own.
+- **Which way Boost works is an inference.** The drawing only numbers the switch's three pads. That the lamp means sound past Tone comes from the wiring diagram and the picture of the board, where one of the three traces can be followed.
+- **The transistors and diodes are typical models**, not measured parts. The 2N5088 is the one in Argus R1, and the germanium 1N34A the one in Percolator R1. Real 1N34As vary a lot, and both the octave and the clipping depend on them.
+- It has not been compared with a built pedal.
+
 ## Delay, reverb, tremolo and optical pedals
 
 The first seven play robine-spice's circuit files unchanged. It has delay lines, but they are ideal ones, and it has no delay chip or optical part. Those are ours, made from data sheets, and so are the last three circuits.
@@ -550,7 +574,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz and the Beatle Juice Fuzz, the op-amp pedals with the Intersound IVP, and the tube, MOSFET and coil ones |
+| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Beatle Juice Fuzz and the Blender, the op-amp pedals with the Intersound IVP, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell |
 | `check.py chips` | the delay chips and the photocell against their data sheets |
 | `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the three transformer pedals |

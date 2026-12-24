@@ -1,0 +1,15 @@
+{
+  "name": "Blender",
+  "enclosure": "125B",
+  "layout": {"pots": [[-16.5, 38.6], [16.5, 38.6], [-16.5, 13.2], [16.5, 13.2]], "toggles": [[16.6, -44.5]], "led": [-16.6, -21.3]},
+  "knob_d": 19.0,
+  "notes": "For the plugin. Controls as on PedalPCB's drill template, positions as in ../pedal.txt. Boost is a footswitch there.",
+  "labels": {"K1": "LEVEL", "K2": "SUSTAIN", "K3": "TONE", "K4": "BLEND", "T1": ["BOOST", "OFF"]},
+  "front": {
+    "background": {"gradient": ["#2c6f8e", "#123449"], "direction": "vertical"},
+    "grain": 6,
+    "label_color": "#f3ead2",
+    "items": [{"text": "BLENDER", "at": [0, -8.5], "cap": 7, "color": "#f3ead2"}],
+    "shadow": true
+  }
+}

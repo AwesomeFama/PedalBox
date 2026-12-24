@@ -1,0 +1,105 @@
+* PedalPCB's Blender, revision 12.25.17: https://docs.pedalpcb.com/project/Blender.pdf
+* An octave fuzz of the Fender Blender kind. Part names and values as in its schematic and parts list, places as on its drill template.
+* Boost is a second footswitch with a lamp of its own on the pedal. Here it is a toggle in the same place.
+* The drawing gives the Boost switch three numbered pads. Which one is joined when its lamp is lit is read from the wiring diagram and the picture of the board.
+* Not in the drawing: the models of the transistors and diodes, all typical, and the supply, taken as 9 V.
+.pedal "Blender"
+.version 1
+.face face.png 56 111
+.about "Octave fuzz with a clean blend and a tone boost, from PedalPCB"
+.led -16.6 -21.3
+.foot -16.6 -44.5
+*       name     x mm    y mm  start
+.knob   Level   -16.5   38.6   0.5
+.knob   Sustain  16.5   38.6   0.7
+.knob   Tone    -16.5   13.2   0.5
+.knob   Blend    16.5   13.2   1
+.switch Boost    16.6  -44.5   "Off"  "On" "Off"
+.in SRC
+.out OUT
+
+.model 2N5088 NPN IS=5.9e-15 BF=1120 VAF=62 IKF=15m ISE=5.9e-15 NE=1.39 RB=10 RC=1.6 CJE=5p CJC=4p TF=.82n TR=5n
+.model 1N34A D IS=.2u N=1.3 RS=7 CJO=.5p VJ=.1 M=.27
+.model 1N5817 D IS=3.2u N=1.04 RS=.05 CJO=190p
+
+* Supply. The lamps sit straight on the 9 V and change nothing
+V9 V9 0 9
+D5 V9 VCC 1N5817
+C16 VCC 0 10u
+
+* The guitar side as a buffered pedal or an interface
+RSOURCE SRC IN 1k
+
+* Input: an amplifier and a follower, with feedback from the second emitter to the first base
+R1 IN N1 15k
+C1 N1 B1 100n
+R2 B1 0 150k
+R6 B1 FB 560k
+Q1 C1 B1 E1 2N5088
+R3 E1 0 1.5k
+R4 VCC C1 47k
+Q2 VCC C1 E2 2N5088
+R5 E2 FB 120k
+C2 FB 0 47n
+R7 E2 0 10k
+
+* Sustain. Its low end is also the clean signal for Blend
+C3 E2 SUS_H 10u
+PSUSTAIN CLEAN SUS_W SUS_H 10k A Sustain
+R8 CLEAN 0 680
+
+* Octave: the two outputs of Q3, one upside down, through a diode each to one point
+C4 SUS_W B3 100n
+R11 VCC B3 220k
+R9 B3 0 150k
+Q3 C3 B3 E3 2N5088
+R12 VCC C3 8.2k
+R10 E3 0 8.2k
+C5 C3 K1 10u
+R13 K1 0 27k
+D1 B4 K1 1N34A
+C6 E3 K2 10u
+R14 K2 0 27k
+D2 B4 K2 1N34A
+
+* Fuzz, clipped by a pair of diodes to ground
+R15 VCC B4 100k
+Q4 C4 B4 E4 2N5088
+R17 VCC C4 10k
+R16 E4 0 820
+C7 E4 0 10u
+C8 C4 CLIP 10u
+D3 CLIP 0 1N34A
+D4 0 CLIP 1N34A
+
+* Tone
+C9 CLIP TT 10u
+R18 TT TB 27k
+C10 TB 0 100n
+R19 TB TONE_L 3.9k
+C11 TT TONE_H 3n
+PTONE TONE_L TONE_W TONE_H 25k B Tone
+
+* Boost. Off: Tone feeds Level straight. On: R21 brings in the sound from before Tone, and Tone's own comes through R20
+R20 TONE_W LEV_H 100k
+SBOOSTa TONE_W LEV_H Boost "Off"
+R21 TT BOOST1 47k
+SBOOSTb BOOST1 LEV_H Boost "On"
+
+* Level and the output amplifier
+PLEVEL 0 LEV_W LEV_H 50k A Level
+C12 LEV_W M5 10u
+R22 M5 B5 10k
+R24 VCC B5 150k
+R23 B5 0 18k
+R26 B5 M6 3.9k
+C14 M6 C5 1n
+Q5 C5 B5 E5 2N5088
+R27 VCC C5 10k
+R25 E5 0 820
+C13 E5 0 10u
+C15 C5 FUZZ 10u
+
+* Blend: clean on the left, fuzz on the right
+PBLEND CLEAN OUT FUZZ 100k B Blend
+RLOAD OUT 0 1Meg
