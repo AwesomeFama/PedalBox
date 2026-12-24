@@ -1,65 +1,65 @@
 {
  "jfet, 1": {
-  "esr": 7.632022208543362e-07,
-  "band": 0.026992543192911014,
-  "load": 0.08446,
+  "esr": 7.63197024131815e-07,
+  "band": 0.026992826271238227,
+  "load": 0.07945,
   "ngspice_load": 4.425654417910433,
   "stuck": 0,
-  "worst_iterations": 6,
-  "iterations": 1.542
+  "worst_iterations": 7,
+  "iterations": 1.443
  },
  "jfet, 0.4": {
-  "esr": 1.3939239576986904e-08,
-  "band": 0.01086176266745794,
-  "load": 0.0675,
+  "esr": 1.393953929077333e-08,
+  "band": 0.010855736700520967,
+  "load": 0.06286,
   "ngspice_load": 4.416357432835785,
   "stuck": 0,
   "worst_iterations": 5,
-  "iterations": 1.311
+  "iterations": 1.16
  },
  "tube, 1": {
-  "esr": 2.431016757898451e-07,
-  "band": 0.005081484258697102,
-  "load": 0.14416,
+  "esr": 2.4314846062159717e-07,
+  "band": 0.004860201712062095,
+  "load": 0.08927,
   "ngspice_load": 20.089022477611945,
   "stuck": 0,
-  "worst_iterations": 5,
-  "iterations": 2.02
+  "worst_iterations": 4,
+  "iterations": 1.01
  },
  "tube, 0.5": {
-  "esr": 1.9463215755719466e-08,
-  "band": 0.10151738074649658,
-  "load": 0.12637,
+  "esr": 1.9401054700942985e-08,
+  "band": 0.10037219292430863,
+  "load": 0.07393,
   "ngspice_load": 19.287756447761037,
   "stuck": 0,
-  "worst_iterations": 3,
-  "iterations": 1.567
+  "worst_iterations": 2,
+  "iterations": 1.0
  },
  "pnp, 1": {
-  "esr": 1.2546953792535556e-07,
-  "band": 0.04121166198169938,
-  "load": 0.03487,
+  "esr": 1.2548332373807102e-07,
+  "band": 0.04129563275153447,
+  "load": 0.03351,
   "ngspice_load": 4.291991164179185,
   "stuck": 0,
-  "worst_iterations": 3,
-  "iterations": 1.239
+  "worst_iterations": 2,
+  "iterations": 1.048
  },
  "diodes, 1": {
-  "esr": 5.3693719596955625e-08,
-  "band": 0.055199468273813355,
-  "load": 0.08304,
+  "esr": 5.3858274163707784e-08,
+  "band": 0.05551329004292053,
+  "load": 0.09084,
   "ngspice_load": 4.997355999999963,
   "stuck": 0,
   "worst_iterations": 3,
-  "iterations": 1.055
+  "iterations": 1.015
  },
  "diodes, 0.4": {
-  "esr": 1.8514038480664448e-08,
-  "band": 0.03272138453640435,
-  "load": 0.07725,
+  "esr": 1.8525181539261686e-08,
+  "band": 0.03243227665734039,
+  "load": 0.08743,
   "ngspice_load": 4.9812410746266895,
   "stuck": 0,
   "worst_iterations": 2,
-  "iterations": 1.002
+  "iterations": 1.0
  }
 }

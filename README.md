@@ -36,12 +36,12 @@ A project saves the pedal's name, the knobs and a copy of `pedal.txt`. If you la
 
 | Pedal | Made from | Worst error against ngspice | Worst 1/3-octave band | Load, one core |
 |---|---|---|---|---|
-| Argus R1 | [Argus-v1](../Argus-v1/README.md) | 0.007 % | 0.06 dB | 9 to 11 % |
-| Arkaim R1 (Megalith) | [Arkaim-Megalith-v1](../Arkaim-Megalith-v1/README.md) | 0.03 % | 0.15 dB | 11 to 14 % |
-| Percolator R1 | [Percolator-v1](../Percolator-v1/build-r1/README.md) | 0.001 % | 0.02 dB | 31 to 37 % |
-| Hyper Fuzz R1 (FZ-2) | [Hyper-Fuzz-v1](../Hyper-Fuzz-v1/build-r1/README.md) | 0.002 % | 0.14 dB | 33 to 36 % |
-| Muff-TS R4 | [muff-ts-r1](../muff-ts-r1/README.md) | under 0.0001 % | 0.02 dB | 60 to 61 % |
-| Clean Boost R2 | [clean-boost-r2](../clean-boost-r2/README.md) | 0.008 % | 4.2 dB | 3 % |
+| Argus R1 | [Argus-v1](../Argus-v1/README.md) | 0.007 % | 0.06 dB | 9 to 10 % |
+| Arkaim R1 (Megalith) | [Arkaim-Megalith-v1](../Arkaim-Megalith-v1/README.md) | 0.03 % | 0.15 dB | 9 to 13 % |
+| Percolator R1 | [Percolator-v1](../Percolator-v1/build-r1/README.md) | 0.001 % | 0.02 dB | 18 to 23 % |
+| Hyper Fuzz R1 (FZ-2) | [Hyper-Fuzz-v1](../Hyper-Fuzz-v1/build-r1/README.md) | 0.002 % | 0.14 dB | 17 to 21 % |
+| Muff-TS R4 | [muff-ts-r1](../muff-ts-r1/README.md) | under 0.0001 % | 0.02 dB | 31 to 40 % |
+| Clean Boost R2 | [clean-boost-r2](../clean-boost-r2/README.md) | 0.008 % | 4.2 dB | 4 % |
 
 The version is in the pedal's name and at the bottom of its window: revision, date and commit of the design file. `pedal.txt` also has a check sum of the circuit.
 
@@ -65,14 +65,14 @@ These play robine-spice's circuit files and op-amp models unchanged ([licence](p
 
 | Pedal | Op-amp model | Worst error against ngspice | Worst 1/3-octave band | Load, one core | Compared with a real one by robine-spice |
 |---|---|---|---|---|---|
-| Tube Screamer TS9 | ideal | under 0.0001 % | 0.20 dB | 2 % | no |
-| Boss SD-1 | ideal | under 0.0001 % | 0.28 dB | 3 % | no |
-| Marshall Blues Breaker | ideal | under 0.0001 % | 0.14 dB | 4 % | no |
-| MXR Distortion+ | 741 | under 0.0001 % | 0.01 dB | 4 % | bronze: 2 of 3 settings close |
-| Orange Squeezer | ideal | under 0.0001 % | 0.004 dB | 4 to 5 % | no |
-| Pro Co Rat | LM308 | 0.0001 % | 0.14 dB | 6 % | tin: 0 of 1 settings close |
-| MXR Phase 90 | ideal, oscillator with supply limits | 0.0002 % | 0.005 dB | 14 % | no |
-| Klon Centaur | TL072 | under 0.0001 % | 0.14 dB | 13 to 16 % | silver: 6 of 8 comparisons close |
+| Tube Screamer TS9 | ideal | under 0.0001 % | 0.20 dB | 2 to 3 % | no |
+| Boss SD-1 | ideal | under 0.0001 % | 0.28 dB | 5 % | no |
+| Marshall Blues Breaker | ideal | under 0.0001 % | 0.14 dB | 6 % | no |
+| MXR Distortion+ | 741 | under 0.0001 % | 0.01 dB | 4 to 5 % | bronze: 2 of 3 settings close |
+| Orange Squeezer | ideal | under 0.0001 % | 0.004 dB | 5 to 6 % | no |
+| Pro Co Rat | LM308 | 0.0001 % | 0.14 dB | 7 to 8 % | tin: 0 of 1 settings close |
+| MXR Phase 90 | ideal, oscillator with supply limits | 0.0002 % | 0.005 dB | 15 % | no |
+| Klon Centaur | TL072 | under 0.0001 % | 0.14 dB | 8 to 11 % | silver: 6 of 8 comparisons close |
 
 - **A small error against ngspice does not mean it sounds like the pedal.** It means the plugin solves the file correctly. We have not compared any of these with a real pedal.
 - An ideal op-amp never clips. The TS9, SD-1 and Blues Breaker clip in their diodes instead, but where a real op-amp would run out of supply voltage, these do not.
@@ -87,17 +87,17 @@ These also play robine-spice's files and models unchanged.
 
 | Pedal | Parts | Worst error against ngspice | Worst 1/3-octave band | Load, one core | Compared with a real one by robine-spice |
 |---|---|---|---|---|---|
-| Dunlop Cry Baby | transistors and a coil | 0.0001 % | 0.02 dB | 7 % | not compared |
-| Fulltone OCD | MOSFETs, op-amps | under 0.0001 % | 0.12 dB | 13 % | 0 of 7 settings close |
-| MOSFET Overdrive | MOSFETs (BS170) | under 0.0001 % | 0.02 dB | 7 to 8 % | not a copy of a pedal |
-| Bassman Preamp | 12AY7, 12AX7 | 0.0001 % | 0.03 dB | 11 % | not compared |
-| JCM800 Preamp | 12AX7 | 0.001 % | 0.04 dB | 15 to 17 % | not compared |
-| JCM2000 Preamp | 12AX7 | 0.01 % | 0.05 dB | 18 % | not compared |
-| Rockerverb Preamp | 12AX7 | 0.01 % | 0.02 dB | 18 to 19 % | 0 of 12 settings close |
-| Fender 5E3 | whole amp, 6V6, 15 W | 0.002 % | 0.22 dB | 31 to 37 % | 0 of 9 settings close |
-| Dumble ODS | whole amp, EL34, 50 W | 0.02 % | 0.26 dB | 54 to 69 % | not compared |
-| Vox AC30 | whole amp, EL84, 30 W | 0.0002 % | 0.03 dB | 70 to 80 % | 0 of 11 settings close |
-| Marshall JCM800 | whole amp (2203), EL34, 100 W | 0.07 % | 0.18 dB | 63 to 82 % | tin: 0 of 7 settings close |
+| Dunlop Cry Baby | transistors and a coil | 0.0001 % | 0.02 dB | 6 to 7 % | not compared |
+| Fulltone OCD | MOSFETs, op-amps | under 0.0001 % | 0.12 dB | 7 to 9 % | 0 of 7 settings close |
+| MOSFET Overdrive | MOSFETs (BS170) | under 0.0001 % | 0.02 dB | 7 % | not a copy of a pedal |
+| Bassman Preamp | 12AY7, 12AX7 | 0.0001 % | 0.03 dB | 6 to 7 % | not compared |
+| JCM800 Preamp | 12AX7 | 0.001 % | 0.04 dB | 8 to 9 % | not compared |
+| JCM2000 Preamp | 12AX7 | 0.01 % | 0.05 dB | 8 to 9 % | not compared |
+| Rockerverb Preamp | 12AX7 | 0.01 % | 0.02 dB | 10 to 11 % | 0 of 12 settings close |
+| Fender 5E3 | whole amp, 6V6, 15 W | 0.002 % | 0.22 dB | 16 to 23 % | 0 of 9 settings close |
+| Dumble ODS | whole amp, EL34, 50 W | 0.02 % | 0.26 dB | 26 to 30 % | not compared |
+| Vox AC30 | whole amp, EL84, 30 W | 0.0002 % | 0.03 dB | 33 to 38 % | 0 of 11 settings close |
+| Marshall JCM800 | whole amp (2203), EL34, 100 W | 0.07 % | 0.18 dB | 34 to 49 % | 0 of 7 settings close |
 
 - **None of these is shown to sound like the real thing.** robine-spice's own comparisons with captures of the real devices mostly found them different, and we have made none.
 - **The preamps and amps need a cabinet after them**, as an impulse response in the next plugin. The four whole amps play into a fixed resistor, not a speaker.
@@ -160,11 +160,11 @@ Against ngspice with the same parts. Error is the energy of the difference divid
 
 | Circuit | Worst error | Worst 1/3-octave band | Load, one core |
 |---|---|---|---|
-| Silicon Bender, all modes, 4 knob settings each | 0.03 % | 0.22 dB (Mk I), 0.05 dB (others) | 8 to 12 % |
-| Two J201 stages | under 0.0001 % | 0.03 dB | 9 to 10 % |
-| Two 12AX7 halves, the second into grid current | under 0.0001 % | 0.10 dB | 16 to 18 % |
-| PNP booster | under 0.0001 % | 0.04 dB | 4 % |
-| Clipping diodes and a 2N3904 | under 0.0001 % | 0.06 dB | 10 to 11 % |
+| Silicon Bender, all modes, 4 knob settings each | 0.03 % | 0.22 dB (Mk I), 0.05 dB (others) | 7 to 13 % |
+| Two J201 stages | under 0.0001 % | 0.03 dB | 6 to 8 % |
+| Two 12AX7 halves, the second into grid current | under 0.0001 % | 0.10 dB | 7 to 9 % |
+| PNP booster | under 0.0001 % | 0.04 dB | 3 % |
+| Clipping diodes and a 2N3904 | under 0.0001 % | 0.06 dB | 9 % |
 
 Loads are on a Ryzen 5 5600X. The Mk I's 0.2 dB is not explained yet.
 
@@ -186,31 +186,32 @@ The op-amp pedals, 2026-12-24, same rate and computer, the two engines taking tu
 
 | Circuit | Pedal Box | robine-spice, built for AVX2 |
 |---|---|---|
-| Tube Screamer TS9 | 2 | 7 |
-| Boss SD-1 | 4 | 11 |
-| Marshall Blues Breaker | 5 | 15 |
-| MXR Distortion+ | 5 | 8 |
-| Orange Squeezer | 6 | 17 |
-| Pro Co Rat | 8 | 17 |
-| Klon Centaur | 17 | 22 |
-| MXR Phase 90 | 19–20 | 30–37 |
+| Tube Screamer TS9 | 2 | 6 |
+| Boss SD-1 | 4 | 8 |
+| Marshall Blues Breaker | 6 | 12 |
+| MXR Distortion+ | 4 | 8 |
+| Orange Squeezer | 5 | 12 |
+| Pro Co Rat | 7 | 16 |
+| Klon Centaur | 10 | 21 |
+| MXR Phase 90 | 15–16 | 30–34 |
 
 The tube, MOSFET and coil circuits, measured the same way with 1 s of guitar:
 
 | Circuit | Pedal Box | robine-spice, built for AVX2 |
 |---|---|---|
-| Dunlop Cry Baby | 5 | 15 |
-| Fulltone OCD | 11 | 18 |
-| MOSFET Overdrive | 6 | 14 |
-| Bassman Preamp | 11 | 26 |
-| JCM800 Preamp | 15 | 44 |
-| JCM2000 Preamp | 15 | 46 |
-| Rockerverb Preamp | 16 | 44 |
-| Fender 5E3 | 34 | 76 |
-| Dumble ODS | 52 | 88 |
-| Vox AC30 | 94 | 177 |
-| Marshall JCM800 | 93 | 199 |
+| Dunlop Cry Baby | 7 | 20 |
+| Fulltone OCD | 9 | 26 |
+| MOSFET Overdrive | 8 | 23 |
+| Bassman Preamp | 7 | 34 |
+| JCM800 Preamp | 10 | 52 |
+| JCM2000 Preamp | 10 | 57 |
+| Rockerverb Preamp | 10 | 51 |
+| Fender 5E3 | 27 | 90 |
+| Dumble ODS | 28 | 122 |
+| Vox AC30 | 43 | 171 |
+| Marshall JCM800 | 56 | 189 |
 
+- The last two tables were measured while other programs used up to half of the processor, so both columns can be about a third higher than on a quiet computer. The ratio between them is what counts.
 - Both are equally close to ngspice (error 0.01 % or less). The JFET circuit differs slightly because robine-spice leaves out `RD` and `RS`.
 - Neither failed to solve a sample with 10 V square waves, 5 V noise or 20 V clicks.
 - robine-spice keeps solving to 1 µV, Pedal Box to 1 mV. With 1 mV in both, its Big Muff costs 1.2–1.3 times ours, the Silicon Bender 3.2 times, and its accuracy stays the same.

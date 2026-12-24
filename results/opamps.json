@@ -1,143 +1,143 @@
 {
  "Tube Screamer TS9, start": {
-  "esr": 9.041016992391236e-08,
-  "band": 0.1656010184563668,
-  "load": 0.02305,
+  "esr": 9.035231803172335e-08,
+  "band": 0.16564497608757128,
+  "load": 0.02534,
   "ngspice_load": 3.6251919104476804,
   "stuck": 0,
   "worst_iterations": 6,
-  "iterations": 1.095
+  "iterations": 1.037
  },
  "Tube Screamer TS9, {'Drive': 1, 'Tone': 0.8}": {
-  "esr": 5.3696456371251304e-08,
-  "band": 0.19650465190014535,
-  "load": 0.0199,
+  "esr": 5.3750931615223486e-08,
+  "band": 0.19638896265277375,
+  "load": 0.02445,
   "ngspice_load": 3.648961074626939,
   "stuck": 0,
-  "worst_iterations": 9,
-  "iterations": 1.113
+  "worst_iterations": 8,
+  "iterations": 1.082
  },
  "Boss SD-1, start": {
-  "esr": 2.984965340840631e-07,
-  "band": 0.27644618888114003,
-  "load": 0.02897,
+  "esr": 2.984957339813053e-07,
+  "band": 0.27647686397535465,
+  "load": 0.04584,
   "ngspice_load": 3.8216403582088394,
   "stuck": 0,
-  "worst_iterations": 12,
-  "iterations": 1.247
+  "worst_iterations": 9,
+  "iterations": 1.152
  },
  "Boss SD-1, {'Drive': 1}": {
-  "esr": 3.241049260650293e-07,
-  "band": 0.2801003279016134,
-  "load": 0.02846,
+  "esr": 3.2412088064284595e-07,
+  "band": 0.2801266267129123,
+  "load": 0.04681,
   "ngspice_load": 3.7936545074626338,
   "stuck": 0,
-  "worst_iterations": 12,
-  "iterations": 1.232
+  "worst_iterations": 9,
+  "iterations": 1.169
  },
  "Pro Co Rat, start": {
-  "esr": 5.331811558263401e-07,
-  "band": 0.13257542182581727,
-  "load": 0.06488,
+  "esr": 5.332120902768502e-07,
+  "band": 0.13258533455347962,
+  "load": 0.07446,
   "ngspice_load": 4.510709970149471,
   "stuck": 0,
-  "worst_iterations": 9,
-  "iterations": 1.415
+  "worst_iterations": 8,
+  "iterations": 1.33
  },
  "Pro Co Rat, {'Distortion': 1, 'Tone': 0.8}": {
-  "esr": 1.1251868438481253e-06,
-  "band": 0.14386164625335526,
-  "load": 0.06283,
+  "esr": 1.1252063352997038e-06,
+  "band": 0.1438690459889195,
+  "load": 0.08217,
   "ngspice_load": 4.496094626865942,
   "stuck": 0,
-  "worst_iterations": 10,
-  "iterations": 1.349
+  "worst_iterations": 9,
+  "iterations": 1.324
  },
  "Klon Centaur, start": {
-  "esr": 2.1838628270941092e-08,
-  "band": 0.05247729885921361,
-  "load": 0.12676,
+  "esr": 2.1831936904361834e-08,
+  "band": 0.05248154196233741,
+  "load": 0.08401,
   "ngspice_load": 6.634291731343047,
   "stuck": 0,
-  "worst_iterations": 3,
-  "iterations": 1.145
+  "worst_iterations": 2,
+  "iterations": 1.022
  },
  "Klon Centaur, {'Gain': 1}": {
-  "esr": 9.762690658772918e-08,
-  "band": 0.14250977485510707,
-  "load": 0.1573,
+  "esr": 9.756148369254997e-08,
+  "band": 0.14255382809711659,
+  "load": 0.10588,
   "ngspice_load": 6.94925543283594,
   "stuck": 0,
-  "worst_iterations": 11,
-  "iterations": 1.456
+  "worst_iterations": 9,
+  "iterations": 1.222
  },
  "Klon Centaur, {'Gain': 0.1, 'Treble': 0.8}": {
-  "esr": 1.9388241830495157e-08,
-  "band": 0.030024188919507925,
-  "load": 0.13381,
+  "esr": 1.9390566987066124e-08,
+  "band": 0.030027473891555356,
+  "load": 0.08257,
   "ngspice_load": 6.844927611940631,
   "stuck": 0,
   "worst_iterations": 2,
-  "iterations": 1.21
+  "iterations": 1.028
  },
  "MXR Distortion+, start": {
-  "esr": 5.284567265190097e-08,
-  "band": 0.005840644229413231,
-  "load": 0.03585,
+  "esr": 5.286335211394707e-08,
+  "band": 0.006116800748380313,
+  "load": 0.03714,
   "ngspice_load": 3.7928415522390475,
   "stuck": 0,
   "worst_iterations": 4,
-  "iterations": 1.144
+  "iterations": 1.022
  },
  "MXR Distortion+, {'Drive': 1}": {
-  "esr": 4.603700791141947e-07,
-  "band": 0.0103178677311018,
-  "load": 0.03926,
+  "esr": 4.601736778406775e-07,
+  "band": 0.010361607841869716,
+  "load": 0.04772,
   "ngspice_load": 3.868972955224036,
   "stuck": 0,
-  "worst_iterations": 12,
-  "iterations": 1.34
+  "worst_iterations": 9,
+  "iterations": 1.276
  },
  "Marshall Blues Breaker, start": {
-  "esr": 2.1072965922108887e-08,
-  "band": 0.08342340771466909,
-  "load": 0.03376,
+  "esr": 2.1127245053558002e-08,
+  "band": 0.08318709235142077,
+  "load": 0.05813,
   "ngspice_load": 4.238192149254002,
   "stuck": 0,
   "worst_iterations": 4,
-  "iterations": 1.065
+  "iterations": 1.016
  },
  "Marshall Blues Breaker, {'Drive': 1}": {
-  "esr": 6.109556168235913e-08,
-  "band": 0.14062583101915588,
-  "load": 0.03656,
+  "esr": 6.113783768473019e-08,
+  "band": 0.14060925152544426,
+  "load": 0.0616,
   "ngspice_load": 4.241675044776009,
   "stuck": 0,
-  "worst_iterations": 15,
-  "iterations": 1.154
+  "worst_iterations": 14,
+  "iterations": 1.098
  },
  "MXR Phase 90, start": {
-  "esr": 1.9691836917592324e-06,
-  "band": 0.005373802670383088,
-  "load": 0.14449,
+  "esr": 1.9700711159381054e-06,
+  "band": 0.005188275372665099,
+  "load": 0.14937,
   "ngspice_load": 60.07289092537318,
   "stuck": 0,
   "worst_iterations": 9,
-  "iterations": 1.002
+  "iterations": 1.001
  },
  "Orange Squeezer, start": {
-  "esr": 6.065497078052493e-07,
-  "band": 0.004016702387570884,
-  "load": 0.04266,
+  "esr": 6.098206930337839e-07,
+  "band": 0.004039894354528927,
+  "load": 0.05014,
   "ngspice_load": 3.851444268656817,
   "stuck": 0,
   "worst_iterations": 2,
-  "iterations": 1.001
+  "iterations": 1.0
  },
  "Orange Squeezer, {'R5': 0.2}": {
-  "esr": 2.659783992470735e-08,
-  "band": 0.002735462462148362,
-  "load": 0.04678,
+  "esr": 2.5351429406158007e-08,
+  "band": 0.00273535039332251,
+  "load": 0.0587,
   "ngspice_load": 3.807443970149303,
   "stuck": 0,
   "worst_iterations": 1,
