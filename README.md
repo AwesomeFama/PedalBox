@@ -21,19 +21,19 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Compressors and filters | 4 | compressors, wahs, EQs, and later envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
 | Distortions | 2 | hard clipping |
-| Fuzzes | 11 | fuzzes, octave fuzzes and the Big Muff family |
+| Fuzzes | 12 | fuzzes, octave fuzzes and the Big Muff family |
 | Modulation | 5 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
 | Testing circuits | 1 | breadboards and experiments |
 
 To add, rename or remove a category, do it to the folder. A pedal folder straight in `pedals` also works and is listed below the categories. A project remembers the category and the pedal. If the pedal has moved since, the plugin finds it by the name of its own folder, so keep those names different from each other.
 
-Drag a knob up or down. Shift moves it finely, double click resets it, the wheel works too. Drag **In** and **Out** at the top for level.
+Drag a knob up or down. Shift moves it finely, double click resets it, the wheel works too. Click a DIP lever to flip it. Drag **In** and **Out** at the top for level.
 
 **Click Mono at the bottom right for stereo.** Each side then goes through a pedal of its own, and one set of knobs, switches and trims moves both.
 
 - The sides never mix. Each one is what the pedal gives in mono with that side's signal.
 - Chorus, phaser and tremolo swing in step on both sides, so they do not widen a mono signal.
-- It takes about 1.4 times the processor load of mono, 1.8 times at most, and twice for the Desolate Fuzz with Crush on and Gain open. The heaviest are the Orange Rockerverb 50 (about 55 % of one core with its springs on, 30 % without), the Friedman BE-100 (about 45 % in HBE with Gain full, 20 % as it starts), the Desolate Fuzz (about 44 % at its heaviest, 27 % as it starts), the Sunn Model T (about 30 %), the JCM800 (28 %), the AC30 (25 %) and Muff-TS R4 (22 %).
+- It takes about 1.4 times the processor load of mono, 1.9 times at most, and twice for the Desolate Fuzz with Crush on and Gain open. The heaviest are the Orange Rockerverb 50 (about 55 % of one core with its springs on, 30 % without), the Friedman BE-100 (about 45 % in HBE with Gain full, 20 % as it starts), the Desolate Fuzz (about 44 % at its heaviest, 27 % as it starts), the Muffin Factory (about 39 % at its heaviest, 36 % as it starts, 12 % all silicon), the Sunn Model T (about 30 %), the JCM800 (28 %), the AC30 (25 %) and Muff-TS R4 (22 %).
 - **Muff-TS R4 and a whole amp fit on one track in stereo**, though REAPER runs a track's effects on one core. At 48 kHz with blocks of 128 samples, one after the other:
 
   | Muff-TS R4 into | Average, one core | Slowest block |
@@ -341,6 +341,52 @@ ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a 
 - **Not modelled:** the current limit of the TL072's outputs, and what a real one does when its inputs come close to ground, as they do with Crush on. The zener is a fixed 5.1 V. With a zener model in ngspice instead, the difference was 0.2 % at most in the two settings tried.
 - It has not been compared with a built pedal.
 
+## Muffin Factory
+
+[This Big Muff with a choice of transistors and clipping diodes and 20 DIP switches](pedals/Fuzzes/Muffin%20Factory/pedal.txt) is read from [PedalPCB's build document](https://docs.pedalpcb.com/project/PedalPCB-MuffinFactory.pdf), revision 12.29.20. Knobs, toggles, levers and lamp are where its drill template has them. Which one is which, and which way is up, is from [PedalPCB's own faceplate](https://www.pedalpcb.com/product/muffin-factory/).
+
+| | |
+|---|---|
+| Worst error against ngspice, ten settings, six of them with the toggles and levers thrown at random | 0.0001 % |
+| Worst 1/3-octave band | 0.08 dB |
+| Load, mono / stereo | about 20 / 36 % as it starts, 22 / 39 % with every lever on and Sustain full, 8 / 12 % with every toggle at Silicon. Measured in turns with Kewpie Fuzz, Muff-TS R4 and Percolator R1 on a busy computer and scaled to their figures |
+
+ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a slip in typing would have shown. A misread drawing would not.
+
+The toggles start as drawn: germanium transistors, LEDs in the first clipping stage, germanium diodes in the second, tone section on. All levers start at Off.
+
+| Toggle | What it does, with the others as they start |
+|---|---|
+| Stage 1 Transistor | Silicon is 5 dB quieter on quiet notes and 3 dB on a chord, see below |
+| Stage 2 Transistor | hardly any difference: Silicon has 1 dB more at 60 Hz |
+| Stage 1 Clipping | hardly any difference at this Sustain: a chord is 0.5 dB quieter with Silicon |
+| Stage 2 Clipping | a chord is 1.5 dB quieter with Silicon and 7 dB louder with Off |
+| Tone Section | Bypass fills in the dip in the mids: 2 dB more at 1 kHz |
+
+Each lever puts a second part beside the one on the board, so On is always the lower resistance or the larger capacitance. On quiet notes, with the rest as it starts:
+
+| Lever | Input | Clip 1 | Clip 2 |
+|---|---|---|---|
+| Input | 3 dB more at 60 Hz, 9 dB at 1 kHz | 1 dB more at 60 Hz, 3 dB at 1 kHz | 2 dB more at 1 kHz, 5 dB at 8 kHz |
+| Depth | 2 dB more at 60 Hz | 3 dB more at 60 Hz | 7 dB more at 60 Hz |
+| Comp | 1 dB less | 3 dB less at 60 Hz, 1.5 dB at 1 kHz | 3 dB less at 60 Hz, 1 dB at 1 kHz |
+| Range | 4 dB more at 60 Hz | nothing | nothing, but 6 dB less at 60 Hz on a chord with every lever on and Sustain full |
+| Gain | 0.5 dB more | 5 dB more | 3 to 5 dB more |
+
+| Tone lever | With Tone halfway |
+|---|---|
+| High R | 3 dB less at 60 Hz, 1.4 dB at 1 kHz |
+| High C | 0.4 dB more at 60 Hz |
+| Depth | 2 dB more at 60 Hz |
+| Low R | 1.4 dB more up to 500 Hz |
+| Low C | 7 dB less at 60 Hz, 2 dB at 500 Hz |
+
+- **Turn on Clip 1 Comp with a silicon transistor in stage 1.** Without it the 1.3 megohm of R12 brings the base only to half a volt and the transistor gets about 9 microamps. With it, quiet notes are 4.5 dB louder. The germanium transistor's leakage does that job by itself, so there the same lever makes them quieter.
+- **The names of the transistor positions are ours.** The maker's faceplate says Hi for the MPSA18, here Silicon, and Lo for the 106NU70, here Germanium.
+- **The germanium transistors have the gain and leakage that the drawing asks for**: hFE 66 with 0.26 mA, and 54 with 0.39 mA. The rest of their model is estimated, and so is at what current and voltage those were measured. The drawing calls the germanium diodes only GE, and these are the 1N34A of Percolator R1. The other parts are typical models.
+- **The first loud note settles the red LEDs.** They leak so little that the voltage beside them at rest depends on leaks that nobody knows, and ngspice was given the same as the engine. With a leak twenty times as large in ngspice, the difference was 0.04 %. With one a fifth as large it was 0.006 %, all of it before the LEDs had first conducted.
+- It has not been compared with a built pedal.
+
 ## Beatle Juice Fuzz
 
 [This two-stage fuzz](pedals/Fuzzes/Beatle%20Juice%20Fuzz/pedal.txt) is read from [PedalPCB's build document](https://docs.pedalpcb.com/project/BeatleJuiceFuzz-PedalPCB.pdf), revised 12/30/23. Knobs and lamp are where its drill template has them.
@@ -627,7 +673,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Beatle Juice Fuzz and the Blender, the op-amp pedals with the Intersound IVP, and the tube, MOSFET and coil ones |
+| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz and the Blender, the op-amp pedals with the Intersound IVP, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell |
 | `check.py chips` | the delay chips, the photocell and the LM13700 against their data sheets |
 | `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the three transformer pedals |
