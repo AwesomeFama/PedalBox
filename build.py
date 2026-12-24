@@ -1,4 +1,4 @@
-"""Builds the plugin and the test program. Usage: python build.py [plugin] [render]
+"""Builds the plugin and the test program. Usage: python build.py [plugin] [render] [tester]
 Makes a pedal's face picture from its FaceplateMaker spec: python build.py face "Silicon Bender" """
 import os, shutil, subprocess, sys
 from pathlib import Path
@@ -20,6 +20,8 @@ def cl(args):
     return r.stdout
 
 def render(): print(cl(f'"{HERE/"src/render.cpp"}" /Fe:render.exe').strip()); return OUT/'render.exe'
+
+def tester(): print(cl(f'/I "{HERE/"tester/sim"}" "{HERE/"tester/sim/sim.cpp"}" /Fe:tester-sim.exe').strip()); return OUT/'tester-sim.exe'   # the component tester's firmware on a simulated board
 
 def plugin():
     print(cl(f'/LD "{HERE/"src/plugin.cpp"}" /Fe:pedal-box.dll').strip()); to = HERE/'plugin/Pedal Box.clap'; to.parent.mkdir(exist_ok=True)

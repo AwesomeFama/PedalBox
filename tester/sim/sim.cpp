@@ -1,0 +1,147 @@
+// The tester's firmware on a simulated board: two ADS1115, an MCP4728, amplifiers, dividers and relays with the errors real ones have, and a part in the socket
+// that follows the engine's own formulas and warms up. Usage: sim [seed] [degrees]. It talks like the board; lines with ! are for the board itself:
+//   !part empty | link | resistor ohms c|b | NPN IS=.. BF=.. LEAK=..
+#include <cstdio>
+#include <iostream>
+#include <map>
+#include <random>
+#include <sstream>
+#include <string>
+#include "../../src/engine.h"
+#include "../firmware/firmware.ino"
+
+using namespace pedal;
+namespace {
+constexpr double KB = 8.617333262e-5, T0 = 300.15, HIGHEST = 11.9;
+double now = 0;                                                            // microseconds
+std::mt19937 dice; double spread(double s) { return std::uniform_real_distribution<>(-s, s)(dice); } double normal(double s) { return std::normal_distribution<>(0, s)(dice); }
+
+struct Divider { double top, low; double volts(double v) const { return v*low/(top+low); } double source() const { return top*low/(top+low); } };
+struct Amp { double offset; };
+struct Board {
+    double dac[4] = {}, gain[4], shift[4]; bool relay[4] = {}; double big[2], mid[2], small[2], contact[4], leak[3], hum[2], phase; Amp drive[3], buffer[2]; Divider force[2], term[2], emit; double ntc, series;
+    double adcGain[2], adcShift[2], tick[2], room = 23;
+    Board() {
+        for (int k = 0; k < 4; k++) gain[k] = 1+spread(.025), shift[k] = spread(.01), contact[k] = .1+spread(.05);
+        auto divider = [&](double tol) { return Divider{15e3*(1+spread(tol)), 10e3*(1+spread(tol))}; };
+        for (int k = 0; k < 2; k++) { big[k] = 1e6*(1+spread(.01)); mid[k] = 1e4*(1+spread(.01)); small[k] = 100*(1+spread(.01)); hum[k] = 4e-9; buffer[k].offset = spread(3e-3); force[k] = divider(.001); term[k] = divider(.001);
+            adcGain[k] = 1+spread(.0007); adcShift[k] = spread(2); tick[k] = 860*(1+spread(.08)); }
+        for (int k = 0; k < 3; k++) { drive[k].offset = spread(3e-3); leak[k] = 1/(2e10*(1+spread(.7))); }
+        emit = divider(.001); ntc = 1e4*(1+spread(.01)); series = 1e4*(1+spread(.01)); phase = spread(3.1);
+    }
+    double sense(int k) const { double g = 1/big[k]; if (relay[2*k]) g += 1/(mid[k]+contact[2*k]); if (relay[2*k+1]) g += 1/(small[k]+contact[2*k+1]); return g; }
+    double out(int k) const { return std::clamp((dac[k]*gain[k]+(dac[k] > 0 ? shift[k] : 0))*2.5+drive[k].offset*2.5, .01, HIGHEST); }
+} *board;
+
+struct Part {
+    std::string type = "empty"; std::map<std::string, double> m; double ohms = 0; char at = 'c', heat = 0; double hot = 0;                // hot: degrees above the room
+    double get(const char* k, double d) const { const auto i = m.find(k); return i == m.end() ? d : i->second; }
+    // currents INTO the three pins of the bare junctions, and their slopes, at a junction temperature
+    void flow(const double* v, double T, double* i, double* G) const {
+        for (int k = 0; k < 3; k++) i[k] = 0; for (int k = 0; k < 9; k++) G[k] = 0;
+        const double vt = KB*T, r = T/T0; 
+        auto grow = [&](double is, double n) { return is*std::pow(r, get("XTI", 3)/n)*std::exp((r-1)*get("EG", 1.11)/(n*vt)); };
+        auto link = [&](int a, int b, double g) { const double c = g*(v[a]-v[b]); i[a] += c; i[b] -= c; G[4*a] += g; G[4*b] += g; G[3*a+b] -= g; G[3*b+a] -= g; };
+        if (type == "D") {
+            Device d{'D', 0}; double p = v[0]-v[2], c, g, q[2], H[4]; d.is = grow(get("IS", 1e-14), get("N", 1)); d.nf = vt*get("N", 1); d.kind = 'D'; device(d, &p, &c, &g, q, H);
+            i[0] += c; i[2] -= c; G[0] += g; G[8] += g; G[2] -= g; G[6] -= g;
+        } else if (type == "NPN" || type == "PNP" || type == "NJF" || type == "PJF") {
+            const double s = type[0] == 'N' ? 1 : -1; const bool q = type[1] == 'P' || type[2] == 'P'; Device d{q && type != "PJF" && type != "NJF" ? 'Q' : 'J', 0}; double c[2], g[4], cq[2], H[4];
+            if (d.kind == 'Q') {
+                d.is = get("IS", 1e-16)*std::pow(r, get("XTI", 3))*std::exp((r-1)*get("EG", 1.11)/vt); d.nf = vt*get("NF", 1); d.nr = vt*get("NR", 1); d.bf = get("BF", 100); d.br = get("BR", 1); auto inv = [&](const char* k) { const double x = get(k, 0); return x > 0 ? 1/x : 0.; };
+                d.ivaf = inv("VAF"); d.ivar = inv("VAR"); d.ikf = inv("IKF"); d.ikr = inv("IKR"); d.ne = vt*get("NE", 1.5); d.nc = vt*get("NC", 2); d.ise = grow(get("ISE", 0), get("NE", 1.5)); d.isc = grow(get("ISC", 0), get("NC", 2));
+            } else { d.is = grow(get("IS", 1e-14), get("N", 1)); d.nf = vt*get("N", 1); d.beta = get("BETA", 1e-4); d.vto = get("VTO", -2); d.lambda = get("LAMBDA", 0); }
+            const double p[2] = {s*(v[1]-v[2]), s*(v[1]-v[0])}; device(d, p, c, g, cq, H);                                                    // ports: base-emitter and base-collector
+            i[1] += s*(c[0]+c[1]); i[2] -= s*c[0]; i[0] -= s*c[1];
+            const double dp[2][3] = {{0, 1, -1}, {-1, 1, 0}}; const double sign[2][3] = {{0, 1, -1}, {-1, 1, 0}};                             // which pin a port's current enters
+            for (int a = 0; a < 2; a++) for (int b = 0; b < 2; b++) for (int x = 0; x < 3; x++) for (int y = 0; y < 3; y++) G[3*x+y] += sign[a][x]*g[2*a+b]*dp[b][y];
+        }
+        if (type != "D") if (const double l = get("LEAK", 0); l > 0) link(0, 1, 1/l);
+        if (type == "D") if (const double l = get("LEAK", 0); l > 0) link(0, 2, 1/l);
+    }
+} part;
+
+struct Answer { double c, b, e, watts; } answer; double at[6] = {};       // pins, then what is behind the resistances of the leads
+bool solve(double T, double hum) {
+    const double Gc = board->sense(0), Gb = board->sense(1), Vc = board->out(0), Vb = board->out(1), Ve = board->out(2);
+    const char* names[3] = {part.type[1] == 'J' ? "RD" : "RC", "RB", part.type[1] == 'J' || part.type == "D" ? "RS" : "RE"}; double lead[3]; for (int k = 0; k < 3; k++) lead[k] = 1/std::max(part.get(names[k], 0), 1e-2);
+    for (int round = 0; round < 1200; round++) {
+        if (round == 400) for (double& v : at) v = Ve;                     // lost its way from the last point: from rest instead
+        double A[6][7] = {}; auto link = [&](int a, int b, double g) { A[a][a] += g; A[b][b] += g; A[a][b] -= g; A[b][a] -= g; const double c = g*(at[a]-at[b]); A[a][6] -= c; A[b][6] += c; };
+        auto source = [&](int a, double v, double g) { A[a][a] += g; A[a][6] += g*(v-at[a]); };
+        source(0, Vc, Gc); source(1, Vb, Gb); source(2, Ve, 10); for (int k = 0; k < 3; k++) source(k, 0, board->leak[k]); for (int k = 0; k < 2; k++) A[k][6] += board->hum[k]*hum+5e-12;
+        if (part.type == "link") { link(0, 2, 50); link(1, 2, 50); } if (part.type == "resistor") link(part.at == 'c' ? 0 : 1, 2, 1/part.ohms);
+        const bool real = part.type != "empty" && part.type != "link" && part.type != "resistor"; double i[3] = {}, G[9] = {};
+        for (int k = 0; k < 3; k++) { if (real) link(k, 3+k, lead[k]); else source(3+k, at[k], 1); }
+        if (real) { part.flow(at+3, T, i, G); for (int x = 0; x < 3; x++) { A[3+x][6] -= i[x]; for (int y = 0; y < 3; y++) A[3+x][3+y] += G[3*x+y]; } }
+        for (int k = 0; k < 6; k++) A[k][k] += 1e-13;
+        for (int k = 0; k < 6; k++) { int p = k; for (int r = k+1; r < 6; r++) if (std::abs(A[r][k]) > std::abs(A[p][k])) p = r; std::swap(A[k], A[p]); for (int r = 0; r < 6; r++) if (r != k) { const double f = A[r][k]/A[k][k]; for (int c = k; c < 7; c++) A[r][c] -= f*A[k][c]; } }
+        double big = 0, d[6]; for (int k = 0; k < 6; k++) { d[k] = A[k][6]/A[k][k]; if (k > 2) big = std::max(big, std::abs(d[k])); }
+        const double f = big > .05 ? .05/big : 1; double worst = 0; for (int k = 0; k < 6; k++) { at[k] += f*d[k]; worst = std::max(worst, std::abs(d[k])); }
+        if (worst < 2e-8) { answer = {at[0], at[1], at[2], 0}; if (real) for (int k = 0; k < 3; k++) answer.watts += i[k]*at[3+k]; return true; }
+    }
+    return false;
+}
+
+double heated = 0;
+void warm() {                                                              // 0.4 degrees per milliwatt after a while, a fifth of it within 20 ms: a small metal can in still air
+    static double slow = 0, fast = 0; const double dt = (now-heated)*1e-6; heated = now; const double p = std::max(answer.watts, 0.)*1e3;
+    slow += (p*.32-slow)*(1-std::exp(-dt/20)); fast += (p*.08-fast)*(1-std::exp(-dt/.02)); part.hot = slow+fast;
+}
+void look() { static bool told = false; warm(); if (!solve(273.15+board->room+part.hot, std::sin(2*3.141592653589793*50*now*1e-6+board->phase)) && !told) { told = true; std::fprintf(stderr, "the simulated part has no solution\n"); } }
+
+struct Chip { uint8_t pointer = 0; uint16_t config = 0x8583; } chips[2];
+int16_t convert(int k) {
+    look(); const Board& b = *board; const Chip& c = chips[k]; const int mux = c.config >> 12 & 7, pga = c.config >> 9 & 7;
+    static const double full[8] = {6.144, 4.096, 2.048, 1.024, .512, .256, .256, .256}, common[8] = {10e6, 6e6, 6e6, 3e6, 100e6, 100e6, 100e6, 100e6}, across[8] = {22e6, 15e6, 4.9e6, 2.4e6, 710e3, 710e3, 710e3, 710e3};
+    const int s = 1-k; const double T = 273.15+b.room+part.hot*.5, r = b.ntc*std::exp(3950*(1/T-1/298.15)), t = b.dac[3]*b.gain[3]+(b.dac[3] > 0 ? b.shift[3] : 0);   // chip 0 looks at the base, chip 1 at the collector
+    const double pin = s == 0 ? answer.c : answer.b, volts[4] = {b.force[s].volts(b.out(s)), b.term[s].volts(pin+b.buffer[s].offset), k == 0 ? t : t*r/(r+b.series), b.emit.volts(answer.e)};
+    const double source[4] = {b.force[s].source(), b.term[s].source(), k == 0 ? 1. : r*b.series/(r+b.series), b.emit.source()};
+    static const int plus[8] = {0, 0, 1, 2, 0, 1, 2, 3}, minus[8] = {1, 3, 3, 3, -1, -1, -1, -1}; const int p = plus[mux], n = minus[mux]; double v;
+    if (n < 0) v = volts[p]/(1+source[p]/common[pga]);
+    else { const double gc = 1/common[pga], gd = 1/across[pga], g1 = 1/source[p], g2 = 1/source[n], a = g1+gc+gd, d = g2+gc+gd, det = a*d-gd*gd, i1 = g1*volts[p], i2 = g2*volts[n]; v = ((d-gd)*i1-(a-gd)*i2)/det; }
+    const double lsb = full[pga]/32768; return (int16_t)std::clamp(std::round(v*b.adcGain[k]/lsb+b.adcShift[k]+normal(std::max(.6, 8e-6/lsb))), -32768., 32767.);
+}
+
+std::string line; size_t place = 0; bool ended = false; uint8_t address = 0; std::string sent; std::string got; size_t taken = 0;
+void order(const std::string& s) {
+    std::istringstream in(s); std::string word; in >> word; if (word != "!part") return; part = Part{}; for (double& x : at) x = 0; in >> part.type;
+    if (part.type == "resistor") in >> part.ohms >> part.at; else while (in >> word) { const auto k = word.find('='); part.m[word.substr(0, k)] = std::stod(word.substr(k+1)); }
+    now += 6e7; heated = now; std::printf("ok\n"); std::fflush(stdout);
+}
+}
+
+void pinMode(uint8_t, uint8_t) {}
+void digitalWrite(uint8_t pin, uint8_t v) { warm(); if (pin >= 2 && pin < 6) board->relay[pin-2] = v; }
+void delay(uint32_t ms) { for (uint32_t k = 0; k < std::min<uint32_t>(ms, 40); k++) { now += 1e3*ms/std::min<uint32_t>(ms, 40); look(); } }
+uint32_t micros() { now += 4; return (uint32_t)(uint64_t)now; }
+uint32_t millis() { return (uint32_t)(now/1000); }
+
+Port Serial; Bus Wire;
+bool Port::available() {
+    while (place >= line.size()) { if (ended || !std::getline(std::cin, line)) { ended = true; return false; } if (line.starts_with("!")) { order(line); line.clear(); continue; } line += '\n'; place = 0; now += 2000; }
+    return true;
+}
+int Port::read() { return (unsigned char)line[place++]; }
+void Port::print(const char* s) { std::fputs(s, stdout); } void Port::print(char c) { std::fputc(c, stdout); } void Port::print(long v) { std::printf("%ld", v); }
+void Port::println(const char* s) { std::puts(s); std::fflush(stdout); } void Port::println(long v) { std::printf("%ld\n", v); std::fflush(stdout); }
+
+void Bus::beginTransmission(uint8_t a) { address = a; sent.clear(); }
+void Bus::write(uint8_t v) { sent += (char)v; now += 22.5; }
+uint8_t Bus::endTransmission() {
+    auto at = [](size_t k) { return (uint8_t)sent[k]; };
+    if (address == 0x60) {
+        if (sent.size()%3) return 4;
+        for (size_t k = 0; k < sent.size(); k += 3) { if ((at(k) & 0xF9) != 0x40) return 4; const int c = at(k) >> 1 & 3; const bool internal = at(k+1) & 0x80, twice = at(k+1) & 0x10; if (at(k+1) & 0x60 || !internal || !twice) return 4;
+            warm(); board->dac[c] = ((at(k+1) & 15) << 8 | at(k+2))*1e-3; }
+        return 0;
+    }
+    if (address != 0x48 && address != 0x49) return 2;
+    Chip& c = chips[address-0x48]; if (sent.empty()) return 0; c.pointer = at(0) & 3; if (sent.size() == 3 && c.pointer == 1) c.config = at(1) << 8 | at(2); return 0;
+}
+uint8_t Bus::requestFrom(uint8_t a, uint8_t n) { if (a != 0x48 && a != 0x49) return 0; const Chip& c = chips[a-0x48]; const uint16_t v = c.pointer == 0 ? (uint16_t)convert(a-0x48) : c.config; got = {(char)(v >> 8), (char)v}; taken = 0; now += 70; return n; }
+uint8_t Bus::read() { return (uint8_t)got[taken++]; }
+
+int main(int argc, char** argv) {
+    dice.seed(argc > 1 ? std::atoi(argv[1]) : 1); Board b; if (argc > 2) b.room = std::atof(argv[2]); board = &b; setup(); while (!ended) loop();
+}
