@@ -300,16 +300,20 @@ def chips():
     for i, v, r in zip((.1, .5, 1), ota([.1, .5, 1], Measure=3), (.47, 2, 4)): show(f'LM13700, input current at {i:g} mA, uA', 1e6*v, r)
     save('chips', out)
 
-def loop(edges, n, times, mod, track, supply=9., drop=1.65, farads=100e-9):
+def hertz(volts, ohms, supply=9., vto=1.37, kp=150e-6, swing=.31, farads=100e-9):
+    """The oscillator of a 4046 from its formula, read backwards: from the current to the volts on its control pin that it takes."""
+    drive = np.geomspace(1e-9, 9, 200000); amps = kp/2*drive**2; over = drive+amps*ohms; soft = 2*1.5*.0259; x = over/soft
+    return np.interp(volts, vto+soft*np.where(x > 30, x, np.log(np.expm1(np.minimum(x, 30)))), amps)/(farads*swing*supply)
+
+def loop(edges, n, times, mod, track, supply=9.):
     """The loop of tests/logic.txt from one edge to the next, solved exactly in between: the voltage on the oscillator's control pin at the given times, and when its output rises."""
     from scipy.optimize import brentq
-    tau = (100e3+mod)*10e-6; share = 100e3/(100e3+mod); speed = 1/((1e3+track)*farads*(supply-drop)); now = cap = phase = 0.; state, count = -1, 0; out = np.zeros(len(times)); rises = []; done = 0; edges = [*edges, times[-1]+1/SR]
+    table = np.linspace(0, supply, 90001); speeds = hertz(table, 1e3+track, supply); spots, weights = np.polynomial.legendre.leggauss(8)
+    tau = (100e3+mod)*10e-6; share = 100e3/(100e3+mod); now = cap = phase = 0.; state, count = -1, 0; out = np.zeros(len(times)); rises = []; done = 0; edges = [*edges, times[-1]+1/SR]
     def volts(t):                                                          # the control pin t after the last edge
         return cap+0*t if state == 0 else (e := supply*(state > 0))+(cap-e)*share*np.exp(-t/tau)
-    def turned(t):                                                         # how far the oscillator has gone in that time: it stands still below the drop
-        if state == 0 or cap == 0 == state+1: return speed*max(cap-drop, 0)*t
-        e = supply*(state > 0); a = (cap-e)*share; x = (drop-e)/a if a else 0; cut = -tau*np.log(x) if x > 0 else np.inf; lo, hi = (min(max(cut, 0), t), t) if state > 0 else (0, min(max(cut, 0), t))
-        return speed*((e-drop)*(hi-lo)+a*tau*(np.exp(-lo/tau)-np.exp(-hi/tau))) if hi > lo else 0.
+    def turned(t):                                                         # how far the oscillator has gone in that time
+        return t/2*(weights @ np.interp(volts(t/2*(1+spots)), table, speeds))
     for edge in edges:
         while True:
             left = ((.5 if phase < .5 else 1.5)-phase); span = edge-now; mine = turned(span) >= left; t = span
@@ -331,11 +335,14 @@ def logic():
         v = rest(f, Bias=bias); y, s = play(f, u, 'trigger', Bias=bias); assert abs(y[0]-v['OUT']) < 1e-3 and not s['stuck']
         print(f"trigger at rest with its minus input at {mean} V: output {v['OUT']:.3f} V")
         for k in np.flatnonzero(np.diff(y > 4.5)): was = y[k-9]; show(f'trigger from {was:.2f} V turns over at, volts', mean+u[k], 4.5+(was-4.5)/48)
-    f = HERE/'tests/logic.txt'; n = 2*SR
+    f = HERE/'tests/logic.txt'; n = 2*SR; chip = OUT/'chip.txt'
     def rate(y): k = np.flatnonzero((y[:-1] < 4.5) & (y[1:] >= 4.5)); t = k+(4.5-y[k])/(y[k+1]-y[k]); return SR*(len(t)-1)/(t[-1]-t[0])
-    for volts, track in ((8, 0), (5, 0), (5, .5), (3, 1), (2, 1)):
-        want = (volts-1.65)/(9-1.65)/((1e3+max(track*10e3, .02))*100e-9)
-        for listen, part in ((0, 1), (2, 2), (3, 4)): y, s = play(f, np.full(n, float(volts)), 'logic', Drive=1, Track=track, Listen=listen); show(f'{volts} V, Track {track}, output {listen}: Hz', rate(y[SR//4:]), want/part)
+    for supply, want in ((15, 848), (10, 659), (5, 246)):                  # TI's data sheet, figure 4: 10 k, 100 nF, half the supply on the control pin
+        chip.write_text(f.read_text().replace('V1 VCC 0 9', f'V1 VCC 0 {supply}').replace('R2 PIN T 1k', 'R2 PIN T 10k')); y, _ = play(chip, np.full(n, supply/2), 'logic', Drive=1, Track=0); mine = rate(y[SR//4:]*9/supply)
+        out[f'CD4046 at {supply} V'] = [mine, want]; print(f'CD4046 at {supply} V, 10 k and 100 nF: {mine:.0f} Hz, {want} in the data sheet')
+    for volts, track in ((8, 0), (5, 0), (5, .5), (3, 1), (2, 1), (1.4, 0)):
+        want = hertz(volts, 1e3+max(track*10e3, .02))
+        for listen, part in ((0, 1), (2, 2), (3, 4))[:3 if want > 9 else 1]: y, s = play(f, np.full(n, float(volts)), 'logic', Drive=1, Track=track, Listen=listen); show(f'{volts} V, Track {track}, output {listen}: Hz', rate(y[SR//4:]), want/part)
     beat = 480; u = np.where(np.arange(2*n)%beat < beat//2, 0., 9.); edges = (np.arange(beat//2, 2*n, beat)-.5)/SR; t = np.arange(2*n)/SR
     for many, mod, track in [(k, .1, .2) for k in range(1, 10)]+[(3, 0, .2), (3, .5, .2), (1, .1, 1), (9, .1, .05)]:
         knobs = dict(Harmony=many-1, Mod=mod, Track=track); y, s = play(f, u, 'loop', **knobs); control, _ = play(f, u, 'loop', Listen=1, **knobs); exact, rises = loop(edges, many, t, max(mod*100e3, .02), track*10e3); assert not s['stuck']

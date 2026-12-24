@@ -592,7 +592,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `.model name OPTO` | VTL5C3 |
 | `.model name OTA` | LM13700. `BF=125` sets the current its inputs draw, `BB=74` the buffer's, `HIGH=.8` and `LOW=.6` how near the output gets to the supplies, in volts |
 | `.model name COUNTER OF=10 AT=3 WIDTH=1` | counts to `OF` and starts over; the output is high from count `AT` on, for `WIDTH` counts. It counts rising edges, with `FALL=1` falling ones |
-| `.model name VCO C=100n DROP=1.65` | the capacitor, and the volts lost between the control pin and the pin `r1`. Hertz = current through `r1` / (C × (supply − DROP)) |
+| `.model name VCO C=100n VTO=1.37 KP=150u SWING=.31` | the capacitor, the threshold and the gain (A/V²) of the transistor between the control pin and the pin `r1`, and how far the capacitor charges in a period, as a share of the supply. Hertz = current through `r1` / (C × SWING × supply). Below the threshold the current dies away by a factor of e every 39 mV. What is shown are the defaults, except C (1n), fitted to TI's data sheet of the CD4046B |
 | `.model name PHASE` | no values |
 | `.model name CORE VOLTS=178 HERTZ=40` | core: the RMS volts on the first coil, and the hertz, at which its magnetising current has doubled. `FLUX=` gives the same in volt-seconds |
 | … `POWER=7 AIR=.001` | how sharply it saturates, and how much inductance is left when it has |
@@ -706,7 +706,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Beatle Juice Fuzz, the Nein Fuzz and the Blender, the op-amp pedals with the Intersound IVP and the part of the Flock without logic, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell |
 | `check.py chips` | the delay chips, the photocell and the LM13700 against their data sheets |
-| `check.py logic` | the logic against its formulas, a phase-locked loop against one solved from edge to edge, a Schmitt trigger against its own thresholds |
+| `check.py logic` | the logic against its formulas, the CD4046's oscillator against its data sheet, a phase-locked loop against one solved from edge to edge, a Schmitt trigger against its own thresholds |
 | `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the three transformer pedals |
 | `check.py knobs`, `rates` | moving knobs, other sample rates |
 | `check.py pickup` | the pickup setting against the guitar wired into the pedal, fully up and turned down: in ngspice for five fuzzes, in the engine for every pedal |

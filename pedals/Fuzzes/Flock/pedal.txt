@@ -27,7 +27,7 @@
 
 .model 1N5817 D IS=3.2u N=1.04 RS=.05 CJO=190p
 .model comparator PHASE
-.model oscillator VCO C=100n DROP=1.65
+.model oscillator VCO C=100n VTO=1.37 KP=150u SWING=.31
 .model CD4017 COUNTER OF=10 AT=1
 .model CD4024_Q1 COUNTER OF=2 AT=1 FALL=1
 .model CD4024_Q2 COUNTER OF=4 AT=2 WIDTH=2 FALL=1

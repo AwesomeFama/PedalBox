@@ -589,16 +589,17 @@ struct Line {
 // An input switches halfway between the supply pins. The moment is found between the steps, from the voltage averaged over two of them, which is exact for a jump from one supply
 // to the other that lasts at least two steps. The output moves as far into the step after, averaged over it, so an edge is neither early nor late against another, only 2 steps behind.
 //   counter: counts up to OF and is high from count AT on, for WIDTH counts; its first output is thus every output of a 4017 and every stage of a 4024 or 4040
-//   vco: the oscillator of a 4046. A source follower puts the control voltage less DROP on the pin of R1, and the current through that charges C to and fro
+//   vco: the oscillator of a 4046. An NMOS follower, threshold VTO and KP amps per volt squared, puts the control voltage on the pin of R1, less what it needs for the current through R1.
+//     That current charges C to and fro, by SWING times the supply in a period. Below the threshold it dies away by a factor of e every 39 mV, so the oscillator slows down and never stops dead
 //   phase: phase comparator 2 of a 4046. A rising edge of the signal pulls up, one of the other input down, and in between it lets go
 struct Logic {
     char kind; int source, a, b, high, low, self = -1, control = -1;       // taps: the inputs (b of an oscillator: the current out of the pin of R1), the supply pins, its own current
-    int of = 1, from = 0, at = 0, width = 1, way = 1; double farads = 0, drop = 0, step = 0, slope = 0;
+    int of = 1, from = 0, at = 0, width = 1, way = 1; double farads = 0, threshold = 0, gain = 0, swing = 0, load = 1e3, step = 0, slope = 0;   // load: ohms at the pin of R1
     double give[2] = {};                                                   // what comes out in the next step; an oscillator: also the pin of R1
     double was[2] = {}, mid[2] = {}, phase = 0, since = 0, up = 0, down = 0; int count = 0, level = 0; bool held = false;
     Logic(const Model& m, const string& name, double rate) : kind(m.type[0]), step(1/rate) {
-        of = (int)m.get("of", 10); from = at = (int)m.get("at", 1); width = (int)m.get("width", 1); way = m.get("fall", 0) != 0 ? -1 : 1; farads = m.get("c", 1e-9); drop = m.get("drop", 1.65);
-        if (kind == 'c' && (of < 1 || at < 0 || width < 1 || at+width > of)) throw Error(name+": a counter needs AT+WIDTH up to OF"); if (kind == 'v' && farads <= 0) throw Error(name+": C must be above zero");
+        of = (int)m.get("of", 10); from = at = (int)m.get("at", 1); width = (int)m.get("width", 1); way = m.get("fall", 0) != 0 ? -1 : 1; farads = m.get("c", 1e-9); threshold = m.get("vto", 1.37); gain = m.get("kp", 150e-6); swing = m.get("swing", .31);
+        if (kind == 'c' && (of < 1 || at < 0 || width < 1 || at+width > of)) throw Error(name+": a counter needs AT+WIDTH up to OF"); if (kind == 'v' && !(farads > 0 && gain > 0 && swing > 0)) throw Error(name+": C, KP and SWING must be above zero");
     }
     int outs() const { return kind == 'v' ? 2 : 1; }
     void turn(double position) { at = from+(int)std::lround(position); if (at+width > of) at = of-width; }
@@ -611,9 +612,12 @@ struct Logic {
     template<class Tap> void next(Tap tap) {
         const double hi = tap(high), lo = tap(low), size = std::max(hi-lo, .1); int w = 0, x = 0; const double t = kind == 'v' ? 1 : cross(0, (tap(a)-lo)/size, w), u = kind == 'v' ? 1 : cross(1, (tap(b)-lo)/size, x);
         if (kind == 'v') {
-            const double speed = std::min(std::abs(tap(b))/(farads*std::max(size-drop, .1))*step, .2); double s = 0;
+            const double speed = std::min(std::abs(tap(b))/(farads*swing*size)*step, .2); double s = 0;
             for (double left; (left = (phase < .5 ? .5 : 1)-phase) <= speed*(1-s);) { s += left/speed; phase = phase < .5 ? .5 : 0; flip(s, phase == .5); }
-            phase += speed*(1-s); give[1] = lo+std::clamp(tap(a)-lo-drop, 0., size);
+            phase += speed*(1-s);
+            if (const double v = give[1]-lo; v > 1e-6) load = v/std::max(std::abs(tap(b)), 1e-12);
+            constexpr double SOFT = 2*1.5*.0259; const double x0 = (tap(a)-lo-threshold)/SOFT, over = SOFT*(x0 > 30 ? x0 : std::log1p(std::exp(x0))), q = 2*over/(1+std::sqrt(1+2*gain*load*over));   // over = q + load gain/2 q^2
+            give[1] = lo+std::min(gain/2*q*q*load, size);
         } else if (kind == 'c') {
             auto tick = [&] { if (w == way && !held) { count = (count+1)%of; flip(t, lit()); } };
             if (w && t <= u) tick(); if (x) { held = x > 0; if (held) { count = 0; flip(u, lit()); } } if (w && t > u) tick(); flip(1, lit());
