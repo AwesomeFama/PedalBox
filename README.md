@@ -26,7 +26,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 4. Pick it from the menu. A mistake in the file is shown with its line number.
 5. Compare it with ngspice before trusting it. `check.py` has examples.
 
-**Or use a robine-spice circuit file as it is.** Put the `.cir` file in a folder in `pedals/`: the plugin draws a plain face with its knobs. Of the 64 files in robine-spice, 55 load. Six of the others need a delay line and three a supply or bias that varies by itself. For a face, a name or better knob names, add a `pedal.txt` with a `.circuit` line, as in [Orange Squeezer](pedals/Orange%20Squeezer/pedal.txt).
+**Or use a robine-spice circuit file as it is.** Put the `.cir` file in a folder in `pedals/`: the plugin draws a plain face with its knobs. All 64 files in robine-spice load. For a face, a name or better knob names, add a `pedal.txt` with a `.circuit` line, as in [Orange Squeezer](pedals/Orange%20Squeezer/pedal.txt).
 
 A project saves the pedal's name, the knobs and a copy of `pedal.txt`. If you later edit the file, old projects keep the old sound until you click the notice at the bottom of the window. A window that is already open shows no notice and plays on with its copy: click the name at the top, then **Read this pedal's file again**. Both ways keep the knobs. Choosing the pedal from the list again also loads the new file, but puts the knobs back to their starting positions.
 
@@ -106,6 +106,57 @@ These also play robine-spice's files and models unchanged.
 - **Extreme input costs more.** With 5 V noise or a 5 V tone at 15 kHz the whole amps can need more than a core. With the guitar 20 times louder they do not.
 - ngspice itself stops on some of the whole amps' settings unless each node gets 0.1 pF to ground. Those were compared that way.
 
+## Delay, reverb, tremolo and optical pedals
+
+The first seven play robine-spice's circuit files unchanged. It has delay lines, but they are ideal ones, and it has no delay chip or optical part. Those are ours, made from data sheets, and so are the last three circuits.
+
+| Pedal | Circuit | What makes the effect | Load, one core |
+|---|---|---|---|
+| Analog Delay | robine-spice | two MN3005 bucket brigades (ours) | 2 to 3 % |
+| Chorus | robine-spice | MN3007 bucket brigade (ours) | 1 to 2 % |
+| Tape Echo | robine-spice | swept delay line and tape saturation | 3 % |
+| Tremolo | robine-spice | JFET and oscillator | 3 % |
+| Plate Reverb | robine-spice | delay lines | 5 % |
+| Room Reverb | robine-spice | delay lines | 7 % |
+| Ambient Reverb | robine-spice | delay lines, some swept | 6 to 7 % |
+| PT2399 Echo | our own, never built | PT2399 echo chip | 7 to 9 % |
+| Optical Tremolo | our own, never built | VTL5C3 photocell | 8 % |
+| Optical Compressor | our own, never built | VTL5C3 photocell | 10 to 11 % |
+
+The computer was busy when these loads were measured, so they are the quickest of 17 runs. Pedals with a known load gave their usual figure that way.
+
+Two things were checked. First, that the engine solves the circuits as ngspice does (`check.py delays`):
+
+| Circuit | Worst error against ngspice | Worst 1/3-octave band |
+|---|---|---|
+| Analog delay, chorus, tape echo, plate and room reverb, with ideal lines standing still | under 0.0001 % | 0.03 dB |
+| Tremolo | 0.02 % | 0.13 dB |
+| A 128-stage bucket brigade, in ngspice built from switches and capacitors | 0.008 % | 0.15 dB |
+| Photocell with its lamp | under 0.0001 % | 0.01 dB |
+
+ngspice cannot sweep a delay line. With the sweep on, those circuits, the ambient reverb among them, were compared with robine-spice instead, and the results are the same to rounding.
+
+Second, that the parts behave as their data sheets say (`check.py chips`):
+
+| Part | Measured in the plugin's engine | Data sheet |
+|---|---|---|
+| MN3007 at 40 kHz | 12.8 ms; −3.2 dB at 12 kHz; 0.51 % distortion at 0.78 V, 2.4 % at 1.5 V | 12.8 ms; −3 dB; 0.5 %; 2.5 % |
+| PT2399, delay | 31, 151, 228 and 342 ms | 31, 151, 228 and 342 ms |
+| PT2399, distortion at those delays | 0.13, 0.45, 0.66 and 0.99 % | 0.13, 0.41, 0.63 and 1 % |
+| PT2399 with its usual filters | −3.9 dB at 2.5 kHz, −8 dB at 4.5 kHz, −26 dB at 10 kHz | −3, −10 and −25 dB |
+| VTL5C3 at 1, 5, 10 and 35 mA | 30k, 5.1k, 2.7k, 1.0k | 30k, 5k, 2.8k, 1k |
+| VTL5C3, 2 and 4 ms after 40 mA comes on | 3.4k, 1.5k | 2.9k, 1.35k |
+| VTL5C3, 10, 20, 40 and 100 ms after it goes off | 13k, 79k, 279k, 950k | 14k, 90k, 290k, 900k |
+
+- **None of these has been compared with a real pedal or chip.** The numbers above were also used to set the models, so they show a good fit, not a test on new data.
+- Sources: [MN3007 sheet](http://kazojc.com/elementy_czynne/IC/MN3007.pdf), [V3205D sheet](https://cricklewoodelectronics.com/Datasheets/v3205d.pdf), [Raffel and Smith on bucket brigades](https://colinraffel.com/publications/dafx2010practical.pdf), [PT2399 analysis with measurements](https://www.mantech.co.za/datasheets/products/PT2399_Analysis.pdf), [VTL5C3 sheet](https://www.qsl.net/wa1ion/vactrol/vactrol.pdf).
+- **Photocells differ a lot from one to the next**, and [newer ones sold as VTL5C3](https://akizukidenshi.com/goodsaffix/vtl5c3.pdf) have other values: 10k at 1 mA instead of 30k. The model is the old sheet's typical part. Its slow drift after long light or darkness is left out.
+- **Chip noise is not modelled**, nor the PT2399's one-bit coding (only its loss of treble and its distortion), nor the compander that many bucket-brigade delays have.
+- The Analog Delay's chip values are partly estimates, because they come from the MN3007 and V3205D sheets. The Chorus runs its MN3007 above the rated clock at delays under 5 ms.
+- With Repeat near full, the Analog Delay and the PT2399 Echo keep going by themselves, as the real circuits can. They stay at about 1 V.
+- Flipping a switch starts the other circuit from rest, so repeats that are still sounding are lost. None of these ten has a switch.
+- The Optical Compressor could need a full core with 5 V noise or a 5 V tone at 15 kHz. With the guitar 20 times louder it does not.
+
 ## pedal.txt
 
 Lines starting with `*` are comments, and so is anything after `;`. Values take the usual SPICE endings (`k`, `Meg`, `u`, `n`, `p`). Positions are millimetres from the middle of the face, up is positive.
@@ -122,6 +173,8 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `.in NODE` `.out NODE` | where the signal enters and leaves |
 | `.only Switch "pos"` … `.always` | the parts between exist only in that position |
 | `R1 a b 10k`, also `C`, `V`, `I` | resistor, capacitor, fixed voltage, fixed current |
+| `V1 a b SIN(middle height Hz)` | oscillator; also `PULSE(low high 0 rise fall width period)` |
+| … `MIN=.8 MAX=10 GANG=Speed` | added to an oscillator: the knob sets how many Hz |
 | `P1 low wiper high 100k A Knob` | pot; taper A, B or C |
 | `S1 a b Switch "pos 1" "pos 2"` | contact, closed in the positions listed |
 | `D1 anode cathode model` | diode |
@@ -131,18 +184,26 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `U1 plate grid screen cathode model` | the same as robine-spice writes it; a triode has no screen |
 | `M1 d g s b model` | MOSFET |
 | `L1 a b 500m` | coil |
+| `A1 out+ out- in+ in- DELAY=300m` | delay line; `MIN=30m MAX=600m GANG=Time` puts the time on a knob, `SWEEP=node` lets a voltage move it |
+| `A1 out+ out- in+ in- chip MIN=… MAX=… GANG=Time` | the same through a chip that has a `.model` |
+| `A1 out+ out- in+ in- chip BY=V1` | PT2399: the current through `V1` (pin 6) sets the time |
+| `.chip A1 chip` | puts a chip in place of an ideal line in a robine-spice file; goes above `.circuit` |
+| `O1 anode cathode cell cell model` | lamp (LED) and photocell |
 | `X1 a b c name` | a block defined with `.subckt name x y z` … `.ends`, for example an op-amp |
 | `E1 out+ out- in+ in- gain`, `G1` | voltage or current controlled by a voltage |
 | `F1 a b V1 gain` | current controlled by the current through `V1` |
 | `.circuit "file.cir"` | a robine-spice circuit file from the same folder, with its own knobs |
 | `.rename R13 Volume` | another name for a knob in that file; goes above `.circuit` |
 | `.model name TYPE KEY=value` | `D`, `NPN`, `PNP`, `NJF`, `PJF`, `NMOS`, `PMOS` (level 1), `TRIODE` (Koren's formula), and robine-spice's `DZTRIODE`, `CLTRIODE` and `PENTODE` |
+| `.model name BBD STAGES=1024 SMEAR=.15 K2=.0075 K3=.01 FULL=2.03` | bucket brigade: stages, charge left behind, distortion, volts at which it clips |
+| `.model name ECHO CELLS=44000 BASE=… SCALE=… K3=… K3S=… FULL=…` | PT2399; copy it from [PT2399 Echo](pedals/PT2399%20Echo/pedal.txt) |
+| `.model name OPTO` | VTL5C3 |
 
 `tests/` has a small working circuit for JFETs, tubes, a PNP transistor and diodes.
 
 **Limits:** 16 knobs and switches, 128 switch combinations, 32 junctions (a transistor or triode has two, a pentode three, a diode one, an op-amp with supply limits two) and 64 capacitors and coils at a time.
 
-**Not possible yet:** coupled coils (`K`), transformers that saturate, optical parts, delay chips and supplies that vary by themselves. Each needs a new part type in `src/engine.h`, after which every pedal can use it.
+**Not possible yet:** coupled coils (`K`) and transformers that saturate. Each needs a new part type in `src/engine.h`, after which every pedal can use it.
 
 **Leave out what is not heard.** Load grows with the number of transistors in use. In the Silicon Bender the idle circuits are replaced by the current they draw.
 
@@ -212,7 +273,19 @@ The tube, MOSFET and coil circuits, measured the same way with 1 s of guitar:
 | Vox AC30 | 43 | 171 |
 | Marshall JCM800 | 56 | 189 |
 
-- The last two tables were measured while other programs used up to half of the processor, so both columns can be about a third higher than on a quiet computer. The ratio between them is what counts.
+The delay, reverb and tremolo circuits, measured the same way, with ideal lines in both:
+
+| Circuit | Pedal Box | robine-spice, built for AVX2 |
+|---|---|---|
+| Analog delay | 1.8 | 4.2 |
+| Chorus | 1.2 | 2.4 |
+| Tape echo | 2.3 | 5.0 |
+| Tremolo | 2.4 | 4.4 |
+| Plate reverb | 4.0 | 4.2 |
+| Room reverb | 6.1 | 8.3 |
+| Ambient reverb | 6.7 | 7.7 |
+
+- The op-amp and tube tables were measured while other programs used up to half of the processor, so both columns can be about a third higher than on a quiet computer. The ratio between them is what counts.
 - Both are equally close to ngspice (error 0.01 % or less). The JFET circuit differs slightly because robine-spice leaves out `RD` and `RS`.
 - Neither failed to solve a sample with 10 V square waves, 5 V noise or 20 V clicks.
 - robine-spice keeps solving to 1 µV, Pedal Box to 1 mV. With 1 mV in both, its Big Muff costs 1.2–1.3 times ours, the Silicon Bender 3.2 times, and its accuracy stays the same.
@@ -224,6 +297,8 @@ Run with `../tmp/nam/venv/Scripts/python`. Built files and pictures go to `tmp/p
 | Command | What it checks |
 |---|---|
 | `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part, the op-amp pedals, and the tube, MOSFET and coil ones |
+| `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell |
+| `check.py chips` | the delay chips and the photocell against their data sheets |
 | `check.py knobs`, `rates` | moving knobs, other sample rates |
 | `host.py sound`, `state`, `hands` | the built plugin: sound, saved projects, mouse |
 | `host.py reaper` | the plugin inside REAPER, in a setup of its own |
