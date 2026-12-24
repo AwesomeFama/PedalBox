@@ -94,10 +94,10 @@ def diff(a, b): return float(np.sum((a-b)**2)/np.sum(b**2))
 def sound():
     sys.path.insert(0, str(HERE)); from check import play, feed, SPANS, BENDER, BOARD
     u = feed(SPANS['second chord'])[:96000]; x = (u/5).astype(np.float32); fine = lambda ok: 'ok ' if ok else 'BAD'
-    def same(label, file, folder, rate=48000, block=512, **k):
+    def same(label, file, folder, rate=48000, block=512, full=5, **k):
         b = Box(); assert b.load(pedal(folder)); b.start(rate, block)
         n = b.names(); b.put(**{q: (v/2 if q == 'Mode' else v) for q, v in k.items()}); b.v.reset(b.p); b.run(np.zeros(rate//5, np.float32), block); y = b.run(x, block)
-        ref, s = play(file, np.concatenate([np.zeros(rate//5), x.astype(float)*5]), 'host', rate=rate, **k); ref = ref[rate//5:]; late = b.latency.get(b.p); e = diff(y[0][late:], ref[:len(x)-late]/5)
+        ref, s = play(file, np.concatenate([np.zeros(rate//5), x.astype(float)*5]), 'host', rate=rate, **k); ref = ref[rate//5:]; late = b.latency.get(b.p); e = diff(y[0][late:], ref[:len(x)-late]/full)
         print(fine(e < 1e-9 and np.array_equal(y[0], y[1])), f'{label}: differs from the test program by {e:.1e}, delay {late}, load {100*b.took/(len(x)/rate):.1f} %, slowest block {100*b.peak/(block/rate):.0f} %'); b.close()
     for m in range(3): same(f'Silicon Bender mode {m}', BENDER, 'Silicon Bender', Mode=m, Attack=.5, Bias=.5, Tone=1, Input=1, Level=.7)
     same('breadboard, blocks of 37', BOARD, 'Silicon Bender breadboard', block=37, Attack=1, Bias=.2, Level=.5); same('96 kHz', BENDER, 'Silicon Bender', rate=96000, Mode=2, Attack=.3, Bias=.6, Tone=.5, Input=1, Level=.7)
@@ -105,6 +105,8 @@ def sound():
     box = lambda n: next((HERE/'pedals'/n).glob('*.cir'))                    # op-amp pedals: the plugin's pedal.txt against the bare netlist
     same('Tube Screamer TS9', box('Tube Screamer TS9'), 'Tube Screamer TS9', Drive=.8, Tone=.3, Level=.6); same('Klon Centaur', box('Klon Centaur'), 'Klon Centaur', Gain=.7, Treble=.6, Output=.4)
     same('Orange Squeezer, knobs renamed', HERE/'pedals/Orange Squeezer/pedal.txt', 'Orange Squeezer', Bias=.3, Volume=.8); same('MXR Phase 90', box('MXR Phase 90'), 'MXR Phase 90', Speed=.9, Trimmer=.56)
+    tube = lambda n, full=5, **k: same(n, HERE/'pedals'/n/'pedal.txt', n, full=full, **k)   # tubes, MOSFETs and coils
+    tube('Dunlop Cry Baby', Pedal=.8); tube('Fulltone OCD', Drive=.9); tube('JCM800 Preamp', 75, Gain=.8); tube('Fender 5E3', 30, Volume=.6); tube('Dumble ODS', 55, Channel=1); tube('Vox AC30', 30, Cut=.7); tube('Marshall JCM800', 55, Master=.4)
     for n in ('Arkaim R1', 'Percolator R1'): same(n, HERE/'pedals'/n/'pedal.txt', n)   # nodes that only transistors and capacitors reach
 
     # knob events, block size must not matter; a switch flipped while playing settles into the other circuit

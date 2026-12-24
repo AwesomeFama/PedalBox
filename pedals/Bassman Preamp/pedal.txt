@@ -1,0 +1,13 @@
+* The circuit is the file 59-bassman-preamp-plus-tone-stack.cir from robine-spice, unchanged. See ../robine-spice licence.txt.
+.pedal "Bassman Preamp"
+.version 1
+.about "Fender 5F6-A preamp and tone controls; needs a power amp or cabinet after it"
+.size 119 94
+.led 0 -9
+.foot 0 -36
+.volts 5 100
+.knob Volume            -36    24
+.knob Treble            -12    24
+.knob Bass               12    24
+.knob Mid                36    24
+.circuit "59-bassman-preamp-plus-tone-stack.cir"

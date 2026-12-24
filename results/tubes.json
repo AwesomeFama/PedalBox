@@ -1,0 +1,254 @@
+{
+ "Dunlop Cry Baby, start": {
+  "esr": 3.667105095469581e-07,
+  "band": 0.007357374679566614,
+  "load": 0.06782,
+  "ngspice_load": 3.3268368000008195,
+  "stuck": 0,
+  "worst_iterations": 2,
+  "iterations": 1.007
+ },
+ "Dunlop Cry Baby, {'Filter': 0}": {
+  "esr": 1.3329190435695332e-06,
+  "band": 0.01795530127279689,
+  "load": 0.07495,
+  "ngspice_load": 4.215333800000735,
+  "stuck": 0,
+  "worst_iterations": 2,
+  "iterations": 1.128
+ },
+ "Dunlop Cry Baby, {'Filter': 1}": {
+  "esr": 1.566819446352044e-07,
+  "band": 0.0028993941094780616,
+  "load": 0.06771,
+  "ngspice_load": 4.688921000000846,
+  "stuck": 0,
+  "worst_iterations": 2,
+  "iterations": 1.0
+ },
+ "Fulltone OCD, start": {
+  "esr": 2.475943047834277e-07,
+  "band": 0.11687282659478056,
+  "load": 0.12674,
+  "ngspice_load": 4.56793160000052,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 1.343
+ },
+ "Fulltone OCD, {'Drive': 1, 'Tone': 0.9}": {
+  "esr": 3.779883748821008e-07,
+  "band": 0.1178868990780526,
+  "load": 0.12532,
+  "ngspice_load": 4.577280000001338,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 1.343
+ },
+ "MOSFET Overdrive, start": {
+  "esr": 8.833849351800764e-08,
+  "band": 0.01186753986717935,
+  "load": 0.07055,
+  "ngspice_load": 3.306998100000783,
+  "stuck": 0,
+  "worst_iterations": 10,
+  "iterations": 1.219
+ },
+ "MOSFET Overdrive, {'Gain': 1}": {
+  "esr": 2.539173959256081e-07,
+  "band": 0.021718128944772923,
+  "load": 0.07703,
+  "ngspice_load": 3.267412700000932,
+  "stuck": 0,
+  "worst_iterations": 14,
+  "iterations": 1.331
+ },
+ "Bassman Preamp, start": {
+  "esr": 1.2236248404834882e-06,
+  "band": 0.03410795652067978,
+  "load": 0.11168,
+  "ngspice_load": 16.84993729999951,
+  "stuck": 0,
+  "worst_iterations": 7,
+  "iterations": 1.901
+ },
+ "Bassman Preamp, {'Volume': 1, 'Treble': 0.8, 'Bass': 0.2}": {
+  "esr": 6.802811029131461e-07,
+  "band": 0.034466705793803856,
+  "load": 0.10955,
+  "ngspice_load": 17.197272999999768,
+  "stuck": 0,
+  "worst_iterations": 9,
+  "iterations": 2.006
+ },
+ "JCM800 Preamp, start": {
+  "esr": 5.874028711428512e-06,
+  "band": 0.03681390180298678,
+  "load": 0.17005,
+  "ngspice_load": 32.5215117000007,
+  "stuck": 0,
+  "worst_iterations": 9,
+  "iterations": 2.295
+ },
+ "JCM800 Preamp, {'Gain': 1, 'Treble': 0.8}": {
+  "esr": 1.0311666651957843e-05,
+  "band": 0.028694045019298873,
+  "load": 0.14842,
+  "ngspice_load": 32.572600800000146,
+  "stuck": 0,
+  "worst_iterations": 12,
+  "iterations": 2.219
+ },
+ "JCM800 Preamp, {'Gain': 0.2, 'Bass1': 0.9}": {
+  "esr": 5.258355543189191e-07,
+  "band": 0.03951476753273102,
+  "load": 0.1675,
+  "ngspice_load": 34.89249899999959,
+  "stuck": 0,
+  "worst_iterations": 9,
+  "iterations": 2.299
+ },
+ "JCM2000 Preamp, start": {
+  "esr": 4.4530341447798836e-05,
+  "band": 0.04191544842159534,
+  "load": 0.17568,
+  "ngspice_load": 37.60149940000156,
+  "stuck": 0,
+  "worst_iterations": 11,
+  "iterations": 2.4
+ },
+ "JCM2000 Preamp, {'Gain': 1, 'Middle': 0.1}": {
+  "esr": 0.00010590872584392402,
+  "band": 0.05447518261212897,
+  "load": 0.17588,
+  "ngspice_load": 37.00574790000064,
+  "stuck": 0,
+  "worst_iterations": 15,
+  "iterations": 2.348
+ },
+ "Rockerverb Preamp, start": {
+  "esr": 6.432479485049519e-06,
+  "band": 0.00936449587387202,
+  "load": 0.17878,
+  "ngspice_load": 35.53212549999989,
+  "stuck": 0,
+  "worst_iterations": 10,
+  "iterations": 2.177
+ },
+ "Rockerverb Preamp, {'Gain': 1, 'Treble': 0.8}": {
+  "esr": 0.00010637645112043613,
+  "band": 0.01838030083689266,
+  "load": 0.19072,
+  "ngspice_load": 38.47190950000004,
+  "stuck": 0,
+  "worst_iterations": 12,
+  "iterations": 2.294
+ },
+ "Fender 5E3, start": {
+  "esr": 3.965842968074483e-06,
+  "band": 0.04768087556103634,
+  "load": 0.31013,
+  "ngspice_load": 57.08766537499969,
+  "stuck": 0,
+  "worst_iterations": 11,
+  "iterations": 2.45
+ },
+ "Fender 5E3, {'Volume': 1}": {
+  "esr": 2.3316469679947246e-05,
+  "band": 0.2204165155455999,
+  "load": 0.36981,
+  "ngspice_load": 139.61368225000115,
+  "stuck": 0,
+  "worst_iterations": 11,
+  "iterations": 2.765
+ },
+ "Fender 5E3, {'Volume': 0.2, 'Tone': 0.3}": {
+  "esr": 3.647875175351057e-08,
+  "band": 0.014884175609861647,
+  "load": 0.31229,
+  "ngspice_load": 73.15121037499921,
+  "stuck": 0,
+  "worst_iterations": 6,
+  "iterations": 2.267
+ },
+ "Dumble ODS, start": {
+  "esr": 1.4537389181067584e-08,
+  "band": 0.010737354109876779,
+  "load": 0.58083,
+  "ngspice_load": 85.51894712500143,
+  "stuck": 0,
+  "worst_iterations": 6,
+  "iterations": 2.062
+ },
+ "Dumble ODS, {'Channel': 1, 'Drive': 0.8, 'ODLevel': 0.4}": {
+  "esr": 1.2973438907702257e-05,
+  "band": 0.061071919279239655,
+  "load": 0.69391,
+  "ngspice_load": 85.14448324999876,
+  "stuck": 0,
+  "worst_iterations": 11,
+  "iterations": 2.476
+ },
+ "Dumble ODS, {'Volume': 0.9, 'CleanMaster': 0.8, 'Presence': 1}": {
+  "esr": 0.00021573524283393107,
+  "band": 0.26340218875290433,
+  "load": 0.53585,
+  "ngspice_load": 93.41190362500129,
+  "stuck": 0,
+  "worst_iterations": 11,
+  "iterations": 2.464
+ },
+ "Vox AC30, start": {
+  "esr": 7.316294082464285e-08,
+  "band": 0.016646028364350356,
+  "load": 0.70244,
+  "ngspice_load": 99.92995574999895,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 2.309
+ },
+ "Vox AC30, {'Volume': 1, 'Cut': 0.9}": {
+  "esr": 2.4478898340021473e-06,
+  "band": 0.029335580824756124,
+  "load": 0.79633,
+  "ngspice_load": 81.11788687499939,
+  "stuck": 0,
+  "worst_iterations": 10,
+  "iterations": 2.457
+ },
+ "Vox AC30, {'Volume': 0.2}": {
+  "esr": 3.564066912852793e-08,
+  "band": 0.02649152967071888,
+  "load": 0.73553,
+  "ngspice_load": 100.24695562500028,
+  "stuck": 0,
+  "worst_iterations": 7,
+  "iterations": 2.273
+ },
+ "Marshall JCM800, start": {
+  "esr": 5.229111397712394e-05,
+  "band": 0.10936002719042033,
+  "load": 0.63207,
+  "ngspice_load": 183.07585049999943,
+  "stuck": 0,
+  "worst_iterations": 14,
+  "iterations": 2.557
+ },
+ "Marshall JCM800, {'Gain': 1, 'Presence': 1}": {
+  "esr": 0.0006717184434502104,
+  "band": 0.1761741122773895,
+  "load": 0.81933,
+  "ngspice_load": 209.43668912500016,
+  "stuck": 0,
+  "worst_iterations": 15,
+  "iterations": 2.798
+ },
+ "Marshall JCM800, {'Master': 0.2}": {
+  "esr": 2.6149667721682103e-06,
+  "band": 0.009422470939104186,
+  "load": 0.80964,
+  "ngspice_load": 153.39321987499943,
+  "stuck": 0,
+  "worst_iterations": 10,
+  "iterations": 2.418
+ }
+}

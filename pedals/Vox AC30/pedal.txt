@@ -1,0 +1,14 @@
+* The circuit is the file vox-ac30-top-boost.cir from robine-spice, unchanged. See ../robine-spice licence.txt.
+.pedal "Vox AC30"
+.version 1
+.about "Whole AC30C2, Top Boost channel, into an 8 ohm load; needs a cabinet after it"
+.size 119 94
+.led 0 -9
+.foot 0 -36
+.volts 5 30
+.knob Volume            -44    24
+.knob Treble            -22    24
+.knob Bass                0    24
+.knob Cut                22    24
+.knob Master             44    24
+.circuit "vox-ac30-top-boost.cir"

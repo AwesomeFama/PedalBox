@@ -30,4 +30,10 @@ inline V vlog(V a) {                                                       // a 
     const V p = fma(fma(fma(z, 1/15., 1/13.), z2, fma(z, 1/11., 1/9.)), z4, fma(fma(z, 1/7., 1/5.), z2, fma(z, 1/3., 1.)));
     return fma(e, .6931471805599453, V(2.)*s*p);
 }
+inline V vatan(V a) {                                                      // a >= 0; the constants are those of the Cephes library
+    const V far = less(2.41421356237309505, a), mid = less(.66, a), one = 1., x = pick(far, V(-1.)/vmax(a, .1), pick(mid, (a-one)/(a+one), a)), z = x*x;
+    const V p = fma(fma(fma(fma(z, -8.750608600031904122785e-1, -1.615753718733365076637e1), z, -7.500855792314704667340e1), z, -1.228866684490136173410e2), z, -6.485021904942025371773e1);
+    const V q = fma(fma(fma(fma(z+V(2.485846490142306297962e1), z, 1.650270098316988542046e2), z, 4.328810604912902668951e2), z, 4.853903996359136964868e2), z, 1.945506571482613964425e2);
+    return pick(far, 1.5707963267948966, pick(mid, .7853981633974483, 0.))+fma(x*z, p/q, x);
+}
 }

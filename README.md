@@ -26,7 +26,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 4. Pick it from the menu. A mistake in the file is shown with its line number.
 5. Compare it with ngspice before trusting it. `check.py` has examples.
 
-**Or use a robine-spice circuit file as it is.** Put the `.cir` file in a folder in `pedals/`: the plugin draws a plain face with its knobs. Of the 64 files in robine-spice, 37 load. The others need parts listed under "Not possible yet". For a face, a name or better knob names, add a `pedal.txt` with a `.circuit` line, as in [Orange Squeezer](pedals/Orange%20Squeezer/pedal.txt).
+**Or use a robine-spice circuit file as it is.** Put the `.cir` file in a folder in `pedals/`: the plugin draws a plain face with its knobs. Of the 64 files in robine-spice, 55 load. Six of the others need a delay line and three a supply or bias that varies by itself. For a face, a name or better knob names, add a `pedal.txt` with a `.circuit` line, as in [Orange Squeezer](pedals/Orange%20Squeezer/pedal.txt).
 
 A project saves the pedal's name, the knobs and a copy of `pedal.txt`. If you later edit the file, old projects keep the old sound until you click the notice at the bottom of the window.
 
@@ -81,6 +81,30 @@ These play robine-spice's circuit files and op-amp models unchanged ([licence](p
 
 **An op-amp in your own pedal** is a `.subckt` copied from one of these files and an `X` line for each amplifier. [Clean Boost](pedals/Clean%20Boost%20R2/pedal.txt) is an example.
 
+## Tube, MOSFET and coil pedals and amps from robine-spice
+
+These also play robine-spice's files and models unchanged.
+
+| Pedal | Parts | Worst error against ngspice | Worst 1/3-octave band | Load, one core | Compared with a real one by robine-spice |
+|---|---|---|---|---|---|
+| Dunlop Cry Baby | transistors and a coil | 0.0001 % | 0.02 dB | 7 % | not compared |
+| Fulltone OCD | MOSFETs, op-amps | under 0.0001 % | 0.12 dB | 13 % | 0 of 7 settings close |
+| MOSFET Overdrive | MOSFETs (BS170) | under 0.0001 % | 0.02 dB | 7 to 8 % | not a copy of a pedal |
+| Bassman Preamp | 12AY7, 12AX7 | 0.0001 % | 0.03 dB | 11 % | not compared |
+| JCM800 Preamp | 12AX7 | 0.001 % | 0.04 dB | 15 to 17 % | not compared |
+| JCM2000 Preamp | 12AX7 | 0.01 % | 0.05 dB | 18 % | not compared |
+| Rockerverb Preamp | 12AX7 | 0.01 % | 0.02 dB | 18 to 19 % | 0 of 12 settings close |
+| Fender 5E3 | whole amp, 6V6, 15 W | 0.002 % | 0.22 dB | 31 to 37 % | 0 of 9 settings close |
+| Dumble ODS | whole amp, EL34, 50 W | 0.02 % | 0.26 dB | 54 to 69 % | not compared |
+| Vox AC30 | whole amp, EL84, 30 W | 0.0002 % | 0.03 dB | 70 to 80 % | 0 of 11 settings close |
+| Marshall JCM800 | whole amp (2203), EL34, 100 W | 0.07 % | 0.18 dB | 63 to 82 % | tin: 0 of 7 settings close |
+
+- **None of these is shown to sound like the real thing.** robine-spice's own comparisons with captures of the real devices mostly found them different, and we have made none.
+- **The preamps and amps need a cabinet after them**, as an impulse response in the next plugin. The four whole amps play into a fixed resistor, not a speaker.
+- **Volts out differ.** An amp puts out tens of volts, so each of these files says how many volts are digital full scale. Resting the mouse on **Out** shows it.
+- **Extreme input costs more.** With 5 V noise or a 5 V tone at 15 kHz the whole amps can need more than a core. With the guitar 20 times louder they do not.
+- ngspice itself stops on some of the whole amps' settings unless each node gets 0.1 pF to ground. Those were compared that way.
+
 ## pedal.txt
 
 Lines starting with `*` are comments, and so is anything after `;`. Values take the usual SPICE endings (`k`, `Meg`, `u`, `n`, `p`). Positions are millimetres from the middle of the face, up is positive.
@@ -89,10 +113,11 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 |---|---|
 | `.pedal "Name"` `.version 1` `.about "Text"` | shown in the window |
 | `.face face.png 56 111` | picture, width and height |
+| `.size 119 94` | width and height without a picture |
 | `.knob Name x y start` | start is 0 to 1 |
 | `.switch Name x y "start" "pos 1" "pos 2"` | two or more positions |
 | `.led x y` `.foot x y` | light and footswitch |
-| `.volts 5` | volts at digital full scale, 5 if left out |
+| `.volts 5 40` | volts at digital full scale, in and out; 5 if left out, and out is the same as in if only one is given |
 | `.in NODE` `.out NODE` | where the signal enters and leaves |
 | `.only Switch "pos"` … `.always` | the parts between exist only in that position |
 | `R1 a b 10k`, also `C`, `V`, `I` | resistor, capacitor, fixed voltage, fixed current |
@@ -102,18 +127,21 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `Q1 c b e model` | transistor |
 | `J1 d g s model` | JFET |
 | `T1 plate grid cathode model` | triode (tube) |
+| `U1 plate grid screen cathode model` | the same as robine-spice writes it; a triode has no screen |
+| `M1 d g s b model` | MOSFET |
+| `L1 a b 500m` | coil |
 | `X1 a b c name` | a block defined with `.subckt name x y z` … `.ends`, for example an op-amp |
 | `E1 out+ out- in+ in- gain`, `G1` | voltage or current controlled by a voltage |
 | `F1 a b V1 gain` | current controlled by the current through `V1` |
 | `.circuit "file.cir"` | a robine-spice circuit file from the same folder, with its own knobs |
 | `.rename R13 Volume` | another name for a knob in that file; goes above `.circuit` |
-| `.model name TYPE KEY=value` | `D`, `NPN`, `PNP`, `NJF`, `PJF`, `TRIODE` (Koren's formula) |
+| `.model name TYPE KEY=value` | `D`, `NPN`, `PNP`, `NJF`, `PJF`, `NMOS`, `PMOS` (level 1), `TRIODE` (Koren's formula), and robine-spice's `DZTRIODE`, `CLTRIODE` and `PENTODE` |
 
 `tests/` has a small working circuit for JFETs, tubes, a PNP transistor and diodes.
 
-**Limits:** 16 knobs and switches, 128 switch combinations, 24 junctions (a transistor has two, a diode one, an op-amp with supply limits two) and 64 capacitors at a time.
+**Limits:** 16 knobs and switches, 128 switch combinations, 32 junctions (a transistor or triode has two, a pentode three, a diode one, an op-amp with supply limits two) and 64 capacitors and coils at a time.
 
-**Not possible yet:** coils (wah), real transformers, MOSFETs, pentodes, optical parts, delay chips and supplies that vary by themselves. robine-spice's tube files are refused too, because they write tubes differently. Each needs a new part type in `src/engine.h`, after which every pedal can use it.
+**Not possible yet:** coupled coils (`K`), transformers that saturate, optical parts, delay chips and supplies that vary by themselves. Each needs a new part type in `src/engine.h`, after which every pedal can use it.
 
 **Leave out what is not heard.** Load grows with the number of transistors in use. In the Silicon Bender the idle circuits are replaced by the current they draw.
 
@@ -165,10 +193,25 @@ The op-amp pedals, 2026-12-24, same rate and computer, the two engines taking tu
 | Klon Centaur | 17 | 22 |
 | MXR Phase 90 | 19–20 | 30–37 |
 
+The tube, MOSFET and coil circuits, measured the same way with 1 s of guitar:
+
+| Circuit | Pedal Box | robine-spice, built for AVX2 |
+|---|---|---|
+| Dunlop Cry Baby | 5 | 15 |
+| Fulltone OCD | 11 | 18 |
+| MOSFET Overdrive | 6 | 14 |
+| Bassman Preamp | 11 | 26 |
+| JCM800 Preamp | 15 | 44 |
+| JCM2000 Preamp | 15 | 46 |
+| Rockerverb Preamp | 16 | 44 |
+| Fender 5E3 | 34 | 76 |
+| Dumble ODS | 52 | 88 |
+| Vox AC30 | 94 | 177 |
+| Marshall JCM800 | 93 | 199 |
+
 - Both are equally close to ngspice (error 0.01 % or less). The JFET circuit differs slightly because robine-spice leaves out `RD` and `RS`.
 - Neither failed to solve a sample with 10 V square waves, 5 V noise or 20 V clicks.
 - robine-spice keeps solving to 1 µV, Pedal Box to 1 mV. With 1 mV in both, its Big Muff costs 1.2–1.3 times ours, the Silicon Bender 3.2 times, and its accuracy stays the same.
-- Its tube amps, which Pedal Box cannot play yet: 5E3 58 %, JCM800 with power amp 120 %, AC30 148 %.
 
 ## Checks
 
@@ -176,7 +219,7 @@ Run with `../tmp/nam/venv/Scripts/python`. Built files and pictures go to `tmp/p
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps` | against ngspice: the Silicon Bender, one circuit for each kind of part, the op-amp pedals |
+| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part, the op-amp pedals, and the tube, MOSFET and coil ones |
 | `check.py knobs`, `rates` | moving knobs, other sample rates |
 | `host.py sound`, `state`, `hands` | the built plugin: sound, saved projects, mouse |
 | `host.py reaper` | the plugin inside REAPER, in a setup of its own |

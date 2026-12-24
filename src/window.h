@@ -96,7 +96,7 @@ class View {
     string note() const {                                                  // the bottom line
         if (!b.problem.empty()) return b.problem;
         const int i = line(); if (i == (int)ID_OFF) return b.off < .5 ? "On" : "Bypassed";
-        if (i == (int)ID_IN) return "Input trim "+b.text(ID_IN, b.in)+"  (0 dB: full scale is "+std::to_string((int)std::lround(b.pedal.volts))+" V)"; if (i == (int)ID_OUT) return "Output trim "+b.text(ID_OUT, b.out);
+        if (i == (int)ID_IN) return "Input trim "+b.text(ID_IN, b.in)+"  (0 dB: full scale is "+std::to_string((int)std::lround(b.pedal.volts))+" V)"; if (i == (int)ID_OUT) return "Output trim "+b.text(ID_OUT, b.out)+"  (0 dB: full scale is "+std::to_string((int)std::lround(b.pedal.voltsOut))+" V)";
         if (i >= 0) if (const auto* c = b.control(i)) return c->name+"  "+b.text(i, *b.find(i));
         return b.changed ? "Pedal file changed since saved. Click to use it." : b.pedal.about;
     }

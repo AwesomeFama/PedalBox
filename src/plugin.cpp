@@ -87,7 +87,7 @@ struct Box {
         const bool on = off < .5; const double step = 1/(.01*rate); const int late = engine ? engine->latency() : 0; double wet[box::STEP] = {}, was[box::STEP] = {}, u[box::STEP];
         if (on && asleep && engine) { engine->jump(value); asleep = false; }
         if (!asleep && engine) {
-            const double full = engine->pedal.volts, a = std::pow(10, in/20)*full, b = std::pow(10, out/20)/full, c = 1-std::exp(-1/(.01*rate));
+            const double a = std::pow(10, in/20)*engine->pedal.volts, b = std::pow(10, out/20)/engine->pedal.voltsOut, c = 1-std::exp(-1/(.01*rate));
             for (int k = 0; k < n; k++) { gainIn += (a-gainIn)*c; u[k] = x[k]*gainIn; }
             engine->run(u, wet, n, value);
             if (leaving) { leaving->run(u, was, n, nullptr); for (int k = 0; k < n; k++) { const double w = double(std::max(swap, 0))/swapLength; wet[k] += w*(was[k]-wet[k]); swap--; } if (swap <= 0 && trash.put(leaving)) { leaving = nullptr; host->request_callback(host); } }
@@ -98,7 +98,7 @@ struct Box {
         }
         if (!on && gate == 0 && !leaving) asleep = true;                   // switched off and faded out: no need to work
     }
-    void settle() { if (engine) { engine->jump(value); const double full = engine->pedal.volts; gainIn = std::pow(10, in/20)*full; gainOut = std::pow(10, out/20)/full; } gate = off < .5; asleep = off >= .5; std::fill(std::begin(dry), std::end(dry), 0.); }
+    void settle() { if (engine) { engine->jump(value); gainIn = std::pow(10, in/20)*engine->pedal.volts; gainOut = std::pow(10, out/20)/engine->pedal.voltsOut; } gate = off < .5; asleep = off >= .5; std::fill(std::begin(dry), std::end(dry), 0.); }
 };
 static Box& self(const clap_plugin* p) { return *(Box*)p->plugin_data; }
 static box::fs::path here;                                                 // where the plugin file is

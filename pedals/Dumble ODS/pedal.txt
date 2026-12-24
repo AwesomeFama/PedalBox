@@ -1,0 +1,28 @@
+* The circuit is the file dumble-ods-1997.cir from robine-spice, unchanged. See ../robine-spice licence.txt.
+.pedal "Dumble ODS"
+.version 1
+.about "Whole Overdrive Special into an 8 ohm load; Channel up is overdrive; needs a cabinet after it"
+.size 119 94
+.led 0 -9
+.foot 0 -36
+.volts 5 55
+.rename CleanMaster "Clean master"
+.rename ODTrim "OD trim"
+.rename ODTreble "OD treble"
+.rename ODMiddle "OD middle"
+.rename ODBass "OD bass"
+.rename ODLevel "OD level"
+.knob Volume          -47.5  32.5
+.knob Treble          -28.5  32.5
+.knob Middle           -9.5  32.5
+.knob Bass              9.5  32.5
+.knob "Clean master"   28.5  32.5
+.knob Presence         47.5  32.5
+.knob "OD trim"       -47.5  11.5
+.knob Drive           -28.5  11.5
+.knob "OD treble"      -9.5  11.5
+.knob "OD middle"       9.5  11.5
+.knob "OD bass"        28.5  11.5
+.knob "OD level"       47.5  11.5
+.knob Channel         -47.5 -10.5
+.circuit "dumble-ods-1997.cir"
