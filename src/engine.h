@@ -1190,8 +1190,11 @@ private:
     }   // at rest a delay line gives what it gets, and logic is low
     double supply(int r) const { for (const Wave& w : waves) if (r == nodes+w.source) return w.rest(); return b0[r]; }
     // What the junctions see: their voltages without current, and what their currents add. With a pace the capacitors hold on to `kept`, as in a step of 1/pace seconds.
+    // The drain of a MOSFET may have only a gate and capacitors around it, as in a logic gate that amplifies. Without its transistors it would hang on gigaohms, and rounding would hide the volts.
+    // So the circuit gets 100 kilohms from drain to source here, and `balance` takes them off the transistor again.
+    static constexpr double HOLD = 1e-5;
     void around(double pace) {
-        vector<double> &S = dcS, &R = dcR; still(S); R.assign(N*(NP+1), 0); const int m = NP+1;
+        vector<double> &S = dcS, &R = dcR; still(S); for (const Device& d : devices) if (d.kind == 'M') stamp(S, ports[d.port+1].a, ports[d.port+1].b, HOLD); R.assign(N*(NP+1), 0); const int m = NP+1;
         for (int r = 0; r < N; r++) R[r*m] = supply(r);
         for (const Flow& f : flows) { if (f.a >= 0) R[f.a*m+1+f.port] -= f.share; if (f.b >= 0) R[f.b*m+1+f.port] += f.share; }
         if (pace > 0) for (int k = 0; k < NX; k++) if (coil[k] < 0) { const double g = gc[k]/(2*rate)*pace; stamp(S, caps[k].a, caps[k].b, g); if (caps[k].a >= 0) R[caps[k].a*m] += g*kept[k]; if (caps[k].b >= 0) R[caps[k].b*m] -= g*kept[k]; }
@@ -1201,7 +1204,7 @@ private:
     bool balance(int part, int rounds) {                                   // the junctions agree with what is around them, at so many twentieths of the supply
         double H[9]; alignas(32) double dv[MAXP+4]; const int st = (NP+3)&~3;
         for (int t = 0; t < rounds; t++) {
-            for (size_t k = 0; k < devices.size(); k++) { const int a = devices[k].port; pedal::device(devices[k], rv+a, ri+a, rG[k], rq+a, H); }
+            for (size_t k = 0; k < devices.size(); k++) { const int a = devices[k].port; pedal::device(devices[k], rv+a, ri+a, rG[k], rq+a, H); if (devices[k].kind == 'M') { ri[a+1] -= HOLD*rv[a+1]; rG[k][3] -= HOLD; } }
             memset(J, 0, (NP+1)*st*sizeof(double));
             for (int r = 0; r < NP; r++) {
                 double f = seen(ports[r], 0)*part/20-rv[r];
