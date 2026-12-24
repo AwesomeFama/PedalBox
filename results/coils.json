@@ -1,38 +1,92 @@
 {
- "coils, 1": {
-  "esr": 1.0621647612581678e-08,
-  "band": 0.07474639920391547,
-  "load": 0.05182,
-  "ngspice_load": 5.1709134000011545,
+ "coils, {'Drive': 1}": {
+  "esr": 9.199340066555797e-09,
+  "band": 0.040392985799248514,
+  "load": 0.04057,
+  "ngspice_load": 7.8540911250001955,
   "stuck": 0,
   "worst_iterations": 3,
-  "iterations": 1.104
+  "iterations": 1.086
  },
- "coils, 0.3": {
-  "esr": 8.283020642017234e-09,
-  "band": 0.01998192714390454,
-  "load": 0.05182,
-  "ngspice_load": 5.273396000000503,
+ "coils, {'Drive': 0.3}": {
+  "esr": 7.406912957985104e-09,
+  "band": 0.019810754809056374,
+  "load": 0.04894,
+  "ngspice_load": 8.03377712499696,
   "stuck": 0,
   "worst_iterations": 2,
-  "iterations": 1.007
+  "iterations": 1.005
  },
- "core, 1": {
-  "esr": 1.3179665954756083e-08,
-  "band": 0.015543972261184718,
-  "load": 0.04167,
-  "ngspice_load": 9.36722860000009,
+ "core, {'Drive': 1}": {
+  "esr": 1.1917670539129215e-08,
+  "band": 0.0159229483148083,
+  "load": 0.04562,
+  "ngspice_load": 11.551344499998777,
   "stuck": 0,
   "worst_iterations": 1,
   "iterations": 1.0
  },
- "core, 0.3": {
-  "esr": 1.3252027747208287e-08,
-  "band": 0.015599399039379347,
-  "load": 0.0405,
-  "ngspice_load": 9.459344200000487,
+ "core, {'Drive': 0.3}": {
+  "esr": 1.1993708262728282e-08,
+  "band": 0.016009748272841056,
+  "load": 0.0594,
+  "ngspice_load": 10.902749500000937,
   "stuck": 0,
   "worst_iterations": 1,
   "iterations": 1.0
+ },
+ "Transformer Octave, start": {
+  "esr": 0.00011377785945343671,
+  "band": 0.03319906710517971,
+  "load": 0.21048,
+  "ngspice_load": 9.349795375001122,
+  "stuck": 0,
+  "worst_iterations": 13,
+  "iterations": 1.465
+ },
+ "Transformer Octave, {'Boost': 1}": {
+  "esr": 0.00010832913364227594,
+  "band": 0.010607755170616198,
+  "load": 0.21917,
+  "ngspice_load": 9.196139625000797,
+  "stuck": 0,
+  "worst_iterations": 14,
+  "iterations": 1.72
+ },
+ "Transformer Octave, {'Octave': 0}": {
+  "esr": 5.4351135091329794e-05,
+  "band": 0.06186729618719731,
+  "load": 0.11002,
+  "ngspice_load": 7.694124125000599,
+  "stuck": 0,
+  "worst_iterations": 13,
+  "iterations": 1.3
+ },
+ "Ring Modulator, start": {
+  "esr": 8.772926748509676e-07,
+  "band": 0.014827523217279521,
+  "load": 0.14167,
+  "ngspice_load": 19.407244250000986,
+  "stuck": 0,
+  "worst_iterations": 3,
+  "iterations": 1.081
+ },
+ "Ring Modulator, {'Mix': 1, 'Frequency': 0.9}": {
+  "esr": 5.785814329345335e-06,
+  "band": 0.03992903274243142,
+  "load": 0.22416,
+  "ngspice_load": 19.46299362499758,
+  "stuck": 0,
+  "worst_iterations": 7,
+  "iterations": 2.002
+ },
+ "iron, {'Volume': 1}": {
+  "esr": 5.730854129151064e-06,
+  "band": 0.2969121495732756,
+  "load": 0.16687,
+  "ngspice_load": 53.54510890909295,
+  "stuck": 0,
+  "worst_iterations": 7,
+  "iterations": 1.124
  }
 }

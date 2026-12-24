@@ -1,0 +1,10 @@
+* The amp of "Fender 5E3 Iron" with its small core. The two capacitors are only here: without them ngspice stops where a tube lets go of the full core.
+* check.py puts the netlist of the amp in place of ".amp".
+.pedal "Iron"
+.volts 5 30
+.knob Volume 0 0
+.amp
+.model SMALL CORE VOLTS=178 HERTZ=80
+K1 L2 L1 LS 1 SMALL
+CW1 n8 B_1 1n
+CW2 n9 B_1 1n

@@ -1,0 +1,59 @@
+* The Tycobrahe Octavia as Fuzz Central draws it: http://fuzzcentral.ssguitar.com/octavia.php
+* Two transistors drive a transformer whose halves feed one germanium diode each, so every wave comes out folded.
+* Not in the drawing, so estimates: the inductance, resistance and coupling of the 42TM022 transformer, which way round it sits, and the gain of the 2N6519s.
+.pedal "Transformer Octave"
+.version 1
+.about "Octavia circuit; the transformer's inductance and resistance are estimates"
+.led 0 12.7
+.foot 0 -45.1
+.knob Boost   -20.32  38.1  0.7
+.knob Volume   20.32  38.1  0.7
+.switch Octave      0  25.4  "On"  "Off" "On"
+.in SRC
+.out OUT
+
+* Positive ground: the rail is 9 V below it
+V1 0 RAIL 9
+.model MPSA18 NPN IS=3.358e-14 BF=900 BR=5.774 VAF=100
+.model 2N6519 PNP IS=1e-14 BF=100 BR=4 VAF=100 CJC=6p CJE=60p
+.model 1N34A D IS=.2u N=1.3 RS=7 CJO=.5p VJ=.1 M=.27
+
+RSOURCE SRC IN 1k
+C1 IN B1 100n
+C2 B1 0 150p
+R1 B1 0 680k
+R2 B1 BIAS 820k
+R3 BIAS RAIL 180k
+C3 0 BIAS 33u
+Q1 C1 B1 E1 MPSA18
+R4 E1 FB 1k
+R5 FB C3 47k
+C4 FB BST 100u
+P1 0 0 BST 1k B Boost
+R6 C1 0 220k
+R7 C1 X 220
+C5 X 0 1n
+Q2 RAIL C1 E2 2N6519
+R8 E2 0 22k
+Q3 C3 E2 E3 2N6519
+R9 E3 0 470
+C6 E3 0 220u
+R10 C3 RAIL 1.2k
+C7 C3 T1 33u
+
+* 1.5 k to 600 ohm with a centre tap: 1.58 turns to 1. Each half of the secondary has a tenth of the primary's inductance
+RP T1 T2 120
+L1 T2 0 1
+L2 SA 0 100m
+L3 0 SB 100m
+K1 L1 L2 L3 .995
+RSA SA TA 30
+RSB SB TB 30
+D1 TA Y 1N34A
+.only Octave "On"
+D2 TB Y 1N34A
+.always
+P2 0 VOL Y 500k A Volume
+* The capacitor and resistance of the next input: the drawing ends at the pot, with some direct voltage on it
+C8 VOL OUT 1u
+RLOAD OUT 0 1Meg
