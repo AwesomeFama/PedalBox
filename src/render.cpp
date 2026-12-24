@@ -1,0 +1,41 @@
+// Plays raw 64-bit samples (volts) through a pedal file. For checks and offline renders.
+// render pedal.txt in.f64 out.f64 rate [knob=value ...] [move=knob:from:to]     prints one line of JSON
+#include "engine.h"
+#include <chrono>
+#include <cstdio>
+#include <fstream>
+#include <iterator>
+using clk = std::chrono::steady_clock;
+static double secs(clk::time_point a) { return std::chrono::duration<double>(clk::now()-a).count(); }
+
+int main(int n, char** a) try {
+    if (n < 5) { puts("render pedal.txt in.f64 out.f64 rate [knob=value ...]"); return 2; }
+    _mm_setcsr(_mm_getcsr()|0x8040);                                       // very small numbers count as zero
+    std::ifstream f(a[1], std::ios::binary); if (!f) throw pedal::Error("cannot open the pedal file");
+    const pedal::Pedal p = pedal::parse(std::string(std::istreambuf_iterator<char>(f), {})); const double rate = atof(a[4]);
+    std::vector<double> knobs; for (auto& c : p.controls) knobs.push_back(c.start);
+    int moving = -1; double from = 0, to = 0; bool rest = false;
+    for (int k = 5; k < n; k++) {
+        std::string s = a[k]; const size_t e = s.find('='); if (s == "rest") { rest = true; continue; }
+        if (e == std::string::npos) throw pedal::Error("write knob=value: "+s);
+        std::string key = s.substr(0, e), v = s.substr(e+1);
+        if (key == "move") { const size_t c = v.find(':'), d = v.rfind(':'); moving = p.control(v.substr(0, c)); from = atof(v.substr(c+1, d-c-1).c_str()); to = atof(v.substr(d+1).c_str()); knobs[moving] = from; }
+        else knobs[p.control(key)] = atof(v.c_str());
+    }
+    std::ifstream g(a[2], std::ios::binary|std::ios::ate); if (!g) throw pedal::Error("cannot open the input"); std::vector<double> u(size_t(g.tellg())/8); g.seekg(0); g.read((char*)u.data(), u.size()*8);
+    auto t = clk::now(); pedal::Circuit c(p, knobs, rate); const double start = secs(t);
+    t = clk::now(); for (int k = 0; k < 200; k++) c.fold(); const double fold = secs(t)/200;
+    std::vector<double> y(u.size()), blocks; const size_t B = 64; t = clk::now();
+    for (size_t i = 0; i < u.size(); i += B) {
+        const auto b = clk::now(); const size_t e = std::min(i+B, u.size());
+        if (moving >= 0) { c.turn(moving, from+(to-from)*i/u.size()); c.fold(); }
+        for (size_t k = i; k < e; k++) y[k] = c.sample(u[k]);
+        blocks.push_back(secs(b)*rate/B);
+    }
+    const double load = secs(t)*rate/std::max<size_t>(u.size(), 1); std::sort(blocks.begin(), blocks.end());
+    std::ofstream(a[3], std::ios::binary).write((char*)y.data(), y.size()*8);
+    printf("{\"load\": %.5f, \"load_p999\": %.5f, \"iterations\": %.3f, \"worst\": %d, \"stuck\": %lld, \"start_ms\": %.3f, \"knob_us\": %.2f, \"latency\": %d, \"over\": %d, \"junctions\": %d, \"capacitors\": %d, \"nodes\": %d",
+           load, blocks.empty() ? 0 : blocks[size_t(blocks.size()*.999)], c.steps ? double(c.iterations)/c.steps : 0, c.worst, c.stuck, 1e3*start, 1e6*fold, c.latency(), c.over, c.NP, c.NX, c.N);
+    if (rest) { printf(", \"rest\": {"); for (size_t k = 0; k < c.nodeNames.size(); k++) printf("%s\"%s\": %.6f", k ? ", " : "", c.nodeNames[k].c_str(), c.operating[k]); printf("}"); }
+    puts("}"); return 0;
+} catch (const std::exception& e) { fprintf(stderr, "%s\n", e.what()); return 1; }

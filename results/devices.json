@@ -1,0 +1,65 @@
+{
+ "jfet, 1": {
+  "esr": 7.632022208543362e-07,
+  "band": 0.026992543192911014,
+  "load": 0.09567,
+  "ngspice_load": 4.425654417910433,
+  "stuck": 0,
+  "worst_iterations": 6,
+  "iterations": 1.542
+ },
+ "jfet, 0.4": {
+  "esr": 1.3939239576986904e-08,
+  "band": 0.01086176266745794,
+  "load": 0.08529,
+  "ngspice_load": 4.416357432835785,
+  "stuck": 0,
+  "worst_iterations": 5,
+  "iterations": 1.311
+ },
+ "tube, 1": {
+  "esr": 2.431016757898451e-07,
+  "band": 0.005081484258697102,
+  "load": 0.17772,
+  "ngspice_load": 20.089022477611945,
+  "stuck": 0,
+  "worst_iterations": 5,
+  "iterations": 2.02
+ },
+ "tube, 0.5": {
+  "esr": 1.9463215755719466e-08,
+  "band": 0.10151738074649658,
+  "load": 0.15746,
+  "ngspice_load": 19.287756447761037,
+  "stuck": 0,
+  "worst_iterations": 3,
+  "iterations": 1.567
+ },
+ "pnp, 1": {
+  "esr": 1.2546953792535556e-07,
+  "band": 0.04121166198169938,
+  "load": 0.04264,
+  "ngspice_load": 4.291991164179185,
+  "stuck": 0,
+  "worst_iterations": 3,
+  "iterations": 1.239
+ },
+ "diodes, 1": {
+  "esr": 5.3693719596955625e-08,
+  "band": 0.055199468273813355,
+  "load": 0.1109,
+  "ngspice_load": 4.997355999999963,
+  "stuck": 0,
+  "worst_iterations": 3,
+  "iterations": 1.055
+ },
+ "diodes, 0.4": {
+  "esr": 1.8514038480664448e-08,
+  "band": 0.03272138453640435,
+  "load": 0.10442,
+  "ngspice_load": 4.9812410746266895,
+  "stuck": 0,
+  "worst_iterations": 2,
+  "iterations": 1.002
+ }
+}

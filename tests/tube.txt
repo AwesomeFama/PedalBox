@@ -1,0 +1,25 @@
+* Two halves of a 12AX7 at 250 V. The first drives the second into grid current, as in a preamp turned up.
+.pedal "Tube test"
+.knob Gain -20 38 .8
+.in SRC
+.out OUT
+.model AX7 TRIODE MU=100 EX=1.4 KG1=1060 KP=600 KVB=300 CGK=2.3p CGP=2.4p CPK=.9p
+VB HT 0 250
+RS SRC IN 10k
+C0 IN IG 22n
+R0 IG 0 1Meg
+R1 IG G1 34k
+T1 P1 G1 K1 AX7
+R2 HT P1 100k
+R3 K1 0 1.5k
+C1 K1 0 22u
+C2 P1 A 22n
+P1 0 W A 1Meg A Gain
+R4 W G2 10k
+T2 P2 G2 K2 AX7
+R5 HT P2 100k
+R6 K2 0 820
+C3 K2 0 1u
+C4 P2 B 22n
+R7 B OUT 470k
+R8 OUT 0 10k

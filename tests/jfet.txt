@@ -1,0 +1,24 @@
+* Two J201 stages with a level pot between them, driven into clipping.
+.pedal "JFET test"
+.knob Gain -20 38 1
+.in SRC
+.out OUT
+.model J201 NJF VTO=-.8 BETA=1.2m LAMBDA=5m IS=30f CGS=4p CGD=4p RD=5 RS=5
+V9 VCC 0 9
+RS SRC IN 1k
+C1 IN G1 22n
+R1 G1 0 1Meg
+J1 D1 G1 S1 J201
+R2 VCC D1 22k
+R3 S1 0 2.2k
+C2 S1 0 10u
+C3 D1 A 47n
+P1 0 G2 A 500k A Gain
+C5 G2 0 47p
+J2 D2 G2 S2 J201
+R4 VCC D2 22k
+R5 S2 0 1.5k
+C4 S2 0 10u
+C6 D2 B 100n
+R6 B OUT 100k
+R7 OUT 0 100k

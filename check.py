@@ -1,0 +1,122 @@
+"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|knobs|rates"""
+import json, re, subprocess, sys, time
+from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
+from pathlib import Path
+import numpy as np
+
+HERE = Path(__file__).resolve().parent; ROOT = HERE.parent; OUT = ROOT/'tmp/pedal-box'; EXE = OUT/'render.exe'
+sys.path.insert(0, str(ROOT/'Realtime-Model-v1'))
+import pedal as old
+from pedal import esr, thirds, mt, SR
+from measure import feed, SPANS, worst
+
+BENDER, BOARD = HERE/'pedals/Silicon Bender/pedal.txt', HERE/'pedals/Silicon Bender breadboard/pedal.txt'
+
+def play(file, u, name='x', rate=SR, extra=(), **knobs):
+    """Output volts and the program's numbers; the delay of the oversampling is taken out."""
+    OUT.mkdir(parents=True, exist_ok=True); a, b = OUT/f'{name}.in', OUT/f'{name}.out'; np.append(u, np.full(32, u[-1])).astype(float).tofile(a)
+    r = subprocess.run([str(EXE), str(file), str(a), str(b), str(rate), *(f'{k}={v}' for k, v in knobs.items()), *extra], capture_output=True, text=True)
+    if r.returncode: raise RuntimeError(r.stderr)
+    s = json.loads(r.stdout.replace('nan', 'NaN')); y = np.fromfile(b); a.unlink(); b.unlink()
+    return y[s['latency']:][:len(u)], s
+
+def rest(file, **knobs): return play(file, np.zeros(64), 'rest', extra=['rest'], **knobs)[1]['rest']
+
+def idle():
+    """Supply current of the parts that each mode leaves out, worked out with every part connected."""
+    text = BENDER.read_text(); sections = re.split(r'(?m)^\.only.*$', text)
+    everything = '\n'.join(l for l in text.splitlines() if not l.startswith(('.only', 'IDLE')))+'\nR43 VF BUF_M 100k\nR44 BUF_M 0 100k\nR45 BUF_B BUF_M 1Meg\nQ7 VF BUF_B BUF_E np\nR46 BUF_E 0 22k\n'
+    f = OUT/'everything.txt'; OUT.mkdir(parents=True, exist_ok=True); f.write_text(everything); v = {'0': 0, **rest(f, Mode=2)}
+    draw = lambda names: sum((v['VF']-v[b])/old.dk.num(q) for a, b, q in re.findall(r'(?m)^R\w+ (VF) (\w+) (\S+)$', '\n'.join(names)))
+    mk1, boost, core = draw([sections[1]]), draw([sections[2]]), draw([sections[3]]); buf = v['BUF_M']/100e3+v['BUF_E']/22e3
+    for mode, i in (('Mk I', boost+core+buf), ('Mk 1.5', mk1+boost+buf), ('Mk II', mk1+buf)): print(f'{mode}: {1e3*i:.4f} mA left out')
+    print('supply', v['VF'])
+
+MODES = ['I', '1.5', 'II']; SETTINGS = {'noon': dict(attack=.5, bias=.5), 'low': dict(attack=0, bias=0), 'full': dict(attack=1, bias=1), 'mixed': dict(attack=.3, bias=.7, inp=.5, tone=.4, level=.6)}
+SPAN = 'second chord'
+
+def taper(x): a = (.88/.12)**2; return (a**x-1)/(a-1)                     # the engine's A taper
+
+def truth(a):
+    """ngspice's answer for one mode and setting, or for the breadboard. Kept on disk."""
+    kind, name, k = a; real = {**k, **{q: taper(k[q]) for q in ('tone', 'level') if q in k}}; u = feed(SPANS[SPAN])
+    deck = mt.deck(('neon', kind, real))[0] if kind != 'board' else old.lines(real, 'link')
+    return old.cached(f'box_{kind}_{name}', u, real, deck=deck, step=2e-6, reltol=1e-4)
+
+def grid():
+    jobs = [(m, n, k) for m in MODES for n, k in SETTINGS.items()]+[('board', n, SETTINGS[n]) for n in ('noon', 'low', 'full')]; u = feed(SPANS[SPAN]); out = {}
+    with ProcessPoolExecutor(10) as ex: refs = list(ex.map(truth, jobs))
+    for (m, n, k), (y0, took) in zip(jobs, refs):
+        kn = dict(Attack=k['attack'], Bias=k['bias'], Level=k.get('level', 1))
+        if m != 'board': kn |= dict(Mode=MODES.index(m), Input=k.get('inp', 1), Tone=k.get('tone', 1))
+        y, s = play(BOARD if m == 'board' else BENDER, u, 'grid', **kn); r = dict(esr=esr(y0, y), band=worst(y0, y), load=s['load'], ngspice_load=took/(len(u)/SR), stuck=s['stuck'], worst_iterations=s['worst'])
+        out[f'{m}, {n}'] = r; print(f"{m:6s} {n:6s} ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB  peak {abs(y).max():.2f} V  load {100*s['load']:.1f} %  (ngspice {100*r['ngspice_load']:.0f} %)  stuck {s['stuck']}, {s['junctions']} junctions")
+    save('grid', out)
+
+def deck(file, **knobs):
+    """The same pedal file as an ngspice deck. A triode becomes two B sources."""
+    raw = [re.findall(r'"[^"]*"|[^\s(),]+', l.split(';')[0]) for l in Path(file).read_text().splitlines() if l.strip() and l[0] != '*']; un = lambda q: q.strip('"')
+    out, models, value, only = ['* '+Path(file).stem, '.options method=trap'], {}, {}, None
+    for w in raw:
+        k = w[0].lower()
+        if k == '.knob': value[w[1]] = float(w[4])
+        elif k == '.switch': value[w[1]] = [un(q) for q in w[5:]].index(un(w[4])); value[w[1]+'?'] = [un(q) for q in w[5:]]
+        elif k == '.model': models[w[1]] = (w[2].upper(), w[3:])
+    value |= knobs; at = lambda c, names: value[c+'?'][int(value[c])] in [un(q) for q in names]
+    for w in raw:
+        k, n = w[0][0].upper(), w[0]
+        if w[0].lower() == '.only': only = at(w[1], w[2:])
+        elif w[0].lower() == '.always': only = None
+        elif w[0].lower() == '.in': out.append(f'VS {w[1]} 0 DC 0 EXTERNAL')
+        elif w[0].lower() == '.out': name = w[1]
+        elif k == '.' or only is False: pass
+        elif k == 'P':
+            r, x = old.dk.num(w[4]), value[w[6]]; x = {'B': x, 'A': taper(x), 'C': 1-taper(1-x)}[w[5].upper()]
+            out += [f'R{n}{e} {a} {b} {max(r*q, .02):.9g}' for e, a, b, q in (('a', w[1], w[2], x), ('b', w[2], w[3], 1-x)) if a != b]
+        elif k == 'S':
+            if at(w[3], w[4:]): out.append(f'R{n} {w[1]} {w[2]} .001')
+        elif k == 'T':
+            m = dict(q.lower().split('=') for q in models[w[4]][1]); g = lambda q, d: old.dk.num(m.get(q, str(d))); mu, ex, kg, kp, kvb, gg, cg, xg = (g(*q) for q in (('mu', 100), ('ex', 1.4), ('kg1', 1060), ('kp', 600), ('kvb', 300), ('gg', 6e-4), ('cg', 10), ('xg', 1.3)))
+            P, G, K = f'V({w[1]},{w[3]})', f'V({w[2]},{w[3]})', w[3]
+            out += [f'BE{n} e{n} 0 V=max({P},0)/{kp}*ln(1+exp(min({kp}*(1/{mu}+{G}/sqrt({kvb}+max({P},0)^2)),200)))', f'B{n} {w[1]} {K} I=2/{kg}*pwr(V(e{n}),{ex})', f'BG{n} {w[2]} {K} I={gg}*pwr(ln(1+exp(min({cg}*{G},200)))/{cg},{xg})',
+                    *(f'C{n}{q} {a} {b} {m[q]}' for q, a, b in (('cgk', w[2], K), ('cgp', w[2], w[1]), ('cpk', w[1], K)) if q in m)]
+        else: out.append(' '.join(w))
+    return out+[f'.model {a} {t}({" ".join(q)})' for a, (t, q) in models.items() if t != 'TRIODE']+([] if name == 'OUT' else [f'EOUT OUT 0 {name} 0 1'])
+
+TESTS = {'jfet': [dict(Gain=1), dict(Gain=.4)], 'tube': [dict(Gain=1), dict(Gain=.5)], 'pnp': [dict(Boost=1)], 'diodes': [dict(Sustain=1), dict(Sustain=.4)]}
+
+def device_truth(a):
+    n, k = a; u = feed(SPANS[SPAN]); return old.cached('box_'+n+'_'+'_'.join(map(str, k.values())), u, {}, deck=deck(HERE/f'tests/{n}.txt', **k), step=2e-6, reltol=1e-4)
+
+def devices():
+    """JFET, triode, PNP and diode circuits against ngspice with the same equations."""
+    jobs = [(n, k) for n, l in TESTS.items() for k in l]; u = feed(SPANS[SPAN]); out = {}
+    with ProcessPoolExecutor(7) as ex: refs = list(ex.map(device_truth, jobs))
+    for (n, k), (y0, took) in zip(jobs, refs):
+        y, s = play(HERE/f'tests/{n}.txt', u, 'dev', **k); r = dict(esr=esr(y0, y), band=worst(y0, y), load=s['load'], ngspice_load=took/(len(u)/SR), stuck=s['stuck'], worst_iterations=s['worst'], iterations=s['iterations']); out[f'{n}, {list(k.values())[0]}'] = r
+        print(f"{n:7s} {str(k):16s} ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB  peak {abs(y).max():.2f} V (ngspice {abs(y0).max():.2f})  load {100*s['load']:.1f} %  (ngspice {100*r['ngspice_load']:.0f} %)  {s['iterations']:.2f} iterations, worst {s['worst']}, stuck {s['stuck']}, {s['junctions']} junctions")
+    save('devices', out)
+
+def knobs():
+    """A knob turned from 0 to 1 over 3 s. Around three moments the sound must be that of the same knob standing still there."""
+    u = feed(SPANS[SPAN]); n = len(u); out = {}; w = int(.02*SR)
+    for knob in ('Attack', 'Bias', 'Tone', 'Level', 'Input'):
+        y, s = play(BENDER, u, 'move', extra=[f'move={knob}:0:1']); r = []
+        for at in (.3, .55, .8):
+            c = int(at*n); still, _ = play(BENDER, u, 'move', **{knob: at}); a, b = still[c-w:c+w], y[c-w:c+w]; r.append(float(((a-b)**2).sum()/(a**2).sum()))
+        out[knob] = dict(esr=r, stuck=s['stuck'], knob_us=s['knob_us'], load=s['load'])
+        print(f"{knob:7s} moving against still, ESR {' '.join(f'{x:.1e}' for x in r)}  stuck {s['stuck']}  one move {s['knob_us']:.1f} us")
+    save('knobs', out)
+
+def rates():
+    """The same three seconds at other sample rates, brought back to 48 kHz and compared below 16 kHz."""
+    from scipy.signal import resample, firwin, fftconvolve
+    u = feed(SPANS[SPAN]); u = u[:len(u)//480*480]*np.minimum(1, np.minimum(np.arange(len(u)//480*480), np.arange(len(u)//480*480)[::-1])/480); f = firwin(801, 16000, fs=SR); low = lambda q: fftconvolve(q, f, 'same')[4800:-4800]; y0, s0 = play(BENDER, u, 'rate'); out = {}
+    for rate in (44100, 88200, 96000, 192000):
+        y, s = play(BENDER, resample(u, len(u)*rate//SR), 'rate', rate); r = esr(low(y0), low(resample(y, len(u)))); out[rate] = dict(esr=r, load=s['load'], over=s['over'], latency=s['latency'], stuck=s['stuck'])
+        print(f"{rate:6d} Hz  oversampling {s['over']}  ESR against 48 kHz {r:.1e}  load {100*s['load']:.1f} %  delay {s['latency']} samples  stuck {s['stuck']}")
+    save('rates', out)
+
+def save(name, x): (HERE/'results').mkdir(exist_ok=True); (HERE/'results'/f'{name}.json').write_text(json.dumps(x, indent=1))
+
+if __name__ == '__main__': globals()[sys.argv[1]]()

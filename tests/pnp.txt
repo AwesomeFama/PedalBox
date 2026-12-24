@@ -1,0 +1,18 @@
+* A treble booster with a leaky germanium-like PNP, positive ground.
+.pedal "PNP test"
+.knob Boost -20 38 1
+.in SRC
+.out OUT
+.model GE PNP IS=1.5u BF=90 BR=8 VAF=40 VAR=20 IKF=.05 ISE=.2u NE=1.6 ISC=.3u NC=1.5 CJE=60p CJC=20p VJE=.35 VJC=.35 TF=40n TR=200n RB=60 RC=2 RE=.5
+V9 VEE 0 -9
+RS SRC IN 1k
+C1 IN B 4.7n
+R1 VEE B 470k
+R2 B 0 68k
+Q1 C B E GE
+R3 E 0 3.9k
+C2 E 0 47u
+P1 VEE W C 10k B Boost
+C3 W D 10n
+R4 D OUT 100k
+R5 OUT 0 47k

@@ -1,0 +1,57 @@
+* The breadboard of the Silicon Bender Mk II that was recorded and played against this model in the blind test (Realtime-Model-v1/).
+* Differs from the design in R14, R35 and C11, and leaves out C14, C20 and R41. Datasheet transistors, nothing fitted.
+.pedal "Silicon Bender breadboard"
+.version 1
+.about "Mk II as recorded for the blind test"
+.led 0 12.7
+.foot 0 -45.1
+.knob Attack -20.32 38.1 0.5
+.knob Bias     0    38.1 1
+.knob Level   20.32 38.1 0.7
+.in SRC
+.out OUT
+
+.model np NPN IS=6.7f BF=200 VAF=74 IKF=.067 BR=4 CJE=4.5p CJC=3.6p TF=.35n RB=10
+.model ds D IS=3u N=1.08 RS=.18
+
+V9 V9_IN 0 9
+D1 V9_IN V9_P ds
+R22 V9_P VF 22
+C12 VF 0 470u
+C13 VF 0 100n
+IDLE VF 0 2.6825m
+
+RS SRC IN 200
+R42 IN 0 2.2Meg
+R13 IN 0 1Meg
+R31 IN 0 82k
+C16 IN 0 10n
+C6 IN Q4_B 1u
+R14 Q4_C Q4_M 220k
+R32 Q4_M Q4_B 220k
+C17 Q4_M 0 1u
+R38 Q4_B 0 39k
+R23 VF V9_BST 1k
+R15 V9_BST BST_TAP 6.8k
+R33 BST_TAP Q4_C 3.3k
+Q4 Q4_C Q4_B 0 np
+C8 BST_TAP Q5_B 100n
+R39 VF BIAS2_W 3.6k
+R40 BIAS2_L 0 2.2k
+PV3b BIAS2_W BIAS2_W BIAS2_L 10k B Bias
+R34 BIAS2_W Q5_B 1Meg
+R17 Q6_E Q5_B 100k
+R18 VF Q5_C 100k
+Q5 Q5_C Q5_B 0 np
+PV2b 0 ATK2_W Q6_E 1k B Attack
+Q6 Q6_C Q5_C Q6_E np
+C10 ATK2_W 0 22u
+R20 VF Q6_C 8.2k
+C11 Q6_C MK2_PAD 10n
+R35 MK2_PAD MK2_OUT 68k
+R21 MK2_OUT 0 15k
+C19 MK2_OUT TONE_W 10n
+RTONE TONE_W 0 100k
+C15 MK2_OUT LVL_IN 47n
+PV4 0 OUT LVL_IN 100k A Level
+RLOAD OUT 0 1Meg

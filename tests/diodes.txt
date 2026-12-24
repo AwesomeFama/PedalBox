@@ -1,0 +1,26 @@
+* A Muff-like stage: 1N4148 pair in the feedback of a 2N3904 with its full datasheet model, then a pair to ground.
+.pedal "Diode test"
+.knob Sustain -20 38 .8
+.in SRC
+.out OUT
+.model D41 D IS=4.352n N=1.906 RS=.6458 CJO=7.048p VJ=.869 M=.03 TT=3.48n
+.model N39 NPN IS=6.734f VAF=74.03 BF=416.4 NE=1.259 ISE=6.734f IKF=66.78m BR=.7371 NC=2 RC=1 CJC=3.638p MJC=.3085 VJC=.75 CJE=4.493p MJE=.2593 VJE=.75 TR=239.5n TF=301.2p RB=10
+V9 VCC 0 9
+RS SRC IN 1k
+P1 0 W IN 100k B Sustain
+C1 W A 100n
+R1 A B 8.2k
+R2 B 0 100k
+R3 C B 470k
+C2 C B 470p
+C3 C X 1u
+D1 X B D41
+D2 B X D41
+R4 VCC C 12k
+Q1 C B E N39
+R5 E 0 150
+C4 C Y 100n
+R6 Y OUT 4.7k
+D3 OUT 0 D41
+D4 0 OUT D41
+R7 OUT 0 100k
