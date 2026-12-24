@@ -21,7 +21,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Compressors and filters | 4 | compressors, wahs, EQs, and later envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
 | Distortions | 2 | hard clipping |
-| Fuzzes | 12 | fuzzes, octave fuzzes and the Big Muff family |
+| Fuzzes | 13 | fuzzes, octave fuzzes and the Big Muff family |
 | Modulation | 5 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
 | Testing circuits | 1 | breadboards and experiments |
 
@@ -387,6 +387,43 @@ Each lever puts a second part beside the one on the board, so On is always the l
 - **The first loud note settles the red LEDs.** They leak so little that the voltage beside them at rest depends on leaks that nobody knows, and ngspice was given the same as the engine. With a leak twenty times as large in ngspice, the difference was 0.04 %. With one a fifth as large it was 0.006 %, all of it before the LEDs had first conducted.
 - It has not been compared with a built pedal.
 
+## Flock
+
+[This harmonizing fuzz](pedals/Fuzzes/Flock/pedal.txt) is read from PedalPCB's schematic. It turns the guitar into a square wave, and a phase-locked loop (CD4046) runs an oscillator at an exact multiple of its pitch. It follows one note at a time, so it is meant for single notes, not chords.
+
+**Track's range and the glide are estimates.** No CD4046 has been measured with these parts, so the numbers for them below come from the data sheet's formula. The data sheet itself allows that formula an error of up to 4 times, and gives it for a C1 up to 10 nF and an R1 from 10 k. Here C1 is 100 nF and R1 at most 10 k. A built pedal may need Track somewhere else and glide faster or slower. The intervals are not estimates: once the loop has caught a note they are exact.
+
+| | |
+|---|---|
+| The part without logic against ngspice, four settings | 0.05 to 0.17 % error, worst 1/3-octave band 0.09 dB |
+| The loop with ideal supplies, against one solved from edge to edge | the pitch is right to 0.0002 %, the edges are 10 µs late |
+| Load, mono / stereo | about 8 / 13 % |
+
+ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a slip in typing would have shown. A misread drawing would not.
+
+| Harmony | Oct1 | Oct2 |
+|---|---|---|
+| 1 | an octave down | two octaves down |
+| 2 | the guitar's note | an octave down |
+| 3 | a fifth up | a fourth down |
+| 4 | an octave up | the guitar's note |
+| 5 | an octave and a major third up | a major third up |
+| 6 | an octave and a fifth up | a fifth up |
+| 7 | an octave and a flat minor seventh up | a flat minor seventh up |
+| 8 | two octaves up | an octave up |
+| 9 | two octaves and a second up | an octave and a second up |
+
+| Knob | What it does |
+|---|---|
+| Base, Oct1, Oct2 | how much of the square wave and of the two harmonies |
+| Track (estimate) | the highest note the loop can reach. Turning it up lowers it: with Harmony at 3 it is about 3000 Hz at 0, 1000 Hz at 0.2, where it starts, 500 Hz at 0.5 and 280 Hz fully up. With Harmony at 9 it is a third of that, at 1 three times as much. Above it the harmony stays at its highest pitch, out of tune |
+| Mod (estimate) | how the loop goes to a new note. At 0 it never settles and warbles around the note. Where it starts, 0.1, it takes up to 0.35 s for a fifth, and longer for the first note after a silence or with a high Harmony. Above about 0.3 it gets a buzz at the guitar's pitch, strongest on low notes with Track low |
+| Master | as loud as the guitar at about 0.15 |
+
+- **Two values decide those estimates.** `DROP` is the voltage the oscillator loses before R1: 1.65 V is typical at onsemi, 1.5 V at Fairchild and 2.2 V the most. `RPIN`, 1 k, is the resistance left with Track at 0, and a guess. To fit a built pedal, measure the highest pitch of Oct1 at a few settings of Track and change these two and `C` in `pedal.txt`.
+- **The places of the controls are ours**, because we have no build document for it. So are the names of Harmony's positions, which the drawing calls A1 to A9.
+- It has not been compared with a built pedal.
+
 ## Beatle Juice Fuzz
 
 [This two-stage fuzz](pedals/Fuzzes/Beatle%20Juice%20Fuzz/pedal.txt) is read from [PedalPCB's build document](https://docs.pedalpcb.com/project/BeatleJuiceFuzz-PedalPCB.pdf), revised 12/30/23. Knobs and lamp are where its drill template has them.
@@ -555,6 +592,9 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `O1 anode cathode cell cell model` | lamp (LED) and photocell |
 | `Y1 out in+ in- bias V+ V- model` | half an LM13700: an amplifier whose gain is set by the current into its bias pin. With its linearizing diodes, their pin goes before the model |
 | `Y2 in out V+ model` | the buffer beside it |
+| `N1 out clock reset V+ V- model` | a counter of CMOS logic, such as one output of a CD4017 or CD4024. A switch after the model moves the output along without a break: position 1 is the count in the model, position 2 the next |
+| `N1 out control r1 V+ V- model` | the oscillator of a CD4046; the resistor to ground at `r1` sets its range |
+| `N1 out signal compare V+ V- model` | phase comparator 2 of a CD4046 |
 | `X1 a b c name` | a block defined with `.subckt name x y z` … `.ends`, for example an op-amp |
 | `E1 out+ out- in+ in- gain`, `G1` | voltage or current controlled by a voltage |
 | `F1 a b V1 gain` | current controlled by the current through `V1` |
@@ -565,13 +605,18 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `.model name ECHO CELLS=44000 BASE=… SCALE=… K3=… K3S=… FULL=…` | PT2399; copy it from [PT2399 Echo](pedals/Delays%20and%20reverbs/PT2399%20Echo/pedal.txt) |
 | `.model name OPTO` | VTL5C3 |
 | `.model name OTA` | LM13700. `BF=125` sets the current its inputs draw, `BB=74` the buffer's, `HIGH=.8` and `LOW=.6` how near the output gets to the supplies, in volts |
+| `.model name COUNTER OF=10 AT=3 WIDTH=1` | counts to `OF` and starts over; the output is high from count `AT` on, for `WIDTH` counts. It counts rising edges, with `FALL=1` falling ones |
+| `.model name VCO C=100n DROP=1.65` | the capacitor, and the volts lost between the control pin and the pin `r1`. Hertz = current through `r1` / (C × (supply − DROP)) |
+| `.model name PHASE` | no values |
 | `.model name CORE VOLTS=178 HERTZ=40` | core: the RMS volts on the first coil, and the hertz, at which its magnetising current has doubled. `FLUX=` gives the same in volt-seconds |
 | … `POWER=7 AIR=.001` | how sharply it saturates, and how much inductance is left when it has |
 | … `HYST=.5 STEINMETZ=1.6` | hysteresis: its share of the magnetising current at the knee, 0 (none, the default) to .95, and the power of the flux that the losses grow with, 1.2 to 2. The coil's henries then hold just below the knee; at a hundredth of the knee's flux `HYST=.5` leaves about 27 % |
 
-`tests/` has a small working circuit for JFETs, tubes, a PNP transistor, diodes, delay chips, the photocell, the LM13700, coupled coils, cores and hysteresis.
+`tests/` has a small working circuit for JFETs, tubes, a PNP transistor, diodes, delay chips, the photocell, the LM13700, logic, a Schmitt trigger, coupled coils, cores and hysteresis.
 
-**Limits:** 32 knobs and switches, 32 junctions (a transistor or triode has two, a pentode three, a diode one, an op-amp with supply limits two, a core one, half an LM13700 four, or six with its linearizing diodes, and its buffer one) and 64 capacitors and coils at a time (a core counts as one more).
+**Limits:** 32 knobs and switches, 32 junctions (a transistor or triode has two, a pentode three, a diode one, an op-amp with supply limits two, a core one, half an LM13700 four, or six with its linearizing diodes, and its buffer one) and 64 capacitors and coils at a time (a core counts as one more). Delay lines, oscillators and logic outputs share 48 places; the oscillator of a CD4046 takes two.
+
+**Logic is ideal:** no resistance at its outputs, inputs that switch at half the supply, and an edge comes out 2 steps (10 µs at 48 kHz) after the one that caused it. Edges fall between the steps, so pitch is exact.
 
 **Not possible yet:** programmable effect chips such as the FV-1.
 
@@ -673,9 +718,10 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz and the Blender, the op-amp pedals with the Intersound IVP, and the tube, MOSFET and coil ones |
+| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz and the Blender, the op-amp pedals with the Intersound IVP and the part of the Flock without logic, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell |
 | `check.py chips` | the delay chips, the photocell and the LM13700 against their data sheets |
+| `check.py logic` | the logic against its formulas, a phase-locked loop against one solved from edge to edge, a Schmitt trigger against its own thresholds |
 | `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the three transformer pedals |
 | `check.py knobs`, `rates` | moving knobs, other sample rates |
 | `check.py pickup` | the pickup setting against the guitar wired into the pedal: in ngspice for five fuzzes, in the engine for every pedal |

@@ -1,0 +1,28 @@
+* A Schmitt trigger, an op-amp with feedback to its plus input, that the input of the pedal turns over around 4.5 V. It latches: with 9 V on it there are two resting points and nothing between them that lasts.
+.pedal "Schmitt trigger"
+.switch Bias 0 0 "Above" "Above" "Below"
+.in SRC
+.out OUT
+V1 VCC 0 9
+V2 VREF 0 4.5
+E1 A 0 SRC 0 1
+V3 ABOVE A 5
+V4 BELOW A 4
+S1 ABOVE MINUS Bias "Above"
+S2 BELOW MINUS Bias "Below"
+R1 VREF PLUS 10k
+R2 PLUS OUT 470k
+X1 PLUS MINUS OUT VCC 0 TL072
+R3 OUT 0 100k
+.subckt TL072 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 6.366e-11
+Vhigh vcc top 2.1
+Dhigh stage top opamp_limit
+Vlow bottom vee 2.1
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+.model opamp_limit D IS=1e-14 N=1

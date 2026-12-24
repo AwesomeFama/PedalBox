@@ -22,7 +22,7 @@
 namespace pedal {
 using std::string; using std::vector;
 constexpr double VT = 8.617333262e-5*300.15, GMIN = 1e-12;
-constexpr int MAXP = 32, MAXX = 64, MAXF = 48, MAXITER = 60, TAPS = 32;   // junctions; capacitors and coils; delay lines and oscillators
+constexpr int MAXP = 32, MAXX = 64, MAXF = 48, MAXITER = 60, TAPS = 32;   // junctions; capacitors and coils; delay lines, oscillators and logic
 constexpr double TOL = 1e-3;                                               // Newton stops below 1 mV at a junction (more where volts matter less); the error left is far smaller
 struct Error : std::runtime_error { using std::runtime_error::runtime_error; };
 
@@ -166,6 +166,9 @@ inline Pedal parse(const string& text) {
                 if (!q.range.empty() && q.range[1] > 10) throw Error("a delay of more than ten seconds");
             }
             else if (q.kind == 'O') { need(6); q.nodes = {w[1], w[2], w[3], w[4]}; q.model = low(w[5]); }   // O1 anode cathode cell cell model: a light-emitting diode and a photocell
+            else if (q.kind == 'N') {                                      // N1 out clock reset V+ V- model [Switch]: a counter. N1 out control r1 V+ V- model: an oscillator. N1 out signal compare V+ V- model: a phase comparator
+                need(7); if (w.size() > 8) throw Error("write N1 out in in V+ V- model, and for a counter perhaps the switch that moves its output"); q.nodes.assign(w.begin()+1, w.begin()+6); q.model = low(w[6]); if (w.size() == 8) { q.control = w[7]; p.control(w[7]); }
+            }
             else if (q.kind == 'Y') {                                      // Y1 out in+ in- bias V+ V- [diodes] model: a transconductance amplifier. Y2 in out V+ model: its Darlington buffer
                 if (w.size() != 5 && w.size() != 8 && w.size() != 9) throw Error("write Y1 out in+ in- bias V+ V- [diodes] model, or for a buffer Y1 in out V+ model"); q.nodes.assign(w.begin()+1, w.end()-1); q.model = low(w.back());
             }
@@ -217,11 +220,12 @@ inline Pedal parse(const string& text) {
     unpack(parts, blocks, "", {}, nullptr, 0, p.parts);
     if (p.in.empty() || p.out.empty()) throw Error(".in and .out are missing");
     for (const auto& [name, chip] : chips) { bool any = false; for (Part& q : p.parts) if (q.kind == 'A' && low(q.name) == name) { q.model = chip; any = true; } if (!any) throw Error("no delay line called "+name); }
-    for (const Part& q : p.parts) if (strchr("DQJTUMOY", q.kind) || (strchr("AK", q.kind) && !q.model.empty())) {
+    for (const Part& q : p.parts) if (strchr("DQJTUMOYN", q.kind) || (strchr("AK", q.kind) && !q.model.empty())) {
         auto m = p.models.find(q.model); if (m == p.models.end()) throw Error(q.name+": no .model "+q.model);
-        const string& t = m->second.type; const bool ok = q.kind == 'D' ? t == "d" : q.kind == 'Q' ? t == "npn" || t == "pnp" : q.kind == 'J' ? t == "njf" || t == "pjf" : q.kind == 'M' ? t == "nmos" || t == "pmos" : q.kind == 'O' ? t == "opto" : q.kind == 'Y' ? t == "ota" : q.kind == 'K' ? t == "core" : q.kind == 'A' ? t == "bbd" || t == "echo" : t == "triode" || t == "dztriode" || t == "cltriode" || (t == "pentode" && q.kind == 'U');
+        const string& t = m->second.type; const bool ok = q.kind == 'D' ? t == "d" : q.kind == 'Q' ? t == "npn" || t == "pnp" : q.kind == 'J' ? t == "njf" || t == "pjf" : q.kind == 'M' ? t == "nmos" || t == "pmos" : q.kind == 'O' ? t == "opto" : q.kind == 'Y' ? t == "ota" : q.kind == 'N' ? t == "counter" || t == "vco" || t == "phase" : q.kind == 'K' ? t == "core" : q.kind == 'A' ? t == "bbd" || t == "echo" : t == "triode" || t == "dztriode" || t == "cltriode" || (t == "pentode" && q.kind == 'U');
         if (!ok) throw Error(q.name+": wrong kind of .model "+q.model);
         if (q.kind == 'A' && (t == "echo") != !q.by.empty()) throw Error(q.name+": by= goes with a .model of the kind echo");
+        if (q.kind == 'N' && !q.control.empty() && (t != "counter" || !p.controls[p.control(q.control)].isSwitch())) throw Error(q.name+": only a counter follows a control, and that must be a switch");
         if (q.kind == 'M' && m->second.get("level", 1) != 1) throw Error(q.name+": only LEVEL=1 is possible");
         if (q.kind == 'U' && q.nodes.size() != (t == "pentode" ? 4u : 3u)) throw Error(q.name+(t == "pentode" ? ": write plate grid screen cathode" : ": write plate grid cathode"));
     }
@@ -582,6 +586,50 @@ struct Line {
     }
 };
 
+// A chip of CMOS logic, or the part of one that a pedal uses. Its outputs are known voltages, like those of a delay line: what it reads after one step decides the next.
+// An input switches halfway between the supply pins. The moment is found between the steps, from the voltage averaged over two of them, which is exact for a jump from one supply
+// to the other that lasts at least two steps. The output moves as far into the step after, averaged over it, so an edge is neither early nor late against another, only 2 steps behind.
+//   counter: counts up to OF and is high from count AT on, for WIDTH counts; its first output is thus every output of a 4017 and every stage of a 4024 or 4040
+//   vco: the oscillator of a 4046. A source follower puts the control voltage less DROP on the pin of R1, and the current through that charges C to and fro
+//   phase: phase comparator 2 of a 4046. A rising edge of the signal pulls up, one of the other input down, and in between it lets go
+struct Logic {
+    char kind; int source, a, b, high, low, self = -1, control = -1;       // taps: the inputs (b of an oscillator: the current out of the pin of R1), the supply pins, its own current
+    int of = 1, from = 0, at = 0, width = 1, way = 1; double farads = 0, drop = 0, step = 0, slope = 0;
+    double give[2] = {};                                                   // what comes out in the next step; an oscillator: also the pin of R1
+    double was[2] = {}, mid[2] = {}, phase = 0, since = 0, up = 0, down = 0; int count = 0, level = 0; bool held = false;
+    Logic(const Model& m, const string& name, double rate) : kind(m.type[0]), step(1/rate) {
+        of = (int)m.get("of", 10); from = at = (int)m.get("at", 1); width = (int)m.get("width", 1); way = m.get("fall", 0) != 0 ? -1 : 1; farads = m.get("c", 1e-9); drop = m.get("drop", 1.65);
+        if (kind == 'c' && (of < 1 || at < 0 || width < 1 || at+width > of)) throw Error(name+": a counter needs AT+WIDTH up to OF"); if (kind == 'v' && farads <= 0) throw Error(name+": C must be above zero");
+    }
+    int outs() const { return kind == 'v' ? 2 : 1; }
+    void turn(double position) { at = from+(int)std::lround(position); if (at+width > of) at = of-width; }
+    bool lit() const { return count >= at && count < at+width; }
+    // Asleep: the count at nought, the oscillator still, the comparator low, as after a long silence.
+    template<class Tap> void rest(Tap tap) {
+        const double lo = tap(low), size = std::max(tap(high)-lo, .1); for (int k = 0; k < 2; k++) was[k] = mid[k] = k && kind == 'v' ? 0 : (tap(k ? b : a)-lo)/size;
+        count = 0; phase = since = up = down = 0; held = mid[1] >= .5; level = kind == 'p' ? -1 : kind == 'c' && lit(); give[0] = level > 0 ? tap(high) : lo; give[1] = lo;
+    }
+    template<class Tap> void next(Tap tap) {
+        const double hi = tap(high), lo = tap(low), size = std::max(hi-lo, .1); int w = 0, x = 0; const double t = kind == 'v' ? 1 : cross(0, (tap(a)-lo)/size, w), u = kind == 'v' ? 1 : cross(1, (tap(b)-lo)/size, x);
+        if (kind == 'v') {
+            const double speed = std::min(std::abs(tap(b))/(farads*std::max(size-drop, .1))*step, .2); double s = 0;
+            for (double left; (left = (phase < .5 ? .5 : 1)-phase) <= speed*(1-s);) { s += left/speed; phase = phase < .5 ? .5 : 0; flip(s, phase == .5); }
+            phase += speed*(1-s); give[1] = lo+std::clamp(tap(a)-lo-drop, 0., size);
+        } else if (kind == 'c') {
+            auto tick = [&] { if (w == way && !held) { count = (count+1)%of; flip(t, lit()); } };
+            if (w && t <= u) tick(); if (x) { held = x > 0; if (held) { count = 0; flip(u, lit()); } } if (w && t > u) tick(); flip(1, lit());
+        } else {
+            auto pull = [&](double s, int by) { flip(s, std::clamp(level+by, -1, 1)); };
+            if (w > 0 && t <= u) pull(t, 1); if (x > 0) pull(u, -1); if (w > 0 && t > u) pull(t, 1);
+        }
+        flip(1, level); const double open = kind != 'p' || slope == 0 ? lo : give[0]-tap(self)/slope;   // let go: the voltage at which no current flows
+        give[0] = open+up*(hi-open)+down*(lo-open); since = up = down = 0;
+    }
+private:
+    void flip(double t, int to) { (level > 0 ? up : down) += (t-since)*std::abs(level); since = t; level = to; }
+    double cross(int k, double x, int& w) { const double y0 = mid[k], y = mid[k] = (was[k]+x)/2; was[k] = x; if ((y0 < .5) == (y < .5)) return 1; w = y < .5 ? -1 : 1; return (.5-y0)/(y-y0); }
+};
+
 // --- One circuit at one position of its switches ---------------------------------------------------
 struct alignas(32) Filter { double up[4][TAPS], down[4*TAPS]; };
 
@@ -630,6 +678,11 @@ public:
             else if (q->kind == 'F') controlled.push_back({'F', n[0], n[1], 0, 0, q->value, q->model});
             else if (q->kind == 'I') currents.push_back({n[0], n[1], q->value});
             else if (q->kind == 'P') { const int c = p.control(q->control); pots.push_back({n[0], n[1], n[2], q->value, q->taper, c, p.controls[c].isSwitch() ? 1/std::max(p.controls[c].positions.size()-1., 1.) : 1.}); }
+            else if (q->kind == 'N') {
+                Logic l(p.models.at(q->model), q->name, rate); auto tap = [&](int a) { for (size_t k = 0; k < taps.size(); k++) if (taps[k].a == a && a >= 0 && taps[k].b < 0) return (int)k; taps.push_back({a, -1, 0}); return (int)taps.size()-1; };
+                l.source = (int)sources.size(); named[low(q->name)] = l.source; sources.push_back({n[0], -1, 0, false}); if (l.kind == 'v') sources.push_back({n[2], -1, 0, false});
+                l.a = tap(n[1]); l.b = l.kind == 'v' ? tap(-1) : tap(n[2]); l.high = tap(n[3]); l.low = tap(n[4]); if (l.kind == 'p') l.self = tap(-1); if (!q->control.empty()) l.control = p.control(q->control); setters.resize(taps.size()); logic[0].push_back(l);
+            }
             else device(p, *q, n, inner, cap, held);
         }
         int source = node(p.in);
@@ -638,9 +691,10 @@ public:
             fixed.push_back({coilEnd, in, 1/guitar.ohms}); fixed.push_back({source, in, 1/guitar.pots+1/Pickup::INTERFACE}); fixed.push_back({in, -1, -1/Pickup::INTERFACE});
         }
         couple(p, parts, wound, inner); sources.push_back({source, -1, 0, true}); const int o = node(p.out);
-        nodes = (int)index.size(); N = nodes+(int)sources.size()+coils; NX = (int)caps.size(); NP = (int)ports.size(); NF = (int)(lines[0].size()+waves.size()); NT = (int)taps.size();
+        nodes = (int)index.size(); N = nodes+(int)sources.size()+coils; NX = (int)caps.size(); NP = (int)ports.size(); NT = (int)taps.size();
+        for (const Line& l : lines[0]) known.push_back(l.source); for (const Wave& w : waves) known.push_back(w.source); for (const Logic& l : logic[0]) for (int k = 0; k < l.outs(); k++) known.push_back(l.source+k); NF = (int)known.size();
         if (NP > MAXP) throw Error("too many transistors, tubes and diodes at once ("+std::to_string(NP)+" junctions, limit "+std::to_string(MAXP)+")");
-        if (NX > MAXX) throw Error("too many capacitors and coils at once"); if (NF > MAXF) throw Error("too many delay lines and oscillators at once"); if (N > 400) throw Error("too many nodes at once");
+        if (NX > MAXX) throw Error("too many capacitors and coils at once"); if (NF > MAXF || NT > 2*MAXF) throw Error("too many delay lines, oscillators and logic chips at once"); if (N > 400) throw Error("too many nodes at once");
         S0.assign(N*N, 0); b0.assign(N, 0); bu.assign(N, 0); outNode = o; if (o < 0) throw Error("the output is grounded");
         for (const Link& r : fixed) stamp(S0, r.a, r.b, r.v);
         for (size_t k = 0; k < sources.size(); k++) {
@@ -654,6 +708,7 @@ public:
             else { const auto s = named.find(c.source); if (s == named.end()) throw Error("no voltage source called "+c.source); put(c.a, nodes+s->second, c.v); put(c.b, nodes+s->second, -c.v); }
         }
         for (int k = 0; k < NT; k++) if (!setters[k].empty()) { const auto e = named.find(setters[k]); if (e == named.end()) throw Error("no voltage source called "+setters[k]); taps[k].a = nodes+e->second; }
+        for (const Logic& l : logic[0]) { if (l.kind == 'v') taps[l.b].a = nodes+l.source+1; if (l.self >= 0) taps[l.self].a = nodes+l.source; }
         this->taps = taps;
         for (const Link& c : currents) { if (c.a >= 0) b0[c.a] -= c.v; if (c.b >= 0) b0[c.b] += c.v; }
         for (int k = 0; k < NX; k++) {                                     // a coil has a row of its own, for its current; at rest it is a wire
@@ -683,7 +738,7 @@ public:
             for (const Cell& c : cells) glows.push_back({c, &moving(devices[c.of].port, s), slot[devices[c.of].port]*C+s});
             for (const auto& [port, f] : frictions) { drags.push_back({port, slot[port]*C+s, std::make_unique<Friction>(*f)}); moving(port, s).friction = drags.back().friction.get(); }
         }
-        if (C == 2) lines[1] = lines[0];
+        if (C == 2) { lines[1] = lines[0]; logic[1] = logic[0]; }
         filters(); sizes(std::make_integer_sequence<int, MAXP>()); values = knobs; fold(values); rest();
     }
 
@@ -694,7 +749,7 @@ public:
     // warm: search from the last resting point. Allocates nothing after the first time, so the audio thread may call it. side: only one of them, when the other plays on.
     void rest(bool warm = false, int side = -1) {
         for (auto& [port, f] : frictions) f->rest();
-        if (!warm || !dc(true)) if (!dc(false) && (amplifiers.empty() || !dc(false, 40))) throw Error("no resting point found");
+        if (!warm || !dc(true)) if (!dc(false) && (amplifiers.empty() || !dc(false, 40)) && !wake()) throw Error("no resting point found");
         double g[9], h[9]; for (const Device& d : devices) pedal::device(d, rv+d.port, ri+d.port, g, rq+d.port, h);
         for (int s = 0; s < sides; s++) if (side < 0 || side == s) settle(s);
         if (side < 0) for (Wave& w : waves) w.phase = 0;
@@ -718,7 +773,7 @@ private:
     // How a photocell follows its light. Free charges make it conduct; few of them find each other slowly, so the resistance climbs by `rise` ohms a step in the dark; many vanish in `tau` steps.
     struct Cell { int of; double tau, rise, lag, light; double loss(double g) const { return rise*g*g/(1+rise*tau*g); } void follow(Device& d, double amps) { double s; light += lag*(loss(d.lit(amps, s))-light); d.g += light-loss(d.g); } };
     vector<std::pair<int, std::unique_ptr<Friction>>> frictions;           // by port
-    vector<Cell> cells; vector<Line> lines[2]; vector<Wave> waves; vector<Link> taps; int NF = 0, NT = 0;   // known voltages: lines, then waves; taps: what goes into the lines, read after every step
+    vector<Cell> cells; vector<Line> lines[2]; vector<Wave> waves; vector<Logic> logic[2]; vector<Link> taps; vector<int> known; int NF = 0, NT = 0;   // known: the sources of lines, waves and logic, in that order; taps: what goes into the lines and the logic, read after every step
     // A coil that shares a core. Its state is a voltage: v - z*i of all coils it feels, which holds up when they are coupled completely. n: its turns on a core that saturates.
     struct Winding { int core = -1; double n = 0; vector<std::pair<int, double>> z; };
     vector<Winding> windings; vector<std::pair<int, int>> cores;            // for every capacitor and coil; the port of a core and the coil that carries its flux
@@ -751,6 +806,7 @@ private:
         for (Glow& g : glows) if (g.lane%C == s) { double t; g.device->g = g.device->lit(((double*)i)[g.lane], t); g.cell.light = g.cell.loss(g.device->g); }
         for (Drag& d : drags) if (d.lane%C == s) { d.friction->rest(); d.friction->follow(((double*)v)[d.lane]); }
         for (Line& l : lines[s]) { if (l.sweep >= 0) l.swept(across(operating, taps[l.sweep].a, taps[l.sweep].b)); l.fill(across(operating, taps[l.tap].a, taps[l.tap].b)); }
+        for (Logic& l : logic[s]) l.rest([&](int k) { return across(operating, taps[k].a, taps[k].b); });
         std::fill(std::begin(hist[s]), std::end(hist[s]), 0.); std::fill(std::begin(lowbuf[s]), std::end(lowbuf[s]), operating[outNode]);
     }
 
@@ -886,9 +942,10 @@ private:
             double* r = &work[coil[k]*N]; if (const auto& z = windings[k].z; !z.empty()) { for (const auto& [j, h] : z) r[coil[j]] = -h; continue; }
             if (caps[k].a >= 0) r[caps[k].a] = gc[k]; if (caps[k].b >= 0) r[caps[k].b] = -gc[k]; r[coil[k]] = -1;
         }
-        const int m = NX+NP+2+NF; std::fill(rhs.begin(), rhs.end(), 0);   // columns: constant, input, capacitors, ports, delay lines and oscillators
-        for (int k = 0; k < NF; k++) rhs[(nodes+(k < (int)lines[0].size() ? lines[0][k].source : waves[k-lines[0].size()].source))*m+2+NX+NP+k] = 1;
+        const int m = NX+NP+2+NF; std::fill(rhs.begin(), rhs.end(), 0);   // columns: constant, input, capacitors, ports, known sources
+        for (int k = 0; k < NF; k++) rhs[(nodes+known[k])*m+2+NX+NP+k] = 1;
         for (int s = 0; s < sides; s++) for (Line& l : lines[s]) if (!l.by) l.turn(l.control < 0 ? 0 : knobs[l.control]);
+        for (int s = 0; s < sides; s++) for (Logic& l : logic[s]) if (l.control >= 0) l.turn(knobs[l.control]);
         for (Wave& w : waves) w.speed = (w.control < 0 ? w.lo : w.lo*std::pow(w.hi/w.lo, knobs[w.control]))/rate;
         for (int r = 0; r < N; r++) { rhs[r*m] = b0[r]; rhs[r*m+1] = bu[r]; }
         for (int k = 0; k < NX; k++) if (coil[k] >= 0) rhs[coil[k]*m+2+k] = 1; else { if (caps[k].a >= 0) rhs[caps[k].a*m+2+k] += 1; if (caps[k].b >= 0) rhs[caps[k].b*m+2+k] -= 1; }
@@ -902,6 +959,7 @@ private:
             for (int r = 0; r < NX; r++) a[r] = sign(r)*(2*gc[r]*volt(r, c)-(c == 2+r ? 1 : 0));   // next state of capacitor r; a coil's runs the other way
             a[NX] = rhs[outNode*m+c]; for (int r = 0; r < NT; r++) a[NX+1+r] = pick(taps[r], c);
         }
+        for (int k = 0; k < NF; k++) for (int s = 0; s < sides; s++) for (Logic& l : logic[s]) if (l.self >= 0 && l.source == known[k]) l.slope = A.data()[(2+NX+k)*strideA+first+NX+1+l.self];
         floating = false;
         for (int c = 0; c < NP; c++) {
             double *b = B.data()+c*strideB, *k = K.data()+c*4*nv, most = 0; auto put = [&](double* m, int r, double x) { for (int s = 0; s < C; s++) m[r*C+s] = x; };
@@ -1067,6 +1125,7 @@ private:
         if (NF) {
             double* to = x+(2+NX)*C; const double glide = 1/(.05*rate); for (size_t k = 0; k < lines[0].size(); k++) for (int s = 0; s < C; s++) *to++ = lines[s][k].read(glide);
             for (Wave& w : waves) { const double t = w.next(); for (int s = 0; s < C; s++) *to++ = t; }
+            for (size_t k = 0; k < logic[0].size(); k++) for (int j = 0; j < logic[0][k].outs(); j++) for (int s = 0; s < C; s++) *to++ = logic[s][k].give[j];
         }
         for (int s = 0; s < C; s++) x[C+s] = u[s]; all<C>(A.data(), strideA, colsA, x, room);
         for (int g = 0; g < nv; g++) {                                     // start from the trend, bent like the last change where the trend is steady; a part that does nothing may go far
@@ -1111,6 +1170,7 @@ private:
         for (Glow& w : glows) w.cell.follow(*w.device, now[w.lane]);
         for (Drag& d : drags) d.friction->follow(((const double*)v)[d.lane]);
         if (NT) for (int s = 0; s < C; s++) for (Line& l : lines[s]) { const double* tap = next+(NX+1)*C+s; l.write(tap[l.tap*C]); if (l.sweep >= 0) l.swept(tap[l.sweep*C]); }
+        for (int s = 0; s < C; s++) for (Logic& l : logic[s]) l.next([tap = next+(NX+1)*C+s](int k) { return tap[k*C]; });
     }
 
     double guard(double y, int s) { if (finite(y) && std::abs(y) < 1e4) return y; stuck++; try { rest(true, s); } catch (...) {} return operating[outNode]; }
@@ -1124,36 +1184,58 @@ private:
     // Resting point: the supply is turned up in 20 steps so that Newton's method never has to jump.
     // An oscillator with transconductance amplifiers has a point only on a knife's edge. If it is not found that way, the amplifiers start a thousand times too blunt and get sharp in more steps.
     double rv[MAXP] = {}, ri[MAXP] = {}, rq[MAXP] = {}, rG[MAXP][9] = {}, vrest[MAXP] = {}, first[MAXP] = {};   // first: the longest step up
-    vector<double> dcS, dcR;
-    void still(vector<double>& S) const { S = S0; withPots(S, values); for (int k = 0; k < nodes; k++) S[k*N+k] += 1e-13; for (const Line& l : lines[0]) { const int r = nodes+l.source; const Link& t = taps[l.tap]; if (t.a >= 0) S[r*N+t.a] -= 1; if (t.b >= 0) S[r*N+t.b] += 1; } }   // at rest a delay line gives what it gets
+    vector<double> dcS, dcR, kept;                                         // kept: the voltages of the capacitors one step ago
+    void still(vector<double>& S) const { S = S0; withPots(S, values); for (int k = 0; k < nodes; k++) S[k*N+k] += 1e-13; for (const Line& l : lines[0]) { const int r = nodes+l.source; const Link& t = taps[l.tap]; if (t.a >= 0) S[r*N+t.a] -= 1; if (t.b >= 0) S[r*N+t.b] += 1; }
+        for (const Logic& l : logic[0]) for (int k = 0; k < l.outs(); k++) { const Link& t = taps[l.kind == 'c' && l.at == 0 ? l.high : l.low]; if (t.a >= 0) S[(nodes+l.source+k)*N+t.a] -= 1; }
+    }   // at rest a delay line gives what it gets, and logic is low
     double supply(int r) const { for (const Wave& w : waves) if (r == nodes+w.source) return w.rest(); return b0[r]; }
-    bool dc(bool warm, int sharpen = 0) {
+    // What the junctions see: their voltages without current, and what their currents add. With a pace the capacitors hold on to `kept`, as in a step of 1/pace seconds.
+    void around(double pace) {
         vector<double> &S = dcS, &R = dcR; still(S); R.assign(N*(NP+1), 0); const int m = NP+1;
         for (int r = 0; r < N; r++) R[r*m] = supply(r);
         for (const Flow& f : flows) { if (f.a >= 0) R[f.a*m+1+f.port] -= f.share; if (f.b >= 0) R[f.b*m+1+f.port] += f.share; }
+        if (pace > 0) for (int k = 0; k < NX; k++) if (coil[k] < 0) { const double g = gc[k]/(2*rate)*pace; stamp(S, caps[k].a, caps[k].b, g); if (caps[k].a >= 0) R[caps[k].a*m] += g*kept[k]; if (caps[k].b >= 0) R[caps[k].b*m] -= g*kept[k]; }
         solve(S, R, N, m);
-        auto pick = [&](const Link& l, int c) { return (l.a >= 0 ? R[l.a*m+c] : 0)-(l.b >= 0 ? R[l.b*m+c] : 0); };
-        double H[9]; alignas(32) double dv[MAXP+4]; if (warm) memcpy(rv, vrest, sizeof rv); else memset(rv, 0, sizeof rv); const int st = (NP+3)&~3;
-        for (int s = warm ? 20 : 1; s <= 20+sharpen; s++) {                 // the supply comes up in twenty steps
-            bool done = false; if (sharpen) for (Device& d : devices) d.blunt = std::pow(1000., std::min(1., double(20+sharpen-s)/sharpen));
-            for (int t = 0; t < 2000 && !done; t++) {
-                for (size_t k = 0; k < devices.size(); k++) { const int a = devices[k].port; pedal::device(devices[k], rv+a, ri+a, rG[k], rq+a, H); }
-                memset(J, 0, (NP+1)*st*sizeof(double));
-                for (int r = 0; r < NP; r++) {
-                    double f = pick(ports[r], 0)*std::min(s, 20)/20-rv[r];
-                    for (size_t j = 0; j < devices.size(); j++) {
-                        const int a = devices[j].port, w = devices[j].size(); const double* g = rG[j];
-                        for (int e = 0; e < w; e++) { const double k = pick(ports[r], 1+a+e); f += k*ri[a+e]; for (int c = 0; c < w; c++) J[(a+c)*st+r] -= k*g[e*w+c]; }
-                    }
-                    J[r*st+r] += 1; J[NP*st+r] = f;
+    }
+    double seen(const Link& l, int c) const { const int m = NP+1; return (l.a >= 0 ? dcR[l.a*m+c] : 0)-(l.b >= 0 ? dcR[l.b*m+c] : 0); }
+    bool balance(int part, int rounds) {                                   // the junctions agree with what is around them, at so many twentieths of the supply
+        double H[9]; alignas(32) double dv[MAXP+4]; const int st = (NP+3)&~3;
+        for (int t = 0; t < rounds; t++) {
+            for (size_t k = 0; k < devices.size(); k++) { const int a = devices[k].port; pedal::device(devices[k], rv+a, ri+a, rG[k], rq+a, H); }
+            memset(J, 0, (NP+1)*st*sizeof(double));
+            for (int r = 0; r < NP; r++) {
+                double f = seen(ports[r], 0)*part/20-rv[r];
+                for (size_t j = 0; j < devices.size(); j++) {
+                    const int a = devices[j].port, w = devices[j].size(); const double* g = rG[j];
+                    for (int e = 0; e < w; e++) { const double k = seen(ports[r], 1+a+e); f += k*ri[a+e]; for (int c = 0; c < w; c++) J[(a+c)*st+r] -= k*g[e*w+c]; }
                 }
-                if (NP) { memcpy(KU, J, (NP+1)*st*sizeof(double)); if (!quick1[NP](J, dv)) careful(KU, st, 1, NP, dv); } double big = 0;
-                for (const Device& d : devices) for (int r = d.port; r < d.port+d.size(); r++) {
-                    big = std::max(big, std::abs(dv[r])); dv[r] = std::clamp(dv[r], d.twin && rv[r] <= 0 ? -first[r] : -std::max(first[r], 1.), first[r]); if (d.kind == 'N' && r == d.port+2) dv[r] = corner(rv[r], rv[r]+dv[r])-rv[r]; if (d.kind == 'A' && r > d.port) dv[r] = middle(rv[r], rv[r]+dv[r], d.blunt)-rv[r]; rv[r] += dv[r];
-                }
-                done = big < 1e-7; if (!finite(big)) return false;
+                J[r*st+r] += 1; J[NP*st+r] = f;
             }
-            if (!done) return false;
+            if (NP) { memcpy(KU, J, (NP+1)*st*sizeof(double)); if (!quick1[NP](J, dv)) careful(KU, st, 1, NP, dv); } double big = 0;
+            for (const Device& d : devices) for (int r = d.port; r < d.port+d.size(); r++) {
+                big = std::max(big, std::abs(dv[r])); dv[r] = std::clamp(dv[r], d.twin && rv[r] <= 0 ? -first[r] : -std::max(first[r], 1.), first[r]); if (d.kind == 'N' && r == d.port+2) dv[r] = corner(rv[r], rv[r]+dv[r])-rv[r]; if (d.kind == 'A' && r > d.port) dv[r] = middle(rv[r], rv[r]+dv[r], d.blunt)-rv[r]; rv[r] += dv[r];
+            }
+            if (!finite(big)) return false; if (big < 1e-7) return true;
+        }
+        return false;
+    }
+    // A circuit that latches, like a Schmitt trigger, jumps on the way up, and no step of the supply is small enough for that. Then the supply is switched on at once and time passes
+    // until nothing moves, first in steps of a nanosecond, in the end of days. The capacitors decide where the jump leads, as in the pedal.
+    bool wake() {
+        double back[MAXP]; memset(rv, 0, sizeof rv); kept.assign(NX, 0.); int left = 1000;
+        for (double h = 1e-9; h < 1e6; left--) {
+            if (left == 0 || h < 1e-15) return false;
+            memcpy(back, rv, sizeof rv); around(1/h); if (!balance(20, 100)) { memcpy(rv, back, sizeof rv); h /= 4; continue; }
+            for (int k = 0; k < NX; k++) if (coil[k] < 0) { double x = seen(caps[k], 0); for (int c = 0; c < NP; c++) x += seen(caps[k], 1+c)*ri[c]; kept[k] = x; }
+            h *= 2;
+        }
+        memcpy(vrest, rv, sizeof rv); return dc(true);
+    }
+    bool dc(bool warm, int sharpen = 0) {
+        vector<double>& S = dcS; double H[9]; around(0); if (warm) memcpy(rv, vrest, sizeof rv); else memset(rv, 0, sizeof rv);
+        for (int s = warm ? 20 : 1; s <= 20+sharpen; s++) {                 // the supply comes up in twenty steps
+            if (sharpen) for (Device& d : devices) d.blunt = std::pow(1000., std::min(1., double(20+sharpen-s)/sharpen));
+            if (!balance(std::min(s, 20), 2000)) return false;
         }
         // The node voltages come from a last solution with the devices inside it. A node that only devices and capacitors reach
         // would otherwise be off by volts from the last nanoampere.

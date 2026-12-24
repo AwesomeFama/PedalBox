@@ -1,0 +1,105 @@
+* PedalPCB's Flock, a harmonizing fuzz, from its schematic. Part names and values are those of the drawing.
+* An op-amp turns the guitar into a square wave. A phase-locked loop (CD4046) runs an oscillator at Harmony times its pitch, with a CD4017 as the divider. A CD4024 halves that twice for Oct1 and Oct2.
+*
+* ESTIMATES, because no CD4046 has been measured with these parts:
+*   the range of Track, so which notes the loop can still reach, and the time of the glide to a new note.
+*   They come from the formula of the data sheet, which allows itself an error of up to 4 times and holds for C1 up to 10n and R1 from 10k. Here C1 is 100n and R1 from 0 to 10k.
+*   In numbers: DROP, the volts lost before R1 (1.65 is typical at onsemi, 1.5 at Fairchild, 2.2 the most), and RPIN, the resistance left at Track 0, which is a guess.
+* No estimate: Harmony and the octaves. Once the loop has caught the note they are exact multiples of its pitch.
+*
+* Not in the drawing: the places of the controls and the names of Harmony's positions, which are the pads A1 to A9, and the models of the parts.
+.pedal "Flock"
+.version 1
+.face face.png 56 111
+.about "Harmony fuzz; Track and glide estimated"
+.led 0 -28
+.foot 0 -45.1
+*       name     x mm    y mm  start
+.knob   Base    -17.5    40    0.5
+.knob   Oct1      0      40    0.5
+.knob   Oct2     17.5    40    0.5
+.knob   Track   -17.5    16    0.2
+.switch Harmony   0      16    "3"  "1" "2" "3" "4" "5" "6" "7" "8" "9"
+.knob   Mod      17.5    16    0.1
+.knob   Master   17.5    -8    0.2
+.in SRC
+.out OUT
+
+.model 1N5817 D IS=3.2u N=1.04 RS=.05 CJO=190p
+.model comparator PHASE
+.model oscillator VCO C=100n DROP=1.65
+.model CD4017 COUNTER OF=10 AT=1
+.model CD4024_Q1 COUNTER OF=2 AT=1 FALL=1
+.model CD4024_Q2 COUNTER OF=4 AT=2 WIDTH=2 FALL=1
+
+* Supply. The lamp sits straight on the 9 V and changes nothing
+V9 V9 0 9
+D100 V9 VCC 1N5817
+C10 VCC 0 100u
+C11 VCC 0 100u
+C12 VCC 0 100n
+I_IC1 VCC 0 2.8m
+R9 VCC VREF 47k
+R8 VREF 0 47k
+C8 VREF 0 10u
+
+* Gain
+RSOURCE SRC IN 1k
+R1 IN 0 2.2Meg
+C1 IN PLUS1 10u
+R16 PLUS1 VREF 4.7k
+XIC1A PLUS1 MINUS1 GAIN VCC 0 TL072
+C3 MINUS1 GAIN 220p
+R2 MINUS1 GAIN 2.2Meg
+R3 MINUS1 C2_R3 470
+C2 C2_R3 VREF 10u
+
+* Schmitt trigger. R7 pulls its input off the middle, so it holds still when the guitar does
+C4 GAIN MINUS2 10u
+R7 VCC MINUS2 470k
+R6 MINUS2 VREF 100k
+R4 VREF PLUS2 1k
+R5 PLUS2 SQUARE 470k
+XIC1B PLUS2 MINUS2 SQUARE VCC 0 TL072
+
+* CD4046: phase comparator 2, loop filter, oscillator. R14 only feeds an input that draws nothing
+R14 SQUARE SIGIN 10k
+N3A PC2 SIGIN DIVIDED VCC 0 comparator
+R13 PC2 VCOIN 100k
+PMOD C9_MOD VCOIN VCOIN 100k C Mod
+C9 C9_MOD 0 10u
+N3B VCO VCOIN R1PIN VCC 0 oscillator
+RPIN R1PIN TRACK_W 1k
+PTRACK 0 TRACK_W TRACK_OPEN 10k B Track
+
+* CD4017: the output that Harmony picks resets the count, so it divides by 1 to 9
+N4 DIVIDED VCO DIVIDED VCC 0 CD4017 Harmony
+
+* CD4024
+N2A HALF VCO 0 VCC 0 CD4024_Q1
+N2B QUARTER VCO 0 VCC 0 CD4024_Q2
+
+* Mix
+C5 SQUARE BASE_H 10u
+PBASE 0 BASE_W BASE_H 100k B Base
+R10 BASE_W MIX 470k
+POCT1 0 OCT1_W HALF 100k B Oct1
+R11 OCT1_W MIX 1Meg
+POCT2 0 OCT2_W QUARTER 100k B Oct2
+R12 OCT2_W MIX 1Meg
+PMASTER 0 MASTER_W MIX 100k B Master
+C7 MASTER_W OUT 10u
+RLOAD OUT 0 1Meg
+
+.subckt TL072 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 6.366e-11
+Vhigh vcc top 2.1
+Dhigh stage top opamp_limit
+Vlow bottom vee 2.1
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+.model opamp_limit D IS=1e-14 N=1

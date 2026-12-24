@@ -59,7 +59,7 @@ public:
                 now->turn((int)k, at[k]); moved = true;
             }
             if (moved) now->fold();
-            if (flipped) { pedal::Circuit* next = chosen(); if (next != now) { old = now; now = next; wake(); fade = length; } }
+            if (flipped) { pedal::Circuit* next = chosen(); if (next != now) { old = now; now = next; wake(); fade = length; } else if (!one) tune(*now); }
         }
         for (int k = 0; k < n; k++) {
             const double u[2] = {in[0][k], in[1][k]}; double y[2], z[2]; now->sample(u, y);
@@ -71,15 +71,15 @@ public:
 private:
     pedal::Pedal pedal; double hz; int sides, pickup; vector<std::unique_ptr<pedal::Circuit>> all; vector<size_t> circuit; pedal::Circuit *now, *old = nullptr; double at[SLOTS] = {}, glide; int fade = 0, length, seat[SLOTS] = {}; bool one = false;   // one: a single circuit, for the switch positions in seat
     pedal::Circuit* chosen() const { if (one) return all[0].get(); size_t s = 0, m = 1; for (size_t k = 0; k < pedal.controls.size(); k++) if (pedal.controls[k].isSwitch()) { s += m*position(pedal.controls[k], at[k]); m *= pedal.controls[k].positions.size(); } return all[circuit[s]].get(); }
-    string wiring(const vector<double>& v) const {                         // what the switches connect: the parts in use, the closed contacts, and the position where a part turns with a switch
+    string wiring(const vector<double>& v) const {                         // what the switches connect: the parts in use, the closed contacts, and the position where a part turns with a switch, but for a counter, which follows it while it runs
         auto on = [&](const string& c, const vector<int>& at) { return std::find(at.begin(), at.end(), (int)v[pedal.control(c)]) != at.end(); };
         string r; for (const pedal::Part& q : pedal.parts) {
             const bool in = (q.onlyControl.empty() || on(q.onlyControl, q.only)) && (q.kind != 'S' || on(q.control, q.at)); r += in ? '1' : '0';
-            if (in && q.kind != 'S' && !q.control.empty()) if (const int c = pedal.control(q.control); pedal.controls[c].isSwitch()) r += char('A'+(int)v[c]);
+            if (in && !strchr("SN", q.kind) && !q.control.empty()) if (const int c = pedal.control(q.control); pedal.controls[c].isSwitch()) r += char('A'+(int)v[c]);
         }
         return r;
     }
-    void tune(pedal::Circuit& c) { for (size_t k = 0; k < pedal.controls.size(); k++) if (!pedal.controls[k].isSwitch()) c.turn((int)k, at[k]); c.fold(); }
+    void tune(pedal::Circuit& c) { for (size_t k = 0; k < pedal.controls.size(); k++) c.turn((int)k, !pedal.controls[k].isSwitch() ? at[k] : one ? seat[k] : position(pedal.controls[k], at[k])); c.fold(); }
 };
 
 // --- The folder -----------------------------------------------------------------------------------
