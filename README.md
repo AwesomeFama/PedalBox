@@ -28,6 +28,34 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 A project saves the pedal's name, the knobs and a copy of `pedal.txt`. If you later edit the file, old projects keep the old sound until you click the notice at the bottom of the window.
 
+## Our own pedals and their versions
+
+`designs.py` writes these from each design's own part list, so a changed board can be carried over with one command.
+
+| Pedal | Made from | Worst error against ngspice | Worst 1/3-octave band | Load, one core |
+|---|---|---|---|---|
+| Argus R1 | [Argus-v1](../Argus-v1/README.md) | 0.007 % | 0.06 dB | 11 to 14 % |
+| Arkaim R1 (Megalith) | [Arkaim-Megalith-v1](../Arkaim-Megalith-v1/README.md) | 0.03 % | 0.15 dB | 16 to 19 % |
+| Percolator R1 | [Percolator-v1](../Percolator-v1/build-r1/README.md) | 0.001 % | 0.02 dB | 38 to 44 % |
+| Hyper Fuzz R1 (FZ-2) | [Hyper-Fuzz-v1](../Hyper-Fuzz-v1/build-r1/README.md) | 0.002 % | 0.14 dB | 34 to 38 % |
+| Muff-TS R4 | [muff-ts-r1](../muff-ts-r1/README.md) | under 0.0001 % | 0.02 dB | 61 to 65 % |
+| Clean Boost R2 | [clean-boost-r2](../clean-boost-r2/README.md) | 0.008 % | 4.2 dB | 5 % |
+
+The version is in the pedal's name and at the bottom of its window: revision, date and commit of the design file. `pedal.txt` also has a check sum of the circuit.
+
+| Command | What it does |
+|---|---|
+| `designs.py status` | lists each pedal as up to date or behind its design, and tells if there is a newer revision |
+| `designs.py build "Argus"` | writes `pedal.txt` and the face spec again |
+| `designs.py face "Argus"` | draws the face again |
+| `designs.py check "Argus"` | compares it with ngspice running the design's own simulation, about 40 s for all six |
+
+For a new revision, change `rev` and `source` in `DESIGNS` in `designs.py`, then build, face and check. It gets a folder of its own, so the old revision stays for projects that use it.
+
+- Trimmers on the board are knobs marked INSIDE. Solder jumpers are as they come from the factory.
+- The Clean Boost's 4 dB is above 12 kHz, 48 dB under the note, and only when it clips at full Level: its simulation clips the op-amp with a sharp corner, the plugin with a softer one. With the same corner in both the difference is 0.13 dB. Which one is nearer to a real TL072 has not been measured.
+- None of these has been compared with a built pedal.
+
 ## pedal.txt
 
 Lines starting with `*` are comments, and so is anything after `;`. Values take the usual SPICE endings (`k`, `Meg`, `u`, `n`, `p`). Positions are millimetres from the middle of the face, up is positive.
@@ -119,4 +147,5 @@ Run with `../tmp/nam/venv/Scripts/python`. Built files and pictures go to `tmp/p
 | `src/box.h` | knob smoothing, switch fades, the pedal folder |
 | `src/plugin.cpp`, `src/window.h` | the plugin and its window |
 | `src/clap.h` | the parts of the [CLAP](https://github.com/free-audio/clap) plugin interface used here, written out by hand |
+| `designs.py`, `designs_check.py` | our own pedals: written from the designs, versions, comparison with ngspice |
 | `src/render.cpp` | the engine as a command-line program, for the checks |
