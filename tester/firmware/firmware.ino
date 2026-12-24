@@ -1,0 +1,70 @@
+// Component tester: sets three voltages, picks the sense resistors and reads two converters. Everything else is tester.py's work.
+// Arduino Nano or Uno (5 V). No libraries but Wire. One command a line, one answer a line:
+//   ?                        who is there
+//   p c b e t relays ms      the four outputs in steps of 1 mV before the amplifiers (0-4095), relays as bits, then a wait
+//   m x y cycles             both converters at once. x, y: input pair and range, the high byte of the ADS1115's configuration. Answer: two sums and how many readings
+//   w ms                     everything to zero, then a wait
+// Three seconds without a command also puts everything to zero, so a program that stops leaves no current in the part.
+#include <Wire.h>
+
+const uint8_t DAC = 0x60, ADC1 = 0x48, ADC2 = 0x49, RELAY[4] = {2, 3, 4, 5};   // relays: collector 10k, collector 100R, base 10k, base 100R
+const uint32_t QUIET = 3000;
+uint32_t last = 0; bool live = false; char text[48]; uint8_t used = 0;
+
+bool outputs(const uint16_t* v) {                                         // MCP4728 multi-write: internal reference, twice the gain, nothing stored in its EEPROM
+  Wire.beginTransmission(DAC);
+  for (uint8_t k = 0; k < 4; k++) { Wire.write((uint8_t)(0x40 | k << 1)); Wire.write((uint8_t)(0x90 | v[k] >> 8)); Wire.write((uint8_t)(v[k] & 255)); }
+  return Wire.endTransmission() == 0;
+}
+
+void relays(uint8_t bits) { for (uint8_t k = 0; k < 4; k++) digitalWrite(RELAY[k], bits >> k & 1 ? HIGH : LOW); }
+
+bool zero() { const uint16_t none[4] = {0, 0, 0, 0}; const bool ok = outputs(none); relays(0); live = false; return ok; }
+
+bool converter(uint8_t chip, uint8_t high) {                              // continuous, 860 readings a second, no comparator
+  Wire.beginTransmission(chip); Wire.write((uint8_t)1); Wire.write((uint8_t)(high & 0xFE)); Wire.write((uint8_t)0xE3); if (Wire.endTransmission()) return false;
+  Wire.beginTransmission(chip); Wire.write((uint8_t)0); return Wire.endTransmission() == 0;
+}
+
+bool reading(uint8_t chip, int16_t& v) {
+  if (Wire.requestFrom(chip, (uint8_t)2) != 2) return false;
+  const uint8_t h = Wire.read(), l = Wire.read(); v = (int16_t)((uint16_t)h << 8 | l); return true;
+}
+
+void measure(uint8_t x, uint8_t y, uint16_t cycles) {                     // whole cycles of 50 Hz, 16 readings each, so mains hum averages out
+  if (!converter(ADC1, x) || !converter(ADC2, y)) { Serial.println(F("error converter")); return; }
+  delay(3); int32_t a = 0, b = 0; bool full = false; const uint16_t n = cycles*16; uint32_t next = micros();
+  for (uint16_t k = 0; k < n; k++) {
+    int16_t p, q; if (!reading(ADC1, p) || !reading(ADC2, q)) { Serial.println(F("error converter")); return; }
+    a += p; b += q; full |= p == 32767 || p == -32768 || q == 32767 || q == -32768;
+    next += 1250; while ((int32_t)(micros()-next) < 0) {}
+  }
+  Serial.print(F("m ")); Serial.print(a); Serial.print(' '); Serial.print(b); Serial.print(' '); Serial.print(n); Serial.print(' '); Serial.println(full ? 1 : 0);
+}
+
+void obey(char* s) {
+  long v[6]; uint8_t n = 0; char* t = s+1;
+  while (n < 6) { char* end; const long x = strtol(t, &end, 10); if (end == t) break; v[n++] = x; t = end; }
+  if (s[0] == '?') Serial.println(F("pedal-box-tester 1"));
+  else if (s[0] == 'p' && n == 6) {
+    uint16_t out[4]; for (uint8_t k = 0; k < 4; k++) out[k] = (uint16_t)constrain(v[k], 0L, 4095L);
+    relays((uint8_t)v[4]); live = true; const bool ok = outputs(out); delay((uint32_t)constrain(v[5], 0L, 2000L)); Serial.println(ok ? F("ok") : F("error outputs"));
+  }
+  else if (s[0] == 'm' && n == 3) measure((uint8_t)v[0], (uint8_t)v[1], (uint16_t)constrain(v[2], 1L, 50L));
+  else if (s[0] == 'w' && n == 1) { const bool ok = zero(); delay((uint32_t)constrain(v[0], 0L, 20000L)); Serial.println(ok ? F("ok") : F("error outputs")); }
+  else Serial.println(F("error command"));
+}
+
+void setup() {
+  for (uint8_t k = 0; k < 4; k++) { digitalWrite(RELAY[k], LOW); pinMode(RELAY[k], OUTPUT); }
+  Serial.begin(115200); Wire.begin(); Wire.setClock(400000); zero();
+}
+
+void loop() {
+  while (Serial.available()) {
+    const char c = (char)Serial.read();
+    if (c == '\n') { text[used] = 0; if (used) obey(text); used = 0; last = millis(); }
+    else if (c != '\r') { if (used < sizeof text-1) text[used++] = c; }
+  }
+  if (live && millis()-last > QUIET) zero();
+}
