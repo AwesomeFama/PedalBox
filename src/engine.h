@@ -38,7 +38,7 @@ inline double number(const string& s) {
     throw Error("unknown unit: "+s);
 }
 
-struct Control { string name; double x = 0, y = 0, start = .5; vector<string> positions; bool placed = true; bool isSwitch() const { return !positions.empty(); } };
+struct Control { string name; double x = 0, y = 0, start = .5; vector<string> positions; bool placed = true, dip = false; bool isSwitch() const { return !positions.empty(); } };
 struct Part { char kind; string name; vector<string> nodes; double value = 0; string model, control, by; vector<double> range, wave; vector<string> coils; char taper = 'B'; double width = 1; vector<int> at; string onlyControl; vector<int> only; };   // model: also the .subckt of an X and the voltage source an F listens to; width: W/L of a MOSFET
                                                                            // coils: what a K couples; by: the voltage source whose current sets a delay; range: shortest and longest delay, lowest and highest frequency; wave: see Wave
 struct Block { vector<string> ports; vector<Part> parts; };                // a .subckt
@@ -140,6 +140,7 @@ inline Pedal parse(const string& text) {
                 else if (k == ".switch") {                                 // .switch Mode x y start-position "Mk I" "Mk II" ...
                     need(7); fresh({w[1], number(w[2]), number(w[3]), 0, vector<string>(w.begin()+5, w.end())}); p.controls.back().start = place(w[1], {w[4]}, 0)[0];
                 }
+                else if (k == ".dip") { need(5); fresh({w[1], number(w[2]), number(w[3]), 0, {"Off", "On"}, true, true}); p.controls.back().start = place(w[1], {w[4]}, 0)[0]; }   // .dip Name x y start-position: one lever of a DIP switch
                 else if (k == ".only") { need(3); onlyC = w[1]; only = place(w[1], w, 2); }
                 else if (k == ".always") { onlyC.clear(); only.clear(); }
                 else throw Error("unknown line "+w[0]);

@@ -27,6 +27,7 @@ class Params(C.Structure): _fields_ = [('count', F(u32, vp)), ('info', F(C.c_boo
 class Stream(C.Structure): _fields_ = [('ctx', vp), ('move', F(C.c_int64, vp, vp, C.c_uint64))]
 class State(C.Structure): _fields_ = [('save', F(C.c_bool, vp, C.POINTER(Stream))), ('load', F(C.c_bool, vp, C.POINTER(Stream)))]
 class Latency(C.Structure): _fields_ = [('get', F(u32, vp))]
+class Render(C.Structure): _fields_ = [('hard', F(C.c_bool, vp)), ('set', F(C.c_bool, vp, C.c_int32))]
 class Window(C.Structure): _fields_ = [('api', cp), ('handle', vp)]
 class Gui(C.Structure): _fields_ = [('supported', F(C.c_bool, vp, cp, C.c_bool)), ('preferred', vp), ('create', F(C.c_bool, vp, cp, C.c_bool)), ('destroy', F(None, vp)), ('set_scale', F(C.c_bool, vp, dbl)), ('get_size', F(C.c_bool, vp, C.POINTER(u32), C.POINTER(u32))), ('can_resize', F(C.c_bool, vp)), ('hints', vp), ('adjust', F(C.c_bool, vp, C.POINTER(u32), C.POINTER(u32))), ('set_size', F(C.c_bool, vp, u32, u32)), ('set_parent', F(C.c_bool, vp, C.POINTER(Window))), ('transient', vp), ('title', vp), ('show', F(C.c_bool, vp)), ('hide', F(C.c_bool, vp))]
 
@@ -47,7 +48,7 @@ class Box:
         f = C.cast(ENTRY.get_factory(b'clap.plugin-factory'), C.POINTER(Factory)); assert f.contents.count(f) == 1
         self.p = f.contents.create(f, C.byref(self.host), b'pcbstuff.pedal-box'); self.v = Plugin.from_address(self.p); assert self.v.init(self.p)
         e = lambda n, t: C.cast(self.v.get_extension(self.p, n), C.POINTER(t)).contents
-        self.params, self.stateful, self.latency, self.gui = e(b'clap.params', Params), e(b'clap.state', State), e(b'clap.latency', Latency), e(b'clap.gui', Gui); self.running = False
+        self.params, self.stateful, self.latency, self.gui, self.render = e(b'clap.params', Params), e(b'clap.state', State), e(b'clap.latency', Latency), e(b'clap.gui', Gui), e(b'clap.render', Render); self.running = False
         def push(o, h):
             t = Header.from_address(h).type; self.told.append((t, Value.from_address(h).id if t == 5 else C.c_uint32.from_address(h+16).value, Value.from_address(h).value if t == 5 else None)); return True
         self.out = OutEvents(None, F(C.c_bool, vp, vp)(push))
@@ -152,6 +153,25 @@ def stereo():
     b.start(); y = b.run(x, right=z); ok(near((y[0], one('Percolator R1', x)[0][0]), (y[1], one('Percolator R1', z)[0][0])), 'and plays in stereo when opened'); b.stop(); b.start(96000); y = b.run(x, right=z); ok(near((y[1], one('Percolator R1', z, rate=96000)[0][0])), 'also after the sample rate changes'); b.stop(); b.put(Stereo=0); b.start(96000); y = b.run(x, right=z); ok(same(y[0], y[1]), 'turned off while nothing plays'); b.close()
     b = Box(); b.load(pedal(n)); b.put(Stereo=1); b.start(); y = b.run(x, wires=1); ok(near((y[0], mono)) and not y[1].any(), 'a host with one channel gets the left side'); b.close()
 
+def switches():
+    """A pedal with too many switches to work out every combination at once: against the same pedal without the extra ones."""
+    sys.path.insert(0, str(HERE)); from check import feed, SPANS
+    ok = lambda y, t: print('ok ' if y else 'BAD', t); x = (feed(SPANS['second chord'])[:96000]/5).astype(np.float32); z = (.6*x[::-1]).astype(np.float32); same = np.array_equal; few = pedal('Silicon Bender')
+    many = few+''.join(f'\n.switch X{k} 0 0 "Off" "Off" "On"\nRX{k} X{k} 0 1k\nSX{k} X{k} 0 X{k} "On"' for k in range(1, 23)).encode()+b'\n'   # 22 more: 12 million combinations that sound like three
+    def one(d, moves=(), offline=False, two=0, block=512, calls=True, **k):
+        b = Box(); assert b.load(d); b.put(Stereo=two, **k); b.render.set(b.p, offline); b.start(48000, block); y = []
+        for a in range(0, len(x), block): y.append(b.run(x[a:a+block], block, [(t-a, q, v) for t, q, v in moves if a <= t < a+block], z[a:a+block])); b.callback &= calls
+        t = b.text('Mode'); b.close(); return np.concatenate(y, 1), t
+    m = [(20000, 'Mode', 0), (30000, 'Attack', .9), (45000, 'Mode', .5)]; more = [(33000, 'X3', 1), (60000, 'X22', 1), (60000, 'X1', 1)]
+    ok(diff(one(many)[0][0], one(few)[0][0]) < 1e-9, 'it opens and plays the same'); ok(diff(one(many, Mode=0)[0][0], one(few, Mode=0)[0][0]) < 1e-9, 'also with a switch set before it plays')
+    (a, _), (c, t) = one(few, m), one(many, m); far = lambda s, e: diff(c[0][s:e], a[0][s:e]); ok(t == 'Mk 1.5' and far(0, 20000) < 1e-9 and max(far(38000, 45000), far(80000, 96000)) < 1e-3, f'switched while playing: {far(38000, 45000):.1e} and {far(80000, 96000):.1e} once it has settled'); jump = lambda q: np.abs(np.diff(q)).max(); ok(jump(c[0]) < 1.2*jump(a[0]), 'without a click')
+    r, _ = one(many, m, True); ok(diff(r[0], a[0]) < 1e-9, f'rendered offline it switches at the same sample: {diff(r[0], a[0]):.1e} all the way'); q, _ = one(many, m, True, block=333); ok(diff(q[0], r[0]) < 1e-3, f'in blocks of 333 too: {diff(q[0], r[0]):.1e}')
+    r, _ = one(many, m+more, True, 1); a, _ = one(few, m, two=1); e = [diff(r[s][80000:], a[s][80000:]) for s in (0, 1)]; ok(max(e) < 1e-3, f'in stereo, with the extra switches moving as well: {max(e):.1e}')
+    b = Box(); b.load(many); b.start(); b.run(x[:4000]); b.put(Mode=0); b.stop(); b.start(); b.v.reset(b.p); y = b.run(x)[0]; ok(not b.log.count('BAD') and diff(y, one(few, Mode=0)[0][0]) < 1e-3, 'switched while nothing plays'); b.put(Bypass=1); b.run(x[:4000]); b.put(Mode=1); b.run(x[:4000]); b.put(Bypass=0); y = b.run(x)[0]; ok(diff(y[20000:], one(few)[0][0][20000:]) < 1e-3, 'and while bypassed')
+    g = dict(Pickup_loading=2, Guitar_volume=.6, Guitar_tone=.3); r, _ = one(many, m, True, **g); a, _ = one(few, m, **g); ok(diff(r[0], a[0]) < 1e-9 and diff(a[0], one(few, m)[0][0]) > .1, f"the next circuit keeps the guitar's pickup, volume and tone: {diff(r[0], a[0]):.1e}")
+    s = b.save(); c = Box(); ok(c.load(s) and c.save() == s and c.text('X1') == 'Off', 'saved and loaded'); c.close()
+    rng = np.random.default_rng(1); n = [q for q in b.names() if q[0] == 'X' or q == 'Mode']; y = b.run(x, 64, [(int(t), n[rng.integers(len(n))], float(rng.integers(2))) for t in np.sort(rng.integers(0, 90000, 400))])[0]; ok(np.isfinite(y).all() and abs(y).max() < 2, f'400 random flips in two seconds: peak {abs(y).max():.2f}, slowest block {100*b.peak*48000/64:.0f} %'); b.close()
+
 def pickup():
     """Pickup loading: against the test program with the same guitar in front, switched while playing, and kept by the project."""
     sys.path.insert(0, str(HERE)); from check import play, feed, SPANS, GUITARS
@@ -205,7 +225,8 @@ def gate():
 
 def state():
     ok = lambda y, t: print('ok ' if y else 'BAD', t); file = lambda s: re.search(rb'\nfile (.*)\n', s)[1].decode()
-    b = Box(); ok(len(b.names()) > 3, f'opens with the first pedal in the folder: {list(b.names())}, delay {b.latency.get(b.p)}')
+    b = Box(); q = Info(); ids = [b.params.info(b.p, i, C.byref(q)) and q.id for i in range(b.params.count(b.p))]; ok(ids == [0, 1, 2, *range(10, 26), 3, 4, 5, 6, 7, *range(26, 42)], 'every parameter is in its old place, the newer slots last')
+    ok(len(b.names()) > 3, f'opens with the first pedal in the folder: {list(b.names())}, delay {b.latency.get(b.p)}')
     b.load(pedal('Silicon Bender')); ok(b.names().keys() >= {'Bypass', 'Input', 'Attack', 'Bias', 'Tone', 'Level', 'Mode'}, f'Silicon Bender put on: {list(b.names())}')
     print('   ', {q: b.text(q) for q in b.names()}); b.put(Attack=.33, Mode=.5, Bypass=1, Input_trim=-3.5); s = b.save(); c = Box(); ok(c.load(s) and c.save() == s, f'saved and loaded: the same {len(s)} bytes'); ok(c.text('Mode') == 'Mk 1.5' and abs(c.get('Attack')-.33) < 1e-12 and c.get('Bypass') == 1, 'knobs come back')
     x = dbl(); ok(c.params.parse(c.p, c.names()['Mode'].id, b'mk i', C.byref(x)) and x.value == 0, 'typed switch position'); ok(c.params.parse(c.p, c.names()['Tone'].id, b'25 %', C.byref(x)) and x.value == .25, 'typed knob value')
@@ -242,6 +263,10 @@ def hands():
     for _ in range(3): send(DOWN, *at['Mode'], 1); send(UP, *at['Mode']); m.append(b.text('Mode'))
     ok(m == ['Mk I', 'Mk 1.5', 'Mk II'], f'clicks on the toggle: {m}'); send(DOWN, *at['Bypass'], 1); send(UP, *at['Bypass']); ok(b.get('Bypass') == 1, 'footswitch bypasses'); b.put(Input=.2, Bias=.8, Tone=.35, Mode=.5); shot('window-off'); send(DOWN, *at['Bypass'], 1); send(UP, *at['Bypass']); shot('window'); heard()
     send(MOVE, *at['Stereo']); shot('window-mono'); send(DOWN, *at['Stereo'], 1); send(UP, *at['Stereo']); ok(b.get('Stereo') == 1 and heard() == [7, 5, 8], 'the button in the corner turns stereo on, and the host hears of it'); shot('window-stereo'); b.start(); z = np.sin(np.arange(4000)/20)/9; y = b.run(z, right=.5*z); ok(not np.array_equal(y[0], y[1]), 'the sides differ'); send(DOWN, *at['Stereo'], 1); send(UP, *at['Stereo']); y = b.run(np.tile(z, 3), right=.5*np.tile(z, 3))[:, 4000:]; ok(b.get('Stereo') == 0 and np.array_equal(y[0], y[1]), 'another click while it plays: mono'); send(MOVE, *at['Gate']); b.put(Input_gate=3); shot('window-gate'); send(MOVE, X, 60*s); b.put(Pickup_loading=2); shot('window-hidden'); end()
+    b, send, shot, (w, h), end = window('Muffin Factory'); s = h/700; m = 612/(111.7+6.7); place = lambda x, y: ((w/s/2+x*m)*s, (354-y*m)*s); dips = [k for k in re.findall(r'\.dip +"(.*?)"', pedal('Muffin Factory').decode())]; on = lambda: [k for k in dips if b.text(k) == 'On']; x, y = place(10.17, -6.8); seen = [on()]
+    for _ in range(2): send(DOWN, x, y, 1); send(UP, x, y); seen.append(on())
+    for turn in (120, 120, -120): send(0x20a, x-4000, y, (turn & 0xffff)<<16); seen.append(on())     # the wheel tells the place on the screen, and the window is at -4000
+    send(DOWN, x+2.54*m*s, y, 1); send(UP, x+2.54*m*s, y); one = ['Clip 1 Comp']; ok(len(dips) == 20 and seen == [[], one, [], one, one, []] and on() == ['Clip 1 Depth'], 'a click flips one DIP lever and no other, the wheel turns it on and off'); shot('window-dip'); end()
     b, send, shot, size, end = window('Silicon Bender breadboard', (900, 1000)); shot('window-plain'); ok(abs(size[1]-1000) < 2, f'resized to {size}'); b.load(pedal('Silicon Bender').replace(b'Q2 ', b'* Q2 ')); send(0x113); shot('window-changed'); old = pedal('Silicon Bender breadboard'); looks = []
     for s in (old, old.replace(b'\ntext\n', b'\ntext\n* another comment\n'), old.replace(b'C12 VF 0 470u', b'C12 VF 0 47u')): b.load(s); send(0x113); shot('window-compare'); looks.append((OUT/'window-compare.png').read_bytes())
     ok(looks[0] == looks[1] != looks[2], 'another comment in the pedal file gives no notice, another part does'); end()

@@ -1,0 +1,183 @@
+* PedalPCB's Muffin Factory, revision 12.29.20: https://docs.pedalpcb.com/project/PedalPCB-MuffinFactory.pdf
+* A Big Muff with a choice of transistors and clipping diodes and 20 DIP switches. Part names and values as in its schematic and parts list, places as on its drill template.
+* Which control sits where, and which way is up, is from PedalPCB's own faceplate: https://www.pedalpcb.com/product/muffin-factory/
+* Each DIP switch puts a second part beside the one named in its line, so On is always the lower resistance or the larger capacitance.
+* Not in the drawing: the models of the parts. The germanium transistors have the gain and leakage it asks for, hFE 66 with .26 mA and 54 with .39 mA, both at 5 V. The rest of them is estimated.
+* Their gain is without the leakage, at 2.5 mA. The germanium diodes are only marked GE, here a 1N34A. The MPSA18, 2N5088 and red LEDs are typical ones.
+.pedal "Muffin Factory"
+.version 1
+.face face.png 86.3 111.7
+.about "Big Muff with 20 DIP switches, from PedalPCB"
+.led 0 -26.4
+.foot 0 -48.1
+* The toggles start as drawn: germanium, LEDs and the tone section on. With a silicon transistor and Comp off, its stage gets hardly any current, see the README
+*       name                    x mm    y mm   start
+.knob   Volume                  -30.5   36.5   0.5
+.knob   Tone                      0     36.5   0.5
+.knob   Sustain                  30.5   36.5   0.7
+.switch "Stage 1 Transistor"     30.5   11.15  "Germanium" "Silicon" "Germanium"
+.switch "Stage 1 Clipping"       15.25  11.15  "LED"       "Silicon" "Off" "LED"
+.switch "Tone Section"            0     11.15  "Active"    "Bypass"  "Active"
+.switch "Stage 2 Clipping"      -15.25  11.15  "Germanium" "Silicon" "Off" "Germanium"
+.switch "Stage 2 Transistor"    -30.5   11.15  "Germanium" "Silicon" "Germanium"
+* The levers from right to left: DIP1.1 to 1.5, 2.1 to 2.5, 3.1 to 3.5 and 4.1 to 4.5
+.dip    "Input Input"            35.58  -6.8   "Off"
+.dip    "Input Depth"            33.04  -6.8   "Off"
+.dip    "Input Comp"             30.5   -6.8   "Off"
+.dip    "Input Range"            27.96  -6.8   "Off"
+.dip    "Input Gain"             25.42  -6.8   "Off"
+.dip    "Clip 1 Input"           15.25  -6.8   "Off"
+.dip    "Clip 1 Depth"           12.71  -6.8   "Off"
+.dip    "Clip 1 Comp"            10.17  -6.8   "Off"
+.dip    "Clip 1 Range"            7.63  -6.8   "Off"
+.dip    "Clip 1 Gain"             5.09  -6.8   "Off"
+.dip    "Clip 2 Input"           -5.09  -6.8   "Off"
+.dip    "Clip 2 Depth"           -7.63  -6.8   "Off"
+.dip    "Clip 2 Comp"           -10.17  -6.8   "Off"
+.dip    "Clip 2 Range"          -12.71  -6.8   "Off"
+.dip    "Clip 2 Gain"           -15.25  -6.8   "Off"
+.dip    "Tone High R"           -25.42  -6.8   "Off"
+.dip    "Tone High C"           -27.96  -6.8   "Off"
+.dip    "Tone Depth"            -30.5   -6.8   "Off"
+.dip    "Tone Low R"            -33.04  -6.8   "Off"
+.dip    "Tone Low C"            -35.58  -6.8   "Off"
+.in SRC
+.out OUT
+
+.model 2N5088 NPN IS=5.9e-15 BF=1120 VAF=62 IKF=15m ISE=5.9e-15 NE=1.39 RB=10 RC=1.6 CJE=5p CJC=4p TF=.82n TR=5n
+.model MPSA18 NPN IS=3.358e-14 BF=900 BR=5.774 VAF=100
+.model 106NU70a NPN BF=67.6652 IS=1u ISC=3.53658u BR=20 NF=1.03 NR=1.03 NC=1.5 VAF=80 IKF=30m RB=10 RE=.5 RC=2 CJE=200p CJC=50p TF=150n TR=500n
+.model 106NU70b NPN BF=55.5626 IS=1u ISC=6.51723u BR=20 NF=1.03 NR=1.03 NC=1.5 VAF=80 IKF=30m RB=10 RE=.5 RC=2 CJE=200p CJC=50p TF=150n TR=500n
+.model 1N914 D IS=2.52n N=1.752 RS=.568 CJO=4p M=.4 TT=20n
+.model 1N34A D IS=.2u N=1.3 RS=7 CJO=.5p VJ=.1 M=.27
+.model red D IS=1.5e-19 N=1.84 RS=3 CJO=30p
+.model 1N5817 D IS=3.2u N=1.04 RS=.05 CJO=190p
+
+* Supply. The lamp and its R100 of 4.7k draw 1.5 mA, as this resistor does
+V9 V9 0 9
+D100 V9 VCC 1N5817
+C100 VCC 0 100u
+RLAMP VCC 0 5.87k
+
+* Input stage
+RSOURCE SRC IN 1k
+R1 IN 0 1Meg
+R3 IN IN_C 110k
+R2 IN IN_R 47k
+S1.1 IN_R IN_C "Input Input" "On"
+C2 IN_C B1 22n
+C1 IN_C IN_D 100n
+S1.2 IN_D B1 "Input Depth" "On"
+R4 B1 0 82k
+R5 B1 C1 390k
+C3 B1 C1 560p
+R6 VCC C1 39k
+R35 C1 COMP1 18k
+S1.3 COMP1 VCC "Input Comp" "On"
+Q1 C1 B1 E1 2N5088
+R7 E1 0 390
+R34 E1 GAIN1 180
+S1.5 GAIN1 0 "Input Gain" "On"
+C5 C1 SUS_H 22n
+C4 C1 RANGE1 100n
+S1.4 RANGE1 SUS_H "Input Range" "On"
+PSUSTAIN SUS_L SUS_W SUS_H 100k B Sustain
+R8 SUS_L 0 1k
+
+* First clipping stage
+C7 SUS_W CPL2 22n
+C6 SUS_W DEPTH2 100n
+S2.2 DEPTH2 CPL2 "Clip 1 Depth" "On"
+R10 CPL2 B2 33k
+R9 CPL2 INPUT2 11k
+S2.1 INPUT2 B2 "Clip 1 Input" "On"
+R11 B2 0 82k
+R12 B2 C2 1.3Meg
+R13 C2 COMP2 560k
+S2.3 COMP2 B2 "Clip 1 Comp" "On"
+C10 B2 C2 560p
+C9 B2 X2 47n
+C8 X2 RANGE2 100n
+S2.4 RANGE2 B2 "Clip 1 Range" "On"
+.only "Stage 1 Clipping" "LED"
+D7 X2 C2 red
+D8 C2 X2 red
+.only "Stage 1 Clipping" "Silicon"
+D1 C2 X2 1N914
+D2 X2 C2 1N914
+.only "Stage 1 Transistor" "Germanium"
+Q2 C2 B2 E2 106NU70a
+.only "Stage 1 Transistor" "Silicon"
+Q3 C2 B2 E2 MPSA18
+.always
+R15 VCC C2 12k
+R16 E2 0 1.2k
+R14 E2 GAIN2 120
+S2.5 GAIN2 0 "Clip 1 Gain" "On"
+
+* Second clipping stage
+C12 C2 CPL3 22n
+C11 C2 DEPTH3 100n
+S3.2 DEPTH3 CPL3 "Clip 2 Depth" "On"
+R18 CPL3 B3 18k
+R17 CPL3 INPUT3 15k
+S3.1 INPUT3 B3 "Clip 2 Input" "On"
+R19 B3 0 82k
+R20 B3 C3 910k
+R21 C3 COMP3 680k
+S3.3 COMP3 B3 "Clip 2 Comp" "On"
+C15 B3 C3 560p
+C14 B3 X3 47n
+C13 X3 RANGE3 100n
+S3.4 RANGE3 B3 "Clip 2 Range" "On"
+* Germanium is one 1N914 and one germanium diode in series each way, Silicon the 1N914s alone
+SW5a X3 Y3 "Stage 2 Clipping" "Silicon"
+.only "Stage 2 Clipping" "Germanium"
+D5 X3 Y3 1N34A
+D3 Y3 X3 1N34A
+.only "Stage 2 Clipping" "Silicon" "Germanium"
+D4 Y3 C3 1N914
+D6 C3 Y3 1N914
+.only "Stage 2 Transistor" "Germanium"
+Q4 C3 B3 E3 106NU70b
+.only "Stage 2 Transistor" "Silicon"
+Q5 C3 B3 E3 MPSA18
+.always
+R23 VCC C3 22k
+R24 E3 0 1.2k
+R22 E3 GAIN3 120
+S3.5 GAIN3 0 "Clip 2 Gain" "On"
+
+* Tone, or C18 and R28 past it
+STBa C3 TONE_IN "Tone Section" "Active"
+C17 TONE_IN TONE_H 39n
+C16 TONE_IN HIGH_C 6.8n
+S4.2 HIGH_C TONE_H "Tone High C" "On"
+R27 TONE_H 0 130k
+R29 TONE_H HIGH_R 56k
+S4.1 HIGH_R 0 "Tone High R" "On"
+R25 TONE_IN TONE_L 130k
+R26 TONE_IN LOW_R 56k
+S4.4 LOW_R TONE_L "Tone Low R" "On"
+C19 TONE_L 0 10n
+C20 TONE_L LOW_C 100n
+S4.5 LOW_C 0 "Tone Low C" "On"
+PTONE TONE_L TONE_W TONE_H 100k B Tone
+C21 TONE_W TONE_OUT 22n
+C22 TONE_OUT DEPTH4 100n
+S4.3 DEPTH4 TONE_W "Tone Depth" "On"
+STBb TONE_OUT B6 "Tone Section" "Active"
+STBc C3 PAST_IN "Tone Section" "Bypass"
+C18 PAST_IN PAST_C 100n
+R28 PAST_C PAST_OUT 100k
+STBd PAST_OUT B6 "Tone Section" "Bypass"
+
+* Output stage
+R30 VCC B6 390k
+R31 B6 0 100k
+R32 VCC C6 12k
+R33 E6 0 2.7k
+Q6 C6 B6 E6 2N5088
+C23 C6 VOL_H 100n
+PVOLUME 0 OUT VOL_H 100k A Volume
+RLOAD OUT 0 1Meg

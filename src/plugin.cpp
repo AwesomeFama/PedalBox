@@ -25,9 +25,9 @@ struct Box {
     // main thread
     pedal::Pedal pedal; box::fs::path file, dir; string problem; bool changed = false; double rate = 48000; bool active = false; int built = 0; View* view = nullptr;   // built: the form of the newest rig
     // shared
-    std::atomic<double> value[SLOTS] = {}, in{0}, out{0}, off{0}, stereo{0}, pickup{0}, noise{0}, volume{1}, tone{1}; std::atomic<box::Rig*> pending{nullptr}; Ring<box::Rig*, 16> trash; Ring<Touch, 1024> touches; std::atomic<bool> restart{false};
+    std::atomic<double> value[SLOTS] = {}, in{0}, out{0}, off{0}, stereo{0}, pickup{0}, noise{0}, volume{1}, tone{1}; std::atomic<box::Rig*> pending{nullptr}; Ring<box::Rig*, 16> trash; Ring<Touch, 1024> touches; std::atomic<bool> wanted{false}, offline{false};   // wanted: the switches ask for a circuit that the rig does not have
     // audio thread
-    box::Rig *engine = nullptr, *leaving = nullptr; int swap = 0, swapLength = 1; double gate = 1, width = 0, gainIn = 1, gainOut = 1, dry[2][64] = {}, peak[2] = {}, door[2] = {1, 1}; bool heard[2] = {}; int dp = 0; bool asleep = false;   // gate: the bypass fade; peak, heard, door: the noise gate of each side, its level, whether it is open and how far
+    box::Rig *engine = nullptr, *leaving = nullptr; int swap = 0, swapLength = 1; double gate = 1, width = 0, gainIn = 1, gainOut = 1, dry[2][64] = {}, peak[2] = {}, door[2] = {1, 1}; bool heard[2] = {}; int dp = 0; bool asleep = false, asked = false;   // gate: the bypass fade; peak, heard, door: the noise gate of each side, its level, whether it is open and how far
 
     ~Box() { empty(); delete pending.exchange(nullptr); delete engine; delete leaving; }
     void empty() { box::Rig* e; while (trash.take(e)) delete e; }
@@ -65,11 +65,11 @@ struct Box {
         built = e->form(); empty(); delete pending.exchange(active ? e.release() : nullptr); if (!active) { delete engine; delete leaving; leaving = nullptr; engine = e.release(); }
     }
     vector<double> knobs() const { return vector<double>(value, value+pedal.controls.size()); }
-    // Main thread: one pedal or two, and the guitar in front, as the settings say. The new ones start afresh and fade in.
+    // Main thread: one pedal or two, the guitar in front and the circuit behind many switches, as the settings say. The new ones start afresh and fade in.
     int form() const { return (stereo > .5)+2*box::guitar(pickup); }
     std::unique_ptr<box::Rig> make(const pedal::Pedal& p, const vector<double>& x) const { const int f = form(); return std::make_unique<box::Rig>(p, x, rate, f%2, f/2, volume, tone); }
     void reform() {
-        if (form() == built || pedal.text.empty()) return;
+        if ((!wanted.exchange(false) && form() == built) || pedal.text.empty()) return;
         try { hand(make(pedal, knobs())); } catch (const std::exception& q) { problem = q.what(); }
     }
     static double named(const pedal::Control& c, const string& position, double otherwise) { for (size_t k = 0; k < c.positions.size(); k++) if (c.positions[k] == position) return box::place(c, (int)k); return otherwise; }
@@ -100,16 +100,21 @@ struct Box {
 
     // Audio thread: left and right in and out, n at most box::STEP.
     void play(const double (*x)[box::STEP], double (*y)[box::STEP], int n) {
-        if (!leaving) if (box::Rig* e = pending.exchange(nullptr)) { leaving = engine; engine = e; swap = swapLength = (int)(.02*rate); }
-        if (leaving && asleep && trash.put(leaving)) { leaving = nullptr; host->request_callback(host); }   // bypassed: nothing to fade
-        const bool on = off < .5, two = engine && engine->stereo(); const double step = 1/(.01*rate); const int late = engine ? engine->latency() : 0; double wet[2][box::STEP] = {}, was[2][box::STEP] = {}, u[2][box::STEP], at[box::KNOBS]; aim(at);
+        double at[box::KNOBS]; aim(at);
+        if (!leaving) {
+            box::Rig* e = pending.exchange(nullptr);
+            if (!e && engine) { if (engine->fits(at)) asked = false; else if (!asked) { asked = true; if (offline) try { e = engine->another(at).release(); } catch (...) {} else { wanted = true; host->request_callback(host); } } }   // the main thread builds it; an offline render has the time to do it here, and then it changes at the right sample
+            if (e) { leaving = engine; engine = e; asked = false; swap = swapLength = (int)(.02*rate); }
+        }
+        if (leaving && asleep) drop();                                     // bypassed: nothing to fade
+        const bool on = off < .5, two = engine && engine->stereo(); const double step = 1/(.01*rate); const int late = engine ? engine->latency() : 0; double wet[2][box::STEP] = {}, was[2][box::STEP] = {}, u[2][box::STEP];
         if (on && asleep && engine) { engine->jump(at); asleep = false; }
         if (!asleep && engine) {
             const double a = std::pow(10, in/20)*engine->volts(), b = std::pow(10, out/20)/engine->voltsOut(), c = 1-std::exp(-1/(.01*rate));
             for (int k = 0; k < n; k++) { gainIn += (a-gainIn)*c; u[0][k] = x[0][k]*gainIn; u[1][k] = x[1][k]*gainIn; }
             hush(x, u, n);
             engine->run(u, wet, n, at);
-            if (leaving) { leaving->run(u, was, n, nullptr); for (int k = 0; k < n; k++) { const double w = double(std::max(swap, 0))/swapLength; for (int s = 0; s < 2; s++) wet[s][k] += w*(was[s][k]-wet[s][k]); swap--; } if (swap <= 0 && trash.put(leaving)) { leaving = nullptr; host->request_callback(host); } }
+            if (leaving) { leaving->run(u, was, n, nullptr); for (int k = 0; k < n; k++) { const double w = double(std::max(swap, 0))/swapLength; for (int s = 0; s < 2; s++) wet[s][k] += w*(was[s][k]-wet[s][k]); swap--; } if (swap <= 0) drop(); }
             for (int k = 0; k < n; k++) { gainOut += (b-gainOut)*c; wet[0][k] *= gainOut; wet[1][k] *= gainOut; }
         }
         for (int k = 0; k < n; k++) {
@@ -119,6 +124,7 @@ struct Box {
         }
         if (!on && gate == 0 && !leaving) asleep = true;                   // switched off and faded out: no need to work
     }
+    void drop() { if (offline) delete leaving; else if (trash.put(leaving)) host->request_callback(host); else return; leaving = nullptr; }
     // The noise gate, in front of the pedal: opens in 1 ms, and closes over 100 ms once the level is 6 dB below where it opens. Off, it changes nothing.
     void hush(const double (*x)[box::STEP], double (*u)[box::STEP], int n) {
         const int g = gateAt(noise); const double level = std::pow(10, gateLevel(g)/20.), fall = std::exp(-1/(.05*rate)), up = 1/(.001*rate), down = 1/(.1*rate);
@@ -140,7 +146,7 @@ static bool activate(const clap_plugin* p, double rate, uint32_t, uint32_t) {
     Box& b = self(p); b.rate = rate; b.empty();
     if (box::Rig* e = b.pending.exchange(nullptr)) { delete b.engine; b.engine = e; }
     delete b.leaving; b.leaving = nullptr;
-    if (b.engine && (b.engine->rate() != rate || b.engine->form() != b.form())) { try { auto e = b.make(b.pedal, b.knobs()); delete b.engine; b.engine = e.release(); b.built = b.engine->form(); } catch (const std::exception& q) { b.problem = q.what(); delete b.engine; b.engine = nullptr; } }
+    b.asked = b.wanted = false; if (b.engine && (b.engine->rate() != rate || b.engine->form() != b.form() || !b.engine->fits(b.knobs().data()))) { try { auto e = b.make(b.pedal, b.knobs()); delete b.engine; b.engine = e.release(); b.built = b.engine->form(); } catch (const std::exception& q) { b.problem = q.what(); delete b.engine; b.engine = nullptr; } }
     b.settle(); b.active = true; return true;
 }
 static int32_t process(const clap_plugin* p, const clap_process* c) {
@@ -163,14 +169,17 @@ static int32_t process(const clap_plugin* p, const clap_process* c) {
 static const clap_plugin_audio_ports PORTS = {
     [](const clap_plugin*, bool) -> uint32_t { return 1; },
     [](const clap_plugin*, uint32_t i, bool input, clap_audio_port_info* o) { if (i) return false; *o = {}; o->id = input ? 0 : 1; strcpy(o->name, input ? "In" : "Out"); o->flags = 1; o->channel_count = 2; o->port_type = "stereo"; o->in_place_pair = input ? 1 : 0; return true; }};
+static const clap_plugin_render RENDER = {[](const clap_plugin*) { return false; }, [](const clap_plugin* p, int32_t mode) { self(p).offline = mode == 1; return true; }};
 static const clap_plugin_latency LATENCY = {[](const clap_plugin* p) -> uint32_t { return self(p).engine ? self(p).engine->latency() : 31; }};
 
-// --- Parameters: sixteen slots that take the names of the pedal's knobs and switches. New ones go last, so the old ones keep their places
+// --- Parameters: slots that take the names of the pedal's knobs and switches. New ones go last, so the old ones keep their places: first there were sixteen, then came stereo, the pickup and the gate, then the other slots
+constexpr uint32_t OLD = 16;
+static uint32_t idAt(uint32_t i) { return i < 3 ? i : i < 3+OLD ? ID_SLOT+i-3 : i == 3+OLD ? ID_STEREO : i == 4+OLD ? ID_PICKUP : i == 5+OLD ? ID_GATE : i == 6+OLD ? ID_VOLUME : i == 7+OLD ? ID_TONE : ID_SLOT+i-8; }
 static const clap_plugin_params PARAMS = {
     [](const clap_plugin*) -> uint32_t { return 8+SLOTS; },
     [](const clap_plugin* p, uint32_t i, clap_param_info* o) {
         if (i >= 8+SLOTS) return false;
-        Box& b = self(p); *o = {}; o->id = i < 3 ? i : i == 3+SLOTS ? ID_STEREO : i == 4+SLOTS ? ID_PICKUP : i == 5+SLOTS ? ID_GATE : i == 6+SLOTS ? ID_VOLUME : i == 7+SLOTS ? ID_TONE : ID_SLOT+i-3; o->flags = CLAP_PARAM_IS_AUTOMATABLE; o->max_value = 1;
+        Box& b = self(p); *o = {}; o->id = idAt(i); o->flags = CLAP_PARAM_IS_AUTOMATABLE; o->max_value = 1;
         if (i == 0) { o->flags |= CLAP_PARAM_IS_STEPPED|CLAP_PARAM_IS_BYPASS; strcpy(o->name, "Bypass"); }
         else if (i < 3) { strcpy(o->name, i == 1 ? "Input trim" : "Output trim"); o->min_value = -TRIM; o->max_value = TRIM; }
         else if (o->id == ID_STEREO) { o->flags = CLAP_PARAM_IS_STEPPED; strcpy(o->name, "Stereo"); }
@@ -178,7 +187,7 @@ static const clap_plugin_params PARAMS = {
         else if (o->id == ID_GATE) { o->flags |= CLAP_PARAM_IS_STEPPED; o->max_value = GATES-1; strcpy(o->name, "Input gate"); }
         else if (o->id == ID_VOLUME || o->id == ID_TONE) { o->default_value = 1; strcpy(o->name, o->id == ID_VOLUME ? "Guitar volume" : "Guitar tone"); }
         else if (const auto* c = b.control(o->id)) { snprintf(o->name, sizeof o->name, "%s", c->name.c_str()); o->default_value = box::startOf(*c); }
-        else { snprintf(o->name, sizeof o->name, "(unused %u)", i-2); o->flags |= CLAP_PARAM_IS_HIDDEN; }
+        else { snprintf(o->name, sizeof o->name, "(unused %u)", o->id-ID_SLOT+1); o->flags |= CLAP_PARAM_IS_HIDDEN; }
         return true;
     },
     [](const clap_plugin* p, uint32_t id, double* x) { auto* v = self(p).find(id); if (!v) return false; *x = *v; return true; },
@@ -238,7 +247,7 @@ static const clap_plugin TABLE = {&ABOUT, nullptr,
     [](const clap_plugin* p) { Box* b = &self(p); delete b->view; delete b; }, activate, [](const clap_plugin* p) { self(p).active = false; },
     [](const clap_plugin*) { return true; }, [](const clap_plugin*) {}, [](const clap_plugin* p) { self(p).settle(); }, process,
     [](const clap_plugin*, const char* id) -> const void* {
-        const string s = id; return s == "clap.audio-ports" ? (const void*)&PORTS : s == "clap.params" ? (const void*)&PARAMS : s == "clap.state" ? (const void*)&STATE : s == "clap.latency" ? (const void*)&LATENCY : s == "clap.gui" ? (const void*)&GUI : nullptr;
+        const string s = id; return s == "clap.audio-ports" ? (const void*)&PORTS : s == "clap.params" ? (const void*)&PARAMS : s == "clap.state" ? (const void*)&STATE : s == "clap.latency" ? (const void*)&LATENCY : s == "clap.render" ? (const void*)&RENDER : s == "clap.gui" ? (const void*)&GUI : nullptr;
     },
     [](const clap_plugin* p) { self(p).empty(); self(p).reform(); }};
 

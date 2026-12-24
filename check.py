@@ -97,11 +97,12 @@ def deck(file, **knobs):
     for w in raw:
         k = w[0].lower()
         if k == '.knob': value[un(w[1])] = float(w[4])
-        elif k == '.switch': value[w[1]] = [un(q) for q in w[5:]].index(un(w[4])); value[w[1]+'?'] = [un(q) for q in w[5:]]
+        elif k == '.dip': value[un(w[1])] = ['Off', 'On'].index(un(w[4])); value[un(w[1])+'?'] = ['Off', 'On']
+        elif k == '.switch': value[un(w[1])] = [un(q) for q in w[5:]].index(un(w[4])); value[un(w[1])+'?'] = [un(q) for q in w[5:]]
         elif k == '.model': models[w[1]] = (w[2].upper(), w[3:])
     tubes = {a.lower(): (t.lower(), {b.split('=')[0].lower(): old.dk.num(b.split('=')[1]) for b in q}) for a, (t, q) in models.items() if t in ('DZTRIODE', 'CLTRIODE', 'PENTODE')}
     coils = {w[0]: (w[1], w[2], old.dk.num(w[3])) for w in raw if w[0][0] in 'lL'}; cored = {c for w in raw if w[0][0] in 'kK' and w[-1] in models for c in w[1:-2]}
-    value |= knobs; at = lambda c, names: value[c+'?'][int(value[c])] in [un(q) for q in names]
+    value |= knobs; at = lambda c, names: value[un(c)+'?'][int(value[un(c)])] in [un(q) for q in names]
     for w in raw:
         k, n = w[0][0].upper(), w[0]
         if w[0].lower() == '.only': only = at(w[1], w[2:])
@@ -134,6 +135,7 @@ def deck(file, **knobs):
         else: out.append(' '.join(w))
     return out+[f'.model {a} {t}({" ".join(q)})' for a, (t, q) in models.items() if t not in ('TRIODE', 'DZTRIODE', 'CLTRIODE', 'PENTODE', 'BBD', 'OPTO', 'CORE', 'OTA', 'COUNTER', 'VCO', 'PHASE')]+([] if name == 'OUT' else [f'EOUT OUT 0 {name} 0 1'])
 
+DIPS = [f'{g} {k}' for g in ('Input', 'Clip 1', 'Clip 2') for k in ('Input', 'Depth', 'Comp', 'Range', 'Gain')]+['Tone High R', 'Tone High C', 'Tone Depth', 'Tone Low R', 'Tone Low C']   # the Muffin Factory's
 TESTS = {'jfet': [dict(Gain=1), dict(Gain=.4)], 'tube': [dict(Gain=1), dict(Gain=.5)], 'pnp': [dict(Boost=1)], 'diodes': [dict(Sustain=1), dict(Sustain=.4)], 'lm13700': [dict(Drive=1), dict(Drive=.6, Gain=1), dict(Drive=1, Gain=.3)],
          'Figment Preamp': [dict(Volume=.5), dict(Volume=1, Treble=.8, Mid=.2, Bass=.9), dict(Volume=.2, Treble=.1, Mid=1, Bass=.1)],
          'Mofeta': [dict(Brite=.5), dict(Brite=1, Normal=1, Bass=1, Mid=1, Treble=1, Master=1), dict(Brite=.8, Normal=0, Bass=.2, Mid=.3, Treble=.9, Master=.3),
@@ -141,12 +143,13 @@ TESTS = {'jfet': [dict(Gain=1), dict(Gain=.4)], 'tube': [dict(Gain=1), dict(Gain
          'Kewpie Fuzz': [dict(Sustain=1), {'Sustain': .7, 'Mode': 0, 'Doping': 0, '1979': 0}],   # 0 is On
          'Desolate Fuzz': [dict(Onset=1), dict(Onset=.6, Crush=0, Gain=0), dict(Onset=.3, Crush=0, Treble=1)],
          'Beatle Juice Fuzz': [dict(Bias=.5), dict(Bias=0, Tone=1, Volume=1), dict(Bias=1, Tone=0, Volume=.3)],
+         'Muffin Factory': [dict(Sustain=1), {'Sustain': .8, **dict.fromkeys(['Stage 1 Transistor', 'Stage 2 Transistor', 'Stage 1 Clipping', 'Stage 2 Clipping'], 0)}, {'Sustain': .6, **dict.fromkeys(DIPS, 1)}, {'Sustain': .3, 'Tone Section': 0, 'Stage 1 Clipping': 1, 'Stage 2 Clipping': 1, 'Stage 1 Transistor': 0, **dict.fromkeys(DIPS[::2], 1)}],
          'Nein Fuzz': [dict(Fuzz=.7), dict(Fuzz=1, Input=1, Bias=.2, Volume=1), dict(Fuzz=.3, Input=.4, Bias=.6), dict(Fuzz=.9, Input=.8, Bias=1), dict(Fuzz=0, Input=0, Bias=0)],
          'Blender': [dict(Sustain=1), dict(Sustain=.7, Boost=0), dict(Sustain=.4, Level=1, Tone=1, Blend=.5), dict(Sustain=0, Level=.8, Tone=0, Blend=.8, Boost=0), dict(Sustain=.9, Blend=0)]}
 tested = lambda n: q if (q := HERE/f'tests/{n}.txt').exists() else where(n)/'pedal.txt'
 
 def device_truth(a):
-    n, k = a; u = feed(SPANS[SPAN]); d = deck(tested(n), **k); d[1] += ' rshunt=1e12' if n == 'Desolate Fuzz' else ''   # a capacitor at an open switch
+    n, k = a; u = feed(SPANS[SPAN]); d = deck(tested(n), **k); d[1] += {'Desolate Fuzz': ' rshunt=1e12', 'Muffin Factory': ' rshunt=2e13'}.get(n, '')   # capacitors at open switches; 2e13 also puts the Muffin's LEDs, which hardly leak, at the engine's own rest voltage
     return old.cached('box_'+n+'_'+'_'.join(map(str, k.values())), u, {}, deck=d, step=2e-6, reltol=1e-4)
 
 def devices():
@@ -204,7 +207,8 @@ OPAMPS = {'Tube Screamer TS9': [dict(), dict(Drive=1, Tone=.8)], 'Boss SD-1': [d
           'TTTSNB Preamp': [dict(), {'Volume 1': 1, 'Lead Drive': 1, 'C-Bright': 0, 'B-Shift': 0, 'T-Shift': 0}, {'Volume 1': .3, 'Bass': .8, 'L-Bright': 1}],
           'TTTSNB EQ': [dict(), {'Low': .8, 'Low freq': .2, 'Mid': .7, 'High': .8, '80 Hz': .8, '750 Hz': .1, '6.6 kHz': .8}, {'EQF-1': 1, '240 Hz': 1, '2.2 kHz': 0}],
           'Intersound IVP': [dict(), {'Pregain': .8, 'Tube drive': 1}, {'Low': .9, 'Low freq': .2, 'Low-mid': .2, 'High-mid': .8, 'High-mid freq': .7, 'High': .9, 'Bass': .2, 'Treble': .8, 'Tube drive': .8}, dict(Input=0), dict(Channel=0), {'Channel': 0, 'Clean drive': 1, 'Master': 1}],
-          'Flock': [dict(Base=1, Oct1=0, Oct2=0, Master=.5), dict(Base=.5, Oct1=0, Oct2=0, Master=1)]}   # the part without logic
+          'Flock': [dict(Base=1, Oct1=0, Oct2=0, Master=.5), dict(Base=.5, Oct1=0, Oct2=0, Master=1)],   # the part without logic
+          'Protolith': [dict(), dict(Drive=1, Tone=.8), dict(Drive=0, Volume=1), dict(Drive=1, Volume=1, Tone=0)]}
 
 netlist = lambda n: next(where(n).glob('*.cir'), where(n)/'pedal.txt')
 

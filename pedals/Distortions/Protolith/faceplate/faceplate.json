@@ -1,0 +1,15 @@
+{
+  "name": "Protolith",
+  "enclosure": "125B",
+  "layout": {"pots": [[-16.51, 43.43], [16.51, 43.43], [0, 16.76]], "toggles": [], "led": [-19.69, -30.48]},
+  "knob_d": 20,
+  "notes": "For the plugin. Controls as on Aion FX's drill template, positions as in ../pedal.txt.",
+  "labels": {"K1": "VOLUME", "K2": "DRIVE", "K3": "TONE"},
+  "front": {
+    "background": {"gradient": ["#a9a8a4", "#6d6c6a"], "direction": "vertical"},
+    "grain": 14,
+    "label_color": "#1f1f20",
+    "items": [{"text": "PROTOLITH", "at": [0, -6], "cap": 6.5, "color": "#1f1f20"}, {"text": "CMOS DISTORTION", "at": [0, -14.5], "cap": 3, "color": "#1f1f20"}],
+    "shadow": true
+  }
+}
