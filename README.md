@@ -1,0 +1,105 @@
+# Pedal Box
+
+One plugin that plays any pedal described in a text file. Each pedal is a folder with its circuit and its face; adding one needs no programming and no rebuild.
+
+It is a 64-bit Windows CLAP plugin, tested in REAPER 7.39. It is mono: it listens to the left channel and plays on both.
+
+## Install
+
+1. Build it if `plugin/Pedal Box.clap` is missing: `python build.py plugin` (needs the Visual Studio C++ compiler).
+2. In REAPER: Options, Preferences, Plug-ins, CLAP. Add `F:\Claude Code\PCBstuff\Pedal-Box-v1\plugin` to the path and re-scan.
+3. Add **Pedal Box** to a track. Click the name at the top to change pedal, read the file again or open the folder.
+
+The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside it, else in `pedals` beside it, else in `pedals` one level up, which is where they are here.
+
+Drag a knob up or down. Shift moves it finely, double click resets it, the wheel works too. Drag **In** and **Out** at the top for level.
+
+**Set In once for your interface.** A fuzz reacts to real volts, and the plugin takes digital full scale as 5 V peak. If your interface's instrument input clips at another peak voltage V at the gain you use, set In to 20 × log10(V / 5) dB. For example, an input that clips at 2.5 V peak needs −6 dB.
+
+**An interface input does not load the guitar as this pedal would.** The plugin sounds like the pedal with a buffer in front, which is also how the Quad Cortex capture and the breadboard recordings were made.
+
+## Add a pedal
+
+1. Make a folder in `pedals/` with the pedal's name.
+2. Write `pedal.txt` in it (below). Copy the parts from the ngspice netlist; most lines are the same.
+3. Optional: put a FaceplateMaker spec in `faceplate/faceplate.json` with the same knob positions, then run `python build.py face "Name"`. It writes `face.png`. Without a picture the plugin draws a plain face with the knob names.
+4. Pick it from the menu. A mistake in the file is shown with its line number.
+5. Compare it with ngspice before trusting it. `check.py` has examples.
+
+A project saves the pedal's name, the knobs and a copy of `pedal.txt`. If you later edit the file, old projects keep the old sound until you click the notice at the bottom of the window.
+
+## pedal.txt
+
+Lines starting with `*` are comments, and so is anything after `;`. Values take the usual SPICE endings (`k`, `Meg`, `u`, `n`, `p`). Positions are millimetres from the middle of the face, up is positive.
+
+| Line | Meaning |
+|---|---|
+| `.pedal "Name"` `.version 1` `.about "Text"` | shown in the window |
+| `.face face.png 56 111` | picture, width and height |
+| `.knob Name x y start` | start is 0 to 1 |
+| `.switch Name x y "start" "pos 1" "pos 2"` | two or more positions |
+| `.led x y` `.foot x y` | light and footswitch |
+| `.volts 5` | volts at digital full scale, 5 if left out |
+| `.in NODE` `.out NODE` | where the signal enters and leaves |
+| `.only Switch "pos"` … `.always` | the parts between exist only in that position |
+| `R1 a b 10k`, also `C`, `V`, `I` | resistor, capacitor, fixed voltage, fixed current |
+| `P1 low wiper high 100k A Knob` | pot; taper A, B or C |
+| `S1 a b Switch "pos 1" "pos 2"` | contact, closed in the positions listed |
+| `D1 anode cathode model` | diode |
+| `Q1 c b e model` | transistor |
+| `J1 d g s model` | JFET |
+| `T1 plate grid cathode model` | triode (tube) |
+| `.model name TYPE KEY=value` | `D`, `NPN`, `PNP`, `NJF`, `PJF`, `TRIODE` (Koren's formula) |
+
+`tests/` has a small working circuit for JFETs, tubes, a PNP transistor and diodes.
+
+**Limits:** 16 knobs and switches, 128 switch combinations, 24 junctions (a transistor has two, a diode one) and 64 capacitors at a time. There must be at least one diode, transistor or tube.
+
+**Not possible yet:** op-amps, transformers, pentodes, optical parts and clocked delay chips. Each needs a new part type in `src/engine.h`, after which every pedal can use it.
+
+**Leave out what is not heard.** Load grows with the number of transistors in use. In the Silicon Bender the idle circuits are replaced by the current they draw.
+
+## Why it is built this way
+
+- **Pedals are data, not code.** A bad file can give an error, but it cannot run anything on the computer, and one fix to the engine helps every pedal.
+- **The host sees 16 fixed slots**, named after the current pedal's knobs, because hosts do not expect a plugin's list of knobs to change. So automation belongs to a slot, not a name: draw it after picking the pedal.
+- **Every switch position is worked out when the pedal loads.** Flipping one while playing fades over 20 ms.
+- **The plugin adds 31 samples of delay** (0.65 ms at 48 kHz), which the host makes up for. It runs at 4× the sample rate at 44.1 and 48 kHz, 2× at 88.2 and 96.
+
+## How accurate it is
+
+Against ngspice with the same parts. Error is the energy of the difference divided by the energy of the signal; 1 % is 0.01.
+
+| Circuit | Worst error | Worst 1/3-octave band | Load, one core |
+|---|---|---|---|
+| Silicon Bender, all modes, 4 knob settings each | 0.03 % | 0.22 dB (Mk I), 0.05 dB (others) | 8 to 12 % |
+| Two J201 stages | under 0.0001 % | 0.03 dB | 9 to 10 % |
+| Two 12AX7 halves, the second into grid current | under 0.0001 % | 0.10 dB | 16 to 18 % |
+| PNP booster | under 0.0001 % | 0.04 dB | 4 % |
+| Clipping diodes and a 2N3904 | under 0.0001 % | 0.06 dB | 10 to 11 % |
+
+Loads are on a Ryzen 5 5600X. The Mk I's 0.2 dB is not explained yet.
+
+This only shows that the plugin solves the circuit correctly. Whether the circuit matches the real pedal has been measured for the Mk II alone: about 1.2 % error with schematic values, see [Realtime-Model-v1](../Realtime-Model-v1/README.md). **No real JFET or tube circuit has been compared.**
+
+## Checks
+
+Run with `../tmp/nam/venv/Scripts/python`. Built files and pictures go to `tmp/pedal-box/`.
+
+| Command | What it checks |
+|---|---|
+| `check.py grid`, `devices` | against ngspice: the pedals, and one circuit for each kind of part |
+| `check.py knobs`, `rates` | moving knobs, other sample rates |
+| `host.py sound`, `state`, `hands` | the built plugin: sound, saved projects, mouse |
+| `host.py reaper` | the plugin inside REAPER, in a setup of its own |
+| `host.py window "Name"` | makes a picture of the window |
+
+## Files
+
+| File | What it is |
+|---|---|
+| `src/engine.h`, `src/vec.h` | reads a pedal file and solves the circuit |
+| `src/box.h` | knob smoothing, switch fades, the pedal folder |
+| `src/plugin.cpp`, `src/window.h` | the plugin and its window |
+| `src/clap.h` | the parts of the [CLAP](https://github.com/free-audio/clap) plugin interface used here, written out by hand |
+| `src/render.cpp` | the engine as a command-line program, for the checks |
