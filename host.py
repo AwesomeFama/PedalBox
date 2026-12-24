@@ -309,8 +309,8 @@ function go() if reaper.time_precise()-t < 4 then reaper.defer(go) else for i = 
 go()
 """)
     exe = 'C:/Program Files/REAPER (x64)/reaper.exe'; env = os.environ | {'__COMPAT_LAYER': 'RunAsInvoker'}; p = subprocess.Popen([exe, '-newinst', '-nosplash', '-cfgfile', str(ini), str(d/'t.RPP'), str(d/'go.lua')], env=env)
-    u, g = C.WinDLL('user32'), C.WinDLL('gdi32'); u.SetProcessDpiAwarenessContext.argtypes = [vp]; u.SetProcessDpiAwarenessContext(vp(-4 & (2**64-1))); E = F(C.c_bool, vp, vp); found = []; u.EnumWindows.argtypes = [E, vp]; u.EnumChildWindows.argtypes = [vp, E, vp]; u.GetClassNameW.argtypes = [vp, W.LPWSTR, C.c_int]; u.GetWindowRect.argtypes = [vp, vp]
-    def child(h, top): n = C.create_unicode_buffer(64); u.GetClassNameW(h, n, 64); found.append((top, h)) if n.value == 'PcbstuffPedalBox' else None; return True
+    u, g = C.WinDLL('user32'), C.WinDLL('gdi32'); u.SetProcessDpiAwarenessContext.argtypes = [vp]; u.SetProcessDpiAwarenessContext(vp(-4 & (2**64-1))); E = F(C.c_bool, vp, vp); found = []; u.EnumWindows.argtypes = [E, vp]; u.EnumChildWindows.argtypes = [vp, E, vp]; u.GetClassNameW.argtypes = [vp, W.LPWSTR, C.c_int]; u.GetWindowRect.argtypes = [vp, vp]; u.GetWindowThreadProcessId.argtypes = [vp, vp]
+    def child(h, top): n = C.create_unicode_buffer(64); i = W.DWORD(); u.GetClassNameW(h, n, 64); u.GetWindowThreadProcessId(h, C.byref(i)); found.append((top, h)) if n.value == 'PcbstuffPedalBox' and i.value == p.pid else None; return True   # only in this REAPER, not in one that is open beside it
     end = time.time()+40
     while not found and time.time() < end and p.poll() is None: time.sleep(.3); u.EnumWindows(E(lambda h, _: bool(u.EnumChildWindows(h, E(lambda c, t: child(c, t)), h)) or True), None)
     if found:
