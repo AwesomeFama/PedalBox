@@ -61,5 +61,32 @@
   "stuck": 0,
   "worst_iterations": 2,
   "iterations": 1.0
+ },
+ "Figment Preamp, 0.5": {
+  "esr": 4.0257531800562933e-07,
+  "band": 0.047646079173689126,
+  "load": 0.26312,
+  "ngspice_load": 8.1533708955216,
+  "stuck": 0,
+  "worst_iterations": 9,
+  "iterations": 1.562
+ },
+ "Figment Preamp, 1": {
+  "esr": 1.1979087036441039e-06,
+  "band": 0.043152725043054736,
+  "load": 0.3371,
+  "ngspice_load": 8.292929402983889,
+  "stuck": 0,
+  "worst_iterations": 10,
+  "iterations": 1.829
+ },
+ "Figment Preamp, 0.2": {
+  "esr": 1.8267053220475458e-08,
+  "band": 0.017926430267581787,
+  "load": 0.22918,
+  "ngspice_load": 7.940229283582329,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 1.346
  }
 }

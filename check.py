@@ -124,17 +124,19 @@ def deck(file, **knobs):
         else: out.append(' '.join(w))
     return out+[f'.model {a} {t}({" ".join(q)})' for a, (t, q) in models.items() if t not in ('TRIODE', 'DZTRIODE', 'CLTRIODE', 'PENTODE', 'BBD', 'OPTO', 'CORE')]+([] if name == 'OUT' else [f'EOUT OUT 0 {name} 0 1'])
 
-TESTS = {'jfet': [dict(Gain=1), dict(Gain=.4)], 'tube': [dict(Gain=1), dict(Gain=.5)], 'pnp': [dict(Boost=1)], 'diodes': [dict(Sustain=1), dict(Sustain=.4)]}
+TESTS = {'jfet': [dict(Gain=1), dict(Gain=.4)], 'tube': [dict(Gain=1), dict(Gain=.5)], 'pnp': [dict(Boost=1)], 'diodes': [dict(Sustain=1), dict(Sustain=.4)],
+         'Figment Preamp': [dict(Volume=.5), dict(Volume=1, Treble=.8, Mid=.2, Bass=.9), dict(Volume=.2, Treble=.1, Mid=1, Bass=.1)]}
+tested = lambda n: q if (q := HERE/f'tests/{n}.txt').exists() else where(n)/'pedal.txt'
 
 def device_truth(a):
-    n, k = a; u = feed(SPANS[SPAN]); return old.cached('box_'+n+'_'+'_'.join(map(str, k.values())), u, {}, deck=deck(HERE/f'tests/{n}.txt', **k), step=2e-6, reltol=1e-4)
+    n, k = a; u = feed(SPANS[SPAN]); return old.cached('box_'+n+'_'+'_'.join(map(str, k.values())), u, {}, deck=deck(tested(n), **k), step=2e-6, reltol=1e-4)
 
 def devices():
-    """JFET, triode, PNP and diode circuits against ngspice with the same equations."""
+    """JFET, triode, PNP and diode circuits, and a pedal with JFETs, against ngspice with the same equations."""
     jobs = [(n, k) for n, l in TESTS.items() for k in l]; u = feed(SPANS[SPAN]); out = {}
     with ProcessPoolExecutor(7) as ex: refs = list(ex.map(device_truth, jobs))
     for (n, k), (y0, took) in zip(jobs, refs):
-        y, s = play(HERE/f'tests/{n}.txt', u, 'dev', **k); r = dict(esr=esr(y0, y), band=worst(y0, y), load=s['load'], ngspice_load=took/(len(u)/SR), stuck=s['stuck'], worst_iterations=s['worst'], iterations=s['iterations']); out[f'{n}, {list(k.values())[0]}'] = r
+        y, s = play(tested(n), u, 'dev', **k); r = dict(esr=esr(y0, y), band=worst(y0, y), load=s['load'], ngspice_load=took/(len(u)/SR), stuck=s['stuck'], worst_iterations=s['worst'], iterations=s['iterations']); out[f'{n}, {list(k.values())[0]}'] = r
         print(f"{n:7s} {str(k):16s} ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB  peak {abs(y).max():.2f} V (ngspice {abs(y0).max():.2f})  load {100*s['load']:.1f} %  (ngspice {100*r['ngspice_load']:.0f} %)  {s['iterations']:.2f} iterations, worst {s['worst']}, stuck {s['stuck']}, {s['junctions']} junctions")
     save('devices', out)
 

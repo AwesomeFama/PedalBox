@@ -1,0 +1,30 @@
+{
+ "name": "Figment-Preamp",
+ "enclosure": "125B",
+ "layout": {
+  "pots": [[-20.32, 38.1], [20.32, 38.1], [-20.32, 12.7], [0, 12.7], [20.32, 12.7], [-20.32, -10.16], [0, -10.16], [20.32, -10.16]],
+  "led": [0, 38.1]
+ },
+ "knob_d": 15.0,
+ "notes": "For the plugin. Knobs marked INSIDE are trimmers on the board.",
+ "labels": {
+  "K1": "MASTER",
+  "K2": "VOLUME",
+  "K3": "TREBLE",
+  "K4": "MID",
+  "K5": "BASS",
+  "K6": "BIAS 1\n(INSIDE)",
+  "K7": "BIAS 2\n(INSIDE)",
+  "K8": "BIAS 3\n(INSIDE)"
+ },
+ "front": {
+  "title": "FIGMENT",
+  "subtitle": "PREAMP",
+  "background": {"gradient": ["#7fa39a", "#1d3a3f"], "direction": "vertical"},
+  "grain": 6,
+  "label_color": "#f6f1e1",
+  "title_color": "#f6f1e1",
+  "subtitle_color": "#f6f1e1",
+  "shadow": true
+ }
+}

@@ -16,7 +16,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 
 | Category | Pedals | What goes in |
 |---|---|---|
-| Amps and preamps | 11 | anything that needs a cabinet after it |
+| Amps and preamps | 12 | anything that needs a cabinet after it |
 | Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 4 | compressors, wahs, EQs, and later envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
@@ -138,6 +138,21 @@ These also play robine-spice's files and models unchanged.
 - **Volts out differ.** An amp puts out tens of volts, so each of these files says how many volts are digital full scale. Resting the mouse on **Out** shows it.
 - **Extreme input costs more.** With 5 V noise or a 5 V tone at 15 kHz the whole amps can need more than a core. With the guitar 20 times louder they do not.
 - ngspice itself stops on some of the whole amps' settings unless each node gets 0.1 pF to ground. Those were compared that way.
+
+## Figment Preamp
+
+[PedalPCB's Figment](https://docs.pedalpcb.com/project/Figment-PedalPCB.pdf) (2022) has three 2N5457 JFET stages, a tube amp's tone stack before the third, and an emitter follower. It is the whole circuit of the build guide's schematic.
+
+| | |
+|---|---|
+| Worst error against ngspice, three settings | 0.0001 % |
+| Worst 1/3-octave band | 0.05 dB |
+| Load, mono / stereo | about 9 / 13 %, measured in turns with three of the pedals above on a busy computer and scaled to their figures |
+
+- **Bias 1 to 3 are the trimmers inside.** They start where each JFET's drain rests at half of the doubled supply, about 8 V. The guide gives no voltages, so that is the usual advice, not PedalPCB's.
+- **Estimated, because the guide does not say:** the doubled supply, 16.2 V. The noise of the chip that makes it is left out.
+- **The drawing contradicts itself.** The tester readings beside Q1 to Q3 do not fit a 2N5457, which its symbols and the parts list name. The 2N5457 is what plays.
+- It needs a cabinet after it, and has not been compared with a built one.
 
 ## Sunn Model T
 

@@ -1,0 +1,83 @@
+* PedalPCB Figment Preamp: three JFET stages with a tube amp's tone stack between the second and the third, and an emitter follower.
+* Part names and values are those of the build guide of 30 December 2023: https://docs.pedalpcb.com/project/Figment-PedalPCB.pdf
+*
+* The guide leaves these out, so they are estimates:
+* - The bias voltages. The trimmers start where each drain rests at half of VCC, the usual advice for such stages.
+* - VCC. The 7660S doubles the 9 V less three diode drops. 16.2 V behind 130 ohm is taken, for 1N4007s at 3 mA and the pump's switches. Its switching noise is left out.
+* The guide's drawing prints tester readings beside Q1 to Q3 that no 2N5457 can give (gfs 21 mA/V, Vgs(off) -0.3 to -0.4 V).
+* Its parts list and symbols say 2N5457, so that is what plays here.
+* Left out because it is not heard: the lamp.
+.pedal "Figment Preamp"
+.version 1
+.about "PedalPCB's three-JFET preamp, 2022. Needs a cabinet after it"
+.face face.png 56 111
+.led 0 38.1
+.foot 0 -45.1
+.in SRC
+.out OUT
+
+*       name        x mm   y mm   start
+.knob   Master      -20.32   38.1   0.5
+.knob   Volume       20.32   38.1   0.5
+.knob   Treble      -20.32   12.7   0.5
+.knob   Mid              0   12.7   0.5
+.knob   Bass         20.32   12.7   0.5
+.knob   Bias1       -20.32 -10.16   0.27
+.knob   Bias2            0 -10.16   0.52
+.knob   Bias3        20.32 -10.16   0.47
+
+* The guitar side as a buffered pedal or an interface, the doubled supply, and the next input
+RSOURCE SRC IN 1k
+VPUMP PUMP 0 16.2
+RPUMP PUMP VCC 130
+C101 VCC 0 10u
+RLOAD OUT 0 1Meg
+
+* First stage. J1 to J3 are the guide's Q1 to Q3
+R1 IN A 10k
+C1 A G1 47n
+C2 G1 0 100p
+R2 G1 0 1Meg
+J1 D1 G1 S1 N5457
+R3 S1 S1B 1k
+R4 S1B 0 3.3k
+C3 S1B 0 22u
+P_BIAS1 D1 D1 VCC 50k B Bias1
+
+* Volume with its bright capacitor, second stage
+C4 D1 V 2.2u
+P_VOLUME 0 W V 50k B Volume
+C5 V W 2.2n
+C6 W G2 33n
+R6 G2 0 1Meg
+J2 D2 G2 S2 N5457
+R7 S2 S2B 1k
+R8 S2B 0 1.5k
+C7 S2B 0 22u
+P_BIAS2 D2 D2 VCC 50k B Bias2
+
+* Tone controls
+C9 D2 T 270p
+P_TREBLE TB G3 T 250k B Treble
+R9 D2 TS 47k
+C8 TS TB 33n
+C10 TS M 100n
+C11 M 0 10n
+P_MID 0 M M 250k B Mid
+P_BASS TB B B 250k B Bass
+R12 B 0 10k
+
+* Third stage and the follower
+J3 D3 G3 S3 N5457
+R13 S3 S3B 1k
+R14 S3B 0 2k
+C12 S3B 0 22u
+P_BIAS3 D3 D3 VCC 50k B Bias3
+Q4 VCC D3 E N3904
+R15 E 0 4.7k
+C13 E K 2.2u
+P_MASTER 0 OUT K 10k B Master
+
+* National's 2N5457. Pedal Box bends every junction capacitance by a square root, so these two are set to be right at the voltages found here
+.model N5457 NJF VTO=-1.372 BETA=1.125m LAMBDA=2.3m IS=181.3f RD=1 RS=1 CGS=5.6p CGD=6.8p PB=.5
+.model N3904 NPN IS=6.734f VAF=74.03 BF=416.4 NE=1.259 ISE=6.734f IKF=66.78m BR=.7371 NC=2 RC=1 CJC=3.638p MJC=.3085 VJC=.75 CJE=4.493p MJE=.2593 VJE=.75 TR=239.5n TF=301.2p RB=10
