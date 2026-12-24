@@ -89,11 +89,12 @@ def deck(file, **knobs):
     for w in raw:
         k = w[0].lower()
         if k == '.knob': value[un(w[1])] = float(w[4])
-        elif k == '.switch': value[w[1]] = [un(q) for q in w[5:]].index(un(w[4])); value[w[1]+'?'] = [un(q) for q in w[5:]]
+        elif k == '.dip': value[un(w[1])] = ['Off', 'On'].index(un(w[4])); value[un(w[1])+'?'] = ['Off', 'On']
+        elif k == '.switch': value[un(w[1])] = [un(q) for q in w[5:]].index(un(w[4])); value[un(w[1])+'?'] = [un(q) for q in w[5:]]
         elif k == '.model': models[w[1]] = (w[2].upper(), w[3:])
     tubes = {a.lower(): (t.lower(), {b.split('=')[0].lower(): old.dk.num(b.split('=')[1]) for b in q}) for a, (t, q) in models.items() if t in ('DZTRIODE', 'CLTRIODE', 'PENTODE')}
     coils = {w[0]: (w[1], w[2], old.dk.num(w[3])) for w in raw if w[0][0] in 'lL'}; cored = {c for w in raw if w[0][0] in 'kK' and w[-1] in models for c in w[1:-2]}
-    value |= knobs; at = lambda c, names: value[c+'?'][int(value[c])] in [un(q) for q in names]
+    value |= knobs; at = lambda c, names: value[un(c)+'?'][int(value[un(c)])] in [un(q) for q in names]
     for w in raw:
         k, n = w[0][0].upper(), w[0]
         if w[0].lower() == '.only': only = at(w[1], w[2:])

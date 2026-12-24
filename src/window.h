@@ -26,8 +26,10 @@ class View {
     static double H() { return BAR+ROOM+FOOT; }
     double mm() const { return (ROOM-2*PAD)/(b.pedal.faceH+2*SKIRT); }     // dots per millimetre at 100 %
     double X(double x) const { return W()/2+x*mm(); } double Y(double y) const { return BAR+ROOM/2-y*mm(); }
-    double knobSize() const { double d = 30; const auto& c = b.pedal.controls; for (size_t i = 0; i < c.size(); i++) for (size_t j = 0; j < i; j++) d = std::min(d, std::hypot(c[i].x-c[j].x, c[i].y-c[j].y)); return std::clamp(.74*d, 9., 19.); }
+    double knobSize() const { double d = 30; const auto& c = b.pedal.controls; for (size_t i = 0; i < c.size(); i++) for (size_t j = 0; j < i; j++) if (!c[i].dip || !c[j].dip) d = std::min(d, std::hypot(c[i].x-c[j].x, c[i].y-c[j].y)); return std::clamp(.74*d, 9., 19.); }
     static bool lever(const pedal::Control& c) { return c.isSwitch() && c.positions.size() <= 3; }
+
+    static constexpr double DIPW = 2.54, DIPH = 9.6;                       // one lever's share of a DIP switch, in mm; neighbours make a block
 
     static gp::Color rgb(int r, int g, int b, int a = 255) { return gp::Color((BYTE)a, (BYTE)r, (BYTE)g, (BYTE)b); }
     static void round(gp::GraphicsPath& p, double x, double y, double w, double h, double r) { const float X = (float)x, Y = (float)y, W = (float)w, H = (float)h, D = (float)(2*r); p.AddArc(X, Y, D, D, 180, 90); p.AddArc(X+W-D, Y, D, D, 270, 90); p.AddArc(X+W-D, Y+H-D, D, D, 0, 90); p.AddArc(X, Y+H-D, D, D, 90, 90); p.CloseFigure(); }
@@ -58,12 +60,14 @@ class View {
         else {                                                             // no picture: a plain face with the names written on it
             unsigned h = 7; for (char c : p.name) h = h*31+(unsigned char)c; const double hue = h%360/60., f = 1-std::abs(std::fmod(hue, 2)-1); const int i = (int)hue; const double r = i == 0 || i == 5 ? 1 : i == 1 || i == 4 ? f : 0, q = i == 1 || i == 2 ? 1 : i == 0 || i == 3 ? f : 0, v = i == 3 || i == 4 ? 1 : i == 2 || i == 5 ? f : 0;
             gp::LinearGradientBrush c(gp::PointF(0, (float)fy), gp::PointF(0, float(fy+fh)), rgb(int(50+80*r), int(50+80*q), int(54+80*v)), rgb(int(30+45*r), int(30+45*q), int(34+45*v))); g.FillPath(&c, &plate);
-            const double d = knobSize(); for (const auto& c : p.controls) write(g, c.name, X(c.x)-60, Y(c.y+(lever(c) ? 5 : d/2)+3.6)-9, 120, 18, 2.9*m, rgb(240, 236, 224), 0, true);
+            const double d = knobSize(); for (const auto& c : p.controls) if (c.dip) { const auto t = g.Save(); g.TranslateTransform((float)X(c.x), (float)Y(c.y-DIPH/2-8)); g.RotateTransform(-90); write(g, c.name, -7.5*m, -1.3*m, 15*m, 2.6*m, 1.9*m, rgb(240, 236, 224)); g.Restore(t); } else write(g, c.name, X(c.x)-60, Y(c.y+(lever(c) ? 5 : d/2)+3.6)-9, 120, 18, 2.9*m, rgb(240, 236, 224), 0, true);
             write(g, p.name, fx+4, Y(-22)-24, fw-8, 48, std::min(7*m, 1.7*fw/std::max<size_t>(p.name.size(), 1)), rgb(240, 236, 224), 0, true);
         }
         // footswitch: nut and washer
         const double x = X(p.footX), y = Y(p.footY); shadow(g, x, y+2, 6.6*m); lit(g, x, y, 6.8*m, rgb(236, 236, 238), rgb(120, 121, 125)); ring(g, x, y, 6.8*m, rgb(70, 70, 74, 160), 1);
-        for (const auto& c : p.controls) if (lever(c)) { lit(g, X(c.x), Y(c.y), 4.3*m, rgb(228, 228, 230), rgb(118, 119, 123)); ring(g, X(c.x), Y(c.y), 4.3*m, rgb(60, 60, 64, 170), 1); lit(g, X(c.x), Y(c.y), 3.1*m, rgb(120, 120, 124), rgb(50, 50, 54)); }
+        for (const auto& c : p.controls) if (c.dip) {
+            const double x = X(c.x), y = Y(c.y); gp::SolidBrush body(rgb(28, 74, 148)), slot(rgb(14, 22, 38)); g.FillRectangle(&body, float(x-DIPW/2*m-.3), float(y-DIPH/2*m), float(DIPW*m+.6), float(DIPH*m)); g.FillRectangle(&slot, float(x-.8*m), float(y-2.7*m), float(1.6*m), float(5.4*m));
+        } else if (lever(c)) { lit(g, X(c.x), Y(c.y), 4.3*m, rgb(228, 228, 230), rgb(118, 119, 123)); ring(g, X(c.x), Y(c.y), 4.3*m, rgb(60, 60, 64, 170), 1); lit(g, X(c.x), Y(c.y), 3.1*m, rgb(120, 120, 124), rgb(50, 50, 54)); }
         backScale = s;
     }
 
@@ -73,6 +77,9 @@ class View {
         const auto& p = b.pedal; const double m = mm(), d = knobSize(), pi = 3.14159265358979; const bool on = b.off < .5;
         if (b.engine || b.active) for (size_t k = 0; k < p.controls.size(); k++) {
             const auto& c = p.controls[k]; const double x = X(c.x), y = Y(c.y), v = b.value[k];
+            if (c.dip) {                                                   // up is on
+                const double top = y+(box::position(c, v) ? -2.5 : .1)*m; gp::LinearGradientBrush q(gp::PointF(0, float(top-1)), gp::PointF(0, float(top+2.4*m+1)), rgb(255, 255, 255), rgb(186, 188, 194)); g.FillRectangle(&q, float(x-.65*m), (float)top, float(1.3*m), float(2.4*m)); continue;
+            }
             if (lever(c)) {                                                // first position up, last one down
                 const double t = c.positions.size() < 2 ? 0 : 1-2.*box::position(c, v)/(c.positions.size()-1), ly = y-4.3*m*t; gp::Pen q(rgb(0, 0, 0, 70), float(3.2*m)); q.SetLineCap(gp::LineCapRound, gp::LineCapRound, gp::DashCapFlat); g.DrawLine(&q, float(x+1.5), float(y+2), float(x+1.5), float(ly+3));
                 gp::Pen w(rgb(176, 177, 181), float(2.5*m)); w.SetLineCap(gp::LineCapRound, gp::LineCapRound, gp::DashCapFlat); g.DrawLine(&w, (float)x, (float)y, (float)x, (float)ly); lit(g, x, ly, 1.75*m, rgb(255, 255, 255), rgb(150, 151, 156)); continue;
@@ -109,7 +116,7 @@ class View {
     int under(double x, double y) const {                                  // parameter number, 900 for the name, 901 for the bottom line, else -1
         if (y < BAR) return x < W()-180 ? 900 : x < W()-94 ? (int)ID_IN : (int)ID_OUT; if (y > H()-FOOT) return x > W()-SIDES-10 ? (int)ID_STEREO : x > W()-SIDES-GUITAR-16 ? (int)ID_PICKUP : 901;
         const auto& p = b.pedal; const double m = mm(); if (std::hypot(x-X(p.footX), y-Y(p.footY)) < 7*m) return ID_OFF;
-        for (size_t k = 0; k < p.controls.size(); k++) if (std::hypot(x-X(p.controls[k].x), y-Y(p.controls[k].y)) < (lever(p.controls[k]) ? 6.5 : knobSize()/2)*m) return int(ID_SLOT+k);
+        for (size_t k = 0; k < p.controls.size(); k++) if (const auto& c = p.controls[k]; c.dip) { if (std::abs(x-X(c.x)) < DIPW/2*m && std::abs(y-Y(c.y)) < DIPH/2*m) return int(ID_SLOT+k); } else if (std::hypot(x-X(p.controls[k].x), y-Y(p.controls[k].y)) < (lever(p.controls[k]) ? 6.5 : knobSize()/2)*m) return int(ID_SLOT+k);
         return -1;
     }
     double scale() const { RECT r; GetClientRect(hwnd, &r); return std::max(.2, std::min(r.right/W(), r.bottom/H())); }
@@ -188,7 +195,7 @@ class View {
         case WM_MOUSEWHEEL: {
             POINT q{GET_X_LPARAM(l), GET_Y_LPARAM(l)}; ScreenToClient(hwnd, &q); const double z = scale(); const int i = under(q.x/z, q.y/z); if (i < 0 || i >= 900 || i == (int)ID_OFF || i == (int)ID_STEREO || i == (int)ID_PICKUP || held >= 0) return 0;
             const double turn = GET_WHEEL_DELTA_WPARAM(w)/120.; const pedal::Control* c = b.control(i); const double v = *b.find(i);
-            if (c && c->isSwitch()) one(i, box::place(*c, std::clamp(box::position(*c, v)-(turn > 0 ? 1 : -1), 0, (int)c->positions.size()-1))); else one(i, i < (int)ID_SLOT ? std::clamp(v+turn*.5, -TRIM, TRIM) : std::clamp(v+turn*(w&MK_SHIFT ? .005 : .03), 0., 1.));
+            if (c && c->isSwitch()) one(i, box::place(*c, std::clamp(box::position(*c, v)-((turn > 0) == c->dip ? -1 : 1), 0, (int)c->positions.size()-1))); else one(i, i < (int)ID_SLOT ? std::clamp(v+turn*.5, -TRIM, TRIM) : std::clamp(v+turn*(w&MK_SHIFT ? .005 : .03), 0., 1.));
             refresh(); return 0;
         }
         }

@@ -476,6 +476,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `.size 119 94` | width and height without a picture |
 | `.knob Name x y start` | start is 0 to 1 |
 | `.switch Name x y "start" "pos 1" "pos 2"` | two or more positions |
+| `.dip Name x y "Off"` | one lever of a DIP switch, with the positions `"Off"` and `"On"`. Levers 2.54 mm apart make a block |
 | `.led x y` `.foot x y` | light and footswitch |
 | `.volts 5 40` | volts at digital full scale, in and out; 5 if left out, and out is the same as in if only one is given |
 | `.in NODE` `.out NODE` | where the signal enters and leaves. Beside a `.circuit` line, `.in` puts your own parts in front of that file, as in the [TS9](pedals/Boosts%20and%20overdrives/Tube%20Screamer%20TS9/pedal.txt) |
