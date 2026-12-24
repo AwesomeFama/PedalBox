@@ -21,7 +21,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Compressors and filters | 4 | compressors, wahs, EQs, and later envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
 | Distortions | 2 | hard clipping |
-| Fuzzes | 11 | fuzzes, octave fuzzes and the Big Muff family |
+| Fuzzes | 12 | fuzzes, octave fuzzes and the Big Muff family |
 | Modulation | 5 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
 | Testing circuits | 1 | breadboards and experiments |
 
@@ -341,6 +341,43 @@ ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a 
 - **Not modelled:** the current limit of the TL072's outputs, and what a real one does when its inputs come close to ground, as they do with Crush on. The zener is a fixed 5.1 V. With a zener model in ngspice instead, the difference was 0.2 % at most in the two settings tried.
 - It has not been compared with a built pedal.
 
+## Flock
+
+[This harmonizing fuzz](pedals/Fuzzes/Flock/pedal.txt) is read from PedalPCB's schematic. It turns the guitar into a square wave, and a phase-locked loop (CD4046) runs an oscillator at an exact multiple of its pitch. Like the original it follows one note at a time. A chord makes it jump about.
+
+**Track's range and the glide are estimates.** No CD4046 has been measured with these parts, so the numbers for them below come from the data sheet's formula. The data sheet itself allows that formula an error of up to 4 times, and gives it for a C1 up to 10 nF and an R1 from 10 k. Here C1 is 100 nF and R1 at most 10 k. A built pedal may need Track somewhere else and glide faster or slower. The intervals are not estimates: once the loop has caught a note they are exact.
+
+| | |
+|---|---|
+| The part without logic against ngspice, four settings | 0.05 to 0.17 % error, worst 1/3-octave band 0.09 dB |
+| The loop with ideal supplies, against one solved from edge to edge | the pitch is right to 0.0002 %, the edges are 10 µs late |
+| Load, mono / stereo | about 8 / 13 % |
+
+ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a slip in typing would have shown. A misread drawing would not.
+
+| Harmony | Oct1 | Oct2 |
+|---|---|---|
+| 1 | an octave down | two octaves down |
+| 2 | the guitar's note | an octave down |
+| 3 | a fifth up | a fourth down |
+| 4 | an octave up | the guitar's note |
+| 5 | an octave and a major third up | a major third up |
+| 6 | an octave and a fifth up | a fifth up |
+| 7 | an octave and a flat minor seventh up | a flat minor seventh up |
+| 8 | two octaves up | an octave up |
+| 9 | two octaves and a second up | an octave and a second up |
+
+| Knob | What it does |
+|---|---|
+| Base, Oct1, Oct2 | how much of the square wave and of the two harmonies |
+| Track (estimate) | the highest note the loop can reach. Turning it up lowers it: with Harmony at 3 it is about 3000 Hz at 0, 1000 Hz at 0.2, where it starts, 500 Hz at 0.5 and 280 Hz fully up. With Harmony at 9 it is a third of that, at 1 three times as much. Above it the harmony stays at its highest pitch, out of tune |
+| Mod (estimate) | how the loop goes to a new note. At 0 it never settles and warbles around the note. Where it starts, 0.1, it takes up to 0.35 s for a fifth, and longer for the first note after a silence or with a high Harmony. Above about 0.3 it gets a buzz at the guitar's pitch, strongest on low notes with Track low |
+| Master | as loud as the guitar at about 0.15 |
+
+- **Two values decide those estimates.** `DROP` is the voltage the oscillator loses before R1: 1.65 V is typical at onsemi, 1.5 V at Fairchild and 2.2 V the most. `RPIN`, 1 k, is the resistance left with Track at 0, and a guess. To fit a built pedal, measure the highest pitch of Oct1 at a few settings of Track and change these two and `C` in `pedal.txt`.
+- **The places of the controls are ours**, because we have no build document for it. So are the names of Harmony's positions, which the drawing calls A1 to A9.
+- It has not been compared with a built pedal.
+
 ## Beatle Juice Fuzz
 
 [This two-stage fuzz](pedals/Fuzzes/Beatle%20Juice%20Fuzz/pedal.txt) is read from [PedalPCB's build document](https://docs.pedalpcb.com/project/BeatleJuiceFuzz-PedalPCB.pdf), revised 12/30/23. Knobs and lamp are where its drill template has them.
@@ -633,7 +670,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Beatle Juice Fuzz and the Blender, the op-amp pedals with the Intersound IVP, and the tube, MOSFET and coil ones |
+| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Beatle Juice Fuzz and the Blender, the op-amp pedals with the Intersound IVP and the part of the Flock without logic, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell |
 | `check.py chips` | the delay chips, the photocell and the LM13700 against their data sheets |
 | `check.py logic` | the logic against its formulas, a phase-locked loop against one solved from edge to edge, a Schmitt trigger against its own thresholds |

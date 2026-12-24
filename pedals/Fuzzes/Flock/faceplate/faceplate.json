@@ -1,0 +1,15 @@
+{
+  "name": "Flock",
+  "enclosure": "125B",
+  "layout": {"pots": [[-17.5, 40], [0, 40], [17.5, 40], [-17.5, 16], [0, 16], [17.5, 16], [17.5, -8]], "toggles": [], "led": [0, -28]},
+  "knob_d": 13.0,
+  "notes": "For the plugin. PedalPCB's drill template was not at hand, so the places are ours, as in ../pedal.txt.",
+  "labels": {"K1": "BASE", "K2": "OCT1", "K3": "OCT2", "K4": "TRACK", "K5": "HARMONY", "K6": "MOD", "K7": "MASTER"},
+  "front": {
+    "background": {"gradient": ["#8fb3c4", "#2f4a63"], "direction": "vertical"},
+    "grain": 9,
+    "label_color": "#f4efe2",
+    "items": [{"text": "FLOCK", "at": [-8, -8], "cap": 7, "color": "#f4efe2"}],
+    "shadow": true
+  }
+}

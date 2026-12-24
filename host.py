@@ -114,6 +114,8 @@ def sound():
     for n in ('Arkaim R1', 'Percolator R1'): same(n, where(n)/'pedal.txt', n)   # nodes that only transistors and capacitors reach
     for n, k in {'TTTSNB Preamp': {'Volume 1': .9, 'L-Bright': 1}, 'TTTSNB EQ': {'Low': .6, '80 Hz': .9, '750 Hz': .1}}.items(): same(n, where(n)/'pedal.txt', n, **k)   # knob names with spaces
 
+    same('Flock', where('Flock')/'pedal.txt', 'Flock', Track=.4)        # logic
+
     # knob events, block size must not matter; a switch flipped while playing settles into the other circuit
     def moved(block):
         b = Box(); b.load(pedal('Silicon Bender')); b.start(48000, block); y = b.run(x, block, [(10000, 'Attack', .1), (20000, 'Mode', 0), (30000, 'Mode', .5), (30010, 'Mode', 1), (50000, 'Bypass', 1), (60000, 'Bypass', 0), (70000, 'Output trim', -6), (80000, 'Attack', .9)])[0]; b.close(); return y
@@ -123,6 +125,9 @@ def sound():
     b = Box(); b.load(pedal('Silicon Bender')); b.start(); b.run(x[:20000]); b.put(Mode=0); s = b.run(x[20000:])[0]; q = Box(); q.load(pedal('Silicon Bender')); q.start(); q.put(Mode=0); q.v.reset(q.p); q.run(x[:20000]); r = q.run(x[20000:])[0]
     print(fine(diff(s[-40000:], r[-40000:]) < 1e-3), f'switched to Mk I while playing against Mk I all along, last part: {diff(s[-40000:], r[-40000:]):.1e}')
     b.load(pedal('Silicon Bender breadboard')); s = b.run(x)[0]; r = Box(); r.load(pedal('Silicon Bender breadboard')); r.start(); r = r.run(x)[0]; print(fine(diff(s[-40000:], r[-40000:]) < 1e-3 and sorted(b.names()) == sorted(['Bypass', 'Input trim', 'Output trim', 'Attack', 'Bias', 'Level', 'Stereo', 'Pickup loading'])), f'another pedal put on while playing: {diff(s[-40000:], r[-40000:]):.1e}, knobs {list(b.names())}')
+    def flock(moves=(), **k): b = Box(); b.load(pedal('Flock')); b.put(Base=0, Oct1=1, Oct2=0, Track=.1, **k); b.start(); y = b.run((.02*np.sin(2*np.pi*200*np.arange(432000)/48000)).astype(np.float32), 512, moves)[0]; b.close(); return y
+    level = lambda y: y-np.convolve(y, np.ones(960)/960, 'same'); pitch = lambda y: (lambda k: 48000*(len(k)-1)/(k[-1]-k[0]))(np.flatnonzero((y[:-1] < 0) & (y[1:] >= 0))); y = flock([(144000, 'Harmony', 6/8), (288000, 'Harmony', 1/8)], Harmony=2/8); hz = [pitch(level(y)[q-19200:q-960]) for q in (144000, 288000, 432000)]
+    print(fine(np.allclose(hz, [300, 700, 200], rtol=1e-3)), f'Flock at 200 Hz, Harmony turned from 3 to 7 to 2 while playing: Oct1 at {hz[0]:.1f}, {hz[1]:.1f}, {hz[2]:.1f} Hz')
     n = b.run(np.full(20000, np.nan, np.float32))[0]; print(fine(np.isfinite(n).all()), 'broken input (not a number) gives silence, not noise')
 
 def stereo():
@@ -131,7 +136,7 @@ def stereo():
     ok = lambda y, t: print('ok ' if y else 'BAD', t); u = feed(SPANS['second chord'])/5; x, z = u[:96000].astype(np.float32), (.6*u[24000:120000][::-1]).astype(np.float32); same = np.array_equal; far = lambda *p: max(diff(a, b) for a, b in p); near = lambda *p: far(*p) < 1e-9
     def one(n, left, right=None, two=0, rate=48000, moves=(), **k): b = Box(); assert b.load(pedal(n)); b.put(Stereo=two, **k); b.start(rate); y = b.run(left, 512, moves, right); t = 100*b.took*rate/len(left); b.close(); return y, t
     shift = lambda k, top: [(10000, k, .1), (20000, k, .9), (30000, 'Input trim', -6), (50000, 'Bypass', 1), (60000, 'Bypass', 0), (70000, 'Output trim', 3)]+([(40000, top, 0), (40010, top, 1)] if top else [])
-    for n, k, top in (('Silicon Bender', 'Attack', 'Mode'), ('Percolator R1', None, None), ('MXR Phase 90', 'Speed', None), ('Optical Tremolo', None, None), ('Chorus', None, None), ('PT2399 Echo', 'Time', None), ('Fender 5E3 Iron', 'Volume', None)):
+    for n, k, top in (('Silicon Bender', 'Attack', 'Mode'), ('Percolator R1', None, None), ('MXR Phase 90', 'Speed', None), ('Optical Tremolo', None, None), ('Chorus', None, None), ('PT2399 Echo', 'Time', None), ('Fender 5E3 Iron', 'Volume', None), ('Flock', 'Track', None)):
         k = k or next(q for q in Box.knobs(n)); m = shift(k, top); (a, t1), (b, _), (c, t2) = one(n, x, moves=m), one(n, z, moves=m), one(n, x, z, 1, moves=m)
         ok(near((c[0], a[0]), (c[1], b[0])) and same(a[0], a[1]) and not same(c[0], c[1]), f'{n}: with knobs, trims and bypass moving, each side differs from the mono pedal by {far((c[0], a[0]), (c[1], b[0])):.1e}; load {t1:.1f} % mono, {t2:.1f} % stereo')
     y = one('MXR Phase 90', x, x, 1)[0]; ok(same(y[0], y[1]), 'the same signal on both sides stays the same: the phasers swing together'); y = one('Silicon Bender', x, z, 1, 96000)[0]; e = far((y[0], one('Silicon Bender', x, rate=96000)[0][0]), (y[1], one('Silicon Bender', z, rate=96000)[0][0])); ok(e < 1e-9, f'at 96 kHz too: {e:.1e}')
