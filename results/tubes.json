@@ -322,5 +322,59 @@
   "stuck": 0,
   "worst_iterations": 5,
   "iterations": 1.089
+ },
+ "Friedman BE-100, start": {
+  "esr": 1.8614452210918998e-06,
+  "band": 0.09955439714490394,
+  "load": 0.2342,
+  "ngspice_load": 120.44354362499689,
+  "stuck": 0,
+  "worst_iterations": 9,
+  "iterations": 1.182
+ },
+ "Friedman BE-100, {'Gain': 1, 'Fat': 1, 'C45': 1, 'Master': 0.8}": {
+  "esr": 0.0002357938993597837,
+  "band": 0.6764937293702428,
+  "load": 0.40027,
+  "ngspice_load": 255.50563312500344,
+  "stuck": 0,
+  "worst_iterations": 13,
+  "iterations": 2.077
+ },
+ "Friedman BE-100, {'Channel': 2}": {
+  "esr": 3.6196044828716913e-06,
+  "band": 0.10693580481455706,
+  "load": 0.28662,
+  "ngspice_load": 131.79467662500429,
+  "stuck": 0,
+  "worst_iterations": 9,
+  "iterations": 1.232
+ },
+ "Friedman BE-100, {'Channel': 2, 'Gain': 1, 'Sat': 1, 'Voice': 2, 'Treble': 0.8}": {
+  "esr": 0.00015301708790961028,
+  "band": 0.043212196367318836,
+  "load": 0.48737,
+  "ngspice_load": 134.39945637500387,
+  "stuck": 0,
+  "worst_iterations": 13,
+  "iterations": 1.998
+ },
+ "Friedman BE-100, {'Channel': 0}": {
+  "esr": 9.205584186511632e-09,
+  "band": 0.02350340826318738,
+  "load": 0.1544,
+  "ngspice_load": 91.539280625002,
+  "stuck": 0,
+  "worst_iterations": 7,
+  "iterations": 1.034
+ },
+ "Friedman BE-100, {'Channel': 0, 'Clean volume': 1, 'Clean treble': 0.9, 'Bright': 2, 'Presence': 1}": {
+  "esr": 2.6468534804185557e-05,
+  "band": 0.12668329452371352,
+  "load": 0.18341,
+  "ngspice_load": 93.82694912499574,
+  "stuck": 0,
+  "worst_iterations": 7,
+  "iterations": 1.311
  }
 }

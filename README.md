@@ -16,7 +16,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 
 | Category | Pedals | What goes in |
 |---|---|---|
-| Amps and preamps | 15 | anything that needs a cabinet after it |
+| Amps and preamps | 16 | anything that needs a cabinet after it |
 | Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 4 | compressors, wahs, EQs, and later envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
@@ -33,7 +33,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 - The sides never mix. Each one is what the pedal gives in mono with that side's signal.
 - Chorus, phaser and tremolo swing in step on both sides, so they do not widen a mono signal.
-- It takes about 1.4 times the processor load of mono, 1.8 times at most. The heaviest are the Orange Rockerverb 50 (about 55 % of one core with its springs on, 30 % without), the Sunn Model T (about 30 %), the JCM800 (28 %), the AC30 (25 %) and Muff-TS R4 (22 %).
+- It takes about 1.4 times the processor load of mono, 1.8 times at most. The heaviest are the Orange Rockerverb 50 (about 55 % of one core with its springs on, 30 % without), the Friedman BE-100 (about 45 % in HBE with Gain full, 20 % as it starts), the Sunn Model T (about 30 %), the JCM800 (28 %), the AC30 (25 %) and Muff-TS R4 (22 %).
 - **Muff-TS R4 and a whole amp fit on one track in stereo**, though REAPER runs a track's effects on one core. At 48 kHz with blocks of 128 samples, one after the other:
 
   | Muff-TS R4 into | Average, one core | Slowest block |
@@ -236,6 +236,30 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 - **The springs are a model of a tank, not a measured one:** two springs, 33 and 41 ms long, with about 2.2 s of decay.
 - The effects loop is wired straight through.
 - With the springs on and the clean channel's reverb high, ngspice stops after about half a second. The first 0.4 s of that agree to 0.004 %.
+- It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
+
+## Friedman BE-100
+
+[This whole amp](pedals/Amps%20and%20preamps/Friedman%20BE-100/pedal.txt) is read from [a drawing of the second version](https://elektrotanya.com/freidman_be100_-v2_rev1.5_amplifier_sch.pdf/download.html), REV 1.5 of May 2014. It was redrawn from an amp by others and is not Friedman's own. 12AX7s, four EL34s, 100 W into 8 ohm.
+
+**Channel** picks Clean, BE or HBE, which is BE with one more tube stage in front. The two gain channels share Gain, Treble, Middle, Bass and Master; Clean has its own three knobs and Bright. The tubes that do not play are left out of the work, and their supply current is kept, so the voltages stay the same.
+
+| Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
+|---|---|---|---|
+| BE (as it starts) | 0.0002 % | 0.10 dB | about 16 / 20 % |
+| HBE | 0.0004 % | 0.11 dB | about 19 / 28 % |
+| Clean | under 0.0001 % | 0.02 dB | about 9 / 14 % |
+| Clean, Clean volume and Presence full, Clean treble 0.9, Bright 220p | 0.003 % | 0.13 dB | not measured |
+| HBE, Gain full, Sat on, Voice 470u, Treble 0.8 | 0.02 % | 0.04 dB | about 29 / 44 % |
+| BE, Gain full, Fat and C45 on, Master 0.8 | 0.02 % | 0.68 dB | about 27 / 38 % |
+
+- **The 0.68 dB is not explained.** It sits in the steep edges of the squared wave. Finer time steps do not change it, and it builds up from stage to stage as a delay of under 1 µs. The Orange Rockerverb 50 does the same at full gain.
+- The loads were measured in turns with the JCM800 on a busy computer and scaled to its figures.
+- **Estimated, because the drawing does not say:** the output transformer (1.7k, as for four EL34s in a Marshall), the supply (468 V at idle, as measured in a JCM800), the bias (37 mA in each EL34), the clean volume pot (1M log), the taper of Gain, the voltage at which Sat clips (8 V), and which way Presence and C45 turn. There are no test voltages to check against.
+- With these estimates Clean gives 105 W at 1 kHz with 4 % distortion. A fully squared tone gives 220 W, and 175 W in the JCM800 here.
+- **Voice at 500p changes nothing you can hear.** The drawing puts that capacitor on a cathode follower, which hardly notices it.
+- Sat is a clipper, so it only acts on loud signals.
+- The effects loop is bypassed and the line output is left out. In HBE the clean controls load the first tube, as in the amp, but the clean tube's grid and Bright do not.
 - It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
 
 ## TTTSNB Preamp and TTTSNB EQ
