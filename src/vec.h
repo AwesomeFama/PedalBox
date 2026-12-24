@@ -6,6 +6,7 @@ namespace pedal {
 struct V {
     __m256d x; V() : x(_mm256_setzero_pd()) {} V(__m256d a) : x(a) {} V(double a) : x(_mm256_set1_pd(a)) {}
     static V load(const double* p) { return _mm256_load_pd(p); } void store(double* p) const { _mm256_store_pd(p, x); }
+    static V any(const double* p) { return _mm256_loadu_pd(p); } void put(double* p) const { _mm256_storeu_pd(p, x); }   // wherever p points
 };
 inline V operator+(V a, V b) { return _mm256_add_pd(a.x, b.x); } inline V operator-(V a, V b) { return _mm256_sub_pd(a.x, b.x); }
 inline V operator*(V a, V b) { return _mm256_mul_pd(a.x, b.x); } inline V operator/(V a, V b) { return _mm256_div_pd(a.x, b.x); }
@@ -13,6 +14,22 @@ inline V operator-(V a) { return _mm256_xor_pd(a.x, _mm256_set1_pd(-0.)); }
 inline V fma(V a, V b, V c) { return _mm256_fmadd_pd(a.x, b.x, c.x); }     // a*b+c
 inline V vmin(V a, V b) { return _mm256_min_pd(a.x, b.x); } inline V vmax(V a, V b) { return _mm256_max_pd(a.x, b.x); } inline V vsqrt(V a) { return _mm256_sqrt_pd(a.x); }
 inline V less(V a, V b) { return _mm256_cmp_pd(a.x, b.x, _CMP_LT_OQ); } inline V pick(V mask, V yes, V no) { return _mm256_blendv_pd(no.x, yes.x, mask.x); }
+inline V operator&(V a, V b) { return _mm256_and_pd(a.x, b.x); } inline V operator|(V a, V b) { return _mm256_or_pd(a.x, b.x); } inline V operator^(V a, V b) { return _mm256_xor_pd(a.x, b.x); }
+inline V fnma(V a, V b, V c) { return _mm256_fnmadd_pd(a.x, b.x, c.x); }   // c-a*b
+inline V vabs(V a) { return _mm256_andnot_pd(_mm256_set1_pd(-0.), a.x); } inline int bits(V mask) { return _mm256_movemask_pd(mask.x); }
+
+// Masks for every choice of the four numbers, and the shuffles that move the chosen ones to the front.
+struct Masks { alignas(32) unsigned long long keep[16][4]; alignas(32) int front[16][8]; };
+inline constexpr Masks masks = [] {
+    Masks t{}; for (int m = 0; m < 16; m++) { int to = 0; for (int chosen = 1; chosen >= 0; chosen--) for (int l = 0; l < 4; l++) if ((m>>l&1) == chosen) { t.front[m][2*to] = 2*l; t.front[m][2*to+1] = 2*l+1; to++; } for (int l = 0; l < 4; l++) t.keep[m][l] = m>>l&1 ? ~0ull : 0; }
+    return t;
+}();
+inline V mask(int m) { return V::load((const double*)masks.keep[m]); }
+inline __m256i front(int m) { return _mm256_load_si256((const __m256i*)masks.front[m]); }
+
+// One number of each of C sides, filled into a vector; and the left and the right sides' numbers laid out in turn.
+template<int C> __forceinline V wide(const double* p) { if constexpr (C == 1) return _mm256_broadcast_sd(p); else return _mm256_broadcast_pd((const __m128d*)p); }
+__forceinline void weave(V a, V b, double* y) { const __m256d l = _mm256_unpacklo_pd(a.x, b.x), h = _mm256_unpackhi_pd(a.x, b.x); _mm256_storeu_pd(y, _mm256_permute2f128_pd(l, h, 0x20)); _mm256_storeu_pd(y+4, _mm256_permute2f128_pd(l, h, 0x31)); }
 
 inline V vexp(V u) {
     u = vmax(u, -700.); const V n = _mm256_round_pd((u*V(1.4426950408889634)).x, _MM_FROUND_TO_NEAREST_INT|_MM_FROUND_NO_EXC);

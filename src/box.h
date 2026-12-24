@@ -14,10 +14,10 @@ inline double place(const pedal::Control& c, int at) { return c.positions.size()
 inline double startOf(const pedal::Control& c) { return c.isSwitch() ? place(c, (int)c.start) : c.start; }
 
 // Every combination of switch positions is its own circuit, all worked out when the pedal is loaded, so nothing is built while audio runs.
-class Engine {
+// In stereo a circuit has two sides that share the knobs and whatever swings by itself.
+class Rig {
 public:
-    pedal::Pedal pedal; double rate;
-    Engine(const pedal::Pedal& p, const vector<double>& x, double sampleRate) : pedal(p), rate(sampleRate) {
+    Rig(const pedal::Pedal& p, const vector<double>& x, double sampleRate, bool two) : pedal(p), hz(sampleRate), sides(1+two) {
         if (p.controls.size() > SLOTS) throw pedal::Error("too many knobs and switches (limit "+std::to_string(SLOTS)+")");
         size_t n = 1; for (auto& c : p.controls) if (c.isSwitch()) n *= c.positions.size();
         if (n > COMBOS) throw pedal::Error("too many switch positions together (limit "+std::to_string(COMBOS)+")");
@@ -25,16 +25,16 @@ public:
         for (size_t s = 0; s < n; s++) {
             vector<double> v(at, at+p.controls.size()); size_t rest = s;
             for (size_t k = 0; k < v.size(); k++) if (p.controls[k].isSwitch()) { v[k] = double(rest%p.controls[k].positions.size()); rest /= p.controls[k].positions.size(); }
-            all.push_back(std::make_unique<pedal::Circuit>(p, v, rate));
+            all.push_back(std::make_unique<pedal::Circuit>(p, v, hz, sides));
         }
-        now = all[which()].get(); length = (int)(.02*rate); glide = 1-std::exp(-STEP/(.02*rate));
+        now = all[which()].get(); length = (int)(.02*hz); glide = 1-std::exp(-STEP/(.02*hz));
     }
-    int latency() const { return all[0]->latency(); }
+    bool stereo() const { return sides > 1; } double rate() const { return hz; } double volts() const { return pedal.volts; } double voltsOut() const { return pedal.voltsOut; } int latency() const { return all[0]->latency(); }
     void jump(const double* target) { for (size_t k = 0; k < pedal.controls.size(); k++) at[k] = target[k]; now = all[which()].get(); wake(); }   // no gliding: nothing is playing
     void wake() { fade = 0; tune(*now); try { now->rest(true); } catch (...) {} }
 
-    // n is at most STEP. target: where the knobs should be, or null to leave them.
-    void run(const double* in, double* out, int n, const double* target) {
+    // n is at most STEP. target: where the knobs should be, or null to leave them. In mono the pedal hears the left channel and plays on both.
+    void run(const double (*in)[STEP], double (*out)[STEP], int n, const double* target) {
         if (target) {
             bool moved = false, flipped = false;
             for (size_t k = 0; k < pedal.controls.size(); k++) {
@@ -46,29 +46,17 @@ public:
             if (moved) now->fold();
             if (flipped) { pedal::Circuit* next = all[which()].get(); if (next != now) { old = now; now = next; wake(); fade = length; } }
         }
-        for (int k = 0; k < n; k++) out[k] = now->sample(in[k]);
-        if (fade) for (int k = 0; k < n && fade; k++, fade--) { const double w = double(fade)/length; out[k] += w*(old->sample(in[k])-out[k]); }
+        for (int k = 0; k < n; k++) {
+            const double u[2] = {in[0][k], in[1][k]}; double y[2], z[2]; now->sample(u, y);
+            if (fade) { const double w = double(fade--)/length; old->sample(u, z); for (int s = 0; s < sides; s++) y[s] += w*(z[s]-y[s]); }
+            out[0][k] = y[0]; out[1][k] = y[sides-1];
+        }
     }
 
 private:
-    vector<std::unique_ptr<pedal::Circuit>> all; pedal::Circuit *now, *old = nullptr; double at[SLOTS] = {}, glide; int fade = 0, length;
+    pedal::Pedal pedal; double hz; int sides; vector<std::unique_ptr<pedal::Circuit>> all; pedal::Circuit *now, *old = nullptr; double at[SLOTS] = {}, glide; int fade = 0, length;
     size_t which() const { size_t s = 0, m = 1; for (size_t k = 0; k < pedal.controls.size(); k++) if (pedal.controls[k].isSwitch()) { s += m*position(pedal.controls[k], at[k]); m *= pedal.controls[k].positions.size(); } return s; }
     void tune(pedal::Circuit& c) { for (size_t k = 0; k < pedal.controls.size(); k++) if (!pedal.controls[k].isSwitch()) c.turn((int)k, at[k]); c.fold(); }
-};
-
-// One pedal, or two for stereo: the same knobs move both, and both start together, so what swings by itself swings together.
-class Rig {
-public:
-    Rig(const pedal::Pedal& p, const vector<double>& x, double sampleRate, bool stereo) { for (int c = 0; c < 1+stereo; c++) side.push_back(std::make_unique<Engine>(p, x, sampleRate)); }
-    bool stereo() const { return side.size() > 1; }
-    double rate() const { return side[0]->rate; } double volts() const { return side[0]->pedal.volts; } double voltsOut() const { return side[0]->pedal.voltsOut; } int latency() const { return side[0]->latency(); }
-    void jump(const double* target) { for (auto& e : side) e->jump(target); }
-    void run(const double (*in)[STEP], double (*out)[STEP], int n, const double* target) {   // a single pedal hears the left channel and plays on both
-        for (size_t c = 0; c < side.size(); c++) side[c]->run(in[c], out[c], n, target);
-        if (!stereo()) std::copy(out[0], out[0]+n, out[1]);
-    }
-private:
-    vector<std::unique_ptr<Engine>> side;
 };
 
 // --- The folder -----------------------------------------------------------------------------------

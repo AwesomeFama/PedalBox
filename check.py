@@ -310,6 +310,15 @@ def rates():
         print(f"{rate:6d} Hz  oversampling {s['over']}  ESR against 48 kHz {r:.1e}  load {100*s['load']:.1f} %  delay {s['latency']} samples  stuck {s['stuck']}")
     save('rates', out)
 
+def loud():
+    """Every pedal with a guitar at its normal level, three times that and a fifth: no sample may be left without a solution."""
+    u = np.concatenate([np.zeros(SR//5), feed(SPANS['second chord'])[:2*SR]]); files = sorted((HERE/'pedals').glob('*/*/pedal.txt')); left = 0
+    def one(job): f, g = job; y, s = play(f, g*u, f'loud {f.parent.name} {g}'); return f.parent.name, g, s['stuck'], s['worst'], np.isfinite(y).all(), abs(y).max()
+    with ThreadPoolExecutor(6) as pool:
+        for n, g, stuck, worst, fine, top in pool.map(one, [(f, g) for f in files for g in (.2, 1, 3)]):
+            if stuck or not fine: left += 1; print(f'BAD {n} at {g} times: {stuck} samples unsolved, peak {top:.3g} V')
+    print(f'{len(files)} pedals at three levels: '+('every sample solved' if not left else f'{left} runs with unsolved samples')); sys.exit(left > 0)
+
 def save(name, x): (HERE/'results').mkdir(exist_ok=True); (HERE/'results'/f'{name}.json').write_text(json.dumps(x, indent=1))
 
 if __name__ == '__main__': globals()[sys.argv[1]]()

@@ -101,7 +101,7 @@ def sound():
         b = Box(); assert b.load(pedal(folder)); b.start(rate, block)
         n = b.names(); b.put(**{q: (v/2 if q == 'Mode' else v) for q, v in k.items()}); b.v.reset(b.p); b.run(np.zeros(rate//5, np.float32), block); y = b.run(x, block)
         ref, s = play(file, np.concatenate([np.zeros(rate//5), x.astype(float)*5]), 'host', rate=rate, **k); ref = ref[rate//5:]; late = b.latency.get(b.p); e = diff(y[0][late:], ref[:len(x)-late]/full)
-        print(fine(e < 1e-9 and np.array_equal(y[0], y[1])), f'{label}: differs from the test program by {e:.1e}, delay {late}, load {100*b.took/(len(x)/rate):.1f} %, slowest block {100*b.peak/(block/rate):.0f} %'); b.close()
+        print(fine(e < 1e-9 and np.array_equal(y[0], y[1]) and not s['stuck']), f'{label}: differs from the test program by {e:.1e}, {s["stuck"]} samples unsolved, delay {late}, load {100*b.took/(len(x)/rate):.1f} %, slowest block {100*b.peak/(block/rate):.0f} %'); b.close()
     for m in range(3): same(f'Silicon Bender mode {m}', BENDER, 'Silicon Bender', Mode=m, Attack=.5, Bias=.5, Tone=1, Input=1, Level=.7)
     same('breadboard, blocks of 37', BOARD, 'Silicon Bender breadboard', block=37, Attack=1, Bias=.2, Level=.5); same('96 kHz', BENDER, 'Silicon Bender', rate=96000, Mode=2, Attack=.3, Bias=.6, Tone=.5, Input=1, Level=.7)
 
@@ -125,15 +125,15 @@ def sound():
     n = b.run(np.full(20000, np.nan, np.float32))[0]; print(fine(np.isfinite(n).all()), 'broken input (not a number) gives silence, not noise')
 
 def stereo():
-    """Two pedals under one set of knobs: each side against the same pedal in mono, to the bit."""
+    """Two pedals under one set of knobs: each side against the same pedal in mono. The solver takes both at once, so they agree as closely as it solves, not to the bit."""
     sys.path.insert(0, str(HERE)); from check import feed, SPANS
-    ok = lambda y, t: print('ok ' if y else 'BAD', t); u = feed(SPANS['second chord'])/5; x, z = u[:96000].astype(np.float32), (.6*u[24000:120000][::-1]).astype(np.float32); same = np.array_equal
+    ok = lambda y, t: print('ok ' if y else 'BAD', t); u = feed(SPANS['second chord'])/5; x, z = u[:96000].astype(np.float32), (.6*u[24000:120000][::-1]).astype(np.float32); same = np.array_equal; far = lambda *p: max(diff(a, b) for a, b in p); near = lambda *p: far(*p) < 1e-9
     def one(n, left, right=None, two=0, rate=48000, moves=(), **k): b = Box(); assert b.load(pedal(n)); b.put(Stereo=two, **k); b.start(rate); y = b.run(left, 512, moves, right); t = 100*b.took*rate/len(left); b.close(); return y, t
     shift = lambda k, top: [(10000, k, .1), (20000, k, .9), (30000, 'Input trim', -6), (50000, 'Bypass', 1), (60000, 'Bypass', 0), (70000, 'Output trim', 3)]+([(40000, top, 0), (40010, top, 1)] if top else [])
     for n, k, top in (('Silicon Bender', 'Attack', 'Mode'), ('Percolator R1', None, None), ('MXR Phase 90', 'Speed', None), ('Optical Tremolo', None, None), ('Chorus', None, None), ('PT2399 Echo', 'Time', None), ('Fender 5E3 Iron', 'Volume', None)):
         k = k or next(q for q in Box.knobs(n)); m = shift(k, top); (a, t1), (b, _), (c, t2) = one(n, x, moves=m), one(n, z, moves=m), one(n, x, z, 1, moves=m)
-        ok(same(c[0], a[0]) and same(c[1], b[0]) and same(a[0], a[1]) and not same(c[0], c[1]), f'{n}: with knobs, trims and bypass moving, each side is the mono pedal to the bit; load {t1:.1f} % mono, {t2:.1f} % stereo')
-    y = one('MXR Phase 90', x, x, 1)[0]; ok(same(y[0], y[1]), 'the same signal on both sides stays the same: the phasers swing together'); y = one('Silicon Bender', x, z, 1, 96000)[0]; ok(same(y[0], one('Silicon Bender', x, rate=96000)[0][0]) and same(y[1], one('Silicon Bender', z, rate=96000)[0][0]), 'at 96 kHz too')
+        ok(near((c[0], a[0]), (c[1], b[0])) and same(a[0], a[1]) and not same(c[0], c[1]), f'{n}: with knobs, trims and bypass moving, each side differs from the mono pedal by {far((c[0], a[0]), (c[1], b[0])):.1e}; load {t1:.1f} % mono, {t2:.1f} % stereo')
+    y = one('MXR Phase 90', x, x, 1)[0]; ok(same(y[0], y[1]), 'the same signal on both sides stays the same: the phasers swing together'); y = one('Silicon Bender', x, z, 1, 96000)[0]; e = far((y[0], one('Silicon Bender', x, rate=96000)[0][0]), (y[1], one('Silicon Bender', z, rate=96000)[0][0])); ok(e < 1e-9, f'at 96 kHz too: {e:.1e}')
 
     # turned on and off while playing
     n = 'Silicon Bender'; mono, other = one(n, x)[0][0], one(n, z)[0][0]; y = one(n, x, z, moves=[(20000, 'Stereo', 1), (60000, 'Stereo', 0)])[0]
@@ -142,8 +142,8 @@ def stereo():
     b = Box(); b.load(pedal(n)); b.start(); b.put(Bypass=1); b.run(x[:4000], right=z[:4000]); b.put(Stereo=1); b.run(x[:4000], right=z[:4000]); y = b.run(x[4000:9000], right=z[4000:9000]); ok(same(y[0][31:], x[4000:8969]) and same(y[1][31:], z[4000:8969]), 'bypassed in stereo: both dry signals, untouched')
     b.put(Stereo=0); b.run(x[:4000], right=z[:4000]); b.put(Stereo=1); b.run(x[:600], right=z[:600]); b.put(Stereo=0); b.run(x[:4000], right=z[:4000]); y = b.run(x[4000:9000], right=z[4000:9000]); ok(same(y[0], y[1]) and same(y[0][31:], x[4000:8969]), 'and in mono the left one on both')
     b.put(Bypass=0, Stereo=1); b.load(pedal('Percolator R1')); ok(b.get('Stereo') == 0, 'project data without the line means mono'); b.put(Stereo=1); b.run(x[:2000]); s = b.save(); b.close(); b = Box(); b.load(s); ok(b.get('Stereo') == 1 and b.text('Stereo') == 'Stereo' and b.save() == s, 'stereo is saved'); b.load(b'broken'); ok(b.get('Stereo') == 1, 'refused data leaves it')
-    b.start(); y = b.run(x, right=z); ok(same(y[0], one('Percolator R1', x)[0][0]) and same(y[1], one('Percolator R1', z)[0][0]), 'and plays in stereo when opened'); b.stop(); b.start(96000); y = b.run(x, right=z); ok(same(y[1], one('Percolator R1', z, rate=96000)[0][0]), 'also after the sample rate changes'); b.stop(); b.put(Stereo=0); b.start(96000); y = b.run(x, right=z); ok(same(y[0], y[1]), 'turned off while nothing plays'); b.close()
-    b = Box(); b.load(pedal(n)); b.put(Stereo=1); b.start(); y = b.run(x, wires=1); ok(same(y[0], mono) and not y[1].any(), 'a host with one channel gets the left side'); b.close()
+    b.start(); y = b.run(x, right=z); ok(near((y[0], one('Percolator R1', x)[0][0]), (y[1], one('Percolator R1', z)[0][0])), 'and plays in stereo when opened'); b.stop(); b.start(96000); y = b.run(x, right=z); ok(near((y[1], one('Percolator R1', z, rate=96000)[0][0])), 'also after the sample rate changes'); b.stop(); b.put(Stereo=0); b.start(96000); y = b.run(x, right=z); ok(same(y[0], y[1]), 'turned off while nothing plays'); b.close()
+    b = Box(); b.load(pedal(n)); b.put(Stereo=1); b.start(); y = b.run(x, wires=1); ok(near((y[0], mono)) and not y[1].any(), 'a host with one channel gets the left side'); b.close()
 
 def state():
     ok = lambda y, t: print('ok ' if y else 'BAD', t); file = lambda s: re.search(rb'\nfile (.*)\n', s)[1].decode()
