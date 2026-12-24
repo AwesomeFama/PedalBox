@@ -7,7 +7,7 @@ It is a 64-bit Windows CLAP plugin, tested in REAPER 7.39. It is mono: it listen
 ## Install
 
 1. Build it if `plugin/Pedal Box.clap` is missing: `python build.py plugin` (needs the Visual Studio C++ compiler).
-2. In REAPER: Options, Preferences, Plug-ins, CLAP. Add `F:\Claude Code\PCBstuff\Pedal-Box-v1\plugin` to the path and re-scan.
+2. In REAPER: Options, Preferences, Plug-ins, CLAP. Add `F:\Claude Code\PedalBox\plugin` to the path and re-scan.
 3. Add **Pedal Box** to a track. Click the name at the top to change pedal, read the file again or open the folder.
 
 The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside it, else in `pedals` beside it, else in `pedals` one level up, which is where they are here.
@@ -47,18 +47,18 @@ A project saves the pedal's name, the knobs and a copy of `pedal.txt`. If you la
 
 ## Our own pedals and their versions
 
-`designs.py` writes these from each design's own part list, so a changed board can be carried over with one command.
+`designs.py` writes these from the part lists of the designs in the PCBstuff repository, so a changed board can be carried over with one command.
 
 | Pedal | Made from | Worst error against ngspice | Worst 1/3-octave band | Load, one core |
 |---|---|---|---|---|
-| Argus R1 | [Argus-v1](../Argus-v1/README.md) | 0.007 % | 0.06 dB | 9 to 10 % |
-| Arkaim R1 (Megalith) | [Arkaim-Megalith-v1](../Arkaim-Megalith-v1/README.md) | 0.03 % | 0.15 dB | 9 to 13 % |
-| Percolator R1 | [Percolator-v1](../Percolator-v1/build-r1/README.md) | 0.001 % | 0.02 dB | 18 to 23 % |
-| Hyper Fuzz R1 (FZ-2) | [Hyper-Fuzz-v1](../Hyper-Fuzz-v1/build-r1/README.md) | 0.006 % | 0.12 dB | 32 to 35 % |
-| Muff-TS R4 | [muff-ts-r1](../muff-ts-r1/README.md) | 0.001 % | 0.04 dB | 31 to 40 % |
-| Clean Boost R2 | [clean-boost-r2](../clean-boost-r2/README.md) | 0.008 % | 4.2 dB | 4 % |
+| Argus R1 | `Argus-v1` | 0.007 % | 0.06 dB | 9 to 10 % |
+| Arkaim R1 (Megalith) | `Arkaim-Megalith-v1` | 0.03 % | 0.15 dB | 9 to 13 % |
+| Percolator R1 | `Percolator-v1` | 0.001 % | 0.02 dB | 18 to 23 % |
+| Hyper Fuzz R1 (FZ-2) | `Hyper-Fuzz-v1` | 0.006 % | 0.12 dB | 32 to 35 % |
+| Muff-TS R4 | `muff-ts-r1` | 0.001 % | 0.04 dB | 31 to 40 % |
+| Clean Boost R2 | `clean-boost-r2` | 0.008 % | 4.2 dB | 4 % |
 
-The version is in the pedal's name and at the bottom of its window: revision, date and commit of the design file. `pedal.txt` also has a check sum of the circuit.
+The version is in the pedal's name and at the bottom of its window: revision, date and PCBstuff commit of the design file. `pedal.txt` also has a check sum of the circuit.
 
 | Command | What it does |
 |---|---|
@@ -280,7 +280,7 @@ Against ngspice with the same parts. Error is the energy of the difference divid
 
 Loads are on a Ryzen 5 5600X. The Mk I's 0.2 dB is not explained yet.
 
-This only shows that the plugin solves the circuit correctly. Whether the circuit matches the real pedal has been measured for the Mk II alone: about 1.2 % error with schematic values, see [Realtime-Model-v1](../Realtime-Model-v1/README.md). **No real JFET or tube circuit has been compared.**
+This only shows that the plugin solves the circuit correctly. Whether the circuit matches the real pedal has been measured for the Mk II alone: about 1.2 % error with schematic values, see `Realtime-Model-v1` in PCBstuff. **No real JFET or tube circuit has been compared.**
 
 ## Compared with robine-spice
 
@@ -344,7 +344,9 @@ With the same transformer circuit in both, written for robine-spice as an ideal 
 
 ## Checks
 
-Run with `../tmp/nam/venv/Scripts/python`. Built files and pictures go to `tmp/pedal-box/`.
+Run with `../PCBstuff/tmp/nam/venv/Scripts/python`. Built files and pictures go to `out/`.
+
+The checks need the PCBstuff repository beside this one, or its path in the environment variable `PCBSTUFF`: the ngspice references, the measuring code and our own designs are there. Building and using the plugin does not.
 
 | Command | What it checks |
 |---|---|

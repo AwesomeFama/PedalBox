@@ -1,0 +1,5 @@
+# The built plugin, test programs, check pictures and FaceplateMaker output; the plugin itself uses face.png
+out/
+plugin/
+pedals/*/*/faceplate/build/
+__pycache__/

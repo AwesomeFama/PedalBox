@@ -10,8 +10,7 @@ made from, and the plugin shows the commit under the pedal. A new revision gets 
 Solder jumpers are as the board leaves the factory, except the Muff-TS gate (JP2), which is a switch. Trimmers are knobs here."""
 import csv, hashlib, json, math, re, subprocess, sys
 from pathlib import Path
-
-HERE = Path(__file__).resolve().parent; ROOT = HERE.parent
+from build import HERE, PCBSTUFF
 
 BC847C = 'NPN IS=1.822E-14 BF=600 NF=.9932 ISE=2.894E-16 NE=1.4 IKF=.1357 VAF=82 NR=.9931 ISC=1.784E-14 NC=1.4 BR=10.04 IKR=.105 VAR=17 RB=10 RE=.649 RC=.7014 CJE=1.244E-11 VJE=.7579 MJE=.3656 TF=4.908E-10 CJC=3.347E-12 VJC=.5463 MJC=.391'
 B5819W = 'D IS=31.7u N=1.373 RS=.051 CJO=110p M=.35'
@@ -91,7 +90,7 @@ def germanium():
     f = HERE/'results/germanium.json'
     if not f.exists():
         code = "import sys, json; sys.path.insert(0, sys.argv[1]); import models as m; print('@'+m.ge(*m.fit(*m.GE['44/7uA'])))"
-        r = subprocess.run([sys.executable, '-c', code, str(ROOT/'Percolator-References-v1')], capture_output=True, text=True, check=True, cwd=ROOT/'Percolator-References-v1').stdout.split('@')[1]
+        r = subprocess.run([sys.executable, '-c', code, str(PCBSTUFF/'Percolator-References-v1')], capture_output=True, text=True, check=True, cwd=PCBSTUFF/'Percolator-References-v1').stdout.split('@')[1]
         f.write_text(json.dumps(re.search(r'PNP\((.*)\)', r)[1]))
     return 'PNP '+' '.join(q for q in json.loads(f.read_text()).split() if q.split('=')[0] not in ('EG', 'XTI', 'TNOM'))
 
@@ -140,7 +139,7 @@ def circuit(d, text):
     return head, c+[l for n, q in many.items() for l in amplifier(q, n)]+(['.model opamp_limit D IS=1e-14 N=1'] if o else [])
 
 # ---------------------------------------------------------------- the version marks
-def git(*a): return subprocess.run(['git', *a], cwd=ROOT, capture_output=True, text=True, check=True).stdout.strip()
+def git(*a): return subprocess.run(['git', *a], cwd=PCBSTUFF, capture_output=True, text=True, check=True).stdout.strip()
 def folder(name):
     """The pedal's folder, in whichever category it is; a new one goes to the category of its design."""
     n = f"{name} {DESIGNS[name]['rev']}"; return next((HERE/'pedals').glob('*/'+n), HERE/'pedals'/DESIGNS[name].get('category', 'Fuzzes')/n)
@@ -148,7 +147,7 @@ def digest(lines): return hashlib.sha1('\n'.join(lines).encode()).hexdigest()[:8
 
 def pedal(name):
     """The text of pedal.txt as the design is now, and its mark: commit, date and a check sum of the circuit."""
-    d = DESIGNS[name]; text = (ROOT/d['source']).read_text(encoding='utf-8'); head, body = circuit(d, text); full = f"{name} {d['rev']}"
+    d = DESIGNS[name]; text = (PCBSTUFF/d['source']).read_text(encoding='utf-8'); head, body = circuit(d, text); full = f"{name} {d['rev']}"
     commit, date = git('log', '-1', '--format=%h %ad', '--date=short', '--', d['source']).split(); edited = bool(git('status', '--porcelain', '--', d['source']))
     mark = commit+('+' if edited else ''); led = d.get('led', (0, LAMP)); lines = [*head, *body]
     return '\n'.join([f"* Made by designs.py from the design's own part list. Change it there and run: python designs.py build", f"* design {d['source']}", f"* revision {d['rev']}", f'* commit {mark} {date}', f'* circuit {digest(lines)}',
@@ -160,7 +159,7 @@ def status(names):
     """One line per pedal; returns the names that need work."""
     behind = []
     for n in names:
-        f = folder(n)/'pedal.txt'; d = DESIGNS[n]; now = marks(pedal(n)); src = ROOT/d['source']
+        f = folder(n)/'pedal.txt'; d = DESIGNS[n]; now = marks(pedal(n)); src = PCBSTUFF/d['source']
         if not f.exists(): print(f'{n:12s} not made yet'); behind.append(n); continue
         text = f.read_text(encoding='utf-8'); was = marks(text); notes = []; lines = text.rstrip('\n').split('\n'); body = lines[lines.index('')+1:]
         if digest(body) != was['circuit']: notes.append('pedal.txt was edited by hand'); behind.append(n)
@@ -184,7 +183,7 @@ def faceplate(name):
 def build(names):
     for n in names:
         p = folder(n); (p/'faceplate').mkdir(parents=True, exist_ok=True); (p/'pedal.txt').write_text(pedal(n), encoding='utf-8', newline='\n')
-        (p/'faceplate/faceplate.json').write_text(json.dumps(faceplate(n), indent=1), encoding='utf-8', newline='\n'); print('wrote', (p/'pedal.txt').relative_to(ROOT))
+        (p/'faceplate/faceplate.json').write_text(json.dumps(faceplate(n), indent=1), encoding='utf-8', newline='\n'); print('wrote', (p/'pedal.txt').relative_to(HERE))
 
 if __name__ == '__main__':
     what, name = (sys.argv[1:]+['status', ''])[0] if len(sys.argv) > 1 else 'status', ' '.join(sys.argv[2:])

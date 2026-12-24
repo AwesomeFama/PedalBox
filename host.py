@@ -3,9 +3,9 @@ import ctypes as C, os, sys, time, re
 from ctypes import wintypes as W
 from pathlib import Path
 import numpy as np
-from build import where
+from build import HERE, OUT, where
 
-HERE = Path(__file__).resolve().parent; CLAP = HERE/'plugin/Pedal Box.clap'; OUT = HERE.parent/'tmp/pedal-box'
+CLAP = HERE/'plugin/Pedal Box.clap'
 u32, vp, cp, dbl = C.c_uint32, C.c_void_p, C.c_char_p, C.c_double
 F = C.CFUNCTYPE
 

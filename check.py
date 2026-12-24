@@ -3,10 +3,10 @@ import json, re, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
-from build import where
+from build import HERE, OUT, PCBSTUFF, where
 
-HERE = Path(__file__).resolve().parent; ROOT = HERE.parent; OUT = ROOT/'tmp/pedal-box'; EXE = OUT/'render.exe'
-sys.path.insert(0, str(ROOT/'Realtime-Model-v1'))
+EXE = OUT/'render.exe'
+sys.path.insert(0, str(PCBSTUFF/'Realtime-Model-v1'))
 import pedal as old
 from pedal import esr, thirds, mt, SR
 from measure import feed, SPANS, worst

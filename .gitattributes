@@ -1,0 +1,2 @@
+# Text files have Unix line endings everywhere: a saved project keeps a copy of its pedal file and compares it
+* text=auto eol=lf

@@ -1,11 +1,12 @@
 """Builds the plugin and the test program. Usage: python build.py [plugin] [render]
 Makes a pedal's face picture from its FaceplateMaker spec: python build.py face "Silicon Bender" """
-import shutil, subprocess, sys
+import os, shutil, subprocess, sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent; OUT = HERE.parent/'tmp/pedal-box'
+HERE = Path(__file__).resolve().parent; OUT = HERE/'out'
+PCBSTUFF = Path(os.environ.get('PCBSTUFF', HERE.parent/'PCBstuff'))          # the repository with the pedal designs, the ngspice references and Python's packages
 VCVARS = r'E:\Ohjelmat\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat'
-FACEPLATES = r'F:\Claude Code\FaceplateMaker\packages\cli\src\main.ts'
+FACEPLATES = HERE.parent/'FaceplateMaker/packages/cli/src/main.ts'
 FLAGS = '/nologo /O2 /Oi /fp:fast /arch:AVX2 /std:c++20 /EHsc /MT /W3 /utf-8'
 
 def where(pedal):
@@ -28,7 +29,7 @@ def plugin():
 
 def face(pedal):
     from PIL import Image
-    d = where(pedal); subprocess.run(['node', FACEPLATES, 'build', str(d/'faceplate/faceplate.json')], check=True)
+    d = where(pedal); subprocess.run(['node', str(FACEPLATES), 'build', str(d/'faceplate/faceplate.json')], check=True)
     im = Image.open(d/'faceplate/build/front.png').convert('RGB'); im.resize((900, round(900*im.height/im.width)), Image.LANCZOS).save(d/'face.png', optimize=True)
 
 if __name__ == '__main__':

@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import check
 from check import old, esr, worst, feed, SPANS, SR, taper
-from designs import DESIGNS, HERE, ROOT, folder, marks
+from designs import DESIGNS, HERE, PCBSTUFF, folder, marks
 
 if os.environ.get('PEDAL_RENDER'): check.EXE = Path(os.environ['PEDAL_RENDER'])                 # another build of the engine
 SECONDS = 2
@@ -33,7 +33,7 @@ def back(g): return lambda x: 1-g(1-x)                                        # 
 def deck(name, k):
     """The design's own deck at these positions, with the input as ngspice's external source."""
     s = settings(name, k); cwd = Path.cwd(); src = 'DC 0 EXTERNAL'
-    sys.path[:0] = [str(ROOT/p) for p in {'Argus': ('Argus-v1/build-r1', 'Argus-v1'), 'Arkaim': ('Arkaim-Megalith-v1',), 'Percolator': ('Percolator-v1/build-r1', 'Percolator-References-v1'),
+    sys.path[:0] = [str(PCBSTUFF/p) for p in {'Argus': ('Argus-v1/build-r1', 'Argus-v1'), 'Arkaim': ('Arkaim-Megalith-v1',), 'Percolator': ('Percolator-v1/build-r1', 'Percolator-References-v1'),
                                           'Hyper Fuzz': ('Hyper-Fuzz-v1/build-r1',), 'Muff-TS': ('muff-ts-r1',), 'Clean Boost': ('clean-boost-r2',)}[name]]
     sys.modules.pop('circuit', None)                                          # the Silicon Bender's, loaded by check
     if name == 'Argus':
