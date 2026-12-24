@@ -693,7 +693,7 @@ public:
     // warm: search from the last resting point. Allocates nothing after the first time, so the audio thread may call it. side: only one of them, when the other plays on.
     void rest(bool warm = false, int side = -1) {
         for (auto& [port, f] : frictions) f->rest();
-        if (!warm || !dc(true)) if (!dc(false) && (amplifiers.empty() || !dc(false, 40))) throw Error("no resting point found");
+        if (!warm || !dc(true)) if (!dc(false) && (amplifiers.empty() || !dc(false, 40)) && !wake()) throw Error("no resting point found");
         double g[9], h[9]; for (const Device& d : devices) pedal::device(d, rv+d.port, ri+d.port, g, rq+d.port, h);
         for (int s = 0; s < sides; s++) if (side < 0 || side == s) settle(s);
         if (side < 0) for (Wave& w : waves) w.phase = 0;
@@ -1123,36 +1123,56 @@ private:
     // Resting point: the supply is turned up in 20 steps so that Newton's method never has to jump.
     // An oscillator with transconductance amplifiers has a point only on a knife's edge. If it is not found that way, the amplifiers start a thousand times too blunt and get sharp in more steps.
     double rv[MAXP] = {}, ri[MAXP] = {}, rq[MAXP] = {}, rG[MAXP][9] = {}, vrest[MAXP] = {}, first[MAXP] = {};   // first: the longest step up
-    vector<double> dcS, dcR;
+    vector<double> dcS, dcR, kept;                                         // kept: the voltages of the capacitors one step ago
     void still(vector<double>& S) const { S = S0; withPots(S, values); for (int k = 0; k < nodes; k++) S[k*N+k] += 1e-13; for (const Line& l : lines[0]) { const int r = nodes+l.source; const Link& t = taps[l.tap]; if (t.a >= 0) S[r*N+t.a] -= 1; if (t.b >= 0) S[r*N+t.b] += 1; } }   // at rest a delay line gives what it gets
     double supply(int r) const { for (const Wave& w : waves) if (r == nodes+w.source) return w.rest(); return b0[r]; }
-    bool dc(bool warm, int sharpen = 0) {
+    // What the junctions see: their voltages without current, and what their currents add. With a pace the capacitors hold on to `kept`, as in a step of 1/pace seconds.
+    void around(double pace) {
         vector<double> &S = dcS, &R = dcR; still(S); R.assign(N*(NP+1), 0); const int m = NP+1;
         for (int r = 0; r < N; r++) R[r*m] = supply(r);
         for (const Flow& f : flows) { if (f.a >= 0) R[f.a*m+1+f.port] -= f.share; if (f.b >= 0) R[f.b*m+1+f.port] += f.share; }
+        if (pace > 0) for (int k = 0; k < NX; k++) if (coil[k] < 0) { const double g = gc[k]/(2*rate)*pace; stamp(S, caps[k].a, caps[k].b, g); if (caps[k].a >= 0) R[caps[k].a*m] += g*kept[k]; if (caps[k].b >= 0) R[caps[k].b*m] -= g*kept[k]; }
         solve(S, R, N, m);
-        auto pick = [&](const Link& l, int c) { return (l.a >= 0 ? R[l.a*m+c] : 0)-(l.b >= 0 ? R[l.b*m+c] : 0); };
-        double H[9]; alignas(32) double dv[MAXP+4]; if (warm) memcpy(rv, vrest, sizeof rv); else memset(rv, 0, sizeof rv); const int st = (NP+3)&~3;
-        for (int s = warm ? 20 : 1; s <= 20+sharpen; s++) {                 // the supply comes up in twenty steps
-            bool done = false; if (sharpen) for (Device& d : devices) d.blunt = std::pow(1000., std::min(1., double(20+sharpen-s)/sharpen));
-            for (int t = 0; t < 2000 && !done; t++) {
-                for (size_t k = 0; k < devices.size(); k++) { const int a = devices[k].port; pedal::device(devices[k], rv+a, ri+a, rG[k], rq+a, H); }
-                memset(J, 0, (NP+1)*st*sizeof(double));
-                for (int r = 0; r < NP; r++) {
-                    double f = pick(ports[r], 0)*std::min(s, 20)/20-rv[r];
-                    for (size_t j = 0; j < devices.size(); j++) {
-                        const int a = devices[j].port, w = devices[j].size(); const double* g = rG[j];
-                        for (int e = 0; e < w; e++) { const double k = pick(ports[r], 1+a+e); f += k*ri[a+e]; for (int c = 0; c < w; c++) J[(a+c)*st+r] -= k*g[e*w+c]; }
-                    }
-                    J[r*st+r] += 1; J[NP*st+r] = f;
+    }
+    double seen(const Link& l, int c) const { const int m = NP+1; return (l.a >= 0 ? dcR[l.a*m+c] : 0)-(l.b >= 0 ? dcR[l.b*m+c] : 0); }
+    bool balance(int part, int rounds) {                                   // the junctions agree with what is around them, at so many twentieths of the supply
+        double H[9]; alignas(32) double dv[MAXP+4]; const int st = (NP+3)&~3;
+        for (int t = 0; t < rounds; t++) {
+            for (size_t k = 0; k < devices.size(); k++) { const int a = devices[k].port; pedal::device(devices[k], rv+a, ri+a, rG[k], rq+a, H); }
+            memset(J, 0, (NP+1)*st*sizeof(double));
+            for (int r = 0; r < NP; r++) {
+                double f = seen(ports[r], 0)*part/20-rv[r];
+                for (size_t j = 0; j < devices.size(); j++) {
+                    const int a = devices[j].port, w = devices[j].size(); const double* g = rG[j];
+                    for (int e = 0; e < w; e++) { const double k = seen(ports[r], 1+a+e); f += k*ri[a+e]; for (int c = 0; c < w; c++) J[(a+c)*st+r] -= k*g[e*w+c]; }
                 }
-                if (NP) { memcpy(KU, J, (NP+1)*st*sizeof(double)); if (!quick1[NP](J, dv)) careful(KU, st, 1, NP, dv); } double big = 0;
-                for (const Device& d : devices) for (int r = d.port; r < d.port+d.size(); r++) {
-                    big = std::max(big, std::abs(dv[r])); dv[r] = std::clamp(dv[r], d.twin && rv[r] <= 0 ? -first[r] : -std::max(first[r], 1.), first[r]); if (d.kind == 'N' && r == d.port+2) dv[r] = corner(rv[r], rv[r]+dv[r])-rv[r]; if (d.kind == 'A' && r > d.port) dv[r] = middle(rv[r], rv[r]+dv[r], d.blunt)-rv[r]; rv[r] += dv[r];
-                }
-                done = big < 1e-7; if (!finite(big)) return false;
+                J[r*st+r] += 1; J[NP*st+r] = f;
             }
-            if (!done) return false;
+            if (NP) { memcpy(KU, J, (NP+1)*st*sizeof(double)); if (!quick1[NP](J, dv)) careful(KU, st, 1, NP, dv); } double big = 0;
+            for (const Device& d : devices) for (int r = d.port; r < d.port+d.size(); r++) {
+                big = std::max(big, std::abs(dv[r])); dv[r] = std::clamp(dv[r], d.twin && rv[r] <= 0 ? -first[r] : -std::max(first[r], 1.), first[r]); if (d.kind == 'N' && r == d.port+2) dv[r] = corner(rv[r], rv[r]+dv[r])-rv[r]; if (d.kind == 'A' && r > d.port) dv[r] = middle(rv[r], rv[r]+dv[r], d.blunt)-rv[r]; rv[r] += dv[r];
+            }
+            if (!finite(big)) return false; if (big < 1e-7) return true;
+        }
+        return false;
+    }
+    // A circuit that latches, like a Schmitt trigger, jumps on the way up, and no step of the supply is small enough for that. Then the supply is switched on at once and time passes
+    // until nothing moves, first in steps of a nanosecond, in the end of days. The capacitors decide where the jump leads, as in the pedal.
+    bool wake() {
+        double back[MAXP]; memset(rv, 0, sizeof rv); kept.assign(NX, 0.); int left = 1000;
+        for (double h = 1e-9; h < 1e6; left--) {
+            if (left == 0 || h < 1e-15) return false;
+            memcpy(back, rv, sizeof rv); around(1/h); if (!balance(20, 100)) { memcpy(rv, back, sizeof rv); h /= 4; continue; }
+            for (int k = 0; k < NX; k++) if (coil[k] < 0) { double x = seen(caps[k], 0); for (int c = 0; c < NP; c++) x += seen(caps[k], 1+c)*ri[c]; kept[k] = x; }
+            h *= 2;
+        }
+        memcpy(vrest, rv, sizeof rv); return dc(true);
+    }
+    bool dc(bool warm, int sharpen = 0) {
+        vector<double>& S = dcS; double H[9]; around(0); if (warm) memcpy(rv, vrest, sizeof rv); else memset(rv, 0, sizeof rv);
+        for (int s = warm ? 20 : 1; s <= 20+sharpen; s++) {                 // the supply comes up in twenty steps
+            if (sharpen) for (Device& d : devices) d.blunt = std::pow(1000., std::min(1., double(20+sharpen-s)/sharpen));
+            if (!balance(std::min(s, 20), 2000)) return false;
         }
         // The node voltages come from a last solution with the devices inside it. A node that only devices and capacitors reach
         // would otherwise be off by volts from the last nanoampere.

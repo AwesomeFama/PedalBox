@@ -1,4 +1,4 @@
-"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|tubes|delays|coils|chips|knobs|rates|pickup|loud"""
+"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|tubes|delays|coils|chips|logic|knobs|rates|pickup|loud"""
 import json, re, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
@@ -295,6 +295,16 @@ def chips():
     for i, v, r in zip((1e-4, 1e-3, .01, .1, 1), ota([1e-4, 1e-3, .01, .1, 1], Measure=2), (.98, 1.1, 1.24, 1.37, 1.49)): show(f'LM13700, bias pin at {i:g} mA, volts', v, r)
     for i, v, r in zip((.1, .5, 1), ota([.1, .5, 1], Measure=3), (.47, 2, 4)): show(f'LM13700, input current at {i:g} mA, uA', 1e6*v, r)
     save('chips', out)
+
+def logic():
+    """A Schmitt trigger against its own output through the divider that feeds it back."""
+    out = {}; f = HERE/'tests/trigger.txt'; n = 2*SR; u = np.interp(np.arange(n), [0, .25*n, .75*n, n], [0, -1, 1, 0])
+    def show(name, a, b): out[name] = [a, b]; print(f'{name}: {a:.4f}, should be {b:.4f}')
+    for bias, mean in ((0, 5), (1, 4)):
+        v = rest(f, Bias=bias); y, s = play(f, u, 'trigger', Bias=bias); assert abs(y[0]-v['OUT']) < 1e-3 and not s['stuck']
+        print(f"trigger at rest with its minus input at {mean} V: output {v['OUT']:.3f} V")
+        for k in np.flatnonzero(np.diff(y > 4.5)): was = y[k-9]; show(f'trigger from {was:.2f} V turns over at, volts', mean+u[k], 4.5+(was-4.5)/48)
+    save('logic', out)
 
 COILS = {'tests/coils.txt': [dict(Drive=1), dict(Drive=.3)], 'tests/core.txt': [dict(Drive=1), dict(Drive=.3)], 'tests/hysteresis.txt': [dict(Drive=1), dict(Drive=.3), dict(Drive=.05)], 'pedals/Fuzzes/Transformer Octave/pedal.txt': [dict(), dict(Boost=1), dict(Octave=0)], 'pedals/Modulation/Ring Modulator/pedal.txt': [dict(), dict(Mix=1, Frequency=.9)], 'tests/iron.txt': [dict(Volume=1)]}
 
