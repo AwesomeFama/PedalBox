@@ -21,7 +21,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Compressors and filters | 4 | compressors, wahs, EQs, and later envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
 | Distortions | 2 | hard clipping |
-| Fuzzes | 12 | fuzzes, octave fuzzes and the Big Muff family |
+| Fuzzes | 13 | fuzzes, octave fuzzes and the Big Muff family |
 | Modulation | 5 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
 | Testing circuits | 1 | breadboards and experiments |
 
@@ -407,6 +407,29 @@ ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a 
 - **The OA200 diodes are fitted to three typical points from a 1965 data book.** With 1N4148s instead, a chord is 0.7 dB quieter.
 - It has not been compared with a built pedal.
 
+## Nein Fuzz
+
+[This fuzz with three JFETs](pedals/Fuzzes/Nein%20Fuzz/pedal.txt) is read from [PedalPCB's build document](https://docs.pedalpcb.com/project/NeinFuzz-PedalPCB.pdf), revised 11/15/26. Knobs and lamp are where its drill template has them.
+
+| | |
+|---|---|
+| Worst error against ngspice, six knob settings | 0.0002 % |
+| Worst 1/3-octave band | 0.04 dB |
+| Load, mono / stereo | about 10 / 13 % as it starts, measured in turns with Muff-TS R4 and Percolator R1 on a busy computer and scaled to their figures |
+
+ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a slip in typing would have shown. A misread drawing would not.
+
+| Knob | What it does |
+|---|---|
+| Input | how much of the guitar reaches the first stage. Fully down the pedal is nearly clean |
+| Fuzz | how hard the last JFET is driven. It does not go down to silence |
+| Bias | the voltage at the last JFET's drain, 7.7 V fully down and 0.2 V fully up. A chord is loudest from about 0.15 to 0.3. Fully down it is 10 dB quieter, and fully up 29 dB |
+| Volume | as loud as the guitar at about 0.3, and 9 dB louder where it starts |
+
+- **The J201s are fitted to the readings printed on the schematic**, a model for each: the gate voltage at 5 µA and at 1.2 mA, and the current with gate and source joined. The models agree with them to 0.01 V and 0.01 mA. Their capacitances are estimates.
+- **Another J201 in the last stage needs another Bias.** At the strong end of the data sheet, -1.5 V and 1 mA, a chord is 21 dB quieter where Bias starts, and 4 dB quieter with Bias at 0.15.
+- It has not been compared with a built pedal.
+
 ## Blender
 
 [This octave fuzz of the Fender Blender kind](pedals/Fuzzes/Blender/pedal.txt) is read from [PedalPCB's build document](https://docs.pedalpcb.com/project/Blender.pdf), revision 12.25.17. Knobs, footswitches and the main lamp are where its drill template has them.
@@ -678,7 +701,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Beatle Juice Fuzz and the Blender, the op-amp pedals with the Intersound IVP and the part of the Flock without logic, and the tube, MOSFET and coil ones |
+| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Beatle Juice Fuzz, the Nein Fuzz and the Blender, the op-amp pedals with the Intersound IVP and the part of the Flock without logic, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell |
 | `check.py chips` | the delay chips, the photocell and the LM13700 against their data sheets |
 | `check.py logic` | the logic against its formulas, a phase-locked loop against one solved from edge to edge, a Schmitt trigger against its own thresholds |

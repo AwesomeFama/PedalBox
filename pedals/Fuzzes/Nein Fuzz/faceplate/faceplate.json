@@ -1,0 +1,15 @@
+{
+  "name": "Nein-Fuzz",
+  "enclosure": "125B",
+  "layout": {"pots": [[-16.5, 38.1], [16.5, 38.1], [-16.5, 12.7], [16.5, 12.7]], "toggles": [], "led": [0, 25.4]},
+  "knob_d": 19.0,
+  "notes": "For the plugin. Controls as on PedalPCB's drill template, positions as in ../pedal.txt.",
+  "labels": {"K1": "VOLUME", "K2": "FUZZ", "K3": "BIAS", "K4": "INPUT"},
+  "front": {
+    "background": {"gradient": ["#a8322a", "#4a1210"], "direction": "vertical"},
+    "grain": 9,
+    "label_color": "#f3e6cf",
+    "items": [{"text": "NEIN", "at": [0, -13], "cap": 10, "color": "#f3e6cf"}, {"text": "FUZZ", "at": [0, -25], "cap": 5, "color": "#f3e6cf"}],
+    "shadow": true
+  }
+}
