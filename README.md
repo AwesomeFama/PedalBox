@@ -16,7 +16,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 
 | Category | Pedals | What goes in |
 |---|---|---|
-| Amps and preamps | 9 | anything that needs a cabinet after it |
+| Amps and preamps | 10 | anything that needs a cabinet after it |
 | Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 3 | compressors, wahs, and later EQs and envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
@@ -33,7 +33,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 - The sides never mix. Each one is what the pedal gives in mono with that side's signal.
 - Chorus, phaser and tremolo swing in step on both sides, so they do not widen a mono signal.
-- It takes about 1.4 times the processor load of mono, 1.8 times at most. The heaviest are the JCM800 (28 % of one core), the AC30 (25 %) and Muff-TS R4 (22 %).
+- It takes about 1.4 times the processor load of mono, 1.8 times at most. The heaviest are the Sunn Model T (about 30 % of one core), the JCM800 (28 %), the AC30 (25 %) and Muff-TS R4 (22 %).
 - **Muff-TS R4 and a whole amp fit on one track in stereo**, though REAPER runs a track's effects on one core. At 48 kHz with blocks of 128 samples, one after the other:
 
   | Muff-TS R4 into | Average, one core | Slowest block |
@@ -138,6 +138,34 @@ These also play robine-spice's files and models unchanged.
 - **Volts out differ.** An amp puts out tens of volts, so each of these files says how many volts are digital full scale. Resting the mouse on **Out** shows it.
 - **Extreme input costs more.** With 5 V noise or a 5 V tone at 15 kHz the whole amps can need more than a core. With the guitar 20 times louder they do not.
 - ngspice itself stops on some of the whole amps' settings unless each node gets 0.1 pF to ground. Those were compared that way.
+
+## Sunn Model T
+
+[This whole amp](pedals/Amps%20and%20preamps/Sunn%20Model%20T/sunn-model-t.cir) is read from [Sunn's own drawing](https://schematicheaven.net/newamps/sunn_model_t.pdf) of 1973, the first generation: two channels, 12AX7s, four 6550s, 150 W into 4 ohm. The guitar goes into both channels at once. Turn Brite or Normal down to play the other alone.
+
+| | |
+|---|---|
+| Worst error against ngspice, three settings | 0.001 % |
+| Worst 1/3-octave band | 0.03 dB |
+| Load, mono / stereo | about 18 / 30 %, measured in turns with the other whole amps on a busy computer and scaled to their figures |
+
+The drawing lists the voltages it should have at idle and at 150 W, and the model is within about 5 % of nearly all of them:
+
+| Volts | Drawing, idle | Model, idle | Drawing, 150 W | Model, 150 W |
+|---|---|---|---|---|
+| Supply A, output tubes | 519 | 519 | 481 | 482 |
+| Supply B, phase inverter | 419 | 426 | 390 | 396 |
+| Supply C, first tubes | 351 | 364 | 330 | 339 |
+| Plates of the first tube | 227 and 232 | 239 | 218–219 | 223 |
+| Plates of the phase inverter | 271 and 251 | 281 and 263 | 271 and 251 | 261 and 243 |
+| Cathodes of the phase inverter | 38 | 37.6 | 30 | 35 |
+| Plates of the 6550s | 507–508 | 509 | 472 | 469 |
+
+- **Two do not fit.** The phase inverter's cathodes are 17 % high at 150 W. Its grids are 35 V in the model and 22–25 V in the drawing, which a meter of about 2 megohm across the 1 megohm resistors there would explain.
+- **Supply A is no test.** The supply was set to give those two voltages.
+- **Estimated, because the drawing does not say:** the output transformer (2.2k from a maker of replacements, the rest typical values), and which way the Presence knob turns.
+- **One value is a reading of handwriting:** the capacitor across R13, 22 µF. If it is 2.2 µF, the amp is 3 dB quieter at 30 and 60 Hz.
+- It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
 
 ## Delay, reverb, tremolo and optical pedals
 

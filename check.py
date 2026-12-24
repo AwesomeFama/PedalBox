@@ -196,10 +196,11 @@ def opamps():
 
 TUBED = {'Dunlop Cry Baby': [dict(), dict(Filter=0), dict(Filter=1)], 'Fulltone OCD': [dict(), dict(Drive=1, Tone=.9)], 'MOSFET Overdrive': [dict(), dict(Gain=1)], 'Bassman Preamp': [dict(), dict(Volume=1, Treble=.8, Bass=.2)],
          'JCM800 Preamp': [dict(), dict(Gain=1, Treble=.8), dict(Gain=.2, Bass1=.9)], 'JCM2000 Preamp': [dict(), dict(Gain=1, Middle=.1)], 'Rockerverb Preamp': [dict(), dict(Gain=1, Treble=.8)],
-         'Fender 5E3': [dict(), dict(Volume=1), dict(Volume=.2, Tone=.3)], 'Dumble ODS': [dict(), dict(Channel=1, Drive=.8, ODLevel=.4), dict(Volume=.9, CleanMaster=.8, Presence=1)], 'Vox AC30': [dict(), dict(Volume=1, Cut=.9), dict(Volume=.2)], 'Marshall JCM800': [dict(), dict(Gain=1, Presence=1), dict(Master=.2)]}
+         'Fender 5E3': [dict(), dict(Volume=1), dict(Volume=.2, Tone=.3)], 'Dumble ODS': [dict(), dict(Channel=1, Drive=.8, ODLevel=.4), dict(Volume=.9, CleanMaster=.8, Presence=1)], 'Vox AC30': [dict(), dict(Volume=1, Cut=.9), dict(Volume=.2)], 'Marshall JCM800': [dict(), dict(Gain=1, Presence=1), dict(Master=.2)],
+         'Sunn Model T': [dict(), dict(Brite=1, Normal=1, Bass=1, Mid=1, Treble=1, Volume=1, Presence=1), dict(Volume=.15, Presence=0)]}
 
 def tube_feed(n):                                                            # whole amps take ngspice over a minute for each second, so they play the chord alone
-    u = feed(SPANS[SPAN]); return u[int(1.1*SR):int(1.9*SR)] if n in ('Fender 5E3', 'Dumble ODS', 'Vox AC30', 'Marshall JCM800') else u[SR:2*SR]
+    u = feed(SPANS[SPAN]); return u[int(1.1*SR):int(1.9*SR)] if n in ('Fender 5E3', 'Dumble ODS', 'Vox AC30', 'Marshall JCM800', 'Sunn Model T') else u[SR:2*SR]
 
 SHUNT = [('Marshall JCM800', 0), ('Marshall JCM800', 1), ('Marshall JCM800', 2), ('Fender 5E3', 2), ('Dumble ODS', 1), ('Dumble ODS', 2), ('Vox AC30', 1)]   # here ngspice stops (timestep too small) without 0.1 pF from each node to ground
 

@@ -1,0 +1,181 @@
+Sunn Model T, first generation (whole amp, into a load)
+* Read from Sunn's own drawing D-1029, issue A, ECN 441, 25 September 1973
+* (https://schematicheaven.net/newamps/sunn_model_t.pdf). Part names on each
+* line are the drawing's. Values that are hard to read in the scan were checked
+* against the clean drawing of the next version, D1029 issue C, 12 February
+* 1975, which has the same phase inverter, feedback, output stage and supply.
+* Two channels (Brite, Normal), a gain stage with a cathode follower, the tone
+* stack, the master volume, a long-tail pair with the Presence in its feedback
+* loop, 4 x 6550 with their screens on taps of the output transformer.
+*
+* The drawing does not say, so these are estimates or come from elsewhere:
+* - Output transformer: 2.2k plate to plate, from Mercury Magnetics' listing of
+*   its replacement (SUNN-MODEL-T-O). Screen taps at 40 % of each half (the tap
+*   for which Tung-Sol's 6550 sheet gives its ultra-linear figures), winding
+*   resistance, magnetising and leakage inductance are typical values. The core
+*   does not saturate, and there is no winding capacitance.
+* - Supply: a DC source and one resistor in place of the mains transformer and
+*   the rectifier, set so that node A has the drawing's 519 V at idle and 481 V
+*   at 150 W. So it sags, but it has no hum. 285 ohm is mostly C17: only 20 uF
+*   after the rectifier lets the voltage fall as about 1/(4 x 60 Hz x 20 uF) =
+*   208 ohm would, and the windings add the rest.
+* - The capacitor across R13 is added by hand in the drawing and has no number.
+*   It reads 22 uF; a decimal point lost in the scan would make it 2.2 uF, and
+*   the amp 3 dB quieter at 30 and 60 Hz and the same from 400 Hz up.
+* Not modelled: the line output (R51, R52), the hum balance, and the spread
+* between tubes. The load is a 4 ohm resistor on the 4 ohm tap, as in the
+* drawing's voltage chart.
+*
+* ---- inputs and V1 (12AX7A) ----
+* The guitar is in "Both In" (J3), which feeds the two channels at once. To
+* play one channel alone, turn the other's volume down.
+Vin in 0 DC 0
+R1 in g1 68k
+R2 g1 0 1meg
+R4 in g2 68k
+R3 g2 0 1meg
+* The two halves share a cathode: 680 ohm and 250 uF.
+UV1A p1 g1 k1 u_12ax7
+UV1B p2 g2 k1 u_12ax7
+R5 k1 0 680
+C1 k1 0 250u
+R6 nc p1 100k
+R7 nc p2 100k
+* Capacitances of a 12AX7 (data sheet: grid-plate 1.7 pF, grid-cathode 1.6 pF),
+* where a stage is fed from a high resistance: the model has none itself.
+CGP1 g1 p1 1.7p
+CGK1 g1 k1 1.6p
+CGP2 g2 p2 1.7p
+CGK2 g2 k1 1.6p
+* Channel volumes, both linear, and the mixer. C4 over R10 is what makes the
+* Brite channel bright.
+C2 p1 vb 22n
+PBrite vb wb 0 1meg taper=lin pos=0.5
+R10 wb g3 470k
+C4 wb g3 470p
+C3 p2 vn 22n
+PNormal vn wn 0 1meg taper=lin pos=0.5
+R11 wn g3 470k
+*
+* ---- V2 (12AX7): gain stage and cathode follower ----
+UV2A p3 g3 k3 u_12ax7
+R12 nc p3 100k
+R13 k3 0 820
+CK3 k3 0 22u
+CGP3 g3 p3 1.7p
+CGK3 g3 k3 1.6p
+UV2B nc p3 cf u_12ax7
+R14 cf 0 100k
+*
+* ---- tone stack and master volume, all linear ----
+C5 cf tt 270p
+PTreble tt tw tb 250k taper=lin pos=0.5
+R17 cf ts 56k
+C6 ts tb 22n
+C7 ts tm 22n
+PBass tb tb mt 1meg taper=lin pos=0.5
+PMid mt tm 0 25k taper=lin pos=0.5
+PVolume tw mv 0 1meg taper=lin pos=0.5
+*
+* ---- phase inverter V3 (12AX7A), a long-tail pair ----
+C8 mv g4 22n
+R21 g4 tail 1meg
+R24 g5 tail 1meg
+R23 k4 tail 470
+R22 tail nfb 4.7k
+R26 nfb 0 10k
+C10 nfb g5 100n
+UV3A p4 g4 k4 u_12ax7
+UV3B p5 g5 k4 u_12ax7
+R27 nb p4 82k
+R28 nb p5 120k
+C11 p4 p5 270p
+CGP4 g4 p4 1.7p
+CGP5 g5 p5 1.7p
+* Presence: 220 nF and a 25k reverse-log rheostat to ground, which takes treble
+* out of the feedback. The drawing does not mark the clockwise end. Here 10 is
+* no resistance, the most treble: only that way does a reverse-log pot spread
+* the effect over the whole turn.
+C9 nfb npr 220n
+PPresence npr 0 0 25k taper=revlog pos=0.5
+* Feedback from the 16 ohm tap, which has twice the voltage of the 4 ohm tap.
+E16 tap16 0 out 0 2
+R20 tap16 nfb 22k
+*
+* ---- power amp: 4 x 6550, fixed bias, cathodes to ground ----
+* The drawing's top pair is on the BLU/WHT end, the bottom pair on the BLU end.
+C12 p4 gt 250n
+C13 p5 gb 250n
+R29 gt bias 100k
+R30 gb bias 100k
+* E on the drawing: "bias set for -55 volts".
+VE bias 0 DC -55
+R31 gt gt1 1k
+R32 gt gt2 1k
+R33 gb gb1 1k
+R34 gb gb2 1k
+UV4 pt1 gt1 st1 0 t6550
+UV5 pt2 gt2 st2 0 t6550
+UV6 pb1 gb1 sb1 0 t6550
+UV7 pb2 gb2 sb2 0 t6550
+R35 bluwht pt1 47
+R38 bluwht pt2 47
+R39 blu pb1 47
+R42 blu pb2 47
+R36 grnwht st1 1.5k
+R37 grnwht st2 1.5k
+R40 grn sb1 1.5k
+R41 grn sb2 1.5k
+*
+* ---- output transformer, 2.2k plate to plate : 4 ohm tap ----
+* Each half is an E and an F around a zero-volt sense source, with a ratio of
+* sqrt(2200/4)/2 = 11.726; each screen tap is the same at 40 % of it, 4.690.
+* 25 ohm of winding for each half (10 ohm to its tap) and 10 H of magnetising
+* inductance. The leakage, 20 mH plate to plate, sits on the secondary side:
+* 20 mH / 23.45^2 = 36 uH. The top pair is in phase with the secondary: V3's
+* first plate drives it, and only so is the feedback negative.
+RWT xt bluwht 25
+LMT xt na 10
+VST yt xt DC 0
+EXT na yt 0 sec 11.726
+FXT 0 sec VST -11.726
+RWTS xts grnwht 10
+VSTS yts xts DC 0
+EXTS na yts 0 sec 4.690
+FXTS 0 sec VSTS -4.690
+RWB blu xb 25
+LMB na xb 10
+VSB xb yb DC 0
+EXB yb na 0 sec 11.726
+FXB 0 sec VSB -11.726
+RWBS grn xbs 10
+VSBS xbs ybs DC 0
+EXBS ybs na 0 sec 4.690
+FXBS 0 sec VSBS -4.690
+LLK sec out 36u
+RLOAD out 0 4
+*
+* ---- supply ----
+* C17, two 1 H chokes side by side (L3, L4), C18 = A. Then 10k and 80 uF to B
+* (phase inverter), and again to C (V1 and V2).
+VHT ht 0 DC 640
+RHT ht nr 285
+C17 nr 0 20u
+L34 nr na 0.5
+C18 na 0 20u
+R46 na nb 10k
+C19 nb 0 80u
+R47 nb nc 10k
+C20 nc 0 80u
+*
+* 12AX7: Dempwolf and Zolzer, "A physically-motivated triode model for circuit
+* simulations", DAFx-11, Table 1, RSD-1 (https://dafx.de/paper-archive/2011/Papers/76_e.pdf).
+.model u_12ax7 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* 6550: Norman Koren, "Improved vacuum tube models for SPICE simulations",
+* Table 1 (https://www.normankoren.com/Audio/Tubemodspice_article.html), with
+* his grid: conducting from 0 V through 1k. His later fit (2001) idles 10 %
+* lower but gives 12 % too little current at 0 V on the grid, which is what
+* sets the power.
+.model t6550 PENTODE(MU=7.9 EX=1.35 KG1=890 KG2=4800 KP=60 KVB=24 RGK=1e3 VG=1 KN=1)
+.input Vin
+.output out

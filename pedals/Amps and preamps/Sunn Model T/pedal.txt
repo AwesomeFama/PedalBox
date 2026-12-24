@@ -1,0 +1,15 @@
+.pedal "Sunn Model T"
+.version 1
+.about "Whole amp into a 4 ohm load, both channels at once; needs a cabinet after it"
+.size 138 94
+.led 0 -9
+.foot 0 -36
+.volts 5 50
+.knob Brite           -57      24
+.knob Normal          -38      24
+.knob Bass            -19      24
+.knob Mid               0      24
+.knob Treble           19      24
+.knob Volume           38      24
+.knob Presence         57      24
+.circuit "sunn-model-t.cir"

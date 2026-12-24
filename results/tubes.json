@@ -250,5 +250,32 @@
   "stuck": 0,
   "worst_iterations": 9,
   "iterations": 1.33
+ },
+ "Sunn Model T, start": {
+  "esr": 4.2088814901559823e-07,
+  "band": 0.012191546385092528,
+  "load": 0.3717,
+  "ngspice_load": 84.7379062500022,
+  "stuck": 0,
+  "worst_iterations": 12,
+  "iterations": 1.22
+ },
+ "Sunn Model T, {'Brite': 1, 'Normal': 1, 'Bass': 1, 'Mid': 1, 'Treble': 1, 'Volume': 1, 'Presence': 1}": {
+  "esr": 1.2864404839099987e-05,
+  "band": 0.027384308151318072,
+  "load": 0.48652,
+  "ngspice_load": 86.74902487499821,
+  "stuck": 0,
+  "worst_iterations": 23,
+  "iterations": 1.809
+ },
+ "Sunn Model T, {'Volume': 0.15, 'Presence': 0}": {
+  "esr": 2.380592299685132e-07,
+  "band": 0.03327827894087364,
+  "load": 0.25667,
+  "ngspice_load": 83.34640324999782,
+  "stuck": 0,
+  "worst_iterations": 10,
+  "iterations": 1.056
  }
 }
