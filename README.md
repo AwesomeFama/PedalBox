@@ -12,6 +12,21 @@ It is a 64-bit Windows CLAP plugin, tested in REAPER 7.39. It is mono: it listen
 
 The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside it, else in `pedals` beside it, else in `pedals` one level up, which is where they are here.
 
+**The menu follows the folders.** Each folder in `pedals` that holds pedal folders is a category with a sub-menu of its own:
+
+| Category | Pedals | What goes in |
+|---|---|---|
+| Amps and preamps | 9 | anything that needs a cabinet after it |
+| Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
+| Compressors and filters | 3 | compressors, wahs, and later EQs and envelope filters |
+| Delays and reverbs | 6 | echoes and reverbs |
+| Distortions | 2 | hard clipping |
+| Fuzzes | 7 | fuzzes, octave fuzzes and the Big Muff family |
+| Modulation | 5 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
+| Testing circuits | 1 | breadboards and experiments |
+
+To add, rename or remove a category, do it to the folder. A pedal folder straight in `pedals` also works and is listed below the categories. A project remembers the category and the pedal. If the pedal has moved since, the plugin finds it by the name of its own folder, so keep those names different from each other.
+
 Drag a knob up or down. Shift moves it finely, double click resets it, the wheel works too. Drag **In** and **Out** at the top for level.
 
 **Set In once for your interface.** A fuzz reacts to real volts, and the plugin takes digital full scale as 5 V peak. If your interface's instrument input clips at another peak voltage V at the gain you use, set In to 20 × log10(V / 5) dB. For example, an input that clips at 2.5 V peak needs −6 dB.
@@ -20,13 +35,13 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 ## Add a pedal
 
-1. Make a folder in `pedals/` with the pedal's name.
+1. Make a folder with the pedal's name in one of the categories in `pedals/`.
 2. Write `pedal.txt` in it (below). Copy the parts from the ngspice netlist; most lines are the same.
 3. Optional: put a FaceplateMaker spec in `faceplate/faceplate.json` with the same knob positions, then run `python build.py face "Name"`. It writes `face.png`. Without a picture the plugin draws a plain face with the knob names.
 4. Pick it from the menu. A mistake in the file is shown with its line number.
 5. Compare it with ngspice before trusting it. `check.py` has examples.
 
-**Or use a robine-spice circuit file as it is.** Put the `.cir` file in a folder in `pedals/`: the plugin draws a plain face with its knobs. All 64 files in robine-spice load. For a face, a name or better knob names, add a `pedal.txt` with a `.circuit` line, as in [Orange Squeezer](pedals/Orange%20Squeezer/pedal.txt).
+**Or use a robine-spice circuit file as it is.** Put the `.cir` file in a folder of its own in a category: the plugin draws a plain face with its knobs. All 64 files in robine-spice load. For a face, a name or better knob names, add a `pedal.txt` with a `.circuit` line, as in [Orange Squeezer](pedals/Compressors%20and%20filters/Orange%20Squeezer/pedal.txt).
 
 A project saves the pedal's name, the knobs and a copy of `pedal.txt`. If you later edit the file, old projects keep the old sound until you click the notice at the bottom of the window. A window that is already open shows no notice and plays on with its copy: click the name at the top, then **Read this pedal's file again**. Both ways keep the knobs. Choosing the pedal from the list again also loads the new file, but puts the knobs back to their starting positions.
 
@@ -52,7 +67,7 @@ The version is in the pedal's name and at the bottom of its window: revision, da
 | `designs.py face "Argus"` | draws the face again |
 | `designs.py check "Argus"` | compares it with ngspice running the design's own simulation, about 40 s for all six |
 
-For a new revision, change `rev` and `source` in `DESIGNS` in `designs.py`, then build, face and check. It gets a folder of its own, so the old revision stays for projects that use it.
+For a new revision, change `rev` and `source` in `DESIGNS` in `designs.py`, then build, face and check. It gets a folder of its own, so the old revision stays for projects that use it. A new design goes in Fuzzes unless `DESIGNS` gives it another `category`; after that its folder can be moved freely.
 
 - Trimmers on the board are knobs marked INSIDE. Solder jumpers are as they come from the factory, except the Muff-TS gate, which is a switch.
 - The Muff-TS has the jumper of its gate mod (JP2) as the Gate mod switch, starting on, and the trimmer (RV8) as the Gate knob, starting at 0. Off is the board without the mod, and the Gate knob then does nothing. On with Gate at 0 is close to that but not the same, because the trimmer's 100k stays across R14: 0.4 to 0.7 dB quieter on normal notes and about 2 dB on the quietest. The gate is useful up to about 0.5; near 1 the pedal is silent.
@@ -80,7 +95,7 @@ These play robine-spice's circuit files and op-amp models unchanged ([licence](p
 - Knobs turn as their files say, which may differ from the real pots.
 - The Klon could need a full core with extreme input (10 V noise, or 5 V at 15 kHz), and 24 % with the guitar 20 times louder. That was before the engine got faster; its normal load has since dropped by about a third.
 
-**An op-amp in your own pedal** is a `.subckt` copied from one of these files and an `X` line for each amplifier. [Clean Boost](pedals/Clean%20Boost%20R2/pedal.txt) is an example.
+**An op-amp in your own pedal** is a `.subckt` copied from one of these files and an `X` line for each amplifier. [Clean Boost](pedals/Boosts%20and%20overdrives/Clean%20Boost%20R2/pedal.txt) is an example.
 
 ## Tube, MOSFET and coil pedals and amps from robine-spice
 
@@ -157,6 +172,31 @@ Second, that the parts behave as their data sheets say (`check.py chips`):
 - Flipping a switch starts the other circuit from rest, so repeats that are still sounding are lost. None of these ten has a switch.
 - The Optical Compressor could need a full core with 5 V noise or a 5 V tone at 15 kHz. With the guitar 20 times louder it does not.
 
+## Transformer pedals
+
+robine-spice has no coupled coils and no core that saturates: its transformers are ideal. Those parts are ours, and it supplies the 5E3 circuit.
+
+| Pedal | Circuit | Transformer | Worst error against ngspice | Worst 1/3-octave band | Load, one core |
+|---|---|---|---|---|---|
+| Transformer Octave | the [Octavia schematic at Fuzz Central](http://fuzzcentral.ssguitar.com/octavia.php) | coupled coils with a centre tap | 0.01 % | 0.06 dB | 9 to 16 % |
+| Ring Modulator | our own, never built | two, with a ring of four diodes between them | 0.0006 % | 0.04 dB | 9 to 16 % |
+| Fender 5E3 Iron | robine-spice's 5E3 | output transformer that saturates | 0.0006 % | 0.30 dB | 16 to 23 % |
+
+The **Iron** switch on the 5E3 picks the transformer. Compared with Perfect, with the same guitar:
+
+| Iron | Knee at full power | Change at half volume | Change at full volume |
+|---|---|---|---|
+| Perfect | none; the same as robine-spice's file | | |
+| Large | 40 Hz | 0.03 dB | 0.4 dB |
+| Small | 80 Hz | 1.0 dB | 2.2 dB, at 50 Hz |
+
+- **The transformer values are estimates.** No data sheet found gives the Octavia transformer's inductance and resistance, or the hertz at which a 5E3's core gives up. That real ones distort only at low frequencies, below roughly 100 Hz in a Fender one, was [measured in 2011](https://doi.org/10.1155/2011/347645); we read the abstract only.
+- **Without hysteresis.** A real core also remembers its last magnetisation a little. That is left out. A resistor across a winding can stand in for the losses.
+- A core set to 1 % distortion at +30 dBu and 50 Hz gives 0.01 % or less at +20 dBu. The [Lundahl LL1540 sheet](https://www.lundahltransformers.com/wp-content/uploads/datasheets/1540.pdf) promises under 1 % and under 0.1 % at those levels.
+- ngspice stops on the 5E3 with a saturating core unless each half of the primary gets 1 nF across it. The error above was measured that way, in `tests/iron.txt`.
+- The 5E3 Iron can need more than a core with 5 V noise or a 5 V tone at 15 kHz, like the other whole amps. With the guitar 20 times louder it takes 28 %.
+- None of these has been compared with a real pedal or amp.
+
 ## pedal.txt
 
 Lines starting with `*` are comments, and so is anything after `;`. Values take the usual SPICE endings (`k`, `Meg`, `u`, `n`, `p`). Positions are millimetres from the middle of the face, up is positive.
@@ -184,6 +224,8 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `U1 plate grid screen cathode model` | the same as robine-spice writes it; a triode has no screen |
 | `M1 d g s b model` | MOSFET |
 | `L1 a b 500m` | coil |
+| `K1 L1 L2 .995` | couples two or more coils into a transformer; 1 is perfect. The first node of each coil is its dotted end |
+| `K1 L1 L2 .995 IRON` | the same on a core that saturates, which has a `.model`. `K1 L1 1 IRON` is one coil on a core |
 | `A1 out+ out- in+ in- DELAY=300m` | delay line; `MIN=30m MAX=600m GANG=Time` puts the time on a knob, `SWEEP=node` lets a voltage move it |
 | `A1 out+ out- in+ in- chip MIN=… MAX=… GANG=Time` | the same through a chip that has a `.model` |
 | `A1 out+ out- in+ in- chip BY=V1` | PT2399: the current through `V1` (pin 6) sets the time |
@@ -196,14 +238,16 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `.rename R13 Volume` | another name for a knob in that file; goes above `.circuit` |
 | `.model name TYPE KEY=value` | `D`, `NPN`, `PNP`, `NJF`, `PJF`, `NMOS`, `PMOS` (level 1), `TRIODE` (Koren's formula), and robine-spice's `DZTRIODE`, `CLTRIODE` and `PENTODE` |
 | `.model name BBD STAGES=1024 SMEAR=.15 K2=.0075 K3=.01 FULL=2.03` | bucket brigade: stages, charge left behind, distortion, volts at which it clips |
-| `.model name ECHO CELLS=44000 BASE=… SCALE=… K3=… K3S=… FULL=…` | PT2399; copy it from [PT2399 Echo](pedals/PT2399%20Echo/pedal.txt) |
+| `.model name ECHO CELLS=44000 BASE=… SCALE=… K3=… K3S=… FULL=…` | PT2399; copy it from [PT2399 Echo](pedals/Delays%20and%20reverbs/PT2399%20Echo/pedal.txt) |
 | `.model name OPTO` | VTL5C3 |
+| `.model name CORE VOLTS=178 HERTZ=40` | core: the RMS volts on the first coil, and the hertz, at which its magnetising current has doubled. `FLUX=` gives the same in volt-seconds |
+| … `POWER=7 AIR=.001` | how sharply it saturates, and how much inductance is left when it has |
 
-`tests/` has a small working circuit for JFETs, tubes, a PNP transistor and diodes.
+`tests/` has a small working circuit for JFETs, tubes, a PNP transistor, diodes, delay chips, the photocell, coupled coils and cores.
 
-**Limits:** 16 knobs and switches, 128 switch combinations, 32 junctions (a transistor or triode has two, a pentode three, a diode one, an op-amp with supply limits two) and 64 capacitors and coils at a time.
+**Limits:** 16 knobs and switches, 128 switch combinations, 32 junctions (a transistor or triode has two, a pentode three, a diode one, an op-amp with supply limits two, a core one) and 64 capacitors and coils at a time (a core counts as one more).
 
-**Not possible yet:** coupled coils (`K`) and transformers that saturate. Each needs a new part type in `src/engine.h`, after which every pedal can use it.
+**Not possible yet:** hysteresis in a core.
 
 **Leave out what is not heard.** Load grows with the number of transistors in use. In the Silicon Bender the idle circuits are replaced by the current they draw.
 
@@ -285,6 +329,8 @@ The delay, reverb and tremolo circuits, measured the same way, with ideal lines 
 | Room reverb | 6.1 | 8.3 |
 | Ambient reverb | 6.7 | 7.7 |
 
+With the same transformer circuit in both, written for robine-spice as an ideal transformer with its coils around it, Pedal Box takes 4.3 % and robine-spice 10.6 %.
+
 - The op-amp and tube tables were measured while other programs used up to half of the processor, so both columns can be about a third higher than on a quiet computer. The ratio between them is what counts.
 - Both are equally close to ngspice (error 0.01 % or less). The JFET circuit differs slightly because robine-spice leaves out `RD` and `RS`.
 - Neither failed to solve a sample with 10 V square waves, 5 V noise or 20 V clicks.
@@ -299,6 +345,7 @@ Run with `../tmp/nam/venv/Scripts/python`. Built files and pictures go to `tmp/p
 | `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part, the op-amp pedals, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell |
 | `check.py chips` | the delay chips and the photocell against their data sheets |
+| `check.py coils` | against ngspice: coupled coils, cores and the three transformer pedals |
 | `check.py knobs`, `rates` | moving knobs, other sample rates |
 | `host.py sound`, `state`, `hands` | the built plugin: sound, saved projects, mouse |
 | `host.py reaper` | the plugin inside REAPER, in a setup of its own |
