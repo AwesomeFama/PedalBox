@@ -2,25 +2,26 @@
 * An op-amp turns the guitar into a square wave. A phase-locked loop (CD4046) runs an oscillator at Harmony times its pitch, with a CD4017 as the divider. A CD4024 halves that twice for Oct1 and Oct2.
 *
 * ESTIMATES, because no CD4046 has been measured with these parts:
-*   the range of Track, so which notes the loop can still reach, and the time of the glide to a new note.
-*   They come from the formula of the data sheet, which allows itself an error of up to 4 times and holds for C1 up to 10n and R1 from 10k. Here C1 is 100n and R1 from 0 to 10k.
-*   In numbers: DROP, the volts lost before R1 (1.65 is typical at onsemi, 1.5 at Fairchild, 2.2 the most), and RPIN, the resistance left at Track 0, which is a guess.
+*   the range of Track, so which notes the loop can still reach, the time of the glide to a new note, and how fast the pitch drops when the guitar stops.
+*   The oscillator is fitted to the curves of TI's data sheet (CD4046B, figure 4 and the linearity). They cover C1 at 100n, but R1 only from 10k. Here R1 goes from 1k to 11k, so that part is carried on from the curves.
+*   TI allows one chip to differ from another by 30 % at 10 V and 50 % at 5 V.
+*   In numbers: VTO and KP, the threshold and the gain of the transistor before R1, SWING, how far C1 charges in a period as a share of the supply, and RPIN, the resistance left at Track 0, which is a guess.
 * No estimate: Harmony and the octaves. Once the loop has caught the note they are exact multiples of its pitch.
 *
 * Not in the drawing: the places of the controls and the names of Harmony's positions, which are the pads A1 to A9, and the models of the parts.
 .pedal "Flock"
 .version 1
 .face face.png 56 111
-.about "Harmony fuzz; Track and glide estimated"
+.about "Harmony fuzz; Track, glide and drop estimated"
 .led 0 -28
 .foot 0 -45.1
 *       name     x mm    y mm  start
 .knob   Base    -17.5    40    0.5
 .knob   Oct1      0      40    0.5
 .knob   Oct2     17.5    40    0.5
-.knob   Track   -17.5    16    0.2
+.knob   Track   -17.5    16    0.3
 .switch Harmony   0      16    "3"  "1" "2" "3" "4" "5" "6" "7" "8" "9"
-.knob   Mod      17.5    16    0.1
+.knob   Mod      17.5    16    0.05
 .knob   Master   17.5    -8    0.2
 .in SRC
 .out OUT

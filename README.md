@@ -355,12 +355,13 @@ ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a 
 
 [This harmonizing fuzz](pedals/Fuzzes/Flock/pedal.txt) is read from PedalPCB's schematic. It turns the guitar into a square wave, and a phase-locked loop (CD4046) runs an oscillator at an exact multiple of its pitch. It follows one note at a time, so it is meant for single notes, not chords.
 
-**Track's range and the glide are estimates.** No CD4046 has been measured with these parts, so the numbers for them below come from the data sheet's formula. The data sheet itself allows that formula an error of up to 4 times, and gives it for a C1 up to 10 nF and an R1 from 10 k. Here C1 is 100 nF and R1 at most 10 k. A built pedal may need Track somewhere else and glide faster or slower. The intervals are not estimates: once the loop has caught a note they are exact.
+**Track's range, the glide and the drop are estimates.** No CD4046 has been measured with these parts. The oscillator is fitted to the curves in TI's data sheet, which cover its 100 nF capacitor but only an R1 from 10 k up. Here R1 is 1 to 11 k, so that part is carried on from the curves, and TI allows one chip to differ from another by 30 % at 10 V. A built pedal may need Track somewhere else and glide or drop faster or slower. The intervals are not estimates: once the loop has caught a note they are exact.
 
 | | |
 |---|---|
 | The part without logic against ngspice, four settings | 0.05 to 0.17 % error, worst 1/3-octave band 0.09 dB |
 | The loop with ideal supplies, against one solved from edge to edge | the pitch is right to 0.0002 %, the edges are 10 µs late |
+| The oscillator against TI's curve, 10 k and 100 nF, at 15 / 10 / 5 V | 830 / 644 / 258 Hz, TI has 848 / 659 / 246 |
 | Load, mono / stereo | about 8 / 13 % |
 
 ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a slip in typing would have shown. A misread drawing would not.
@@ -380,11 +381,14 @@ ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a 
 | Knob | What it does |
 |---|---|
 | Base, Oct1, Oct2 | how much of the square wave and of the two harmonies |
-| Track (estimate) | the highest note the loop can reach. Turning it up lowers it: with Harmony at 3 it is about 3000 Hz at 0, 1000 Hz at 0.2, where it starts, 500 Hz at 0.5 and 280 Hz fully up. With Harmony at 9 it is a third of that, at 1 three times as much. Above it the harmony stays at its highest pitch, out of tune |
-| Mod (estimate) | how the loop goes to a new note. At 0 it never settles and warbles around the note. Where it starts, 0.1, it takes up to 0.35 s for a fifth, and longer for the first note after a silence or with a high Harmony. Above about 0.3 it gets a buzz at the guitar's pitch, strongest on low notes with Track low |
+| Track (estimate) | the highest note the loop can reach. Turning it up lowers it: with Harmony at 3 it is about 2200 Hz at 0, 1050 Hz at 0.3, where it starts, 800 Hz at 0.5 and 500 Hz fully up. With Harmony at 9 it is a third of that, at 1 three times as much. Above it the harmony stays at its highest pitch, out of tune. Turned up, the drop is slower |
+| Mod (estimate) | how the loop goes to a new note, and how it falls when you stop. At 0 it never settles and warbles around the note. Where it starts, 0.05, it glides for 0.1 to 0.3 s after a fifth. Turned up, it jumps instead of gliding, and above about 0.2 it gets a buzz at the guitar's pitch, strongest on low notes with Track low |
 | Master | as loud as the guitar at about 0.15 |
 
-- **Two values decide those estimates.** `DROP` is the voltage the oscillator loses before R1: 1.65 V is typical at onsemi, 1.5 V at Fairchild and 2.2 V the most. `RPIN`, 1 k, is the resistance left with Track at 0, and a guess. To fit a built pedal, measure the highest pitch of Oct1 at a few settings of Track and change these two and `C` in `pedal.txt`.
+- **To hear the drop**, play a note, let the harmony settle and mute the strings. With Track and Mod where they start, a harmony on E4 slides down for 0.8 s before it is below 40 Hz, on A3 for 0.6 s and on A2 for 0.3 s. Higher notes, a higher Harmony and Track further up make it longer. With Mod further up the pitch first falls at once, by an octave and more, and above about 0.3 a low note just stops. Base has no drop and goes silent with the guitar.
+- **Off pitch on low notes comes from the string, not from Track.** The square wave rises once for every time the guitar's wave crosses the middle, and overtones make it cross two or three times in a cycle. The harmony then follows the octave, or the octave and a fifth. In our recordings a high note gave one rise in a cycle 74 % of the time and an open low E 15 %. The neck pickup and a clean, single note help most.
+- **Turn Pickup on for this pedal.** Its input is only about 5 k, which takes much of the treble, and so of the overtones, from a guitar plugged straight in. An interface does not. With Pickup at Humbucker the high note above went from 74 to 93 %, and a riff kept to one steady octave 73 % of the time instead of 17 %.
+- **What decides the estimates:** `VTO` and `KP`, the threshold and the gain of the transistor before R1, `SWING`, how far the capacitor charges in a period, and `RPIN`, 1 k, the resistance left with Track at 0, which is a guess. To fit a built pedal, measure the highest pitch of Oct1 at a few settings of Track and change `RPIN` and `SWING` in `pedal.txt`.
 - **The places of the controls are ours**, because we have no build document for it. So are the names of Harmony's positions, which the drawing calls A1 to A9.
 - It has not been compared with a built pedal.
 
