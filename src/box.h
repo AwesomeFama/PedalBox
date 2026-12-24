@@ -7,30 +7,33 @@
 namespace box {
 namespace fs = std::filesystem;
 using std::string; using std::vector;
-constexpr int SLOTS = 16, COMBOS = 128, STEP = 16;                         // knobs and switches per pedal; positions of all switches together; samples between knob moves
+constexpr int SLOTS = 16, COMBOS = 128, STEP = 16;                         // knobs and switches per pedal; different circuits behind the switches; samples between knob moves
 
 inline int position(const pedal::Control& c, double x) { return (int)std::lround(std::clamp(x, 0., 1.)*(c.positions.size()-1)); }
 inline double place(const pedal::Control& c, int at) { return c.positions.size() < 2 ? 0 : at/double(c.positions.size()-1); }
 inline double startOf(const pedal::Control& c) { return c.isSwitch() ? place(c, (int)c.start) : c.start; }
 
 // Every combination of switch positions is its own circuit, all worked out when the pedal is loaded, so nothing is built while audio runs.
+// Combinations that connect the same parts share one, like the other channel's switches in an amp.
 // In stereo a circuit has two sides that share the knobs and whatever swings by itself.
 class Rig {
 public:
     Rig(const pedal::Pedal& p, const vector<double>& x, double sampleRate, bool two) : pedal(p), hz(sampleRate), sides(1+two) {
         if (p.controls.size() > SLOTS) throw pedal::Error("too many knobs and switches (limit "+std::to_string(SLOTS)+")");
-        size_t n = 1; for (auto& c : p.controls) if (c.isSwitch()) n *= c.positions.size();
-        if (n > COMBOS) throw pedal::Error("too many switch positions together (limit "+std::to_string(COMBOS)+")");
+        size_t n = 1; for (auto& c : p.controls) if (c.isSwitch() && (n *= c.positions.size()) > 65536) throw pedal::Error("too many switch positions together");
+        std::map<string, size_t> known;
         for (size_t k = 0; k < p.controls.size(); k++) at[k] = x[k];
         for (size_t s = 0; s < n; s++) {
             vector<double> v(at, at+p.controls.size()); size_t rest = s;
             for (size_t k = 0; k < v.size(); k++) if (p.controls[k].isSwitch()) { v[k] = double(rest%p.controls[k].positions.size()); rest /= p.controls[k].positions.size(); }
+            const auto [i, fresh] = known.try_emplace(wiring(v), all.size()); circuit.push_back(i->second); if (!fresh) continue;
+            if (all.size() == COMBOS) throw pedal::Error("too many different circuits behind the switches (limit "+std::to_string(COMBOS)+")");
             all.push_back(std::make_unique<pedal::Circuit>(p, v, hz, sides));
         }
-        now = all[which()].get(); length = (int)(.02*hz); glide = 1-std::exp(-STEP/(.02*hz));
+        now = chosen(); length = (int)(.02*hz); glide = 1-std::exp(-STEP/(.02*hz));
     }
     bool stereo() const { return sides > 1; } double rate() const { return hz; } double volts() const { return pedal.volts; } double voltsOut() const { return pedal.voltsOut; } int latency() const { return all[0]->latency(); }
-    void jump(const double* target) { for (size_t k = 0; k < pedal.controls.size(); k++) at[k] = target[k]; now = all[which()].get(); wake(); }   // no gliding: nothing is playing
+    void jump(const double* target) { for (size_t k = 0; k < pedal.controls.size(); k++) at[k] = target[k]; now = chosen(); wake(); }   // no gliding: nothing is playing
     void wake() { fade = 0; tune(*now); try { now->rest(true); } catch (...) {} }
 
     // n is at most STEP. target: where the knobs should be, or null to leave them. In mono the pedal hears the left channel and plays on both.
@@ -44,7 +47,7 @@ public:
                 now->turn((int)k, at[k]); moved = true;
             }
             if (moved) now->fold();
-            if (flipped) { pedal::Circuit* next = all[which()].get(); if (next != now) { old = now; now = next; wake(); fade = length; } }
+            if (flipped) { pedal::Circuit* next = chosen(); if (next != now) { old = now; now = next; wake(); fade = length; } }
         }
         for (int k = 0; k < n; k++) {
             const double u[2] = {in[0][k], in[1][k]}; double y[2], z[2]; now->sample(u, y);
@@ -54,8 +57,16 @@ public:
     }
 
 private:
-    pedal::Pedal pedal; double hz; int sides; vector<std::unique_ptr<pedal::Circuit>> all; pedal::Circuit *now, *old = nullptr; double at[SLOTS] = {}, glide; int fade = 0, length;
-    size_t which() const { size_t s = 0, m = 1; for (size_t k = 0; k < pedal.controls.size(); k++) if (pedal.controls[k].isSwitch()) { s += m*position(pedal.controls[k], at[k]); m *= pedal.controls[k].positions.size(); } return s; }
+    pedal::Pedal pedal; double hz; int sides; vector<std::unique_ptr<pedal::Circuit>> all; vector<size_t> circuit; pedal::Circuit *now, *old = nullptr; double at[SLOTS] = {}, glide; int fade = 0, length;
+    pedal::Circuit* chosen() const { size_t s = 0, m = 1; for (size_t k = 0; k < pedal.controls.size(); k++) if (pedal.controls[k].isSwitch()) { s += m*position(pedal.controls[k], at[k]); m *= pedal.controls[k].positions.size(); } return all[circuit[s]].get(); }
+    string wiring(const vector<double>& v) const {                         // what the switches connect: the parts in use, the closed contacts, and the position where a part turns with a switch
+        auto on = [&](const string& c, const vector<int>& at) { return std::find(at.begin(), at.end(), (int)v[pedal.control(c)]) != at.end(); };
+        string r; for (const pedal::Part& q : pedal.parts) {
+            const bool in = (q.onlyControl.empty() || on(q.onlyControl, q.only)) && (q.kind != 'S' || on(q.control, q.at)); r += in ? '1' : '0';
+            if (in && q.kind != 'S' && !q.control.empty()) if (const int c = pedal.control(q.control); pedal.controls[c].isSwitch()) r += char('A'+(int)v[c]);
+        }
+        return r;
+    }
     void tune(pedal::Circuit& c) { for (size_t k = 0; k < pedal.controls.size(); k++) if (!pedal.controls[k].isSwitch()) c.turn((int)k, at[k]); c.fold(); }
 };
 

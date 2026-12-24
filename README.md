@@ -405,7 +405,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 
 `tests/` has a small working circuit for JFETs, tubes, a PNP transistor, diodes, delay chips, the photocell, coupled coils, cores and hysteresis.
 
-**Limits:** 16 knobs and switches, 128 switch combinations, 32 junctions (a transistor or triode has two, a pentode three, a diode one, an op-amp with supply limits two, a core one) and 64 capacitors and coils at a time (a core counts as one more).
+**Limits:** 16 knobs and switches, 128 different circuits behind the switches (combinations that connect the same parts count once), 32 junctions (a transistor or triode has two, a pentode three, a diode one, an op-amp with supply limits two, a core one) and 64 capacitors and coils at a time (a core counts as one more).
 
 **Not possible yet:** programmable effect chips such as the FV-1.
 
@@ -415,7 +415,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 
 - **Pedals are data, not code.** A bad file can give an error, but it cannot run anything on the computer, and one fix to the engine helps every pedal.
 - **The host sees 16 fixed slots**, named after the current pedal's knobs, because hosts do not expect a plugin's list of knobs to change. So automation belongs to a slot, not a name: draw it after picking the pedal.
-- **Every switch position is worked out when the pedal loads.** Flipping one while playing fades over 20 ms.
+- **Every switch position is worked out when the pedal loads.** Flipping one while playing fades over 20 ms. Combinations that connect the same parts share one circuit, so a switch of the channel that is not playing changes nothing.
 - **Every circuit is solved with as few unknowns as it has at that moment.** A tube without grid current has one current that answers to its voltages, not two, and a diode that blocks has none. A circuit with a node that only devices reach, such as two diodes in a row, is solved whole, because the smaller system loses its digits there.
 - **Both sides of a stereo pedal are solved together.** The processor works on four numbers at once, so the second side mostly fills places that mono leaves empty. The sides agree with the mono pedal to a hundred-billionth of the energy or better, not to the bit.
 - **The first guess follows the last two changes**, which is close enough that most samples of an amp need one round of solving.
