@@ -13,6 +13,7 @@
 #include <fstream>
 #include <iterator>
 #include <map>
+#include <memory>
 #include <set>
 #include <stdexcept>
 #include <string>
@@ -262,16 +263,37 @@ struct Junction {                                                          // ch
         else { q = c0*(f1+(f3*(u-e)+m/(2*vj)*(u*u-e*e))/f2); c = c0/f2*(f3+m*u/vj); }
     }
 };
+// Hysteresis of a core: springs with dry friction side by side (Prandtl and Ishlinskii). Each pushes back with its stiffness times how far the flux has come and slips
+// at its limit. From a demagnetised core they push back with share*x^p together, x from LOW to the knee at 1. A loop then costs the energy of Steinmetz' power 1+p,
+// small loops close, and no course of the signal gets energy out of the core.
+struct Friction {
+    static constexpr int COUNT = 16; static constexpr double LOW = 1e-3; alignas(32) double stiff[COUNT], limit[COUNT], push[COUNT] = {}; double share, was = 0;
+    Friction(double share, double p) : share(share) {
+        double x[COUNT+1] = {}, y[COUNT+2] = {}; for (int k = 0; k < COUNT; k++) { x[k+1] = std::pow(LOW, 1-k/(COUNT-1.)); y[k+1] = share*std::pow(x[k+1], p); }
+        auto slope = [&](int k) { return k < COUNT ? (y[k+1]-y[k])/(x[k+1]-x[k]) : 0; }; for (int k = 0; k < COUNT; k++) { stiff[k] = slope(k)-slope(k+1); limit[k] = stiff[k]*x[k+1]; }
+    }
+    double at(double x, double& slope) const {                             // what they add to a straight line that includes their share
+        __m256d sum = _mm256_setzero_pd(), hold = sum; const __m256d d = _mm256_set1_pd(x-was), minus = _mm256_set1_pd(-0.);
+        for (int k = 0; k < COUNT; k += 4) {
+            const __m256d e = _mm256_load_pd(stiff+k), c = _mm256_load_pd(limit+k), f = _mm256_fmadd_pd(e, d, _mm256_load_pd(push+k)), g = _mm256_max_pd(_mm256_xor_pd(c, minus), _mm256_min_pd(c, f));
+            sum = _mm256_add_pd(sum, g); hold = _mm256_add_pd(hold, _mm256_and_pd(e, _mm256_cmp_pd(f, g, _CMP_EQ_OQ)));
+        }
+        alignas(32) double s[4], h[4]; _mm256_store_pd(s, sum); _mm256_store_pd(h, hold); slope = h[0]+h[1]+h[2]+h[3]-share; return s[0]+s[1]+s[2]+s[3]-share*x;
+    }
+    void follow(double x) { for (int k = 0; k < COUNT; k++) push[k] = std::clamp(push[k]+stiff[k]*(x-was), -limit[k], limit[k]); was = x; }
+    void rest() { std::fill(push, push+COUNT, 0.); was = 0; }
+};
+
 struct Device {
     // D diode: one port. Q bipolar: base-emitter, base-collector. J JFET: gate-source, gate-drain. M MOSFET: gate-source, source-drain, the way its body diode conducts.
     // T, Z, Y triodes of Koren, Dempwolf-Zoelzer, Child-Langmuir: grid-cathode, plate-cathode. N pentode: grid-cathode, screen-cathode, plate-cathode.
     // O light-emitting diode and photocell: anode-cathode, the cell.
-    // C core: its one port listens to the flux, 1 at the knee, and draws the magnetising current beyond the straight line.
+    // C core: its one port listens to the flux, 1 at the knee, and draws the magnetising current beyond the straight line, and that of its hysteresis.
     char kind; int port; int size() const { return kind == 'D' || kind == 'C' ? 1 : kind == 'N' ? 3 : 2; } bool tube() const { return strchr("TZYN", kind) != nullptr; }
     double is = 0, nf = VT, nr = VT, bf = 1, br = 1, ivaf = 0, ivar = 0, ikf = 0, ikr = 0, ise = 0, ne = VT, isc = 0, nc = VT, tf = 0, tr = 0, beta = 0, vto = 0, lambda = 0;
     double mu = 0, ex = 1.5, kg1 = 1, kp = 1, kvb = 1, gg = 0, cg = 1, xg = 1.5, g = 0, c = 1, ig0 = 0, kg2 = 1, rgk = 1, vg = 0, kn = 1;
     double ra = 1, pa = 1, rb = 0, pb = 1, dark = 0; bool held = false;     // a core: pa half its power less one, ra what the air keeps; a cell: g its conductance; held: it stays during a sample and Cell moves it
-    Junction ja, jb;
+    Junction ja, jb; const Friction* friction = nullptr;
     double lit(double amps, double& slope) const {                         // conductance after a long time in the light of a steady current
         slope = 0; if (amps <= 0) return dark; const double x = ra*std::pow(amps, -pa), y = rb*std::pow(amps, -pb), c = 1/(x+y); slope = c*c*(pa*x+pb*y)/amps; return dark+c;
     }
@@ -289,6 +311,7 @@ inline void device(const Device& d, const double* v, double* i, double* G, doubl
     if (d.kind == 'C') {                                                   // s^p, and a straight line again where only the air is left
         const double x = v[0]*v[0]; double a = 1; if (const int n = (int)d.pa; n == d.pa) for (int k = 0; k < n; k++) a *= x; else a = std::pow(x, d.pa);
         const double c = 1/(1+d.ra*a); q[0] = 0; i[0] = v[0]*a*c; G[0] = a*(2*d.pa+1+d.ra*a)*c*c;
+        if (d.friction) { double s; i[0] += d.friction->at(v[0], s); G[0] += s; }
     } else if (d.kind == 'O') {
         const double e = ex(v[0]/d.nf), a = d.is*(e-1); double s = 0; const double c = d.held ? d.g : d.lit(a, s);
         q[0] = 0; i[0] = a+GMIN*v[0]; G[0] = d.is*e/d.nf+GMIN; G[1] = 0; i[1] = c*v[1]; G[2] = s*G[0]*v[1]; G[3] = c;
@@ -568,6 +591,7 @@ public:
     // Start from the resting voltages, as if the pedal had been on for a while.
     // warm: search from the last resting point. Allocates nothing after the first time, so the audio thread may call it.
     void rest(bool warm = false) {
+        for (auto& [port, f] : frictions) f->rest();
         if (!warm || !dc(true)) if (!dc(false)) throw Error("no resting point found");
         for (int k = 0; k < NX; k++) {
             state[2+k] = coil[k] < 0 ? gc[k]*across(operating, caps[k].a, caps[k].b) : -operating[coil[k]];
@@ -576,6 +600,7 @@ public:
         state[0] = 1; state[1] = 0; memset(q1, 0, sizeof q1); memset(iq, 0, sizeof iq);
         double g[9], h[9]; for (const Device& d : devices) pedal::device(d, v+d.port, i+d.port, g, q1+d.port, h);
         for (Cell& c : cells) { Device& d = others[c.other]; double s; d.g = d.lit(i[d.port], s); c.light = c.loss(d.g); }
+        for (auto& [port, f] : frictions) f->follow(v[port]);
         for (Line& l : lines) { if (l.sweep >= 0) l.swept(across(operating, taps[l.sweep].a, taps[l.sweep].b)); l.fill(across(operating, taps[l.tap].a, taps[l.tap].b)); }
         for (Wave& w : waves) w.phase = 0;
         memcpy(vold, v, sizeof v); memset(dold, 0, sizeof dold); memset(hist, 0, sizeof hist); hp = 0; std::fill(std::begin(lowbuf), std::end(lowbuf), operating[outNode]); lp = 0;
@@ -595,6 +620,7 @@ private:
     struct Controlled { char kind; int a, b, c, d; double v; string source; };   // E: a is its source; G and F: current out of a into b
     // How a photocell follows its light. Free charges make it conduct; few of them find each other slowly, so the resistance climbs by `rise` ohms a step in the dark; many vanish in `tau` steps.
     struct Cell { int other; double tau, rise, lag, light; double loss(double g) const { return rise*g*g/(1+rise*tau*g); } void follow(Device& d, double amps) { double s; light += lag*(loss(d.lit(amps, s))-light); d.g += light-loss(d.g); } };
+    vector<std::pair<int, std::unique_ptr<Friction>>> frictions;           // by port
     vector<Cell> cells; vector<Line> lines; vector<Wave> waves; vector<Link> taps; int NF = 0, NT = 0;   // known voltages: lines, then waves; taps: what goes into the lines, read after every step
     // A coil that shares a core. Its state is a voltage: v - z*i of all coils it feels, which holds up when they are coupled completely. n: its turns on a core that saturates.
     struct Winding { int core = -1; double n = 0; vector<std::pair<int, double>> z; };
@@ -668,11 +694,13 @@ private:
                 for (int a : c) for (int b : c) if (a != b) { for (const auto& e : windings[a].z) if (e.first == b) throw Error(q->name+": these coils are coupled already"); windings[a].z.push_back({b, side*k*2*rate*std::sqrt(caps[a].v*caps[b].v)}); }
                 continue;
             }
-            const Model& m = p.models.at(q->model); const double first = p.coil(q->coils[0])->value, volts = m.get("volts", 0), hertz = m.get("hertz", 0), flux = volts > 0 && hertz > 0 ? volts*std::sqrt(.5)/(3.14159265358979323846*hertz) : m.get("flux", 0), power = m.get("power", 7), air = m.get("air", .001);
+            const Model& m = p.models.at(q->model); const double first = p.coil(q->coils[0])->value, volts = m.get("volts", 0), hertz = m.get("hertz", 0), flux = volts > 0 && hertz > 0 ? volts*std::sqrt(.5)/(3.14159265358979323846*hertz) : m.get("flux", 0), power = m.get("power", 7), air = m.get("air", .001), hyst = m.get("hyst", 0), steinmetz = m.get("steinmetz", 1.6);
             if (!(flux > 0)) throw Error(q->name+": the core needs VOLTS and HERTZ, or FLUX"); if (!(power > 1 && power < 100) || !(air >= 0 && air <= 1)) throw Error(q->name+": POWER lies above 1, AIR between 0 and 1");
+            if (!(hyst >= 0 && hyst <= .95) || !(steinmetz >= 1.2 && steinmetz <= 2)) throw Error(q->name+": HYST lies between 0 and .95, STEINMETZ between 1.2 and 2");
             const double knee = flux/(k*first); const int core = inner(q->name+".core");
             for (size_t j = 0; j < q->coils.size(); j++) if (const int x = wound.at(q->coils[j]); x >= 0) { Winding& w = windings[x]; w.core = core; w.n = (j ? side : 1)*std::sqrt(caps[x].v/first)/knee; w.z[0].second *= 1-k; }
-            Device d{'C', (int)ports.size()}; d.pa = (power-1)/2; d.ra = air; cores.push_back({d.port, (int)caps.size()}); caps.push_back({core, -1, flux*knee}); coil.push_back(coils++); windings.emplace_back();
+            Device d{'C', (int)ports.size()}; d.pa = (power-1)/2; d.ra = air; if (hyst > 0) { frictions.emplace_back(d.port, std::make_unique<Friction>(hyst, steinmetz-1)); d.friction = frictions.back().second.get(); }
+            cores.push_back({d.port, (int)caps.size()}); caps.push_back({core, -1, flux*knee}); coil.push_back(coils++); windings.emplace_back();
             devices.push_back(d); ports.push_back({-1, -1, 0}); into.push_back({core, -1, 0});
         }
         const int n = (int)all.size(); vector<double> M(n*n); for (int a = 0; a < n; a++) { M[a*n+a] = 1; if (windings[all[a]].core < 0) for (const auto& [j, z] : windings[all[a]].z) for (int b = 0; b < n; b++) if (b != a && all[b] == j) M[a*n+b] = z/(2*rate*std::sqrt(caps[all[a]].v*caps[j].v)); }
@@ -860,6 +888,7 @@ private:
         const double out = p[np+NX]+y[NX]; for (int r = 0; r < NX; r++) state[2+r] = p[np+r]+y[r];
         for (int r = 0; r < np; r++) { iq[r] = kq*(q[r]-q1[r])-iq[r]; q1[r] = q[r]; }
         for (Cell& c : cells) { Device& d = others[c.other]; c.follow(d, i[d.port]); }
+        for (auto& [port, f] : frictions) f->follow(v[port]);
         for (Line& l : lines) { auto tap = [&](int t) { return p[np+NX+1+t]+y[NX+1+t]; }; l.write(tap(l.tap)); if (l.sweep >= 0) l.swept(tap(l.sweep)); }
         return out;
     }

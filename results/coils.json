@@ -2,7 +2,7 @@
  "coils, {'Drive': 1}": {
   "esr": 9.199340066555797e-09,
   "band": 0.040392985799248514,
-  "load": 0.04057,
+  "load": 0.03913,
   "ngspice_load": 7.8540911250001955,
   "stuck": 0,
   "worst_iterations": 3,
@@ -11,7 +11,7 @@
  "coils, {'Drive': 0.3}": {
   "esr": 7.406912957985104e-09,
   "band": 0.019810754809056374,
-  "load": 0.04894,
+  "load": 0.04361,
   "ngspice_load": 8.03377712499696,
   "stuck": 0,
   "worst_iterations": 2,
@@ -20,7 +20,7 @@
  "core, {'Drive': 1}": {
   "esr": 1.1917670539129215e-08,
   "band": 0.0159229483148083,
-  "load": 0.04562,
+  "load": 0.03352,
   "ngspice_load": 11.551344499998777,
   "stuck": 0,
   "worst_iterations": 1,
@@ -29,26 +29,53 @@
  "core, {'Drive': 0.3}": {
   "esr": 1.1993708262728282e-08,
   "band": 0.016009748272841056,
-  "load": 0.0594,
+  "load": 0.03161,
   "ngspice_load": 10.902749500000937,
   "stuck": 0,
   "worst_iterations": 1,
   "iterations": 1.0
  },
+ "hysteresis, {'Drive': 1}": {
+  "esr": 9.45404759469678e-08,
+  "band": 0.03489625765963668,
+  "load": 0.03729,
+  "ngspice_load": 394.8678543333275,
+  "stuck": 0,
+  "worst_iterations": 1,
+  "iterations": 1.0
+ },
+ "hysteresis, {'Drive': 0.3}": {
+  "esr": 9.266392652773914e-08,
+  "band": 0.021588908408329992,
+  "load": 0.04228,
+  "ngspice_load": 238.62202633333558,
+  "stuck": 0,
+  "worst_iterations": 1,
+  "iterations": 1.0
+ },
+ "hysteresis, {'Drive': 0.05}": {
+  "esr": 8.196261376062934e-07,
+  "band": 0.046145206524906765,
+  "load": 0.04611,
+  "ngspice_load": 83.54321999999229,
+  "stuck": 0,
+  "worst_iterations": 1,
+  "iterations": 1.0
+ },
  "Transformer Octave, start": {
-  "esr": 0.00011377785945343671,
-  "band": 0.03319906710517971,
-  "load": 0.21048,
-  "ngspice_load": 9.349795375001122,
+  "esr": 0.0001137778594534122,
+  "band": 0.03319906710513258,
+  "load": 0.15508,
+  "ngspice_load": 6.445545625001614,
   "stuck": 0,
   "worst_iterations": 13,
   "iterations": 1.465
  },
  "Transformer Octave, {'Boost': 1}": {
-  "esr": 0.00010832913364227594,
-  "band": 0.010607755170616198,
-  "load": 0.21917,
-  "ngspice_load": 9.196139625000797,
+  "esr": 0.00010832913364225759,
+  "band": 0.010607755170623895,
+  "load": 0.17168,
+  "ngspice_load": 6.618785374998879,
   "stuck": 0,
   "worst_iterations": 14,
   "iterations": 1.72
@@ -56,8 +83,8 @@
  "Transformer Octave, {'Octave': 0}": {
   "esr": 5.4351135091329794e-05,
   "band": 0.06186729618719731,
-  "load": 0.11002,
-  "ngspice_load": 7.694124125000599,
+  "load": 0.11047,
+  "ngspice_load": 6.106121500001791,
   "stuck": 0,
   "worst_iterations": 13,
   "iterations": 1.3
@@ -65,8 +92,8 @@
  "Ring Modulator, start": {
   "esr": 8.772926748509676e-07,
   "band": 0.014827523217279521,
-  "load": 0.14167,
-  "ngspice_load": 19.407244250000986,
+  "load": 0.12989,
+  "ngspice_load": 14.217804999998407,
   "stuck": 0,
   "worst_iterations": 3,
   "iterations": 1.081
@@ -74,8 +101,8 @@
  "Ring Modulator, {'Mix': 1, 'Frequency': 0.9}": {
   "esr": 5.785814329345335e-06,
   "band": 0.03992903274243142,
-  "load": 0.22416,
-  "ngspice_load": 19.46299362499758,
+  "load": 0.24248,
+  "ngspice_load": 15.027472875003696,
   "stuck": 0,
   "worst_iterations": 7,
   "iterations": 2.002
@@ -83,7 +110,7 @@
  "iron, {'Volume': 1}": {
   "esr": 5.730854129151064e-06,
   "band": 0.2969121495732756,
-  "load": 0.16687,
+  "load": 0.18471,
   "ngspice_load": 53.54510890909295,
   "stuck": 0,
   "worst_iterations": 7,

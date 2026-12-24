@@ -174,27 +174,32 @@ Second, that the parts behave as their data sheets say (`check.py chips`):
 
 ## Transformer pedals
 
-robine-spice has no coupled coils and no core that saturates: its transformers are ideal. Those parts are ours, and it supplies the 5E3 circuit.
+robine-spice has no coupled coils and no core that saturates or has hysteresis: its transformers are ideal. Those parts are ours, and it supplies the 5E3 circuit.
 
 | Pedal | Circuit | Transformer | Worst error against ngspice | Worst 1/3-octave band | Load, one core |
 |---|---|---|---|---|---|
 | Transformer Octave | the [Octavia schematic at Fuzz Central](http://fuzzcentral.ssguitar.com/octavia.php) | coupled coils with a centre tap | 0.01 % | 0.06 dB | 9 to 16 % |
 | Ring Modulator | our own, never built | two, with a ring of four diodes between them | 0.0006 % | 0.04 dB | 9 to 16 % |
-| Fender 5E3 Iron | robine-spice's 5E3 | output transformer that saturates | 0.0006 % | 0.30 dB | 16 to 23 % |
+| Fender 5E3 Iron | robine-spice's 5E3 | output transformer that saturates and has hysteresis | 0.0006 % | 0.30 dB | 17 to 24 % |
 
-The **Iron** switch on the 5E3 picks the transformer. Compared with Perfect, with the same guitar:
+The **Iron** switch on the 5E3 picks the transformer. The largest change in a 1/3-octave band against Perfect, with the same guitar; it is always a loss between 50 and 80 Hz:
 
-| Iron | Knee at full power | Change at half volume | Change at full volume |
-|---|---|---|---|
-| Perfect | none; the same as robine-spice's file | | |
-| Large | 40 Hz | 0.03 dB | 0.4 dB |
-| Small | 80 Hz | 1.0 dB | 2.2 dB, at 50 Hz |
+| Iron | Knee at full power | Half volume: saturation alone | with hysteresis | Full volume: saturation alone | with hysteresis |
+|---|---|---|---|---|---|
+| Perfect | none; the same as robine-spice's file | | | | |
+| Large | 40 Hz | 0.0 dB | 1.1 dB | 0.0 dB | 0.8 dB |
+| Small | 80 Hz | 0.2 dB | 0.7 dB | 0.5 dB | 0.8 dB |
 
 - **The transformer values are estimates.** No data sheet found gives the Octavia transformer's inductance and resistance, or the hertz at which a 5E3's core gives up. That real ones distort only at low frequencies, below roughly 100 Hz in a Fender one, was [measured in 2011](https://doi.org/10.1155/2011/347645); we read the abstract only.
-- **Without hysteresis.** A real core also remembers its last magnetisation a little. That is left out. A resistor across a winding can stand in for the losses.
+- **Hysteresis is 16 springs with dry friction** (the Prandtl-Ishlinskii model), driven by the flux. What it does to the sound: the core loses inductance at low levels, so quiet bass gets thinner, and it adds a little third harmonic at any level.
+  - It was chosen over the better-known Jiles-Atherton model, used for transformers [in 2016](https://dafx16.vut.cz/dafxpapers/08-DAFx-16_paper_10-PN.pdf), because it cannot create energy, needs no repairs where the flux turns, and keeps its loops at low levels, where Jiles-Atherton has almost none. That inductance falls with the level and settles below about a thousandth of a tesla was [measured on two steels](https://milbert.com/articles/low_level_details_in_output_transformers).
+  - **How much is an estimate.** `HYST=.5` lies in the .24 to .9 that fits [one measured sheet of grain-oriented steel](https://www.netl.doe.gov/sites/default/files/netl-file/Core-Loss-Datasheet---3-percent%5B1%5D.pdf), depending on the frequency and the loss exponent assumed. No audio transformer was measured. A core with an air gap, as in single-ended amps, needs less.
+  - Against ngspice, `tests/hysteresis.txt` differs by 0.0001 % at worst. ngspice needs small capacitors to solve it at all, and the difference shrinks with them: 4e-5, 4e-6, 1e-7, 1e-8 of the energy at 40, 10, 2 and 0.5 pF.
+  - Eddy currents are not part of it. A resistor across a winding stands in for them.
+  - It raises the processor load of the 5E3 Iron by about a twentieth.
 - A core set to 1 % distortion at +30 dBu and 50 Hz gives 0.01 % or less at +20 dBu. The [Lundahl LL1540 sheet](https://www.lundahltransformers.com/wp-content/uploads/datasheets/1540.pdf) promises under 1 % and under 0.1 % at those levels.
-- ngspice stops on the 5E3 with a saturating core unless each half of the primary gets 1 nF across it. The error above was measured that way, in `tests/iron.txt`.
-- The 5E3 Iron can need more than a core with 5 V noise or a 5 V tone at 15 kHz, like the other whole amps. With the guitar 20 times louder it takes 28 %.
+- ngspice stops on the 5E3 with a saturating core unless each half of the primary gets 1 nF across it. The error above was measured that way and without hysteresis, in `tests/iron.txt`.
+- The 5E3 Iron can need more than a core with 5 V noise or a 5 V tone at 15 kHz, like the other whole amps. With the guitar 20 times louder it takes about 30 %.
 - None of these has been compared with a real pedal or amp.
 
 ## pedal.txt
@@ -242,12 +247,13 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `.model name OPTO` | VTL5C3 |
 | `.model name CORE VOLTS=178 HERTZ=40` | core: the RMS volts on the first coil, and the hertz, at which its magnetising current has doubled. `FLUX=` gives the same in volt-seconds |
 | … `POWER=7 AIR=.001` | how sharply it saturates, and how much inductance is left when it has |
+| … `HYST=.5 STEINMETZ=1.6` | hysteresis: its share of the magnetising current at the knee, 0 (none, the default) to .95, and the power of the flux that the losses grow with, 1.2 to 2. The coil's henries then hold just below the knee; at a hundredth of the knee's flux `HYST=.5` leaves about 27 % |
 
-`tests/` has a small working circuit for JFETs, tubes, a PNP transistor, diodes, delay chips, the photocell, coupled coils and cores.
+`tests/` has a small working circuit for JFETs, tubes, a PNP transistor, diodes, delay chips, the photocell, coupled coils, cores and hysteresis.
 
 **Limits:** 16 knobs and switches, 128 switch combinations, 32 junctions (a transistor or triode has two, a pentode three, a diode one, an op-amp with supply limits two, a core one) and 64 capacitors and coils at a time (a core counts as one more).
 
-**Not possible yet:** hysteresis in a core.
+**Not possible yet:** programmable effect chips such as the FV-1.
 
 **Leave out what is not heard.** Load grows with the number of transistors in use. In the Silicon Bender the idle circuits are replaced by the current they draw.
 
@@ -345,7 +351,7 @@ Run with `../tmp/nam/venv/Scripts/python`. Built files and pictures go to `tmp/p
 | `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part, the op-amp pedals, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell |
 | `check.py chips` | the delay chips and the photocell against their data sheets |
-| `check.py coils` | against ngspice: coupled coils, cores and the three transformer pedals |
+| `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the three transformer pedals |
 | `check.py knobs`, `rates` | moving knobs, other sample rates |
 | `host.py sound`, `state`, `hands` | the built plugin: sound, saved projects, mouse |
 | `host.py reaper` | the plugin inside REAPER, in a setup of its own |

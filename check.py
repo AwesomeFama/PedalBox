@@ -71,12 +71,16 @@ def cell(w):
             f'C{n}l {n}l 0 1u', f'B{n}l 0 {n}l I=1e-6/.00165*({loss(f"V({n}s)")}-V({n}l))', f'C{n}g {n}g 0 1u', f'R{n}g {n}g 0 1e10', f'B{n}g 0 {n}g I=1e-3*(V({n}l)-{loss(f"V({n}g)")})', f'B{n}c {w[3]} {w[4]} I=V({w[3]},{w[4]})*V({n}g)*1e-6']
 
 def core(w, coils, models):
-    """Coils on a core that saturates: a perfect transformer behind each leakage, and a coil and a B source at the node that stands for the core."""
+    """Coils on a core that saturates: a perfect transformer behind each leakage, and a coil and a B source at the node that stands for the core.
+    Hysteresis: a spring is a coil, dry friction a current limiter, and every pair in series sits across the magnetising coil."""
     n, names, k = w[0], [q for q in w[1:] if q[0] in 'lL'], old.dk.num(w[-2]); m = {a.lower(): old.dk.num(b) for a, b in (q.split('=') for q in models[w[-1]][1])}; first = coils[names[0]][2]
     knee = (m['flux'] if 'flux' in m else 2**.5*m['volts']/(2*np.pi*m['hertz']))/(abs(k)*first); out = [f'L{n}m {n}c {n}m {abs(k)*first:.12g}', f'V{n}m {n}m 0 0']   # counted in turns of the first coil
     for j, c in enumerate(names):
         a, b, L = coils[c]; r = (L/first)**.5*(-1 if k < 0 and j else 1); out += [f'V{c}s {a} {c}r 0', f'R{c}s {c}r {c}x .001', f'L{c}s {c}x {c}y {max(1-abs(k), 1e-9)*L:.12g}', f'E{c}s {c}y {b} {n}c 0 {r:.12g}', f'F{c}s 0 {n}c V{c}s {r:.12g}']
-    s = f'(I(V{n}m)/{knee:.12g})'; p = m.get('power', 7)-1; return out+[f'B{n}m {n}c 0 I={knee:.12g}*{s}*pwr(abs({s}),{p:g})/(1+{m.get("air", .001):g}*pwr(abs({s}),{p:g}))']
+    s = f'(I(V{n}m)/{knee:.12g})'; p = m.get('power', 7)-1; h = m.get('hyst', 0); x = np.r_[0, np.geomspace(1e-3, 1, 16)]; y = h*x**(m.get('steinmetz', 1.6)-1)*(x > 0); e = -np.diff(np.r_[np.diff(y)/np.diff(x), 0])
+    for j in range(16 if h else 0): out += [f'L{n}h{j} {n}c {n}h{j} {abs(k)*first/e[j]:.12g}', f'B{n}h{j} {n}h{j} 0 I={knee*e[j]*x[j+1]:.12g}*tanh(V({n}h{j})/{SLIP:g})', f'C{n}h{j} {n}h{j} 0 {STRAY:g}']
+    return out+[f'B{n}m {n}c 0 I={knee:.12g}*{s}*(pwr(abs({s}),{p:g})/(1+{m.get("air", .001):g}*pwr(abs({s}),{p:g}))-{h:g})']
+SLIP, STRAY = 3e-4, 2e-12   # volts at which ngspice's dry friction slips, and the farads without which it gives up. Pedal Box differs from it by 4e-5, 4e-6, 1e-7, 1e-8 at 40, 10, 2, .5 pF
 
 def deck(file, **knobs):
     """The same pedal file as an ngspice deck. A triode becomes two B sources."""
@@ -257,7 +261,7 @@ def chips():
     for ms, r in ((10, 14e3), (20, 90e3), (40, 290e3), (100, 900e3)): show(f'VTL5C3, {ms} ms after it goes off, ohm', y[2*R+R*ms//1000], r)
     save('chips', out)
 
-COILS = {'tests/coils.txt': [dict(Drive=1), dict(Drive=.3)], 'tests/core.txt': [dict(Drive=1), dict(Drive=.3)], 'pedals/Fuzzes/Transformer Octave/pedal.txt': [dict(), dict(Boost=1), dict(Octave=0)], 'pedals/Modulation/Ring Modulator/pedal.txt': [dict(), dict(Mix=1, Frequency=.9)], 'tests/iron.txt': [dict(Volume=1)]}
+COILS = {'tests/coils.txt': [dict(Drive=1), dict(Drive=.3)], 'tests/core.txt': [dict(Drive=1), dict(Drive=.3)], 'tests/hysteresis.txt': [dict(Drive=1), dict(Drive=.3), dict(Drive=.05)], 'pedals/Fuzzes/Transformer Octave/pedal.txt': [dict(), dict(Boost=1), dict(Octave=0)], 'pedals/Modulation/Ring Modulator/pedal.txt': [dict(), dict(Mix=1, Frequency=.9)], 'tests/iron.txt': [dict(Volume=1)]}
 
 AMP = where('Fender 5E3 Iron')/'fender-5e3-iron.cir'
 def iron():
@@ -270,16 +274,18 @@ def coil_truth(a):
         c = AMP; w = {l.split()[0]: l.split()[1:3]+[old.dk.num(l.split()[3])] for l in c.read_text(encoding='utf-8').splitlines() if re.match('L[12S] ', l)}; m = re.search(r'\.model SMALL CORE (.*)', f.read_text())[1].split()
         d = [l for l in native(c, **k) if not re.match('R?L[12S]s? ', l)]+core(['K1', 'L2', 'L1', 'LS', '1', 'SMALL'], w, {'SMALL': ('CORE', m)})+re.findall(r'(?m)^CW.*', f.read_text()); d[1] = '.options reltol=.001 method=trap cshunt=1e-13'
     else: d = deck(f, **k)
-    return old.cached('box_coil_'+re.sub(r'\W+', '_', n)+'_'.join(f'{q}{v}' for q, v in k.items()), u, {}, deck=d, step=1e-6 if 'Ring' in n else 2e-6, reltol=1e-5 if n in ('tests/coils.txt', 'tests/core.txt') else 1e-4)
+    return old.cached('box_coil_'+re.sub(r'\W+', '_', n)+'_'.join(f'{q}{v}' for q, v in k.items()), u, {}, deck=d, step=1e-6 if 'Ring' in n else 2e-6, reltol=1e-5 if n in ('tests/coils.txt', 'tests/core.txt', 'tests/hysteresis.txt') else 1e-4)
 
 def coils():
     """Coupled coils and cores that saturate against ngspice, alone and in the pedals that have them."""
     from scipy.signal import resample_poly
-    guitar = feed(SPANS[SPAN]); jobs = [(n, k, guitar[int(1.1*SR):int(1.65*SR)] if 'iron' in n else guitar[int(1.1*SR):int(1.9*SR)]) for n, l in COILS.items() for k in l]; out = {}
+    guitar = feed(SPANS[SPAN]); soft = guitar[int(1.45*SR):int(1.75*SR)].copy(); soft[:480] *= np.sin(np.linspace(0, np.pi/2, 480))**2   # from silence: a core with hysteresis remembers how it began
+    jobs = [(n, k, guitar[int(1.1*SR):int(1.65*SR)] if 'iron' in n else soft if 'hyst' in n else guitar[int(1.1*SR):int(1.9*SR)]) for n, l in COILS.items() for k in l]; out = {}
     with ProcessPoolExecutor(6) as ex: refs = list(ex.map(coil_truth, jobs))
     for (n, k, u), (y0, took) in zip(jobs, refs):
         if 'Ring' in n: y, s = play(HERE/n, resample_poly(u, 4, 1), 'coil', 4*SR, **k); y = resample_poly(y, 1, 4)   # one solve for each sample, so that the oscillator is not late against the guitar
         else: y, s = play(HERE/n if 'iron' not in n else iron(), u, 'coil', **k)
+        if 'hyst' in n: y0, y = (np.pad(x, (SR//2, 0)) for x in (y0, y))                     # esr() and worst() leave out the start of a clip, and this one is short
         r = dict(esr=esr(y0, y), band=worst(y0, y), load=s['load'], ngspice_load=took/(len(u)/SR), stuck=s['stuck'], worst_iterations=s['worst'], iterations=s['iterations']); n = n.split('/')[-2] if n.endswith('/pedal.txt') else Path(n).stem; out[f'{n}, {k or "start"}'] = r
         print(f"{n:18s} {str(k or 'start'):28s} ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB  peak {abs(y).max():.2f} V (ngspice {abs(y0).max():.2f})  load {100*s['load']:.1f} %  (ngspice {100*r['ngspice_load']:.0f} %)  {s['iterations']:.2f} iterations, worst {s['worst']}, stuck {s['stuck']}")
     save('coils', out)

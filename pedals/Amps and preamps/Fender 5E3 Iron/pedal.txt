@@ -1,7 +1,7 @@
 * The circuit is the file fender-5e3.cir from robine-spice with its output transformer written as coils. See ../../robine-spice licence.txt.
 .pedal "Fender 5E3 Iron"
 .version 1
-.about "The 5E3 with an output transformer that saturates; needs a cabinet after it"
+.about "The 5E3 with an output transformer that saturates and has hysteresis; needs a cabinet after it"
 .size 119 94
 .led 0 -9
 .foot 0 -36
@@ -13,9 +13,9 @@
 .switch Iron            30    -4   "Small"  "Perfect" "Large" "Small"
 .circuit "fender-5e3-iron.cir"
 
-* A core at its knee when the amp gives its 15 W (15.5 V at the load, 178 V across half the primary) at this many hertz. Estimates: no data sheet gives them.
-.model LARGE CORE VOLTS=178 HERTZ=40
-.model SMALL CORE VOLTS=178 HERTZ=80
+* A core at its knee when the amp gives its 15 W (15.5 V at the load, 178 V across half the primary) at this many hertz, with half of the magnetising current there from hysteresis. Estimates: no data sheet gives them.
+.model LARGE CORE VOLTS=178 HERTZ=40 HYST=.5
+.model SMALL CORE VOLTS=178 HERTZ=80 HYST=.5
 .only Iron "Perfect"
 K1 L2 L1 LS 1
 .only Iron "Large"
