@@ -1,0 +1,93 @@
+* Aion FX's Protolith CMOS Distortion, document 1.0.1 of 2022-08-09: https://aionfx.com/app/files/docs/protolith_documentation.pdf
+* After the Mad Professor Stone Grey Distortion: an op-amp with clipping diodes into two CMOS inverters that work as amplifiers.
+* Part names and values as in its schematic and parts list, places as on its drill template.
+* The drawing shows two pairs of clippers, D2 and D3 or the JFETs Q1 and Q2, of which one is fitted. Here the diodes, as its parts list has it.
+* Not in the drawing: the models of the diodes, the op-amp and the inverters. The inverters are fitted to the curves in TI's data sheet, see below.
+* Left out: the four spare inverters, whose inputs sit on VA and which draw nothing, and the inverters' input capacitance (10 pF).
+.pedal "Protolith"
+.version 1
+.face face.png 56 111
+.about "CMOS distortion after the Stone Grey, from Aion FX"
+.led -19.69 -30.48
+.foot 0 -30.48
+*       name     x mm    y mm  start
+.knob   Volume  -16.51  43.43  0.5
+.knob   Drive    16.51  43.43  0.5
+.knob   Tone      0     16.76  0.5
+.in SRC
+.out OUT
+
+.model 1N914 D IS=2.52n N=1.752 RS=.568 CJO=4p M=.4 TT=20n
+.model 1N5817 D IS=3.2u N=1.04 RS=.05 CJO=190p
+
+* Supply. The inverters draw about 5 mA, most of what makes VA lower than 9 V
+V9 V9 0 9
+D1 V9 V9_D 1N5817
+R10 V9_D VA 100
+C14 VA 0 100n
+C13 VA 0 100u
+R8 VA VB 1Meg
+R9 VB 0 1Meg
+C11 VB 0 47u
+C12 VB 0 100n
+
+* Clipping stage
+RSOURCE SRC IN 1k
+RPD IN 0 1Meg
+C1 IN IN_C 2.2n
+R1 IN_C PLUS 14.7k
+R2 PLUS VB 470k
+XIC1 PLUS MINUS CLIP VA 0 tl051
+D2 MINUS CLIP 1N914
+D3 CLIP MINUS 1N914
+C2 MINUS CLIP 100p
+PDRIVE CLIP MINUS MINUS 1Meg A Drive
+C3 MINUS GAIN 47n
+R3 GAIN 0 4.7k
+
+* First inverter
+R4 CLIP R4_C 200k
+C5 R4_C A_IN 10n
+XIC2A A_IN A_OUT VA 0 cd4069ub
+C6 A_IN A_OUT 100p
+R5 A_IN A_OUT 470k
+
+* Second inverter
+C7 A_OUT C_IN 47n
+XIC2C C_IN C_OUT VA 0 cd4069ub
+C8 C_IN C_OUT 100p
+R6 C_IN C_OUT 1Meg
+
+* Output. C4 leads the highs from here back to the op-amp
+C9 C_OUT C9_R 4.7u
+R7 C9_R MIX 10k
+C4 MINUS MIX 15p
+C10 MIX TONE_1 22n
+PTONE TONE_1 0 0 50k A Tone
+PVOLUME 0 OUT MIX 50k A Volume
+RLOAD OUT 0 1Meg
+
+* One of the six inverters of a CD4069UB. Two level 1 MOSFETs with a resistor at each source, fitted to the typical curves of TI's data sheet
+* (SCHS054E, figures 3, 4 and 6) with 5 and 10 V of supply. At 8 V it rests at 4.2 V, draws 2.5 mA and amplifies 28 times
+.subckt cd4069ub in out vdd vss
+MP out in sp sp cmosp
+RP vdd sp 131
+MN out in sn sn cmosn
+RN sn vss 112
+.ends
+.model cmosn NMOS(LEVEL=1 VTO=1.142 KP=.635m LAMBDA=.0144)
+.model cmosp PMOS(LEVEL=1 VTO=-.873 KP=.62m LAMBDA=.048)
+
+* TL051: robine-spice's block for the TL072, with the TL051's 3.3 MHz. Its output stays far from the supplies here
+.subckt tl051 inp inn out vcc vee
+Rin inp inn 1e12
+Ggain 0 stage inp inn 2e2
+Rstage stage 0 1e3
+Cstage stage 0 9.646e-6
+Vhigh vcc top DC 2
+Dhigh stage top clamp
+Vlow bottom vee DC 2
+Dlow bottom stage clamp
+Gout 0 out stage out 1e-2
+.ends
+.model clamp D(IS=8e-16 N=1)

@@ -20,7 +20,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 4 | compressors, wahs, EQs, and later envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
-| Distortions | 2 | hard clipping |
+| Distortions | 3 | hard clipping |
 | Fuzzes | 14 | fuzzes, octave fuzzes and the Big Muff family |
 | Modulation | 5 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
 | Testing circuits | 1 | breadboards and experiments |
@@ -478,6 +478,29 @@ ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a 
 - **Another J201 in the last stage needs another Bias.** At the strong end of the data sheet, -1.5 V and 1 mA, a chord is 21 dB quieter where Bias starts, and 4 dB quieter with Bias at 0.15.
 - It has not been compared with a built pedal.
 
+## Protolith
+
+[This CMOS distortion](pedals/Distortions/Protolith/pedal.txt) is read from [Aion FX's build document](https://aionfx.com/app/files/docs/protolith_documentation.pdf), version 1.0.1. It is their version of the Mad Professor Stone Grey Distortion: an op-amp with clipping diodes, then two inverters of a logic chip (CD4069UB) used as amplifiers. Knobs and lamp are where its drill template has them.
+
+| | |
+|---|---|
+| Worst error against ngspice, six knob settings | 0.0001 % |
+| Worst 1/3-octave band | 0.16 dB, at 16 kHz with Drive and Volume full and Tone down. Below 8 kHz it is under 0.05 dB |
+| Load, mono / stereo | about 9 / 14 % as it starts, measured in turns with Muff-TS R4 and Percolator R1 on a busy computer and scaled to their figures |
+
+ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a slip in typing would have shown. A misread drawing would not. The models of the parts are the same in both, so this says nothing about them.
+
+| Knob | What it does |
+|---|---|
+| Volume | as loud as the guitar at about 0.45, a little lower with Drive up |
+| Drive | how much it distorts. At 0 a quiet note stays clean, and a loud one gets 12 % of harmonics. Fully up they get 17 and 26 % |
+| Tone | the highs. Fully down takes off 6 dB at 4 kHz and 11 dB at 8 kHz, fully up adds 5 dB at 2 kHz and 6 dB from 4 kHz |
+
+- **The inverters are an estimate.** Each is two transistors fitted to the typical curves in [TI's data sheet](https://www.ti.com/lit/ds/symlink/cd4069ub.pdf) for 5 and 10 V. The fit follows the supply current and the switching curve, but gives about a third less output current than the sheet's typical figure. It matters little here: transistors 1.5 times stronger or weaker change an octave band by 0.8 dB at most, and thresholds 0.3 V higher by 1.1 dB, most of it loudness.
+- **The clippers are the two diodes of the parts list.** The drawing also has a place for two 2N5457 JFETs instead of them. Those are not included.
+- **Left out:** the inverters' input capacitance and protection diodes, and how fast the op-amp's output can move. The protection diodes would not conduct with a guitar of 1.5 V peak, the most that was tried for them.
+- It has not been compared with a built pedal.
+
 ## Blender
 
 [This octave fuzz of the Fender Blender kind](pedals/Fuzzes/Blender/pedal.txt) is read from [PedalPCB's build document](https://docs.pedalpcb.com/project/Blender.pdf), revision 12.25.17. Knobs, footswitches and the main lamp are where its drill template has them.
@@ -751,7 +774,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz and the Blender, the op-amp pedals with the Intersound IVP and the part of the Flock without logic, and the tube, MOSFET and coil ones |
+| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz and the Blender, the op-amp pedals with the Intersound IVP, the Protolith and the part of the Flock without logic, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell |
 | `check.py chips` | the delay chips, the photocell and the LM13700 against their data sheets |
 | `check.py logic` | the logic against its formulas, a phase-locked loop against one solved from edge to edge, a Schmitt trigger against its own thresholds |

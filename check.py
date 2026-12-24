@@ -207,7 +207,8 @@ OPAMPS = {'Tube Screamer TS9': [dict(), dict(Drive=1, Tone=.8)], 'Boss SD-1': [d
           'TTTSNB Preamp': [dict(), {'Volume 1': 1, 'Lead Drive': 1, 'C-Bright': 0, 'B-Shift': 0, 'T-Shift': 0}, {'Volume 1': .3, 'Bass': .8, 'L-Bright': 1}],
           'TTTSNB EQ': [dict(), {'Low': .8, 'Low freq': .2, 'Mid': .7, 'High': .8, '80 Hz': .8, '750 Hz': .1, '6.6 kHz': .8}, {'EQF-1': 1, '240 Hz': 1, '2.2 kHz': 0}],
           'Intersound IVP': [dict(), {'Pregain': .8, 'Tube drive': 1}, {'Low': .9, 'Low freq': .2, 'Low-mid': .2, 'High-mid': .8, 'High-mid freq': .7, 'High': .9, 'Bass': .2, 'Treble': .8, 'Tube drive': .8}, dict(Input=0), dict(Channel=0), {'Channel': 0, 'Clean drive': 1, 'Master': 1}],
-          'Flock': [dict(Base=1, Oct1=0, Oct2=0, Master=.5), dict(Base=.5, Oct1=0, Oct2=0, Master=1)]}   # the part without logic
+          'Flock': [dict(Base=1, Oct1=0, Oct2=0, Master=.5), dict(Base=.5, Oct1=0, Oct2=0, Master=1)],   # the part without logic
+          'Protolith': [dict(), dict(Drive=1, Tone=.8), dict(Drive=0, Volume=1), dict(Drive=1, Volume=1, Tone=0)]}
 
 netlist = lambda n: next(where(n).glob('*.cir'), where(n)/'pedal.txt')
 

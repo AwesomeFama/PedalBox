@@ -268,5 +268,41 @@
   "stuck": 0,
   "worst_iterations": 12,
   "iterations": 1.876
+ },
+ "Protolith, start": {
+  "esr": 1.8122048308547106e-07,
+  "band": 0.0214265446701723,
+  "load": 0.13365,
+  "ngspice_load": 9.874139134329049,
+  "stuck": 0,
+  "worst_iterations": 5,
+  "iterations": 1.264
+ },
+ "Protolith, {'Drive': 1, 'Tone': 0.8}": {
+  "esr": 7.30341916372305e-07,
+  "band": 0.00937724082132705,
+  "load": 0.11578,
+  "ngspice_load": 9.263160597016503,
+  "stuck": 0,
+  "worst_iterations": 6,
+  "iterations": 1.278
+ },
+ "Protolith, {'Drive': 0, 'Volume': 1}": {
+  "esr": 9.413598993021777e-10,
+  "band": 0.022365686436308888,
+  "load": 0.08271,
+  "ngspice_load": 9.444541253730282,
+  "stuck": 0,
+  "worst_iterations": 4,
+  "iterations": 1.08
+ },
+ "Protolith, {'Drive': 1, 'Volume': 1, 'Tone': 0}": {
+  "esr": 9.724938997307935e-08,
+  "band": 0.15380373306341702,
+  "load": 0.11281,
+  "ngspice_load": 9.90911256716545,
+  "stuck": 0,
+  "worst_iterations": 6,
+  "iterations": 1.273
  }
 }
