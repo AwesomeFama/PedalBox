@@ -726,3 +726,4 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `src/clap.h` | the parts of the [CLAP](https://github.com/free-audio/clap) plugin interface used here, written out by hand |
 | `designs.py`, `designs_check.py` | our own pedals: written from the designs, versions, comparison with ngspice |
 | `src/render.cpp` | the engine as a command-line program, for the checks |
+| [`tester/`](tester/README.md) | a component tester to build: measures transistors, JFETs and diodes and writes their `.model` lines. Tried on a simulated board only |
