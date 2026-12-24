@@ -582,11 +582,32 @@ private:
                 }
                 gauss<0>(J, dv); double big = 0;
                 for (const Device& d : devices) for (int r = d.port; r < d.port+(d.kind == 'D' ? 1 : 2); r++) { big = std::max(big, std::abs(dv[r])); const double lim = d.kind == 'T' ? 20 : 3.2*d.nf; v[r] += std::clamp(dv[r], -std::max(lim, 1.), lim); }
-                done = big < 1e-10; if (!std::isfinite(big)) return false;
+                done = big < 1e-7; if (!std::isfinite(big)) return false;
             }
             if (!done) return false;
         }
-        operating.assign(N, 0); for (int r = 0; r < N; r++) { operating[r] = R[r*m]; for (int k = 0; k < NP; k++) operating[r] += R[r*m+1+k]*i[k]; }
+        // The node voltages come from a last solution with the devices inside it. A node that only devices and capacitors reach
+        // would otherwise be off by volts from the last nanoampere.
+        double big = 0;
+        for (int t = 0; t < 8; t++) {
+            S = S0; withPots(S, values); for (int k = 0; k < nodes; k++) S[k*N+k] += 1e-13;
+            operating.assign(b0.begin(), b0.end()); big = 0;
+            for (size_t k = 0; k < devices.size(); k++) {
+                const int p = devices[k].port, two = devices[k].kind == 'D' ? 1 : 2; const double* g = G[k]; pedal::device(devices[k], v+p, i+p, G[k], q+p, H);
+                for (int r = 0; r < two; r++) {
+                    double j = i[p+r]; const Link& l = ports[p+r];
+                    for (int c = 0; c < two; c++) {
+                        const Link& w = ports[p+c]; const double x = g[2*r+c]; j -= x*v[p+c];
+                        if (l.a >= 0 && w.a >= 0) S[l.a*N+w.a] += x; if (l.a >= 0 && w.b >= 0) S[l.a*N+w.b] -= x; if (l.b >= 0 && w.a >= 0) S[l.b*N+w.a] -= x; if (l.b >= 0 && w.b >= 0) S[l.b*N+w.b] += x;
+                    }
+                    if (l.a >= 0) operating[l.a] -= j; if (l.b >= 0) operating[l.b] += j;
+                }
+            }
+            solve(S, operating, N, 1);
+            for (int r = 0; r < NP; r++) { const double x = across(operating, ports[r].a, ports[r].b); big = std::max(big, std::abs(x-v[r])); v[r] = x; }
+            if (!std::isfinite(big)) return false; if (big < 1e-11) break;
+        }
+        if (big > 1e-6) return false;
         memcpy(vrest, v, sizeof v); return true;
     }
 };

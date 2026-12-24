@@ -105,6 +105,7 @@ def sound():
     box = lambda n: next((HERE/'pedals'/n).glob('*.cir'))                    # op-amp pedals: the plugin's pedal.txt against the bare netlist
     same('Tube Screamer TS9', box('Tube Screamer TS9'), 'Tube Screamer TS9', Drive=.8, Tone=.3, Level=.6); same('Klon Centaur', box('Klon Centaur'), 'Klon Centaur', Gain=.7, Treble=.6, Output=.4)
     same('Orange Squeezer, knobs renamed', HERE/'pedals/Orange Squeezer/pedal.txt', 'Orange Squeezer', Bias=.3, Volume=.8); same('MXR Phase 90', box('MXR Phase 90'), 'MXR Phase 90', Speed=.9, Trimmer=.56)
+    for n in ('Arkaim R1', 'Percolator R1'): same(n, HERE/'pedals'/n/'pedal.txt', n)   # nodes that only transistors and capacitors reach
 
     # knob events, block size must not matter; a switch flipped while playing settles into the other circuit
     def moved(block):
