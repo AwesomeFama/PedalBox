@@ -1,4 +1,4 @@
-"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|knobs|rates"""
+"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|knobs|rates"""
 import json, re, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
@@ -96,6 +96,41 @@ def devices():
         y, s = play(HERE/f'tests/{n}.txt', u, 'dev', **k); r = dict(esr=esr(y0, y), band=worst(y0, y), load=s['load'], ngspice_load=took/(len(u)/SR), stuck=s['stuck'], worst_iterations=s['worst'], iterations=s['iterations']); out[f'{n}, {list(k.values())[0]}'] = r
         print(f"{n:7s} {str(k):16s} ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB  peak {abs(y).max():.2f} V (ngspice {abs(y0).max():.2f})  load {100*s['load']:.1f} %  (ngspice {100*r['ngspice_load']:.0f} %)  {s['iterations']:.2f} iterations, worst {s['worst']}, stuck {s['stuck']}, {s['junctions']} junctions")
     save('devices', out)
+
+def native(cir, **knobs):
+    """A robine-spice netlist as an ngspice deck: subcircuits and controlled sources go in as they are, only the pots and the input change."""
+    raw = [l.split(';')[0].strip() for l in re.sub(r'\n\+', ' ', Path(cir).read_text(encoding='utf-8')).splitlines()[1:]]; raw = [l for l in raw if l and l[0] != '*']
+    inp = next(l.split()[1] for l in raw if l.lower().startswith('.input')); out = next(l.split()[1:] for l in raw if l.lower().startswith('.output')); d = ['* '+Path(cir).stem, '.options method=trap']
+    knobs = {k.lower(): v for k, v in knobs.items()}; two = lambda x: .2*x if x < .5 else 1.8*x-.8; seen = set()
+    for l in raw:
+        w = l.split()
+        if w[0].lower() in ('.input', '.output'): continue
+        if w[0].lower() == inp.lower(): d.append(f'VS {w[1]} {w[2]} DC 0 EXTERNAL')
+        elif w[0][0] in 'Pp':
+            q = dict(e.lower().split('=') for e in w[5:]); name = q.get('gang', w[0][1:].lower()); seen.add(name); x = knobs.get(name, float(q.get('pos', .5))); x = {'l': x, 'b': x, 'a': two(x), 'c': 1-two(1-x)}[{'log': 'a', 'audio': 'a', 'antilog': 'c', 'revlog': 'c'}.get(q.get('taper', 'lin'), q.get('taper', 'lin')[0])]
+            d += [f'R{w[0]}{e} {a} {b} {max(old.dk.num(w[4])*r, .02):.9g}' for e, a, b, r in (('a', w[3], w[2], x), ('b', w[2], w[1], 1-x)) if a != b]
+        else: d.append(l)
+    assert set(knobs) <= seen, (knobs, seen)
+    return d+([] if [o.lower() for o in out] == ['out'] else [f'EOUT OUT 0 {out[0]} {out[1] if len(out) > 1 else 0} 1'])
+
+OPAMPS = {'Tube Screamer TS9': [dict(), dict(Drive=1, Tone=.8)], 'Boss SD-1': [dict(), dict(Drive=1)], 'Pro Co Rat': [dict(), dict(Distortion=1, Tone=.8)], 'Klon Centaur': [dict(), dict(Gain=1), dict(Gain=.1, Treble=.8)],
+          'MXR Distortion+': [dict(), dict(Drive=1)], 'Marshall Blues Breaker': [dict(), dict(Drive=1)], 'MXR Phase 90': [dict()], 'Orange Squeezer': [dict(), dict(R5=.2)]}
+
+netlist = lambda n: next((HERE/'pedals'/n).glob('*.cir'))
+
+def opamp_truth(a):
+    n, k = a; u = feed(SPANS[SPAN]); f = netlist(n); d = native(f, **k)
+    if n == 'MXR Phase 90': d[1] = '.options method=gear'                # with trap ngspice stops at 0.8 s, when the sweep turns around: timestep too small
+    return old.cached('box_op_'+f.stem+'_'+'_'.join(f'{q}{v}' for q, v in k.items()), u, {}, deck=d, step=2e-6, reltol=1e-4)
+
+def opamps():
+    """The op-amp pedals from robine-spice's files against ngspice reading the same files."""
+    jobs = [(n, k) for n, l in OPAMPS.items() for k in l]; u = feed(SPANS[SPAN]); out = {}
+    with ProcessPoolExecutor(7) as ex: refs = list(ex.map(opamp_truth, jobs))
+    for (n, k), (y0, took) in zip(jobs, refs):
+        y, s = play(netlist(n), u, 'op', **k); r = dict(esr=esr(y0, y), band=worst(y0, y), load=s['load'], ngspice_load=took/(len(u)/SR), stuck=s['stuck'], worst_iterations=s['worst'], iterations=s['iterations']); out[f'{n}, {k or "start"}'] = r
+        print(f"{n:22s} {str(k or 'start'):32s} ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB  peak {abs(y).max():.2f} V (ngspice {abs(y0).max():.2f})  load {100*s['load']:.1f} %  (ngspice {100*r['ngspice_load']:.0f} %)  {s['iterations']:.2f} iterations, worst {s['worst']}, stuck {s['stuck']}, {s['junctions']} junctions")
+    save('opamps', out)
 
 def knobs():
     """A knob turned from 0 to 1 over 3 s. Around three moments the sound must be that of the same knob standing still there."""

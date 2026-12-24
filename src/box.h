@@ -2,9 +2,6 @@
 #pragma once
 #include "engine.h"
 #include <atomic>
-#include <filesystem>
-#include <fstream>
-#include <iterator>
 #include <memory>
 
 namespace box {
@@ -62,7 +59,6 @@ private:
 // --- The folder -----------------------------------------------------------------------------------
 struct Found { string name; fs::path file; string problem; };              // problem: why the file cannot be played
 
-inline string read(const fs::path& p) { std::ifstream f(p, std::ios::binary); if (!f) throw pedal::Error("cannot open the pedal file"); string s(std::istreambuf_iterator<char>(f), {}); return s.rfind("\xEF\xBB\xBF", 0) == 0 ? s.substr(3) : s; }
 inline string utf8(const fs::path& p) { const auto s = p.u8string(); return string(s.begin(), s.end()); }
 
 // "pedals" beside the plugin or one level up; or the folder written in "Pedal Box folder.txt" beside the plugin.
@@ -72,11 +68,17 @@ inline fs::path folder(const fs::path& plugin) {
     for (const fs::path& p : {here/"pedals", here.parent_path()/"pedals"}) if (fs::is_directory(p, e)) return p;
     return here/"pedals";
 }
+// The file that makes a folder a pedal: pedal.txt, or else its only netlist.
+inline fs::path fileIn(const fs::path& dir) {
+    std::error_code e; if (const fs::path f = dir/"pedal.txt"; fs::is_regular_file(f, e)) return f;
+    fs::path r; int n = 0; for (fs::directory_iterator i(dir, e), end; !e && i != end; i.increment(e)) if (std::error_code x; pedal::low(utf8(i->path().extension())) == ".cir" && i->is_regular_file(x)) { r = i->path(); n++; }
+    return n == 1 ? r : fs::path();
+}
 inline vector<Found> scan(const fs::path& dir) {
     vector<Found> r; std::error_code e;
     for (fs::directory_iterator i(dir, e), end; !e && i != end; i.increment(e)) {
-        const fs::path f = i->path()/"pedal.txt"; std::error_code x; if (!fs::is_regular_file(f, x)) continue;
-        try { r.push_back({pedal::parse(read(f)).name, f, ""}); } catch (const std::exception& q) { r.push_back({utf8(i->path().filename()), f, q.what()}); }
+        const fs::path f = fileIn(i->path()); if (f.empty()) continue;
+        try { r.push_back({pedal::parse(pedal::load(f)).name, f, ""}); } catch (const std::exception& q) { r.push_back({utf8(i->path().filename()), f, q.what()}); }
     }
     std::sort(r.begin(), r.end(), [](const Found& a, const Found& b) { return pedal::low(a.name) < pedal::low(b.name); }); return r;
 }

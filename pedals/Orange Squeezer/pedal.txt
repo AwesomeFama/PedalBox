@@ -1,0 +1,11 @@
+* The circuit is the file orange-squeezer-compressor.cir from robine-spice, unchanged. See ../robine-spice licence.txt.
+.pedal "Orange Squeezer"
+.version 1
+.about "Compressor; Bias is the trimmer inside"
+.led 0 12.7
+.foot 0 -45.1
+.rename R5 Bias
+.rename R13 Volume
+.knob Bias          -15  38.1  0.5
+.knob Volume         15  38.1  0.5
+.circuit "orange-squeezer-compressor.cir"

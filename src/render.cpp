@@ -1,18 +1,16 @@
 // Plays raw 64-bit samples (volts) through a pedal file. For checks and offline renders.
-// render pedal.txt in.f64 out.f64 rate [knob=value ...] [move=knob:from:to]     prints one line of JSON
+// render pedal.txt|circuit.cir in.f64 out.f64 rate [knob=value ...] [move=knob:from:to]     prints one line of JSON
 #include "engine.h"
 #include <chrono>
 #include <cstdio>
 #include <fstream>
-#include <iterator>
 using clk = std::chrono::steady_clock;
 static double secs(clk::time_point a) { return std::chrono::duration<double>(clk::now()-a).count(); }
 
 int main(int n, char** a) try {
     if (n < 5) { puts("render pedal.txt in.f64 out.f64 rate [knob=value ...]"); return 2; }
     _mm_setcsr(_mm_getcsr()|0x8040);                                       // very small numbers count as zero
-    std::ifstream f(a[1], std::ios::binary); if (!f) throw pedal::Error("cannot open the pedal file");
-    const pedal::Pedal p = pedal::parse(std::string(std::istreambuf_iterator<char>(f), {})); const double rate = atof(a[4]);
+    const pedal::Pedal p = pedal::parse(pedal::load(a[1])); const double rate = atof(a[4]);
     std::vector<double> knobs; for (auto& c : p.controls) knobs.push_back(c.start);
     int moving = -1; double from = 0, to = 0; bool rest = false;
     for (int k = 5; k < n; k++) {

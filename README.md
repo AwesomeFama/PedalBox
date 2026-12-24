@@ -26,6 +26,8 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 4. Pick it from the menu. A mistake in the file is shown with its line number.
 5. Compare it with ngspice before trusting it. `check.py` has examples.
 
+**Or use a robine-spice circuit file as it is.** Put the `.cir` file in a folder in `pedals/`: the plugin draws a plain face with its knobs. Of the 64 files in robine-spice, 37 load. The others need parts listed under "Not possible yet". For a face, a name or better knob names, add a `pedal.txt` with a `.circuit` line, as in [Orange Squeezer](pedals/Orange%20Squeezer/pedal.txt).
+
 A project saves the pedal's name, the knobs and a copy of `pedal.txt`. If you later edit the file, old projects keep the old sound until you click the notice at the bottom of the window.
 
 ## Our own pedals and their versions
@@ -56,6 +58,28 @@ For a new revision, change `rev` and `source` in `DESIGNS` in `designs.py`, then
 - The Clean Boost's 4 dB is above 12 kHz, 48 dB under the note, and only when it clips at full Level: its simulation clips the op-amp with a sharp corner, the plugin with a softer one. With the same corner in both the difference is 0.13 dB. Which one is nearer to a real TL072 has not been measured.
 - None of these has been compared with a built pedal.
 
+## Op-amp pedals from robine-spice
+
+These play robine-spice's circuit files and op-amp models unchanged ([licence](pedals/robine-spice%20licence.txt)).
+
+| Pedal | Op-amp model | Worst error against ngspice | Worst 1/3-octave band | Load, one core | Compared with a real one by robine-spice |
+|---|---|---|---|---|---|
+| Tube Screamer TS9 | ideal | under 0.0001 % | 0.20 dB | 2 % | no |
+| Boss SD-1 | ideal | under 0.0001 % | 0.28 dB | 3 % | no |
+| Marshall Blues Breaker | ideal | under 0.0001 % | 0.14 dB | 4 % | no |
+| MXR Distortion+ | 741 | under 0.0001 % | 0.01 dB | 4 % | bronze: 2 of 3 settings close |
+| Orange Squeezer | ideal | under 0.0001 % | 0.004 dB | 4 to 5 % | no |
+| Pro Co Rat | LM308 | 0.0001 % | 0.14 dB | 6 % | tin: 0 of 1 settings close |
+| MXR Phase 90 | ideal, oscillator with supply limits | 0.0002 % | 0.005 dB | 14 % | no |
+| Klon Centaur | TL072 | under 0.0001 % | 0.14 dB | 13 to 16 % | silver: 6 of 8 comparisons close |
+
+- **A small error against ngspice does not mean it sounds like the pedal.** It means the plugin solves the file correctly. We have not compared any of these with a real pedal.
+- An ideal op-amp never clips. The TS9, SD-1 and Blues Breaker clip in their diodes instead, but where a real op-amp would run out of supply voltage, these do not.
+- Knobs turn as their files say, which may differ from the real pots.
+- The Klon can need a full core with extreme input (10 V noise, or 5 V at 15 kHz), and 24 % with the guitar 20 times louder.
+
+**An op-amp in your own pedal** is a `.subckt` copied from one of these files and an `X` line for each amplifier. [Clean Boost](pedals/Clean%20Boost%20R2/pedal.txt) is an example.
+
 ## pedal.txt
 
 Lines starting with `*` are comments, and so is anything after `;`. Values take the usual SPICE endings (`k`, `Meg`, `u`, `n`, `p`). Positions are millimetres from the middle of the face, up is positive.
@@ -77,13 +101,18 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `Q1 c b e model` | transistor |
 | `J1 d g s model` | JFET |
 | `T1 plate grid cathode model` | triode (tube) |
+| `X1 a b c name` | a block defined with `.subckt name x y z` … `.ends`, for example an op-amp |
+| `E1 out+ out- in+ in- gain`, `G1` | voltage or current controlled by a voltage |
+| `F1 a b V1 gain` | current controlled by the current through `V1` |
+| `.circuit "file.cir"` | a robine-spice circuit file from the same folder, with its own knobs |
+| `.rename R13 Volume` | another name for a knob in that file; goes above `.circuit` |
 | `.model name TYPE KEY=value` | `D`, `NPN`, `PNP`, `NJF`, `PJF`, `TRIODE` (Koren's formula) |
 
 `tests/` has a small working circuit for JFETs, tubes, a PNP transistor and diodes.
 
-**Limits:** 16 knobs and switches, 128 switch combinations, 24 junctions (a transistor has two, a diode one) and 64 capacitors at a time. There must be at least one diode, transistor or tube.
+**Limits:** 16 knobs and switches, 128 switch combinations, 24 junctions (a transistor has two, a diode one, an op-amp with supply limits two) and 64 capacitors at a time.
 
-**Not possible yet:** op-amps, transformers, pentodes, optical parts and clocked delay chips. Each needs a new part type in `src/engine.h`, after which every pedal can use it.
+**Not possible yet:** coils (wah), real transformers, MOSFETs, pentodes, optical parts, delay chips and supplies that vary by themselves. robine-spice's tube files are refused too, because they write tubes differently. Each needs a new part type in `src/engine.h`, after which every pedal can use it.
 
 **Leave out what is not heard.** Load grows with the number of transistors in use. In the Silicon Bender the idle circuits are replaced by the current they draw.
 
@@ -122,10 +151,23 @@ This only shows that the plugin solves the circuit correctly. Whether the circui
 | Two JFET stages | 7 | 16 | 20 |
 | Diode clipper | 9 | 39 | 51 |
 
+The op-amp pedals, 2026-12-24, same rate and computer, the two engines taking turns, median of four runs:
+
+| Circuit | Pedal Box | robine-spice, built for AVX2 |
+|---|---|---|
+| Tube Screamer TS9 | 2 | 7 |
+| Boss SD-1 | 4 | 11 |
+| Marshall Blues Breaker | 5 | 15 |
+| MXR Distortion+ | 5 | 8 |
+| Orange Squeezer | 6 | 17 |
+| Pro Co Rat | 8 | 17 |
+| Klon Centaur | 17 | 22 |
+| MXR Phase 90 | 19–20 | 30–37 |
+
 - Both are equally close to ngspice (error 0.01 % or less). The JFET circuit differs slightly because robine-spice leaves out `RD` and `RS`.
 - Neither failed to solve a sample with 10 V square waves, 5 V noise or 20 V clicks.
 - robine-spice keeps solving to 1 µV, Pedal Box to 1 mV. With 1 mV in both, its Big Muff costs 1.2–1.3 times ours, the Silicon Bender 3.2 times, and its accuracy stays the same.
-- Its op-amp pedals are cheap: TS9 4 %, SD-1 7 %, Rat 9 %, Klon 14 %. Tube amps: 5E3 58 %, JCM800 with power amp 120 %, AC30 148 %.
+- Its tube amps, which Pedal Box cannot play yet: 5E3 58 %, JCM800 with power amp 120 %, AC30 148 %.
 
 ## Checks
 
@@ -133,7 +175,7 @@ Run with `../tmp/nam/venv/Scripts/python`. Built files and pictures go to `tmp/p
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices` | against ngspice: the pedals, and one circuit for each kind of part |
+| `check.py grid`, `devices`, `opamps` | against ngspice: the Silicon Bender, one circuit for each kind of part, the op-amp pedals |
 | `check.py knobs`, `rates` | moving knobs, other sample rates |
 | `host.py sound`, `state`, `hands` | the built plugin: sound, saved projects, mouse |
 | `host.py reaper` | the plugin inside REAPER, in a setup of its own |

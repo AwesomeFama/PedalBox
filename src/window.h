@@ -129,7 +129,7 @@ class View {
     void load() {
         shownPedal = b.pedal.text; face.reset(); back.reset(); if (b.pedal.face.empty() || b.file.empty() || b.pedal.face.find_first_of("/\\:") != string::npos) return;
         try {                                                              // through memory, so the file stays free to be replaced
-            const string d = box::read(b.file.parent_path()/box::fs::path(std::u8string(b.pedal.face.begin(), b.pedal.face.end()))); HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, d.size()); if (!h) return; memcpy(GlobalLock(h), d.data(), d.size()); GlobalUnlock(h);
+            const string d = pedal::read(b.file.parent_path()/box::fs::path(std::u8string(b.pedal.face.begin(), b.pedal.face.end()))); HGLOBAL h = GlobalAlloc(GMEM_MOVEABLE, d.size()); if (!h) return; memcpy(GlobalLock(h), d.data(), d.size()); GlobalUnlock(h);
             IStream* s = nullptr; if (CreateStreamOnHGlobal(h, TRUE, &s) != S_OK) { GlobalFree(h); return; }
             { gp::Bitmap raw(s); if (raw.GetLastStatus() == gp::Ok && raw.GetWidth() > 0) { const int w = std::min(1400, (int)raw.GetWidth()), q = int(double(w)*raw.GetHeight()/raw.GetWidth()); face = std::make_unique<gp::Bitmap>(w, q, PixelFormat32bppPARGB); gp::Graphics g(face.get()); g.SetInterpolationMode(gp::InterpolationModeHighQualityBicubic); g.SetPixelOffsetMode(gp::PixelOffsetModeHighQuality); g.DrawImage(&raw, 0, 0, w, q); } }
             s->Release();

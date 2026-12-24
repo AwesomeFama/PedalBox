@@ -1,5 +1,5 @@
 """A tiny plugin host for checking the built plugin. Usage: python host.py sound|state|hands|reaper|window [pedal]   (python build.py first)"""
-import ctypes as C, os, sys, time
+import ctypes as C, os, sys, time, re
 from ctypes import wintypes as W
 from pathlib import Path
 import numpy as np
@@ -87,7 +87,7 @@ class Box:
 
 def pedal(folder):
     """The project data of a freshly chosen pedal: what the plugin would have saved."""
-    return f'PEDALBOX 1\nfile {folder}\nbypass 0\ninput 0\noutput 0\ntext\n'.encode()+(HERE/'pedals'/folder/'pedal.txt').read_bytes()
+    return f'PEDALBOX 1\nfile {folder}\nbypass 0\ninput 0\noutput 0\ntext\n'.encode()+re.sub(rb'(?m)^\.circuit "(.+?)"\r?\n', lambda m: b'.spice "'+m[1]+b'"\n'+(HERE/'pedals'/folder/m[1].decode()).read_bytes()+b'.endspice\n', (HERE/'pedals'/folder/'pedal.txt').read_bytes())
 
 def diff(a, b): return float(np.sum((a-b)**2)/np.sum(b**2))
 
@@ -102,6 +102,10 @@ def sound():
     for m in range(3): same(f'Silicon Bender mode {m}', BENDER, 'Silicon Bender', Mode=m, Attack=.5, Bias=.5, Tone=1, Input=1, Level=.7)
     same('breadboard, blocks of 37', BOARD, 'Silicon Bender breadboard', block=37, Attack=1, Bias=.2, Level=.5); same('96 kHz', BENDER, 'Silicon Bender', rate=96000, Mode=2, Attack=.3, Bias=.6, Tone=.5, Input=1, Level=.7)
 
+    box = lambda n: next((HERE/'pedals'/n).glob('*.cir'))                    # op-amp pedals: the plugin's pedal.txt against the bare netlist
+    same('Tube Screamer TS9', box('Tube Screamer TS9'), 'Tube Screamer TS9', Drive=.8, Tone=.3, Level=.6); same('Klon Centaur', box('Klon Centaur'), 'Klon Centaur', Gain=.7, Treble=.6, Output=.4)
+    same('Orange Squeezer, knobs renamed', HERE/'pedals/Orange Squeezer/pedal.txt', 'Orange Squeezer', Bias=.3, Volume=.8); same('MXR Phase 90', box('MXR Phase 90'), 'MXR Phase 90', Speed=.9, Trimmer=.56)
+
     # knob events, block size must not matter; a switch flipped while playing settles into the other circuit
     def moved(block):
         b = Box(); b.load(pedal('Silicon Bender')); b.start(48000, block); y = b.run(x, block, [(10000, 'Attack', .1), (20000, 'Mode', 0), (30000, 'Mode', .5), (30010, 'Mode', 1), (50000, 'Bypass', 1), (60000, 'Bypass', 0), (70000, 'Output trim', -6), (80000, 'Attack', .9)])[0]; b.close(); return y
@@ -115,7 +119,8 @@ def sound():
 
 def state():
     ok = lambda y, t: print('ok ' if y else 'BAD', t)
-    b = Box(); ok(b.names().keys() >= {'Bypass', 'Input', 'Attack', 'Bias', 'Tone', 'Level', 'Mode'}, f'opens with {list(b.names())}, delay {b.latency.get(b.p)}')
+    b = Box(); ok(len(b.names()) > 3, f'opens with the first pedal in the folder: {list(b.names())}, delay {b.latency.get(b.p)}')
+    b.load(pedal('Silicon Bender')); ok(b.names().keys() >= {'Bypass', 'Input', 'Attack', 'Bias', 'Tone', 'Level', 'Mode'}, f'Silicon Bender put on: {list(b.names())}')
     print('   ', {q: b.text(q) for q in b.names()}); b.put(Attack=.33, Mode=.5, Bypass=1, Input_trim=-3.5); s = b.save(); c = Box(); ok(c.load(s) and c.save() == s, f'saved and loaded: the same {len(s)} bytes'); ok(c.text('Mode') == 'Mk 1.5' and abs(c.get('Attack')-.33) < 1e-12 and c.get('Bypass') == 1, 'knobs come back')
     x = dbl(); ok(c.params.parse(c.p, c.names()['Mode'].id, b'mk i', C.byref(x)) and x.value == 0, 'typed switch position'); ok(c.params.parse(c.p, c.names()['Tone'].id, b'25 %', C.byref(x)) and x.value == .25, 'typed knob value')
     gone = s.replace(b'file Silicon Bender\n', b'file Nowhere\n'); ok(c.load(gone) and 'Attack' in c.names(), 'plays from the project when the file is gone'); away = s.replace(b'file Silicon Bender\n', b'file ..\\..\n'); ok(c.load(away), 'a folder name that points elsewhere is ignored')
@@ -151,7 +156,7 @@ def hands():
 
 def reaper():
     """In REAPER itself, in a setup of its own: put on by a script, played, saved, then opened again and played."""
-    import subprocess, warnings
+    import base64, subprocess, warnings
     from scipy.io import wavfile; warnings.filterwarnings('ignore', message='Chunk')
     from PIL import Image
     ok = lambda y, t: print('ok ' if y else 'BAD', t); d = OUT/'reaper'; d.mkdir(exist_ok=True); none = d/'no plugins'; none.mkdir(exist_ok=True); ini = d/'reaper.ini'
@@ -161,7 +166,7 @@ def reaper():
     for f in ('one.wav', 'two.wav', 'log.txt'): (d/f).unlink(missing_ok=True)
     rpp = lambda out: f'<REAPER_PROJECT 0.1 "7.39/win64" 0\nSAMPLERATE 48000 0 0\nRENDER_FILE "{d/out}"\nRENDER_FMT 0 2 48000\nRENDER_1X 0\nRENDER_RANGE 0 0 3 0 0\nRENDER_ADDTOPROJ 0\nRENDER_DITHER 0\n<RENDER_CFG\nZXZhdyAAAA==\n>\n<TRACK\nNAME "t"\n<ITEM\nPOSITION 0\nLENGTH 3\nLOOP 1\n<SOURCE WAVE\nFILE "in.wav"\n>\n>\n>\n>\n'
     (d/'t.RPP').write_text(rpp('one.wav')); q = str(log).replace('\\', '/')
-    (d/'go.lua').write_text(f"""local f = io.open('{q}', 'w'); local tr = reaper.GetTrack(0, 0); local fx = reaper.TrackFX_AddByName(tr, 'Pedal Box', false, -1); f:write('fx ', fx, '\\n')
+    (d/'go.lua').write_text(f"""local f = io.open('{q}', 'w'); local tr = reaper.GetTrack(0, 0); local fx = reaper.TrackFX_AddByName(tr, 'Pedal Box', false, -1); f:write('fx ', fx, '\\n'); f:write('put on ', tostring(reaper.TrackFX_SetNamedConfigParm(tr, fx, 'clap_chunk', '{base64.b64encode(pedal('Silicon Bender')).decode()}')), '\\n')
 local set = {{Attack = .9, Bias = .3, Mode = 0}}
 for i = 0, reaper.TrackFX_GetNumParams(tr, fx)-1 do local _, n = reaper.TrackFX_GetParamName(tr, fx, i); if set[n] then reaper.TrackFX_SetParam(tr, fx, i, set[n]) end end
 reaper.TrackFX_Show(tr, fx, 3); local t = reaper.time_precise()

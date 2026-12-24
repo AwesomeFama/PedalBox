@@ -1,0 +1,9 @@
+* The circuit is the file mxr-distortion-plus.cir from robine-spice, unchanged. See ../robine-spice licence.txt.
+.pedal "MXR Distortion+"
+.version 1
+.about "Distortion + circuit with a 741"
+.led 0 12.7
+.foot 0 -45.1
+.knob Level         -15  38.1  1
+.knob Drive          15  38.1  0.5
+.circuit "mxr-distortion-plus.cir"

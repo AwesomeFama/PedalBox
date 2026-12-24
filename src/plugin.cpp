@@ -60,7 +60,7 @@ struct Box {
     }
     static double named(const pedal::Control& c, const string& position, double otherwise) { for (size_t k = 0; k < c.positions.size(); k++) if (c.positions[k] == position) return box::place(c, (int)k); return otherwise; }
     bool open(const box::fs::path& f, bool keep) {
-        string t; try { t = box::read(f); } catch (const std::exception& q) { problem = q.what(); return false; }
+        string t; try { t = pedal::load(f); } catch (const std::exception& q) { problem = q.what(); return false; }
         if (!wear(t, f, nullptr, keep)) return false;
         if (state) state->mark_dirty(host);
         return true;
@@ -180,7 +180,7 @@ static const clap_plugin_state STATE = {
         }
         if (!found) return false;
         const string text = t.substr(at); b.dir = box::folder(here); box::fs::path file; bool changed = false;
-        if (!folder.empty() && folder != ".." && folder.find_first_of("/\\:") == string::npos) { std::error_code x; const auto f = b.dir/box::fs::path(std::u8string(folder.begin(), folder.end()))/"pedal.txt"; if (box::fs::is_regular_file(f, x)) { file = f; try { changed = box::read(f) != text; } catch (...) {} } }
+        if (!folder.empty() && folder != ".." && folder.find_first_of("/\\:") == string::npos) { const auto f = box::fileIn(b.dir/box::fs::path(std::u8string(folder.begin(), folder.end()))); if (!f.empty()) { file = f; try { changed = pedal::load(f) != text; } catch (...) {} } }
         b.off = off > .5; b.in = std::clamp(in, -TRIM, TRIM); b.out = std::clamp(out, -TRIM, TRIM);
         if (!b.wear(text, file, &knobs, false)) return false;
         b.changed = changed; return true;
@@ -194,7 +194,7 @@ static const clap_plugin TABLE = {&ABOUT, nullptr,
     [](const clap_plugin* p) {
         Box& b = self(p); b.params = (const clap_host_params*)b.host->get_extension(b.host, "clap.params"); b.state = (const clap_host_state*)b.host->get_extension(b.host, "clap.state"); b.gui = (const clap_host_gui*)b.host->get_extension(b.host, "clap.gui");
         b.dir = box::folder(here); const clap_host_params* q = b.params; b.params = nullptr;   // nothing to rescan yet
-        for (auto& f : box::scan(b.dir)) if (f.problem.empty() && b.wear(box::read(f.file), f.file, nullptr, false)) break;
+        for (auto& f : box::scan(b.dir)) if (f.problem.empty() && b.wear(pedal::load(f.file), f.file, nullptr, false)) break;
         if (!b.engine && b.problem.empty()) b.problem = "No pedals in "+box::utf8(b.dir);
         b.params = q; return true;
     },

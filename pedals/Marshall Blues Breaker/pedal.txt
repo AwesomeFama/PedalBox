@@ -1,0 +1,10 @@
+* The circuit is the file marshall-blues-breaker.cir from robine-spice, unchanged. See ../robine-spice licence.txt.
+.pedal "Marshall Blues Breaker"
+.version 1
+.about "1992 Blues Breaker circuit, ideal op-amps"
+.led 0 12.7
+.foot 0 -45.1
+.knob Level      -20.32  38.1  0.5
+.knob Tone            0  38.1  0.5
+.knob Drive       20.32  38.1  0.5
+.circuit "marshall-blues-breaker.cir"
