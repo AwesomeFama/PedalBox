@@ -7,19 +7,20 @@
 // Three seconds without a command also puts everything to zero, so a program that stops leaves no current in the part.
 #include <Wire.h>
 
-const uint8_t DAC = 0x60, ADC1 = 0x48, ADC2 = 0x49, RELAY[4] = {2, 3, 4, 5};   // relays: collector 10k, collector 100R, base 10k, base 100R
+const uint8_t DRIVES = 0x60, BASE_SIDE = 0x48, COLLECTOR_SIDE = 0x49, RELAY[4] = {2, 3, 4, 5}, TOGETHER = 6;   // relays: collector 10k, collector 100R, base 10k, base 100R. TOGETHER: the MCP4728's LDAC
 const uint32_t QUIET = 3000;
-uint32_t last = 0; bool live = false; char text[48]; uint8_t used = 0;
+uint32_t last = 0; bool live = false; uint8_t closed = 0; char text[48]; uint8_t used = 0;
 
-bool outputs(const uint16_t* v) {                                         // MCP4728 multi-write: internal reference, twice the gain, nothing stored in its EEPROM
-  Wire.beginTransmission(DAC);
-  for (uint8_t k = 0; k < 4; k++) { Wire.write((uint8_t)(0x40 | k << 1)); Wire.write((uint8_t)(0x90 | v[k] >> 8)); Wire.write((uint8_t)(v[k] & 255)); }
-  return Wire.endTransmission() == 0;
+bool outputs(const uint16_t* v) {                                         // MCP4728 multi-write: internal reference, twice the gain, nothing stored in its EEPROM. All four move at the same moment, when LDAC falls
+  digitalWrite(TOGETHER, HIGH);
+  Wire.beginTransmission(DRIVES);
+  for (uint8_t k = 0; k < 4; k++) { Wire.write((uint8_t)(0x41 | k << 1)); Wire.write((uint8_t)(0x90 | v[k] >> 8)); Wire.write((uint8_t)(v[k] & 255)); }
+  const bool ok = Wire.endTransmission() == 0; digitalWrite(TOGETHER, LOW); return ok;
 }
 
-void relays(uint8_t bits) { for (uint8_t k = 0; k < 4; k++) digitalWrite(RELAY[k], bits >> k & 1 ? HIGH : LOW); }
+void relays(uint8_t bits) { for (uint8_t k = 0; k < 4; k++) digitalWrite(RELAY[k], bits >> k & 1 ? HIGH : LOW); closed = bits; }
 
-bool zero() { const uint16_t none[4] = {0, 0, 0, 0}; const bool ok = outputs(none); relays(0); live = false; return ok; }
+bool zero() { const uint16_t none[4] = {0, 0, 0, 0}; const bool ok = outputs(none); delay(1); relays(0); live = false; return ok; }
 
 bool converter(uint8_t chip, uint8_t high) {                              // continuous, 860 readings a second, no comparator
   Wire.beginTransmission(chip); Wire.write((uint8_t)1); Wire.write((uint8_t)(high & 0xFE)); Wire.write((uint8_t)0xE3); if (Wire.endTransmission()) return false;
@@ -32,10 +33,10 @@ bool reading(uint8_t chip, int16_t& v) {
 }
 
 void measure(uint8_t x, uint8_t y, uint16_t cycles) {                     // whole cycles of 50 Hz, 16 readings each, so mains hum averages out
-  if (!converter(ADC1, x) || !converter(ADC2, y)) { Serial.println(F("error converter")); return; }
+  if (!converter(BASE_SIDE, x) || !converter(COLLECTOR_SIDE, y)) { Serial.println(F("error converter")); return; }
   delay(3); int32_t a = 0, b = 0; bool full = false; const uint16_t n = cycles*16; uint32_t next = micros();
   for (uint16_t k = 0; k < n; k++) {
-    int16_t p, q; if (!reading(ADC1, p) || !reading(ADC2, q)) { Serial.println(F("error converter")); return; }
+    int16_t p, q; if (!reading(BASE_SIDE, p) || !reading(COLLECTOR_SIDE, q)) { Serial.println(F("error converter")); return; }
     a += p; b += q; full |= p == 32767 || p == -32768 || q == 32767 || q == -32768;
     next += 1250; while ((int32_t)(micros()-next) < 0) {}
   }
@@ -48,7 +49,8 @@ void obey(char* s) {
   if (s[0] == '?') Serial.println(F("pedal-box-tester 1"));
   else if (s[0] == 'p' && n == 6) {
     uint16_t out[4]; for (uint8_t k = 0; k < 4; k++) out[k] = (uint16_t)constrain(v[k], 0L, 4095L);
-    relays((uint8_t)v[4]); live = true; const bool ok = outputs(out); delay((uint32_t)constrain(v[5], 0L, 2000L)); Serial.println(ok ? F("ok") : F("error outputs"));
+    if ((uint8_t)v[4] != closed) { zero(); relays((uint8_t)v[4]); delay(3); }   // a relay moves only while nothing is driven
+    live = true; const bool ok = outputs(out); delay((uint32_t)constrain(v[5], 0L, 2000L)); Serial.println(ok ? F("ok") : F("error outputs"));
   }
   else if (s[0] == 'm' && n == 3) measure((uint8_t)v[0], (uint8_t)v[1], (uint16_t)constrain(v[2], 1L, 50L));
   else if (s[0] == 'w' && n == 1) { const bool ok = zero(); delay((uint32_t)constrain(v[0], 0L, 20000L)); Serial.println(ok ? F("ok") : F("error outputs")); }
@@ -57,6 +59,7 @@ void obey(char* s) {
 
 void setup() {
   for (uint8_t k = 0; k < 4; k++) { digitalWrite(RELAY[k], LOW); pinMode(RELAY[k], OUTPUT); }
+  digitalWrite(TOGETHER, LOW); pinMode(TOGETHER, OUTPUT);
   Serial.begin(115200); Wire.begin(); Wire.setClock(400000); zero();
 }
 

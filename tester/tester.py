@@ -85,7 +85,7 @@ class Bench:
             self.set(e+sign*f[0], e+sign*f[1], e, r); m = self.read(); i1, v1 = sign*m[:2], sign*m[2:]
             if abs(i1[0]*v1[0]) > 4*WATTS or max(abs(i1)) > 1.6*MOST: self.off(50); return None
             r1 = [push(w[1]) if w and w[0] == 'i' else r[k] if w is None else pick(i1[k]) for k, w in enumerate(want)]
-            near = all(w is None or (abs(v1[k]-w[1]) < max(3e-3, .02*abs(w[1])) if w[0] == 'v' else abs(i1[k]-w[1]) < max(3e-10, .03*abs(w[1]))) for k, w in enumerate(want))
+            near = all(w is None or (abs(v1[k]-w[1]) < max(3e-3, .02*abs(w[1])) if w[0] == 'v' else abs(i1[k]-w[1]) < max(5e-3/self.cal['ohms'][1-k][r[k]], .03*abs(w[1]))) for k, w in enumerate(want))
             old = (f if old is None else old[3], v, list(r), f) if r1 == r else None; i, v = i1, v1; stuck = r1 == r and any(abs(e+sign*x-np.clip(e+sign*x, 0, TOP)) > 1e-9 for x in f)
             if r1 == r and (near or stuck): break
             if turn > 5: r1 = [max(a, b) for a, b in zip(r1, r)]          # a point between two ranges stays on the safer one
@@ -135,7 +135,7 @@ def calibrate(b, ohms, ready):
             state(volts, r); dd, gd = b.raw((0, 0), 8); vv, gv = b.raw((2, 2), 8); vv = vv[k]/t[gv[k]-1]-np.dot(cal['link'][k][str(gv[k])], (1, e)); dd = dd[k]/t[gd[k]-1]-np.dot(cal['empty'][k][r][str(gd[k])], (1, e+vv)); found.append(float(dd/(vv/ohms)))
         cal['ohms'][k] = found; print(f'  {pin}: sense resistors {found[0]/1e6:.4f} M, {found[1]/1e3:.4f} k, {found[2]:.2f} ohm')
         for got, want in zip(found, (1e6, 9.9e3, 100)):
-            if not .9 < got/want < 1.1: b.off(); sys.exit(f'{got:.4g} ohm where {want:.4g} should be: the relay of {pin} does not close or a resistor is another value.')
+            if not .9 < got/want < 1.1: b.off(); sys.exit(f'{got:.4g} ohm where {want:.4g} should be: the relay of {pin} does not close, a resistor is another value, or the known one is not between {pin} and E.')
     b.off(); cal['when'] = time.strftime('%Y-%m-%d %H:%M'); return cal
 
 def measure(b, kind, say=lambda s: None):
@@ -205,14 +205,14 @@ def picture(file, kind, points, kelvin, gap, lines):
     elif kind in ('npn', 'pnp'):
         u = (ib > 1e-8) & (abs(vce-.35) < .1) & (ic > 0); a.semilogx(ic[u]*1e3, ic[u]/ib[u], 'k.', label='measured'); g = np.geomspace(1.5e-8, max(ib[u]), 80)
         for (n, m), (c, s) in zip(lines, looks): y = parts.driven(kind, m, np.full(80, .35), g, kelvin, gap)[0]; a.semilogx(y*1e3, y/g, s, color=c, label=n)
-        o = abs(ib) < 3e-9; o &= vbe > -.05; b.plot(vce[o], ic[o]*1e6, 'k.'); w = np.linspace(.05, max(vce), 80)
-        for (n, m), (c, s) in zip(lines, looks): b.plot(w, parts.driven(kind, m, w, 0*w, kelvin, gap)[0]*1e6, s, color=c)
+        o = (abs(ib) < 8e-9) & (vbe > .001) & (vce > .2); b.plot(vce[o], ic[o]*1e6, 'k.'); w = np.linspace(.05, max(vce), 80)
+        for (n, m), (c, s) in zip(lines, looks): b.plot(w, parts.driven(kind, m, w, np.full(80, np.median(ib[o]) if o.any() else 0), kelvin, gap)[0]*1e6, s, color=c)
         a.set(xlabel='collector current, mA', ylabel='collector current / base current', title='Gain at 0.35 V'); b.set(xlabel='collector-emitter voltage, V', ylabel='µA', title='Leakage, base open')
     else:
         u = (abs(ib) < 1e-7); sat = u & (abs(vce-vce[u & (vce < 4.5)].max()) < .3); v = np.linspace(min(vbe[sat]), 0, 200); d = np.median(vce[sat]); a.plot(vbe[sat], ic[sat]*1e3, 'k.', label='measured'); b.plot(vce[u], ic[u]*1e3, 'k.'); w = np.linspace(0, max(vce), 100)
         for (n, m), (c, s) in zip(lines, looks):
             a.plot(v, parts.currents(kind, m, np.full(200, d), v, kelvin, gap)[0][0]*1e3, s, color=c, label=n)
-            for x in sorted({round(x, 1) for x in vbe[sat]}): y = np.median(vbe[u & (abs(vbe-x) < .06)]) if (u & (abs(vbe-x) < .06)).any() else x; b.plot(w, parts.currents(kind, m, w, np.full(100, y), kelvin, gap)[0][0]*1e3, s, color=c, lw=.8)
+            for x in sorted(vbe[sat]): b.plot(w, parts.currents(kind, m, w, np.full(100, x), kelvin, gap)[0][0]*1e3, s, color=c, lw=.8)
         a.set(xlabel='gate-source voltage, V', ylabel='mA', title=f'At {d:.1f} V'); b.set(xlabel='drain-source voltage, V', ylabel='mA', title='Every gate voltage')
     a.legend(); [x.grid(alpha=.3) for x in (a, b)]; fig.tight_layout(); fig.savefig(file, dpi=110); plt.close(fig)
 

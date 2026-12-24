@@ -19,7 +19,7 @@ std::mt19937 dice; double spread(double s) { return std::uniform_real_distributi
 struct Divider { double top, low; double volts(double v) const { return v*low/(top+low); } double source() const { return top*low/(top+low); } };
 struct Amp { double offset; };
 struct Board {
-    double dac[4] = {}, gain[4], shift[4]; bool relay[4] = {}; double big[2], mid[2], small[2], contact[4], leak[3], hum[2], phase; Amp drive[3], buffer[2]; Divider force[2], term[2], emit; double ntc, series;
+    double dac[4] = {}, next[4] = {}, gain[4], shift[4]; bool relay[4] = {}; double big[2], mid[2], small[2], contact[4], leak[3], hum[2], phase; Amp drive[3], buffer[2]; Divider force[2], term[2], emit; double ntc, series;
     double adcGain[2], adcShift[2], tick[2], room = 23;
     Board() {
         for (int k = 0; k < 4; k++) gain[k] = 1+spread(.025), shift[k] = spread(.01), contact[k] = .1+spread(.05);
@@ -112,7 +112,7 @@ void order(const std::string& s) {
 }
 
 void pinMode(uint8_t, uint8_t) {}
-void digitalWrite(uint8_t pin, uint8_t v) { warm(); if (pin >= 2 && pin < 6) board->relay[pin-2] = v; }
+void digitalWrite(uint8_t pin, uint8_t v) { warm(); if (pin >= 2 && pin < 6) board->relay[pin-2] = v; if (pin == 6 && !v) std::copy(board->next, board->next+4, board->dac); }
 void delay(uint32_t ms) { for (uint32_t k = 0; k < std::min<uint32_t>(ms, 40); k++) { now += 1e3*ms/std::min<uint32_t>(ms, 40); look(); } }
 uint32_t micros() { now += 4; return (uint32_t)(uint64_t)now; }
 uint32_t millis() { return (uint32_t)(now/1000); }
@@ -132,8 +132,8 @@ uint8_t Bus::endTransmission() {
     auto at = [](size_t k) { return (uint8_t)sent[k]; };
     if (address == 0x60) {
         if (sent.size()%3) return 4;
-        for (size_t k = 0; k < sent.size(); k += 3) { if ((at(k) & 0xF9) != 0x40) return 4; const int c = at(k) >> 1 & 3; const bool internal = at(k+1) & 0x80, twice = at(k+1) & 0x10; if (at(k+1) & 0x60 || !internal || !twice) return 4;
-            warm(); board->dac[c] = ((at(k+1) & 15) << 8 | at(k+2))*1e-3; }
+        for (size_t k = 0; k < sent.size(); k += 3) { if ((at(k) & 0xF9) != 0x41) return 4; const int c = at(k) >> 1 & 3; const bool internal = at(k+1) & 0x80, twice = at(k+1) & 0x10; if (at(k+1) & 0x60 || !internal || !twice) return 4;
+            board->next[c] = ((at(k+1) & 15) << 8 | at(k+2))*1e-3; }
         return 0;
     }
     if (address != 0x48 && address != 0x49) return 2;

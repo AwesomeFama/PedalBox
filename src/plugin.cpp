@@ -5,7 +5,7 @@
 #include <cstdio>
 
 using std::string; using std::vector; using box::SLOTS;
-enum : uint32_t { ID_OFF = 0, ID_IN = 1, ID_OUT = 2, ID_STEREO = 3, ID_PICKUP = 4, ID_GATE = 5, ID_SLOT = 10 };   // parameter numbers, fixed for good: projects refer to them
+enum : uint32_t { ID_OFF = 0, ID_IN = 1, ID_OUT = 2, ID_STEREO = 3, ID_PICKUP = 4, ID_GATE = 5, ID_VOLUME = 6, ID_TONE = 7, ID_SLOT = 10 };   // parameter numbers, fixed for good: projects refer to them
 constexpr double TRIM = 24;                                                // dB either way
 constexpr int GATES = 6;                                                   // off, then five levels under which the input falls silent
 static int gateAt(double x) { return (int)std::lround(std::clamp(x, 0., GATES-1.)); }
@@ -25,21 +25,21 @@ struct Box {
     // main thread
     pedal::Pedal pedal; box::fs::path file, dir; string problem; bool changed = false; double rate = 48000; bool active = false; int built = 0; View* view = nullptr;   // built: the form of the newest rig
     // shared
-    std::atomic<double> value[SLOTS] = {}, in{0}, out{0}, off{0}, stereo{0}, pickup{0}, noise{0}; std::atomic<box::Rig*> pending{nullptr}; Ring<box::Rig*, 16> trash; Ring<Touch, 1024> touches; std::atomic<bool> wanted{false}, offline{false};   // wanted: the switches ask for a circuit that the rig does not have
+    std::atomic<double> value[SLOTS] = {}, in{0}, out{0}, off{0}, stereo{0}, pickup{0}, noise{0}, volume{1}, tone{1}; std::atomic<box::Rig*> pending{nullptr}; Ring<box::Rig*, 16> trash; Ring<Touch, 1024> touches; std::atomic<bool> wanted{false}, offline{false};   // wanted: the switches ask for a circuit that the rig does not have
     // audio thread
     box::Rig *engine = nullptr, *leaving = nullptr; int swap = 0, swapLength = 1; double gate = 1, width = 0, gainIn = 1, gainOut = 1, dry[2][64] = {}, peak[2] = {}, door[2] = {1, 1}; bool heard[2] = {}; int dp = 0; bool asleep = false, asked = false;   // gate: the bypass fade; peak, heard, door: the noise gate of each side, its level, whether it is open and how far
 
     ~Box() { empty(); delete pending.exchange(nullptr); delete engine; delete leaving; }
     void empty() { box::Rig* e; while (trash.take(e)) delete e; }
-    std::atomic<double>* find(uint32_t id) { return id == ID_OFF ? &off : id == ID_IN ? &in : id == ID_OUT ? &out : id == ID_STEREO ? &stereo : id == ID_PICKUP ? &pickup : id == ID_GATE ? &noise : id >= ID_SLOT && id < ID_SLOT+SLOTS ? &value[id-ID_SLOT] : nullptr; }
+    std::atomic<double>* find(uint32_t id) { return id == ID_OFF ? &off : id == ID_IN ? &in : id == ID_OUT ? &out : id == ID_STEREO ? &stereo : id == ID_PICKUP ? &pickup : id == ID_GATE ? &noise : id == ID_VOLUME ? &volume : id == ID_TONE ? &tone : id >= ID_SLOT && id < ID_SLOT+SLOTS ? &value[id-ID_SLOT] : nullptr; }
     const pedal::Control* control(uint32_t id) const { return id >= ID_SLOT && id-ID_SLOT < pedal.controls.size() ? &pedal.controls[id-ID_SLOT] : nullptr; }
-    double startOf(uint32_t id) const { const pedal::Control* c = control(id); return c ? box::startOf(*c) : 0; }
+    double startOf(uint32_t id) const { const pedal::Control* c = control(id); return c ? box::startOf(*c) : id == ID_VOLUME || id == ID_TONE; }
 
     string text(uint32_t id, double x) const {
         char b[64]; if (id == ID_OFF) return x > .5 ? "Bypassed" : "Playing"; if (id == ID_STEREO) return x > .5 ? "Stereo" : "Mono"; if (id == ID_PICKUP) return box::GUITARS[box::guitar(x)].name; if (id == ID_GATE) return gateAt(x) ? std::to_string(gateLevel(gateAt(x)))+" dB" : "Off";
         if (id == ID_IN || id == ID_OUT) { snprintf(b, sizeof b, "%+.1f dB", x); return b; }
-        const pedal::Control* c = control(id); if (!c) return "-";
-        if (c->isSwitch()) return c->positions[box::position(*c, x)];
+        const pedal::Control* c = control(id); if (!c && id != ID_VOLUME && id != ID_TONE) return "-";
+        if (c && c->isSwitch()) return c->positions[box::position(*c, x)];
         snprintf(b, sizeof b, "%.0f %%", 100*x); return b;
     }
 
@@ -67,7 +67,7 @@ struct Box {
     vector<double> knobs() const { return vector<double>(value, value+pedal.controls.size()); }
     // Main thread: one pedal or two, the guitar in front and the circuit behind many switches, as the settings say. The new ones start afresh and fade in.
     int form() const { return (stereo > .5)+2*box::guitar(pickup); }
-    std::unique_ptr<box::Rig> make(const pedal::Pedal& p, const vector<double>& x) const { const int f = form(); return std::make_unique<box::Rig>(p, x, rate, f%2, f/2); }
+    std::unique_ptr<box::Rig> make(const pedal::Pedal& p, const vector<double>& x) const { const int f = form(); return std::make_unique<box::Rig>(p, x, rate, f%2, f/2, volume, tone); }
     void reform() {
         if ((!wanted.exchange(false) && form() == built) || pedal.text.empty()) return;
         try { hand(make(pedal, knobs())); } catch (const std::exception& q) { problem = q.what(); }
@@ -100,7 +100,7 @@ struct Box {
 
     // Audio thread: left and right in and out, n at most box::STEP.
     void play(const double (*x)[box::STEP], double (*y)[box::STEP], int n) {
-        double at[SLOTS]; aim(at);
+        double at[box::KNOBS]; aim(at);
         if (!leaving) {
             box::Rig* e = pending.exchange(nullptr);
             if (!e && engine) { if (engine->fits(at)) asked = false; else if (!asked) { asked = true; if (offline) try { e = engine->another(at).release(); } catch (...) {} else { wanted = true; host->request_callback(host); } } }   // the main thread builds it; an offline render has the time to do it here, and then it changes at the right sample
@@ -133,8 +133,8 @@ struct Box {
             door[s] = !g || heard[s] ? std::min(door[s]+up, 1.) : std::max(door[s]-down, 0.); u[s][k] *= door[s];
         }
     }
-    void aim(double* at) const { for (int k = 0; k < SLOTS; k++) at[k] = value[k].load(std::memory_order_relaxed); }   // where the knobs should be, the same for both channels
-    void settle() { double at[SLOTS]; aim(at); if (engine) { engine->jump(at); gainIn = std::pow(10, in/20)*engine->volts(); gainOut = std::pow(10, out/20)/engine->voltsOut(); } gate = off < .5; width = engine && engine->stereo(); asleep = off >= .5; memset(dry, 0, sizeof dry); for (int s = 0; s < 2; s++) { peak[s] = 0; heard[s] = false; door[s] = !gateAt(noise); } }
+    void aim(double* at) const { for (int k = 0; k < SLOTS; k++) at[k] = value[k].load(std::memory_order_relaxed); at[SLOTS] = volume; at[SLOTS+1] = tone; }   // where the knobs should be, the same for both channels
+    void settle() { double at[box::KNOBS]; aim(at); if (engine) { engine->jump(at); gainIn = std::pow(10, in/20)*engine->volts(); gainOut = std::pow(10, out/20)/engine->voltsOut(); } gate = off < .5; width = engine && engine->stereo(); asleep = off >= .5; memset(dry, 0, sizeof dry); for (int s = 0; s < 2; s++) { peak[s] = 0; heard[s] = false; door[s] = !gateAt(noise); } }
 };
 static Box& self(const clap_plugin* p) { return *(Box*)p->plugin_data; }
 static box::fs::path here;                                                 // where the plugin file is
@@ -174,17 +174,18 @@ static const clap_plugin_latency LATENCY = {[](const clap_plugin* p) -> uint32_t
 
 // --- Parameters: slots that take the names of the pedal's knobs and switches. New ones go last, so the old ones keep their places: first there were sixteen, then came stereo, the pickup and the gate, then the other slots
 constexpr uint32_t OLD = 16;
-static uint32_t idAt(uint32_t i) { return i < 3 ? i : i < 3+OLD ? ID_SLOT+i-3 : i == 3+OLD ? ID_STEREO : i == 4+OLD ? ID_PICKUP : i == 5+OLD ? ID_GATE : ID_SLOT+i-6; }
+static uint32_t idAt(uint32_t i) { return i < 3 ? i : i < 3+OLD ? ID_SLOT+i-3 : i == 3+OLD ? ID_STEREO : i == 4+OLD ? ID_PICKUP : i == 5+OLD ? ID_GATE : i == 6+OLD ? ID_VOLUME : i == 7+OLD ? ID_TONE : ID_SLOT+i-8; }
 static const clap_plugin_params PARAMS = {
-    [](const clap_plugin*) -> uint32_t { return 6+SLOTS; },
+    [](const clap_plugin*) -> uint32_t { return 8+SLOTS; },
     [](const clap_plugin* p, uint32_t i, clap_param_info* o) {
-        if (i >= 6+SLOTS) return false;
+        if (i >= 8+SLOTS) return false;
         Box& b = self(p); *o = {}; o->id = idAt(i); o->flags = CLAP_PARAM_IS_AUTOMATABLE; o->max_value = 1;
         if (i == 0) { o->flags |= CLAP_PARAM_IS_STEPPED|CLAP_PARAM_IS_BYPASS; strcpy(o->name, "Bypass"); }
         else if (i < 3) { strcpy(o->name, i == 1 ? "Input trim" : "Output trim"); o->min_value = -TRIM; o->max_value = TRIM; }
         else if (o->id == ID_STEREO) { o->flags = CLAP_PARAM_IS_STEPPED; strcpy(o->name, "Stereo"); }
         else if (o->id == ID_PICKUP) { o->flags = CLAP_PARAM_IS_STEPPED; o->max_value = box::PICKUPS-1; strcpy(o->name, "Pickup loading"); }
         else if (o->id == ID_GATE) { o->flags |= CLAP_PARAM_IS_STEPPED; o->max_value = GATES-1; strcpy(o->name, "Input gate"); }
+        else if (o->id == ID_VOLUME || o->id == ID_TONE) { o->default_value = 1; strcpy(o->name, o->id == ID_VOLUME ? "Guitar volume" : "Guitar tone"); }
         else if (const auto* c = b.control(o->id)) { snprintf(o->name, sizeof o->name, "%s", c->name.c_str()); o->default_value = box::startOf(*c); }
         else { snprintf(o->name, sizeof o->name, "(unused %u)", o->id-ID_SLOT+1); o->flags |= CLAP_PARAM_IS_HIDDEN; }
         return true;
@@ -199,7 +200,7 @@ static const clap_plugin_params PARAMS = {
         if (id == ID_GATE) { for (int k = 0; k < GATES; k++) { const string s = pedal::low(b.text(id, k)); if (s == pedal::low(t) || s == pedal::low(t)+" db" || std::to_string(k) == t) { *x = k; return true; } } return false; }
         if (const auto* c = b.control(id); c && c->isSwitch()) { for (size_t k = 0; k < c->positions.size(); k++) if (pedal::low(c->positions[k]) == pedal::low(t)) { *x = box::place(*c, (int)k); return true; } return false; }
         char* e; const double v = strtod(t, &e); if (e == t) return false;
-        *x = id < ID_SLOT ? std::clamp(v, -TRIM, TRIM) : std::clamp(v/100, 0., 1.); return true;
+        *x = id == ID_IN || id == ID_OUT ? std::clamp(v, -TRIM, TRIM) : std::clamp(v/100, 0., 1.); return true;
     },
     [](const clap_plugin* p, const clap_input_events* i, const clap_output_events* o) { Box& b = self(p); if (i) for (uint32_t k = 0, n = i->size(i); k < n; k++) b.hear(i->get(i, k)); if (o) b.tell(o); }};
 
@@ -207,7 +208,7 @@ static const clap_plugin_params PARAMS = {
 static const clap_plugin_state STATE = {
     [](const clap_plugin* p, const clap_ostream* s) {
         Box& b = self(p); char n[64]; auto num = [&](double x) { snprintf(n, sizeof n, "%.17g", x); return string(n); };
-        string t = "PEDALBOX 1\nfile "+box::placeOf(b.dir, b.file)+"\nbypass "+num(b.off)+"\ninput "+num(b.in)+"\noutput "+num(b.out)+"\nstereo "+num(b.stereo)+"\npickup "+num(b.pickup)+"\ngate "+num(b.noise)+"\n";
+        string t = "PEDALBOX 1\nfile "+box::placeOf(b.dir, b.file)+"\nbypass "+num(b.off)+"\ninput "+num(b.in)+"\noutput "+num(b.out)+"\nstereo "+num(b.stereo)+"\npickup "+num(b.pickup)+"\ngate "+num(b.noise)+"\nvolume "+num(b.volume)+"\ntone "+num(b.tone)+"\n";
         for (size_t k = 0; k < b.pedal.controls.size(); k++) { const auto& c = b.pedal.controls[k]; t += "knob "+(c.isSwitch() ? c.positions[box::position(c, b.value[k])] : num(b.value[k]))+"\t"+c.name+"\n"; }
         t += "text\n"+b.pedal.text;
         for (size_t at = 0; at < t.size();) { const int64_t w = s->write(s, t.data()+at, t.size()-at); if (w <= 0) return false; at += (size_t)w; }
@@ -216,18 +217,18 @@ static const clap_plugin_state STATE = {
     [](const clap_plugin* p, const clap_istream* s) {
         Box& b = self(p); string t; char q[4096]; for (int64_t r; (r = s->read(s, q, sizeof q)) != 0;) { if (r < 0 || t.size() > 4000000) return false; t.append(q, (size_t)r); }
         if (t.rfind("PEDALBOX 1\n", 0) != 0) return false;
-        vector<std::pair<string, string>> knobs; string folder; double off = 0, in = 0, out = 0, stereo = 0, pickup = 0, noise = 0; size_t at = 11; bool found = false;
+        vector<std::pair<string, string>> knobs; string folder; double off = 0, in = 0, out = 0, stereo = 0, pickup = 0, noise = 0, volume = 1, tone = 1; size_t at = 11; bool found = false;
         while (at < t.size()) {
             const size_t e = t.find('\n', at); if (e == string::npos) return false; const string l = t.substr(at, e-at); at = e+1; if (l == "text") { found = true; break; }
             const size_t c = l.find(' '); if (c == string::npos) continue; const string k = l.substr(0, c), v = l.substr(c+1);
-            if (k == "file") folder = v; else if (k == "bypass") off = atof(v.c_str()); else if (k == "input") in = atof(v.c_str()); else if (k == "output") out = atof(v.c_str()); else if (k == "stereo") stereo = atof(v.c_str()); else if (k == "pickup") pickup = atof(v.c_str()); else if (k == "gate") noise = atof(v.c_str());   // older projects lack the last ones
+            if (k == "file") folder = v; else if (k == "bypass") off = atof(v.c_str()); else if (k == "input") in = atof(v.c_str()); else if (k == "output") out = atof(v.c_str()); else if (k == "stereo") stereo = atof(v.c_str()); else if (k == "pickup") pickup = atof(v.c_str()); else if (k == "gate") noise = atof(v.c_str()); else if (k == "volume") volume = atof(v.c_str()); else if (k == "tone") tone = atof(v.c_str());   // older projects lack the last ones
             else if (k == "knob") { const size_t m = v.find('\t'); if (m != string::npos) knobs.push_back({v.substr(m+1), v.substr(0, m)}); }
         }
         if (!found) return false;
         const string text = t.substr(at); b.dir = box::folder(here); box::fs::path file; bool changed = false;
         if (const auto f = box::find(b.dir, folder); !f.empty()) { file = f; try { changed = !box::same(pedal::load(f), text); } catch (...) {} }
-        const double was[] = {b.off, b.in, b.out, b.stereo, b.pickup, b.noise}; b.off = off > .5; b.in = std::clamp(in, -TRIM, TRIM); b.out = std::clamp(out, -TRIM, TRIM); b.stereo = stereo > .5; b.pickup = std::isfinite(pickup) ? box::guitar(pickup) : 0; b.noise = std::isfinite(noise) ? gateAt(noise) : 0;
-        if (!b.wear(text, file, &knobs, false)) { b.off = was[0]; b.in = was[1]; b.out = was[2]; b.stereo = was[3]; b.pickup = was[4]; b.noise = was[5]; return false; }
+        const double was[] = {b.off, b.in, b.out, b.stereo, b.pickup, b.noise, b.volume, b.tone}; b.off = off > .5; b.in = std::clamp(in, -TRIM, TRIM); b.out = std::clamp(out, -TRIM, TRIM); b.stereo = stereo > .5; b.pickup = std::isfinite(pickup) ? box::guitar(pickup) : 0; b.noise = std::isfinite(noise) ? gateAt(noise) : 0; b.volume = std::isfinite(volume) ? std::clamp(volume, 0., 1.) : 1; b.tone = std::isfinite(tone) ? std::clamp(tone, 0., 1.) : 1;
+        if (!b.wear(text, file, &knobs, false)) { b.off = was[0]; b.in = was[1]; b.out = was[2]; b.stereo = was[3]; b.pickup = was[4]; b.noise = was[5]; b.volume = was[6]; b.tone = was[7]; return false; }
         b.changed = changed; return true;
     }};
 
