@@ -56,7 +56,7 @@ For a new revision, change `rev` and `source` in `DESIGNS` in `designs.py`, then
 
 - Trimmers on the board are knobs marked INSIDE. Solder jumpers are as they come from the factory.
 - The Clean Boost's 4 dB is above 12 kHz, 48 dB under the note, and only when it clips at full Level: its simulation clips the op-amp with a sharp corner, the plugin with a softer one. With the same corner in both the difference is 0.13 dB. Which one is nearer to a real TL072 has not been measured.
-- Loads were measured with little else running. In the plugin, no block of 128 or 512 samples takes the Muff-TS more than about 61 % of the time there is, but with other programs using 80 to 96 % of the processor its load was 82 to 123 %, which would drop out.
+- Loads were measured with the processor less than half busy. With other programs using 80 to 96 % of it, the Muff-TS took 82 to 123 % in the plugin, which would drop out. That was before the engine got faster and has not been measured again.
 - None of these has been compared with a built pedal.
 
 ## Op-amp pedals from robine-spice
@@ -77,7 +77,7 @@ These play robine-spice's circuit files and op-amp models unchanged ([licence](p
 - **A small error against ngspice does not mean it sounds like the pedal.** It means the plugin solves the file correctly. We have not compared any of these with a real pedal.
 - An ideal op-amp never clips. The TS9, SD-1 and Blues Breaker clip in their diodes instead, but where a real op-amp would run out of supply voltage, these do not.
 - Knobs turn as their files say, which may differ from the real pots.
-- The Klon can need a full core with extreme input (10 V noise, or 5 V at 15 kHz), and 24 % with the guitar 20 times louder.
+- The Klon could need a full core with extreme input (10 V noise, or 5 V at 15 kHz), and 24 % with the guitar 20 times louder. That was before the engine got faster; its normal load has since dropped by about a third.
 
 **An op-amp in your own pedal** is a `.subckt` copied from one of these files and an `X` line for each amplifier. [Clean Boost](pedals/Clean%20Boost%20R2/pedal.txt) is an example.
 
@@ -172,7 +172,7 @@ This only shows that the plugin solves the circuit correctly. Whether the circui
 
 ## Compared with robine-spice
 
-[robine-spice](https://github.com/bailleul-dev/robine-spice) (MIT, commit `81be102`) solves circuits the same way and knows more parts. Both engines played the same 3 s of guitar on 2026-12-24, one solve per sample at 192 kHz, on a Ryzen 5 5600X. Load is the median of three runs, in % of one core.
+[robine-spice](https://github.com/bailleul-dev/robine-spice) (MIT, commit `81be102`) solves circuits the same way and knows more parts. Both engines played the same 3 s of guitar on 2026-12-24, one solve per sample at 192 kHz, on a Ryzen 5 5600X. Load is the median of three runs, in % of one core. This first table is from before the engine got faster, which changes these small circuits little.
 
 | Circuit | Pedal Box | robine-spice, built for AVX2 | robine-spice, default build |
 |---|---|---|---|
