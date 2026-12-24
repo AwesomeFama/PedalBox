@@ -57,7 +57,7 @@ For a new revision, change `rev` and `source` in `DESIGNS` in `designs.py`, then
 - Trimmers on the board are knobs marked INSIDE. Solder jumpers are as they come from the factory, except the Muff-TS gate.
 - The Muff-TS has its gate mod on (JP2 bridged), with the trimmer (RV8) as the Gate knob, starting at 0. That is close to a board without the mod but not the same, because the trimmer's 100k stays across R14: 0.4 to 0.7 dB quieter on normal notes and about 2 dB on the quietest. The gate is useful up to about 0.5; near 1 the pedal is silent.
 - The Clean Boost's 4 dB is above 12 kHz, 48 dB under the note, and only when it clips at full Level: its simulation clips the op-amp with a sharp corner, the plugin with a softer one. With the same corner in both the difference is 0.13 dB. Which one is nearer to a real TL072 has not been measured.
-- Loads were measured with the processor less than half busy. With other programs using 80 to 96 % of it, the Muff-TS took 82 to 123 % in the plugin, which would drop out. That was before the engine got faster and has not been measured again.
+- Loads were measured with the processor less than half busy. The Muff-TS figure is from before its gate was on; measured in turns on a busy computer, the gate made no clear difference. With other programs using 80 to 96 % of it, the Muff-TS took 82 to 123 % in the plugin, which would drop out. That was before the engine got faster and has not been measured again.
 - None of these has been compared with a built pedal.
 
 ## Op-amp pedals from robine-spice
