@@ -70,6 +70,14 @@ def cell(w):
     return [f'V{n} {n}a {n}k 0', f'D{n} {w[1]} {n}a {n}d', f'R{n}s {n}k {w[2]} 1e-3', f'.model {n}d D(IS=1.5e-28 N=1)', f'B{n}s {n}s 0 V=.1+1e6/(17740*pwr({I}*1e3,-1.673)+12540*pwr({I}*1e3,-.723))',
             f'C{n}l {n}l 0 1u', f'B{n}l 0 {n}l I=1e-6/.00165*({loss(f"V({n}s)")}-V({n}l))', f'C{n}g {n}g 0 1u', f'R{n}g {n}g 0 1e10', f'B{n}g 0 {n}g I=1e-3*(V({n}l)-{loss(f"V({n}g)")})', f'B{n}c {w[3]} {w[4]} I=V({w[3]},{w[4]})*V({n}g)*1e-6']
 
+def ota(w, models):
+    """An LM13700 with the engine's equations: junctions as diodes, the currents of the pair and its mirrors as B sources."""
+    n = w[0]; m = {a.lower(): old.dk.num(b) for a, b in (q.split('=') for q in models[w[-1]][1])}; g = lambda q, d: m.get(q, d); IS = g('is', 4e-16); VT = 8.617333262e-5*300.15; two = f'.model {n}m D(IS={IS:g} N=2)'
+    if len(w) == 5: b = 1/g('bb', 74)**2; return [f'B{n}b {w[1]} {w[2]} I={b:.12g}*I(V{n})', f'B{n}c {w[3]} {w[2]} I={1-b:.12g}*I(V{n})', f'E{n} {n}i 0 {w[1]} {w[2]} 1', f'V{n} {n}i {n}d 0', f'D{n} {n}d 0 {n}m area={b**-.25:.12g}', two, f'R{n} {w[1]} {w[2]} 2e10']
+    out, plus, minus, bias, high, low = w[1:7]; h = .5/g('bf', 125); v = VT*np.log(5e-4/IS); A = f'I(V{n})'; O = f'I(V{n})*tanh(V({plus},{minus})/{2*VT:.12g})'
+    return [f'V{n} {bias} {n}a 0', f'D{n} {n}a {low} {n}m', two, f'.model {n}n D(IS={IS:g} N=1)', f'B{n}h {high} {low} I=2*{A}', f'B{n}p {plus} {low} I={h:g}*{A}', f'B{n}q {minus} {low} I={h:g}*{A}', f'B{n}o {low} {out} I={O}', f'B{n}r {plus} {minus} I={h:g}*{O}',
+            f'V{n}h {high} {n}h {v+g("high", .8):.12g}', f'D{n}h {out} {n}h {n}n', f'V{n}l {n}l {low} {v+g("low", .6):.12g}', f'D{n}l {n}l {out} {n}n', f'R{n}h {high} {out} 2e10', f'R{n}l {low} {out} 2e10', f'R{n}b {bias} {low} 2e10', *([f'{e}{n}{q} {w[7]} {to} {v}' for q, to in (('p', plus), ('q', minus)) for e, v in (('D', n+'n'), ('R', 2e10))] if len(w) == 9 else [])]
+
 def core(w, coils, models):
     """Coils on a core that saturates: a perfect transformer behind each leakage, and a coil and a B source at the node that stands for the core.
     Hysteresis: a spring is a coil, dry friction a current limiter, and every pair in series sits across the magnetising coil."""
@@ -119,12 +127,13 @@ def deck(file, **knobs):
         elif k == 'L' and tubes and n not in cored: out += [f'R{n}s {w[1]} {n}_s .001', f'{n} {n}_s {w[2]} {w[3]}']   # as in native()
         elif k == 'A': m, q = models[w[5]][1], old.dk.num(w[6].split('=')[1]); out += buckets(w, int(m[0].split('=')[1]), q, 1/(4*SR))
         elif k == 'O': out += cell(w)
+        elif k == 'Y': out += ota(w, models)
         elif k == 'K': out += core(w, coils, models) if w[-1] in models else [f'{n}{a}{b} {w[a]} {w[b]} {w[-1]}' for a in range(1, len(w)-1) for b in range(1, a)]
         elif n in cored: pass
         else: out.append(' '.join(w))
-    return out+[f'.model {a} {t}({" ".join(q)})' for a, (t, q) in models.items() if t not in ('TRIODE', 'DZTRIODE', 'CLTRIODE', 'PENTODE', 'BBD', 'OPTO', 'CORE')]+([] if name == 'OUT' else [f'EOUT OUT 0 {name} 0 1'])
+    return out+[f'.model {a} {t}({" ".join(q)})' for a, (t, q) in models.items() if t not in ('TRIODE', 'DZTRIODE', 'CLTRIODE', 'PENTODE', 'BBD', 'OPTO', 'CORE', 'OTA')]+([] if name == 'OUT' else [f'EOUT OUT 0 {name} 0 1'])
 
-TESTS = {'jfet': [dict(Gain=1), dict(Gain=.4)], 'tube': [dict(Gain=1), dict(Gain=.5)], 'pnp': [dict(Boost=1)], 'diodes': [dict(Sustain=1), dict(Sustain=.4)],
+TESTS = {'jfet': [dict(Gain=1), dict(Gain=.4)], 'tube': [dict(Gain=1), dict(Gain=.5)], 'pnp': [dict(Boost=1)], 'diodes': [dict(Sustain=1), dict(Sustain=.4)], 'lm13700': [dict(Drive=1), dict(Drive=.6, Gain=1), dict(Drive=1, Gain=.3)],
          'Figment Preamp': [dict(Volume=.5), dict(Volume=1, Treble=.8, Mid=.2, Bass=.9), dict(Volume=.2, Treble=.1, Mid=1, Bass=.1)],
          'Mofeta': [dict(Brite=.5), dict(Brite=1, Normal=1, Bass=1, Mid=1, Treble=1, Master=1), dict(Brite=.8, Normal=0, Bass=.2, Mid=.3, Treble=.9, Master=.3),
                     {'Brite': 0, 'Normal': .3, 'Mid': 0, 'Bias 1': .5, 'Bias 2': .5, 'Bias 3': .5}],
@@ -279,6 +288,12 @@ def chips():
     y, _ = play(HERE/'tests/cell.txt', np.repeat([0., 40., 0.], R), 'chip', R); y = ohms(y)
     for ms, r in ((2, 2.9e3), (4, 1.35e3)): show(f'VTL5C3, {ms} ms after 40 mA comes on, ohm', y[R+R*ms//1000], r)
     for ms, r in ((10, 14e3), (20, 90e3), (40, 290e3), (100, 900e3)): show(f'VTL5C3, {ms} ms after it goes off, ohm', y[2*R+R*ms//1000], r)
+    def ota(mA, **k): y, _ = play(HERE/'tests/ota.txt', np.repeat(np.array(mA, float), 4800), 'chip', R, **k); return y[4799::4800][:len(mA)]
+    show('LM13700 at 0.5 mA, transconductance, uS', 1e6*ota([.5])[0], 9600)
+    for v in (.005, .5): show(f'LM13700 at {v} mA, most current out, uA', 1e3*ota([v], Input=1)[0], 1000*v)
+    for w, v in ((1, 14.2), (2, -14.4)): show(f'LM13700 at 0.5 mA, most volts {"up" if v > 0 else "down"}', ota([.5], Input=w, Measure=1)[0], v)
+    for i, v, r in zip((1e-4, 1e-3, .01, .1, 1), ota([1e-4, 1e-3, .01, .1, 1], Measure=2), (.98, 1.1, 1.24, 1.37, 1.49)): show(f'LM13700, bias pin at {i:g} mA, volts', v, r)
+    for i, v, r in zip((.1, .5, 1), ota([.1, .5, 1], Measure=3), (.47, 2, 4)): show(f'LM13700, input current at {i:g} mA, uA', 1e6*v, r)
     save('chips', out)
 
 COILS = {'tests/coils.txt': [dict(Drive=1), dict(Drive=.3)], 'tests/core.txt': [dict(Drive=1), dict(Drive=.3)], 'tests/hysteresis.txt': [dict(Drive=1), dict(Drive=.3), dict(Drive=.05)], 'pedals/Fuzzes/Transformer Octave/pedal.txt': [dict(), dict(Boost=1), dict(Octave=0)], 'pedals/Modulation/Ring Modulator/pedal.txt': [dict(), dict(Mix=1, Frequency=.9)], 'tests/iron.txt': [dict(Volume=1)]}

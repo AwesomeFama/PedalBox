@@ -425,9 +425,16 @@ Second, that the parts behave as their data sheets say (`check.py chips`):
 | VTL5C3 at 1, 5, 10 and 35 mA | 30k, 5.1k, 2.7k, 1.0k | 30k, 5k, 2.8k, 1k |
 | VTL5C3, 2 and 4 ms after 40 mA comes on | 3.4k, 1.5k | 2.9k, 1.35k |
 | VTL5C3, 10, 20, 40 and 100 ms after it goes off | 13k, 79k, 279k, 950k | 14k, 90k, 290k, 900k |
+| LM13700 at 500 µA, gain and most current out | 9683 µS, 500 µA | 9600 µS, 500 µA |
+| LM13700 on ±15 V, most volts out | +14.2, −14.4 V | +14.2, −14.4 V |
+| LM13700, bias pin at 0.1, 1, 10, 100 and 1000 µA | 1.00, 1.12, 1.24, 1.36, 1.48 V | 0.98, 1.10, 1.24, 1.37, 1.49 V |
+| LM13700, input current at 100, 500 and 1000 µA | 0.39, 2.0, 3.9 µA | 0.47, 2, 4 µA |
 
 - **None of these has been compared with a real pedal or chip.** The numbers above were also used to set the models, so they show a good fit, not a test on new data.
 - Sources: [MN3007 sheet](http://kazojc.com/elementy_czynne/IC/MN3007.pdf), [V3205D sheet](https://cricklewoodelectronics.com/Datasheets/v3205d.pdf), [Raffel and Smith on bucket brigades](https://colinraffel.com/publications/dafx2010practical.pdf), [PT2399 analysis with measurements](https://www.mantech.co.za/datasheets/products/PT2399_Analysis.pdf), [VTL5C3 sheet](https://www.qsl.net/wa1ion/vactrol/vactrol.pdf).
+- **The LM13700** follows [Texas Instruments' data sheet](https://www.ti.com/lit/ds/symlink/lm13700.pdf). Built from 16 separate transistors in ngspice, with transistor values of our own, it gives the same output current within 2 % and the same buffer voltage within 0.02 V. No pedal here uses it yet.
+- What the LM13700 model leaves out: noise, offset between its inputs, its limit of 2 MHz and 50 V/µs, the range its inputs may have, the 20 mA limit of the buffer, and its output resistance (megohms, far above what it usually drives).
+- An oscillator made with LM13700s runs at the same speed as in ngspice within 0.02 %. In stereo with different sound on each side it may switch 5 µs earlier or later than in mono, so the two drift apart slightly.
 - **Photocells differ a lot from one to the next**, and [newer ones sold as VTL5C3](https://akizukidenshi.com/goodsaffix/vtl5c3.pdf) have other values: 10k at 1 mA instead of 30k. The model is the old sheet's typical part. Its slow drift after long light or darkness is left out.
 - **Chip noise is not modelled**, nor the PT2399's one-bit coding (only its loss of treble and its distortion), nor the compander that many bucket-brigade delays have.
 - The Analog Delay's chip values are partly estimates, because they come from the MN3007 and V3205D sheets. The Chorus runs its MN3007 above the rated clock at delays under 5 ms.
@@ -499,6 +506,8 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `A1 out+ out- in+ in- chip BY=V1` | PT2399: the current through `V1` (pin 6) sets the time |
 | `.chip A1 chip` | puts a chip in place of an ideal line in a robine-spice file; goes above `.circuit` |
 | `O1 anode cathode cell cell model` | lamp (LED) and photocell |
+| `Y1 out in+ in- bias V+ V- model` | half an LM13700: an amplifier whose gain is set by the current into its bias pin. With its linearizing diodes, their pin goes before the model |
+| `Y2 in out V+ model` | the buffer beside it |
 | `X1 a b c name` | a block defined with `.subckt name x y z` … `.ends`, for example an op-amp |
 | `E1 out+ out- in+ in- gain`, `G1` | voltage or current controlled by a voltage |
 | `F1 a b V1 gain` | current controlled by the current through `V1` |
@@ -508,13 +517,14 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `.model name BBD STAGES=1024 SMEAR=.15 K2=.0075 K3=.01 FULL=2.03` | bucket brigade: stages, charge left behind, distortion, volts at which it clips |
 | `.model name ECHO CELLS=44000 BASE=… SCALE=… K3=… K3S=… FULL=…` | PT2399; copy it from [PT2399 Echo](pedals/Delays%20and%20reverbs/PT2399%20Echo/pedal.txt) |
 | `.model name OPTO` | VTL5C3 |
+| `.model name OTA` | LM13700. `BF=125` sets the current its inputs draw, `BB=74` the buffer's, `HIGH=.8` and `LOW=.6` how near the output gets to the supplies, in volts |
 | `.model name CORE VOLTS=178 HERTZ=40` | core: the RMS volts on the first coil, and the hertz, at which its magnetising current has doubled. `FLUX=` gives the same in volt-seconds |
 | … `POWER=7 AIR=.001` | how sharply it saturates, and how much inductance is left when it has |
 | … `HYST=.5 STEINMETZ=1.6` | hysteresis: its share of the magnetising current at the knee, 0 (none, the default) to .95, and the power of the flux that the losses grow with, 1.2 to 2. The coil's henries then hold just below the knee; at a hundredth of the knee's flux `HYST=.5` leaves about 27 % |
 
-`tests/` has a small working circuit for JFETs, tubes, a PNP transistor, diodes, delay chips, the photocell, coupled coils, cores and hysteresis.
+`tests/` has a small working circuit for JFETs, tubes, a PNP transistor, diodes, delay chips, the photocell, the LM13700, coupled coils, cores and hysteresis.
 
-**Limits:** 16 knobs and switches, 128 different circuits behind the switches (combinations that connect the same parts count once), 32 junctions (a transistor or triode has two, a pentode three, a diode one, an op-amp with supply limits two, a core one) and 64 capacitors and coils at a time (a core counts as one more).
+**Limits:** 16 knobs and switches, 128 different circuits behind the switches (combinations that connect the same parts count once), 32 junctions (a transistor or triode has two, a pentode three, a diode one, an op-amp with supply limits two, a core one, half an LM13700 four, or six with its linearizing diodes, and its buffer one) and 64 capacitors and coils at a time (a core counts as one more).
 
 **Not possible yet:** programmable effect chips such as the FV-1.
 
@@ -541,6 +551,7 @@ Against ngspice with the same parts. Error is the energy of the difference divid
 | Two 12AX7 halves, the second into grid current | under 0.0001 % | 0.10 dB | 8 % |
 | PNP booster | under 0.0001 % | 0.04 dB | 4 % |
 | Clipping diodes and a 2N3904 | under 0.0001 % | 0.06 dB | 5 % |
+| LM13700 as a volume control, clipping at its input and output | under 0.0001 % | 0.01 dB | 5 % |
 
 Loads are on a Ryzen 5 5600X. The Mk I's 0.2 dB is not explained yet.
 
@@ -616,7 +627,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 |---|---|
 | `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Beatle Juice Fuzz and the Blender, the op-amp pedals with the Intersound IVP, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell |
-| `check.py chips` | the delay chips and the photocell against their data sheets |
+| `check.py chips` | the delay chips, the photocell and the LM13700 against their data sheets |
 | `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the three transformer pedals |
 | `check.py knobs`, `rates` | moving knobs, other sample rates |
 | `check.py pickup` | the pickup setting against the guitar wired into the pedal: in ngspice for five fuzzes, in the engine for every pedal |

@@ -1,80 +1,98 @@
 {
  "jfet, 1": {
-  "esr": 7.63197024131815e-07,
-  "band": 0.026992826271238227,
-  "load": 0.07945,
+  "esr": 7.632485040177244e-07,
+  "band": 0.027001616605913895,
+  "load": 0.06015,
   "ngspice_load": 4.425654417910433,
   "stuck": 0,
   "worst_iterations": 7,
-  "iterations": 1.443
+  "iterations": 1.447
  },
  "jfet, 0.4": {
-  "esr": 1.393953929077333e-08,
-  "band": 0.010855736700520967,
-  "load": 0.06286,
+  "esr": 1.3939539295721911e-08,
+  "band": 0.010855736773566289,
+  "load": 0.0445,
   "ngspice_load": 4.416357432835785,
   "stuck": 0,
   "worst_iterations": 5,
   "iterations": 1.16
  },
  "tube, 1": {
-  "esr": 2.4314846062159717e-07,
-  "band": 0.004860201712062095,
-  "load": 0.08927,
+  "esr": 2.431464008001188e-07,
+  "band": 0.004841005414938068,
+  "load": 0.07122,
   "ngspice_load": 20.089022477611945,
   "stuck": 0,
   "worst_iterations": 4,
-  "iterations": 1.01
+  "iterations": 1.008
  },
  "tube, 0.5": {
-  "esr": 1.9401054700942985e-08,
-  "band": 0.10037219292430863,
-  "load": 0.07393,
+  "esr": 1.940105470175628e-08,
+  "band": 0.10037219292412308,
+  "load": 0.07106,
   "ngspice_load": 19.287756447761037,
   "stuck": 0,
   "worst_iterations": 2,
   "iterations": 1.0
  },
  "pnp, 1": {
-  "esr": 1.2548332373807102e-07,
-  "band": 0.04129563275153447,
-  "load": 0.03351,
+  "esr": 1.2548332373802287e-07,
+  "band": 0.04129563275190222,
+  "load": 0.03967,
   "ngspice_load": 4.291991164179185,
   "stuck": 0,
   "worst_iterations": 2,
   "iterations": 1.048
  },
  "diodes, 1": {
-  "esr": 5.3858274163707784e-08,
-  "band": 0.05551329004292053,
-  "load": 0.09084,
+  "esr": 5.3887618108325915e-08,
+  "band": 0.05555571543444635,
+  "load": 0.04851,
   "ngspice_load": 4.997355999999963,
   "stuck": 0,
   "worst_iterations": 3,
-  "iterations": 1.015
+  "iterations": 1.014
  },
  "diodes, 0.4": {
-  "esr": 1.8525181539261686e-08,
-  "band": 0.03243227665734039,
-  "load": 0.08743,
+  "esr": 1.8525996677704638e-08,
+  "band": 0.03242656484811142,
+  "load": 0.04839,
   "ngspice_load": 4.9812410746266895,
   "stuck": 0,
   "worst_iterations": 2,
   "iterations": 1.0
  },
+ "lm13700, 1": {
+  "esr": 2.5138227985445082e-08,
+  "band": 0.009783595304709562,
+  "load": 0.04819,
+  "ngspice_load": 4.052959671641488,
+  "stuck": 0,
+  "worst_iterations": 2,
+  "iterations": 1.01
+ },
+ "lm13700, 0.6": {
+  "esr": 4.9985157975465914e-08,
+  "band": 0.009797926926630686,
+  "load": 0.05049,
+  "ngspice_load": 4.22853080596846,
+  "stuck": 0,
+  "worst_iterations": 2,
+  "iterations": 1.001
+ },
  "Figment Preamp, 0.5": {
   "esr": 4.0257531800562933e-07,
   "band": 0.047646079173689126,
-  "load": 0.26312,
+  "load": 0.12066,
   "ngspice_load": 8.1533708955216,
   "stuck": 0,
   "worst_iterations": 9,
   "iterations": 1.562
  },
  "Figment Preamp, 1": {
-  "esr": 1.1979087036441039e-06,
-  "band": 0.043152725043054736,
-  "load": 0.3371,
+  "esr": 1.1979087036571363e-06,
+  "band": 0.043152725044700795,
+  "load": 0.14148,
   "ngspice_load": 8.292929402983889,
   "stuck": 0,
   "worst_iterations": 10,
@@ -83,61 +101,16 @@
  "Figment Preamp, 0.2": {
   "esr": 1.8267053220475458e-08,
   "band": 0.017926430267581787,
-  "load": 0.22918,
+  "load": 0.10567,
   "ngspice_load": 7.940229283582329,
   "stuck": 0,
   "worst_iterations": 8,
   "iterations": 1.346
  },
- "Kewpie Fuzz, 1": {
-  "esr": 3.172602417818081e-07,
-  "band": 0.05085978841549466,
-  "load": 0.17896,
-  "ngspice_load": 8.823229432835351,
-  "stuck": 0,
-  "worst_iterations": 8,
-  "iterations": 1.097
- },
- "Kewpie Fuzz, 0.7": {
-  "esr": 1.288139697093234e-06,
-  "band": 0.044946095694585464,
-  "load": 0.21599,
-  "ngspice_load": 9.078013164179362,
-  "stuck": 0,
-  "worst_iterations": 7,
-  "iterations": 1.12
- },
- "Desolate Fuzz, 1": {
-  "esr": 0.0003980152075716663,
-  "band": 0.05960695403071216,
-  "load": 0.33901,
-  "ngspice_load": 6.385272417911207,
-  "stuck": 0,
-  "worst_iterations": 14,
-  "iterations": 2.447
- },
- "Desolate Fuzz, 0.6": {
-  "esr": 0.0006356776860747648,
-  "band": 0.10161531230632244,
-  "load": 0.31205,
-  "ngspice_load": 6.039951820894745,
-  "stuck": 0,
-  "worst_iterations": 12,
-  "iterations": 1.486
- },
- "Desolate Fuzz, 0.3": {
-  "esr": 4.064626382731669e-05,
-  "band": 0.2696193364275496,
-  "load": 0.27562,
-  "ngspice_load": 8.719954298506838,
-  "stuck": 0,
-  "worst_iterations": 10,
-  "iterations": 1.203
- },
  "Mofeta, 0.5": {
   "esr": 4.003306941431654e-08,
   "band": 0.07677256507779458,
-  "load": 0.20421,
+  "load": 0.14123,
   "ngspice_load": 10.11975077612051,
   "stuck": 0,
   "worst_iterations": 5,
@@ -146,7 +119,7 @@
  "Mofeta, 1": {
   "esr": 2.0705388207426155e-06,
   "band": 0.2093841156754907,
-  "load": 0.2279,
+  "load": 0.14619,
   "ngspice_load": 13.01914274626726,
   "stuck": 0,
   "worst_iterations": 7,
@@ -155,7 +128,7 @@
  "Mofeta, 0.8": {
   "esr": 1.236589340019115e-07,
   "band": 0.22168252068937774,
-  "load": 0.22872,
+  "load": 0.15061,
   "ngspice_load": 13.155891283581628,
   "stuck": 0,
   "worst_iterations": 5,
@@ -164,79 +137,124 @@
  "Mofeta, 0": {
   "esr": 6.96643307450752e-09,
   "band": 0.011079839203804991,
-  "load": 0.17949,
+  "load": 0.12569,
   "ngspice_load": 12.257434328357297,
   "stuck": 0,
   "worst_iterations": 4,
   "iterations": 1.106
  },
+ "Kewpie Fuzz, 1": {
+  "esr": 3.172602417818081e-07,
+  "band": 0.05085978841549466,
+  "load": 0.09853,
+  "ngspice_load": 8.823229432835351,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 1.097
+ },
+ "Kewpie Fuzz, 0.7": {
+  "esr": 1.288139697093234e-06,
+  "band": 0.044946095694585464,
+  "load": 0.11011,
+  "ngspice_load": 9.078013164179362,
+  "stuck": 0,
+  "worst_iterations": 7,
+  "iterations": 1.12
+ },
+ "Desolate Fuzz, 1": {
+  "esr": 0.00039801534259788164,
+  "band": 0.05960691741295644,
+  "load": 0.2596,
+  "ngspice_load": 6.385272417911207,
+  "stuck": 0,
+  "worst_iterations": 14,
+  "iterations": 2.447
+ },
+ "Desolate Fuzz, 0.6": {
+  "esr": 0.0006356776860849463,
+  "band": 0.10161531261567462,
+  "load": 0.23878,
+  "ngspice_load": 6.039951820894745,
+  "stuck": 0,
+  "worst_iterations": 12,
+  "iterations": 1.486
+ },
+ "Desolate Fuzz, 0.3": {
+  "esr": 4.066150502371294e-05,
+  "band": 0.269962440101276,
+  "load": 0.20985,
+  "ngspice_load": 6.796153164179839,
+  "stuck": 0,
+  "worst_iterations": 10,
+  "iterations": 1.203
+ },
  "Beatle Juice Fuzz, 0.5": {
   "esr": 2.4682830043886356e-06,
   "band": 0.14167227810353147,
-  "load": 0.10587,
+  "load": 0.07282,
   "ngspice_load": 6.185889432835306,
   "stuck": 0,
   "worst_iterations": 11,
   "iterations": 1.127
  },
  "Beatle Juice Fuzz, 0": {
-  "esr": 2.240789561146865e-06,
-  "band": 0.02134435194629095,
-  "load": 0.10938,
+  "esr": 2.240790495311791e-06,
+  "band": 0.021344280086959905,
+  "load": 0.07413,
   "ngspice_load": 5.9242548358191405,
   "stuck": 0,
-  "worst_iterations": 11,
+  "worst_iterations": 12,
   "iterations": 1.129
  },
  "Beatle Juice Fuzz, 1": {
   "esr": 3.3096180558516666e-06,
   "band": 0.144166457521346,
-  "load": 0.10036,
+  "load": 0.07132,
   "ngspice_load": 5.975271880597575,
   "stuck": 0,
   "worst_iterations": 10,
   "iterations": 1.114
  },
  "Blender, 1": {
-  "esr": 2.896697720015265e-05,
-  "band": 0.08494340986174133,
-  "load": 0.25356,
+  "esr": 2.896694357154093e-05,
+  "band": 0.08494344700818258,
+  "load": 0.21362,
   "ngspice_load": 7.863514268655267,
   "stuck": 0,
   "worst_iterations": 15,
   "iterations": 1.641
  },
  "Blender, 0.7": {
-  "esr": 1.872294151777486e-05,
-  "band": 0.10749296894038933,
-  "load": 0.23754,
+  "esr": 1.8722914151304948e-05,
+  "band": 0.10749311455512348,
+  "load": 0.18382,
   "ngspice_load": 7.862774776121073,
   "stuck": 0,
   "worst_iterations": 13,
   "iterations": 1.431
  },
  "Blender, 0.4": {
-  "esr": 1.5007052860836445e-05,
-  "band": 0.0818696363219297,
-  "load": 0.22313,
+  "esr": 1.5007036924347573e-05,
+  "band": 0.08186964907717122,
+  "load": 0.17218,
   "ngspice_load": 7.92967838805982,
   "stuck": 0,
   "worst_iterations": 11,
   "iterations": 1.338
  },
  "Blender, 0": {
-  "esr": 1.0932479617652062e-06,
-  "band": 0.12638286902293078,
-  "load": 0.20828,
+  "esr": 1.0932463937052742e-06,
+  "band": 0.12638287234615916,
+  "load": 0.15985,
   "ngspice_load": 7.732457164179798,
   "stuck": 0,
   "worst_iterations": 11,
   "iterations": 1.208
  },
  "Blender, 0.9": {
-  "esr": 1.258842889445967e-08,
-  "band": 0.02562194999892001,
-  "load": 0.27691,
+  "esr": 1.2588426680180994e-08,
+  "band": 0.0256219490642611,
+  "load": 0.21512,
   "ngspice_load": 7.7752688358196425,
   "stuck": 0,
   "worst_iterations": 13,

@@ -1,0 +1,24 @@
+* An LM13700 as a volume control, as in its data sheet: linearizing diodes, the current at the bias pin sets the gain, and the buffer drives the output. Loud enough to clip both the input and the output.
+.pedal "LM13700 test"
+.knob Drive -20 38 1
+.knob Gain 0 100 .7
+.in SRC
+.out OUT
+.model LM13700 OTA
+V1 VCC 0 15
+V2 VEE 0 -15
+E1 IN 0 SRC 0 10
+C1 IN A 1u
+P1 0 B A 100k A Drive
+R1 B PLUS 10k
+R2 PLUS 0 1k
+R3 MINUS 0 1k
+R4 VCC DIODES 13k
+P2 VEE CTL VCC 10k B Gain
+R5 CTL BIAS 30k
+Y1 X PLUS MINUS BIAS VCC VEE DIODES LM13700
+R6 X 0 33k
+Y2 X BUF VCC LM13700
+R7 BUF VEE 5.1k
+C2 BUF OUT 1u
+R8 OUT 0 100k
