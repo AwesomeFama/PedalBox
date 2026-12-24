@@ -152,18 +152,20 @@ static const clap_plugin_audio_ports PORTS = {
     [](const clap_plugin*, uint32_t i, bool input, clap_audio_port_info* o) { if (i) return false; *o = {}; o->id = input ? 0 : 1; strcpy(o->name, input ? "In" : "Out"); o->flags = 1; o->channel_count = 2; o->port_type = "stereo"; o->in_place_pair = input ? 1 : 0; return true; }};
 static const clap_plugin_latency LATENCY = {[](const clap_plugin* p) -> uint32_t { return self(p).engine ? self(p).engine->latency() : 31; }};
 
-// --- Parameters: sixteen slots that take the names of the pedal's knobs and switches. New ones go last, so the old ones keep their places
+// --- Parameters: slots that take the names of the pedal's knobs and switches. New ones go last, so the old ones keep their places: first there were sixteen, then came stereo and the pickup, then the other slots
+constexpr uint32_t OLD = 16;
+static uint32_t idAt(uint32_t i) { return i < 3 ? i : i < 3+OLD ? ID_SLOT+i-3 : i == 3+OLD ? ID_STEREO : i == 4+OLD ? ID_PICKUP : ID_SLOT+i-5; }
 static const clap_plugin_params PARAMS = {
     [](const clap_plugin*) -> uint32_t { return 5+SLOTS; },
     [](const clap_plugin* p, uint32_t i, clap_param_info* o) {
         if (i >= 5+SLOTS) return false;
-        Box& b = self(p); *o = {}; o->id = i < 3 ? i : i == 3+SLOTS ? ID_STEREO : i == 4+SLOTS ? ID_PICKUP : ID_SLOT+i-3; o->flags = CLAP_PARAM_IS_AUTOMATABLE; o->max_value = 1;
+        Box& b = self(p); *o = {}; o->id = idAt(i); o->flags = CLAP_PARAM_IS_AUTOMATABLE; o->max_value = 1;
         if (i == 0) { o->flags |= CLAP_PARAM_IS_STEPPED|CLAP_PARAM_IS_BYPASS; strcpy(o->name, "Bypass"); }
         else if (i < 3) { strcpy(o->name, i == 1 ? "Input trim" : "Output trim"); o->min_value = -TRIM; o->max_value = TRIM; }
         else if (o->id == ID_STEREO) { o->flags = CLAP_PARAM_IS_STEPPED; strcpy(o->name, "Stereo"); }
         else if (o->id == ID_PICKUP) { o->flags = CLAP_PARAM_IS_STEPPED; o->max_value = box::PICKUPS-1; strcpy(o->name, "Pickup loading"); }
         else if (const auto* c = b.control(o->id)) { snprintf(o->name, sizeof o->name, "%s", c->name.c_str()); o->default_value = box::startOf(*c); }
-        else { snprintf(o->name, sizeof o->name, "(unused %u)", i-2); o->flags |= CLAP_PARAM_IS_HIDDEN; }
+        else { snprintf(o->name, sizeof o->name, "(unused %u)", o->id-ID_SLOT+1); o->flags |= CLAP_PARAM_IS_HIDDEN; }
         return true;
     },
     [](const clap_plugin* p, uint32_t id, double* x) { auto* v = self(p).find(id); if (!v) return false; *x = *v; return true; },

@@ -166,7 +166,8 @@ def pickup():
 
 def state():
     ok = lambda y, t: print('ok ' if y else 'BAD', t); file = lambda s: re.search(rb'\nfile (.*)\n', s)[1].decode()
-    b = Box(); ok(len(b.names()) > 3, f'opens with the first pedal in the folder: {list(b.names())}, delay {b.latency.get(b.p)}')
+    b = Box(); q = Info(); ids = [b.params.info(b.p, i, C.byref(q)) and q.id for i in range(b.params.count(b.p))]; ok(ids == [0, 1, 2, *range(10, 26), 3, 4, *range(26, 42)], 'every parameter is in its old place, the newer slots last')
+    ok(len(b.names()) > 3, f'opens with the first pedal in the folder: {list(b.names())}, delay {b.latency.get(b.p)}')
     b.load(pedal('Silicon Bender')); ok(b.names().keys() >= {'Bypass', 'Input', 'Attack', 'Bias', 'Tone', 'Level', 'Mode'}, f'Silicon Bender put on: {list(b.names())}')
     print('   ', {q: b.text(q) for q in b.names()}); b.put(Attack=.33, Mode=.5, Bypass=1, Input_trim=-3.5); s = b.save(); c = Box(); ok(c.load(s) and c.save() == s, f'saved and loaded: the same {len(s)} bytes'); ok(c.text('Mode') == 'Mk 1.5' and abs(c.get('Attack')-.33) < 1e-12 and c.get('Bypass') == 1, 'knobs come back')
     x = dbl(); ok(c.params.parse(c.p, c.names()['Mode'].id, b'mk i', C.byref(x)) and x.value == 0, 'typed switch position'); ok(c.params.parse(c.p, c.names()['Tone'].id, b'25 %', C.byref(x)) and x.value == .25, 'typed knob value')

@@ -7,7 +7,7 @@
 namespace box {
 namespace fs = std::filesystem;
 using std::string; using std::vector;
-constexpr int SLOTS = 16, COMBOS = 128, STEP = 16;                         // knobs and switches per pedal; different circuits behind the switches; samples between knob moves
+constexpr int SLOTS = 32, COMBOS = 128, STEP = 16;                         // knobs and switches per pedal; different circuits behind the switches; samples between knob moves
 
 inline int position(const pedal::Control& c, double x) { return (int)std::lround(std::clamp(x, 0., 1.)*(c.positions.size()-1)); }
 inline double place(const pedal::Control& c, int at) { return c.positions.size() < 2 ? 0 : at/double(c.positions.size()-1); }
