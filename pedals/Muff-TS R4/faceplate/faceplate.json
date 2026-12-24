@@ -28,6 +28,10 @@
     -10.16
    ],
    [
+    0,
+    -10.16
+   ],
+   [
     20.32,
     -10.16
    ]
@@ -46,7 +50,8 @@
   "K4": "TS TONE",
   "K5": "BLEND",
   "K6": "TS DRIVE\n(INSIDE)",
-  "K7": "TS LEVEL\n(INSIDE)"
+  "K7": "GATE\n(INSIDE)",
+  "K8": "TS LEVEL\n(INSIDE)"
  },
  "front": {
   "title": "MUFF-TS",

@@ -16,7 +16,7 @@ TESTS = {'Argus': [{}, dict(Tone='Square', Gate=.5, Body=0, Sustain=1), dict(Ton
          'Arkaim': [{}, {'Shift': '600 Hz', 'Notch': 1, 'Slope': .2, 'More': 1}, {'Shift': '710 Hz', 'Low cut': .6, 'Input': .5, 'More': .1}],
          'Percolator': [{}, dict(Sound='Chord'), dict(Gain=.3, Tilt=.9, Mid=.1, Sub=.2), dict(Sound='Chord', Gain=.6, Tilt=.2, Mid=.8, Boost=.3, Level=.3)],
          'Hyper Fuzz': [{}, dict(Octave='Off', Gain=1, Blend=1), dict(Gain=.1, Blend=0, Treble=.9, Bass=.8)],
-         'Muff-TS': [{}, {'Blend': 1, 'TS drive': 1, 'Sustain': .3, 'TS tone': .8}, {'Blend': 0, 'Sustain': 1, 'Tone': .2}],
+         'Muff-TS': [{}, {'Blend': 1, 'TS drive': 1, 'Sustain': .3, 'TS tone': .8}, {'Blend': 0, 'Sustain': 1, 'Tone': .2}, dict(Gate=.4), dict(Gate=1, Blend=0, Sustain=1)],
          'Clean Boost': [{}, dict(Level=1)]}
 
 def settings(name, k):
@@ -52,7 +52,7 @@ def deck(name, k):
         d = ['* '+name]+[{'Bin': f'Vs src 0 {src}', 'Rs': 'Rs src IN 1k'}.get(l.split()[0], l) for l in d if not l.startswith('Cload')]
     elif name == 'Muff-TS':
         import circuit
-        d = circuit.net(dict(RV3=exponent(s['Volume']), RV2=s['Tone'], RV1=exponent(s['Sustain']), RV4=s['TS tone'], RV5=s['Blend'], RV6=s['TS drive'], RV7=s['TS level']), src=1e3).splitlines()
+        d = circuit.net(dict(RV3=exponent(s['Volume']), RV2=s['Tone'], RV1=exponent(s['Sustain']), RV4=s['TS tone'], RV5=s['Blend'], RV6=s['TS drive'], RV7=s['TS level'], RV8=s['Gate']), gate=True, src=1e3).splitlines()
         d = [f'Vg G 0 {src}' if l.startswith('Vg ') else l for l in d]
     else:
         import circuit
@@ -65,8 +65,11 @@ def deck(name, k):
 def signal(): return feed(SPANS[check.SPAN])[:int(SECONDS*SR)]
 def truth(a):
     name, k = a; f = marks((folder(name)/'pedal.txt').read_text(encoding='utf-8'))
-    try: return old.cached(f"design_{folder(name).name}_{f['circuit']}_{'_'.join(f'{n}{v}' for n, v in k.items())}".replace(' ', '-'), signal(), {}, deck=deck(name, k), step=2.5e-6, reltol=1e-4)
-    except Exception as q: return repr(q)[:600]
+    key = f"design_{folder(name).name}_{f['circuit']}_{'_'.join(f'{n}{v}' for n, v in k.items())}".replace(' ', '-')
+    for tight, more in ((1e-4, ''), (1e-3, '_loose')):                        # ngspice gives up on a few settings at the tighter tolerance
+        try: return old.cached(key+more, signal(), {}, deck=deck(name, k), step=2.5e-6, reltol=tight)
+        except Exception as q: failed = repr(q)[:600]
+    return failed
 
 def main(names):
     jobs = [(n, k) for n in names for k in TESTS[n]]; u = signal(); f = HERE/'results/designs.json'; out = json.loads(f.read_text()) if f.exists() else {}

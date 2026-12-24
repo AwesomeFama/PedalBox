@@ -28,7 +28,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 **Or use a robine-spice circuit file as it is.** Put the `.cir` file in a folder in `pedals/`: the plugin draws a plain face with its knobs. Of the 64 files in robine-spice, 55 load. Six of the others need a delay line and three a supply or bias that varies by itself. For a face, a name or better knob names, add a `pedal.txt` with a `.circuit` line, as in [Orange Squeezer](pedals/Orange%20Squeezer/pedal.txt).
 
-A project saves the pedal's name, the knobs and a copy of `pedal.txt`. If you later edit the file, old projects keep the old sound until you click the notice at the bottom of the window.
+A project saves the pedal's name, the knobs and a copy of `pedal.txt`. If you later edit the file, old projects keep the old sound until you click the notice at the bottom of the window. A window that is already open shows no notice and plays on with its copy: click the name at the top, then **Read this pedal's file again**. Both ways keep the knobs. Choosing the pedal from the list again also loads the new file, but puts the knobs back to their starting positions.
 
 ## Our own pedals and their versions
 
@@ -40,7 +40,7 @@ A project saves the pedal's name, the knobs and a copy of `pedal.txt`. If you la
 | Arkaim R1 (Megalith) | [Arkaim-Megalith-v1](../Arkaim-Megalith-v1/README.md) | 0.03 % | 0.15 dB | 9 to 13 % |
 | Percolator R1 | [Percolator-v1](../Percolator-v1/build-r1/README.md) | 0.001 % | 0.02 dB | 18 to 23 % |
 | Hyper Fuzz R1 (FZ-2) | [Hyper-Fuzz-v1](../Hyper-Fuzz-v1/build-r1/README.md) | 0.002 % | 0.14 dB | 17 to 21 % |
-| Muff-TS R4 | [muff-ts-r1](../muff-ts-r1/README.md) | under 0.0001 % | 0.02 dB | 31 to 40 % |
+| Muff-TS R4 | [muff-ts-r1](../muff-ts-r1/README.md) | 0.001 % | 0.04 dB | 31 to 40 % |
 | Clean Boost R2 | [clean-boost-r2](../clean-boost-r2/README.md) | 0.008 % | 4.2 dB | 4 % |
 
 The version is in the pedal's name and at the bottom of its window: revision, date and commit of the design file. `pedal.txt` also has a check sum of the circuit.
@@ -54,7 +54,8 @@ The version is in the pedal's name and at the bottom of its window: revision, da
 
 For a new revision, change `rev` and `source` in `DESIGNS` in `designs.py`, then build, face and check. It gets a folder of its own, so the old revision stays for projects that use it.
 
-- Trimmers on the board are knobs marked INSIDE. Solder jumpers are as they come from the factory.
+- Trimmers on the board are knobs marked INSIDE. Solder jumpers are as they come from the factory, except the Muff-TS gate.
+- The Muff-TS has its gate mod on (JP2 bridged), with the trimmer (RV8) as the Gate knob, starting at 0. That is close to a board without the mod but not the same, because the trimmer's 100k stays across R14: 0.4 to 0.7 dB quieter on normal notes and about 2 dB on the quietest. The gate is useful up to about 0.5; near 1 the pedal is silent.
 - The Clean Boost's 4 dB is above 12 kHz, 48 dB under the note, and only when it clips at full Level: its simulation clips the op-amp with a sharp corner, the plugin with a softer one. With the same corner in both the difference is 0.13 dB. Which one is nearer to a real TL072 has not been measured.
 - Loads were measured with the processor less than half busy. With other programs using 80 to 96 % of it, the Muff-TS took 82 to 123 % in the plugin, which would drop out. That was before the engine got faster and has not been measured again.
 - None of these has been compared with a built pedal.

@@ -2,10 +2,10 @@
 * design muff-ts-r1/circuit.py
 * revision R4
 * commit 1dbc58c 2026-12-21
-* circuit ad040523
+* circuit c9c62158
 .pedal "Muff-TS R4"
 .version "R4 1dbc58c"
-.about "R4, 2026-12-21, 1dbc58c. Green Russian Big Muff with a blendable Tube Screamer in front"
+.about "R4, 2026-12-21, 1dbc58c. Green Russian Big Muff with a blendable Tube Screamer in front and the gate mod"
 .face face.png 56 111
 .led 0 12.7
 .foot 0 -45.1
@@ -20,6 +20,7 @@
 .knob   Blend        20.32   12.7   0.5
 .knob   "TS drive"  -20.32 -10.16   0.3
 .knob   "TS level"   20.32 -10.16   0.5
+.knob   Gate             0 -10.16   0
 * The guitar side as a buffered pedal or an interface, a 9 V supply, and the next input
 RSOURCE SRC IN 1k
 VSUPPLY BAT 0 9
@@ -100,6 +101,8 @@ Q2 K2 B2 E2 BC847C
 C7 K2 S4 100n
 R13 S4 B3 10k
 R14 B3 0 100k
+R_JP2 B3 G1 .001
+P_RV8 G1 G1 0 100k B Gate
 R15 K3 B3 470k
 C8 K3 B3 470p
 D3 X3 B3 1N4148W
