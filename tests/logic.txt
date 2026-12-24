@@ -1,0 +1,31 @@
+* A phase-locked loop as in PedalPCB's Flock, with ideal supplies: the input is a square wave between 0 and 9 V, and the oscillator runs at Harmony times its frequency. Drive "Open" puts the input on the oscillator's control pin instead.
+.pedal "Phase-locked loop"
+.knob Track 0 0 1
+.knob Mod 0 0 0
+.switch Harmony 0 0 "1" "1" "2" "3" "4" "5" "6" "7" "8" "9"
+.switch Drive 0 0 "Loop" "Loop" "Open"
+.switch Listen 0 0 "Oscillator" "Oscillator" "Control" "Half" "Quarter"
+.in SRC
+.out OUT
+.model ph PHASE
+.model osc VCO C=100n DROP=1.65
+.model div COUNTER OF=10 AT=1
+.model q1 COUNTER OF=2 AT=1 FALL=1
+.model q2 COUNTER OF=4 AT=2 WIDTH=2 FALL=1
+V1 VCC 0 9
+N1 PC SRC FED VCC 0 ph
+R1 PC FILTER 100k
+PMOD CAP FILTER FILTER 100k B Mod
+C1 CAP 0 10u
+S1 FILTER CONTROL Drive "Loop"
+S2 SRC CONTROL Drive "Open"
+N2 OSC CONTROL PIN VCC 0 osc
+R2 PIN T 1k
+PTRACK 0 T NC1 10k B Track
+N3 FED OSC FED VCC 0 div Harmony
+N4 HALF OSC 0 VCC 0 q1
+N5 QUARTER OSC 0 VCC 0 q2
+S3 OSC OUT Listen "Oscillator"
+S4 CONTROL OUT Listen "Control"
+S5 HALF OUT Listen "Half"
+S6 QUARTER OUT Listen "Quarter"

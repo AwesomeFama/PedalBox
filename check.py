@@ -296,14 +296,50 @@ def chips():
     for i, v, r in zip((.1, .5, 1), ota([.1, .5, 1], Measure=3), (.47, 2, 4)): show(f'LM13700, input current at {i:g} mA, uA', 1e6*v, r)
     save('chips', out)
 
+def loop(edges, n, times, mod, track, supply=9., drop=1.65, farads=100e-9):
+    """The loop of tests/logic.txt from one edge to the next, solved exactly in between: the voltage on the oscillator's control pin at the given times, and when its output rises."""
+    from scipy.optimize import brentq
+    tau = (100e3+mod)*10e-6; share = 100e3/(100e3+mod); speed = 1/((1e3+track)*farads*(supply-drop)); now = cap = phase = 0.; state, count = -1, 0; out = np.zeros(len(times)); rises = []; done = 0; edges = [*edges, times[-1]+1/SR]
+    def volts(t):                                                          # the control pin t after the last edge
+        return cap+0*t if state == 0 else (e := supply*(state > 0))+(cap-e)*share*np.exp(-t/tau)
+    def turned(t):                                                         # how far the oscillator has gone in that time: it stands still below the drop
+        if state == 0 or cap == 0 == state+1: return speed*max(cap-drop, 0)*t
+        e = supply*(state > 0); a = (cap-e)*share; x = (drop-e)/a if a else 0; cut = -tau*np.log(x) if x > 0 else np.inf; lo, hi = (min(max(cut, 0), t), t) if state > 0 else (0, min(max(cut, 0), t))
+        return speed*((e-drop)*(hi-lo)+a*tau*(np.exp(-lo/tau)-np.exp(-hi/tau))) if hi > lo else 0.
+    for edge in edges:
+        while True:
+            left = ((.5 if phase < .5 else 1.5)-phase); span = edge-now; mine = turned(span) >= left; t = span
+            if mine: t = brentq(lambda t: turned(t)-left, 0, span, xtol=1e-13)
+            upto = np.searchsorted(times, now+t); out[done:upto] = volts(times[done:upto]-now); done = upto
+            phase = .5 if mine else (phase+turned(t))%1
+            if state: e = supply*(state > 0); cap = e+(cap-e)*np.exp(-t/tau)
+            now += t
+            if not mine: state = min(state+1, 1); break
+            rises.append(now); count += 1
+            if count == n: count = 0; state = max(state-1, -1)
+    return out, np.array(rises)
+
 def logic():
-    """A Schmitt trigger against its own output through the divider that feeds it back."""
+    """Logic against its formulas, a phase-locked loop against one solved from edge to edge, and a Schmitt trigger against its own output through the divider that feeds it back."""
     out = {}; f = HERE/'tests/trigger.txt'; n = 2*SR; u = np.interp(np.arange(n), [0, .25*n, .75*n, n], [0, -1, 1, 0])
     def show(name, a, b): out[name] = [a, b]; print(f'{name}: {a:.4f}, should be {b:.4f}')
     for bias, mean in ((0, 5), (1, 4)):
         v = rest(f, Bias=bias); y, s = play(f, u, 'trigger', Bias=bias); assert abs(y[0]-v['OUT']) < 1e-3 and not s['stuck']
         print(f"trigger at rest with its minus input at {mean} V: output {v['OUT']:.3f} V")
         for k in np.flatnonzero(np.diff(y > 4.5)): was = y[k-9]; show(f'trigger from {was:.2f} V turns over at, volts', mean+u[k], 4.5+(was-4.5)/48)
+    f = HERE/'tests/logic.txt'; n = 2*SR
+    def rate(y): k = np.flatnonzero((y[:-1] < 4.5) & (y[1:] >= 4.5)); t = k+(4.5-y[k])/(y[k+1]-y[k]); return SR*(len(t)-1)/(t[-1]-t[0])
+    for volts, track in ((8, 0), (5, 0), (5, .5), (3, 1), (2, 1)):
+        want = (volts-1.65)/(9-1.65)/((1e3+max(track*10e3, .02))*100e-9)
+        for listen, part in ((0, 1), (2, 2), (3, 4)): y, s = play(f, np.full(n, float(volts)), 'logic', Drive=1, Track=track, Listen=listen); show(f'{volts} V, Track {track}, output {listen}: Hz', rate(y[SR//4:]), want/part)
+    beat = 480; u = np.where(np.arange(2*n)%beat < beat//2, 0., 9.); edges = (np.arange(beat//2, 2*n, beat)-.5)/SR; t = np.arange(2*n)/SR
+    for many, mod, track in [(k, .1, .2) for k in range(1, 10)]+[(3, 0, .2), (3, .5, .2), (1, .1, 1), (9, .1, .05)]:
+        knobs = dict(Harmony=many-1, Mod=mod, Track=track); y, s = play(f, u, 'loop', **knobs); control, _ = play(f, u, 'loop', Listen=1, **knobs); exact, rises = loop(edges, many, t, max(mod*100e3, .02), track*10e3); assert not s['stuck']
+        k = np.flatnonzero((y[:-1] < 4.5) & (y[1:] >= 4.5)); mine = (k+(4.5-y[k])/(y[k+1]-y[k]))/SR; late = 1e6*abs(mine[:len(rises)]-rises[:len(mine)])
+        assert abs(len(mine)-len(rises)) < 2; name = f'times {many}, Mod {mod}, Track {track}'
+        if mod == .1: show(name+': Hz', rate(y[-SR:]), many*SR/beat)   # with less it hunts to and fro, with more it is still on its way
+        print(f'{name} against the loop solved from edge to edge: edges {np.median(late):.0f} us apart, at most {late.max():.0f}; control voltage {1e3*abs((control-exact)[:len(t)//960*960].reshape(-1, 960).mean(1)).max():.2f} mV at most, averaged over 20 ms')
+        out[f'loop {many} {mod} {track}'] = [float(np.median(late)), float(late.max())]
     save('logic', out)
 
 COILS = {'tests/coils.txt': [dict(Drive=1), dict(Drive=.3)], 'tests/core.txt': [dict(Drive=1), dict(Drive=.3)], 'tests/hysteresis.txt': [dict(Drive=1), dict(Drive=.3), dict(Drive=.05)], 'pedals/Fuzzes/Transformer Octave/pedal.txt': [dict(), dict(Boost=1), dict(Octave=0)], 'pedals/Modulation/Ring Modulator/pedal.txt': [dict(), dict(Mix=1, Frequency=.9)], 'tests/iron.txt': [dict(Volume=1)]}

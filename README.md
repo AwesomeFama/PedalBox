@@ -508,6 +508,9 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `O1 anode cathode cell cell model` | lamp (LED) and photocell |
 | `Y1 out in+ in- bias V+ V- model` | half an LM13700: an amplifier whose gain is set by the current into its bias pin. With its linearizing diodes, their pin goes before the model |
 | `Y2 in out V+ model` | the buffer beside it |
+| `N1 out clock reset V+ V- model` | a counter of CMOS logic, such as one output of a CD4017 or CD4024. A switch after the model moves the output along without a break: position 1 is the count in the model, position 2 the next |
+| `N1 out control r1 V+ V- model` | the oscillator of a CD4046; the resistor to ground at `r1` sets its range |
+| `N1 out signal compare V+ V- model` | phase comparator 2 of a CD4046 |
 | `X1 a b c name` | a block defined with `.subckt name x y z` … `.ends`, for example an op-amp |
 | `E1 out+ out- in+ in- gain`, `G1` | voltage or current controlled by a voltage |
 | `F1 a b V1 gain` | current controlled by the current through `V1` |
@@ -518,13 +521,18 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `.model name ECHO CELLS=44000 BASE=… SCALE=… K3=… K3S=… FULL=…` | PT2399; copy it from [PT2399 Echo](pedals/Delays%20and%20reverbs/PT2399%20Echo/pedal.txt) |
 | `.model name OPTO` | VTL5C3 |
 | `.model name OTA` | LM13700. `BF=125` sets the current its inputs draw, `BB=74` the buffer's, `HIGH=.8` and `LOW=.6` how near the output gets to the supplies, in volts |
+| `.model name COUNTER OF=10 AT=3 WIDTH=1` | counts to `OF` and starts over; the output is high from count `AT` on, for `WIDTH` counts. It counts rising edges, with `FALL=1` falling ones |
+| `.model name VCO C=100n DROP=1.65` | the capacitor, and the volts lost between the control pin and the pin `r1`. Hertz = current through `r1` / (C × (supply − DROP)) |
+| `.model name PHASE` | no values |
 | `.model name CORE VOLTS=178 HERTZ=40` | core: the RMS volts on the first coil, and the hertz, at which its magnetising current has doubled. `FLUX=` gives the same in volt-seconds |
 | … `POWER=7 AIR=.001` | how sharply it saturates, and how much inductance is left when it has |
 | … `HYST=.5 STEINMETZ=1.6` | hysteresis: its share of the magnetising current at the knee, 0 (none, the default) to .95, and the power of the flux that the losses grow with, 1.2 to 2. The coil's henries then hold just below the knee; at a hundredth of the knee's flux `HYST=.5` leaves about 27 % |
 
-`tests/` has a small working circuit for JFETs, tubes, a PNP transistor, diodes, delay chips, the photocell, the LM13700, coupled coils, cores and hysteresis.
+`tests/` has a small working circuit for JFETs, tubes, a PNP transistor, diodes, delay chips, the photocell, the LM13700, logic, a Schmitt trigger, coupled coils, cores and hysteresis.
 
-**Limits:** 16 knobs and switches, 128 different circuits behind the switches (combinations that connect the same parts count once), 32 junctions (a transistor or triode has two, a pentode three, a diode one, an op-amp with supply limits two, a core one, half an LM13700 four, or six with its linearizing diodes, and its buffer one) and 64 capacitors and coils at a time (a core counts as one more).
+**Limits:** 16 knobs and switches, 128 different circuits behind the switches (combinations that connect the same parts count once), 32 junctions (a transistor or triode has two, a pentode three, a diode one, an op-amp with supply limits two, a core one, half an LM13700 four, or six with its linearizing diodes, and its buffer one) and 64 capacitors and coils at a time (a core counts as one more). Delay lines, oscillators and logic outputs share 48 places; the oscillator of a CD4046 takes two.
+
+**Logic is ideal:** no resistance at its outputs, inputs that switch at half the supply, and an edge comes out 2 steps (10 µs at 48 kHz) after the one that caused it. Edges fall between the steps, so pitch is exact.
 
 **Not possible yet:** programmable effect chips such as the FV-1.
 
@@ -628,6 +636,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Beatle Juice Fuzz and the Blender, the op-amp pedals with the Intersound IVP, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell |
 | `check.py chips` | the delay chips, the photocell and the LM13700 against their data sheets |
+| `check.py logic` | the logic against its formulas, a phase-locked loop against one solved from edge to edge, a Schmitt trigger against its own thresholds |
 | `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the three transformer pedals |
 | `check.py knobs`, `rates` | moving knobs, other sample rates |
 | `check.py pickup` | the pickup setting against the guitar wired into the pedal: in ngspice for five fuzzes, in the engine for every pedal |
