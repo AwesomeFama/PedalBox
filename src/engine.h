@@ -640,9 +640,9 @@ public:
         auto set = [&](V* x, int r, double a) { for (int s = 0; s < C; s++) ((double*)x)[slot[r]*C+s] = a; };
         for (const Device& d : devices) for (int r = d.port; r < d.port+d.size(); r++) {
             const bool tube = d.tube(), pn = !tube && (d.kind != 'M' || (r > d.port && d.is != 0)), diode = d.kind == 'D' || (d.kind == 'O' && r == d.port), cell = d.kind == 'O' && !diode, core = d.kind == 'C', off = (diode && !d.twin) || d.kind == 'Q';
-            const double good = cell ? 1 : !tube ? TOL : r == d.port ? .02 : .4, bold = cell ? 20 : core ? .5 : !tube ? .05 : r == d.port ? .5 : 20, crossing = d.nf*std::max(16., std::log(d.nf/(1.4*d.is)));
+            const double good = cell ? 1 : !tube ? TOL : r == d.port ? .02 : .4, bold = cell ? 20 : core ? .5 : !tube ? .05 : r == d.port ? 1.5 : 20, crossing = d.nf*std::max(16., std::log(d.nf/(1.4*d.is)));
             set(sharp, r, 1/good); set(lead, r, bold); set(steady, r, bold > .1 ? -1. : 0.); set(idle, r, off ? 0 : d.twin ? .3 : -1e9); set(both, r, d.twin ? .3 : -1e9); set(sink, r, off ? -1 : 0); set(mirror, r, std::bit_cast<double>(uint64_t(d.twin) << 63));
-            set(top, r, cell || core || !pn ? 1e9 : diode || d.kind == 'M' ? crossing : 16*d.nf); set(tight, r, core ? 1e9 : 2.4*d.nf); set(far, r, core ? 1 : tube ? 200 : 1e9); first[r] = cell || tube ? 20 : core ? 1 : pn ? 3.2*d.nf : 1;
+            set(top, r, cell || core || !pn ? 1e9 : diode || d.kind == 'M' ? crossing : 16*d.nf); set(tight, r, core ? 1e9 : 2.4*d.nf); set(far, r, core ? 1 : !tube ? 1e9 : r == d.port ? 200 : 1000); first[r] = cell || tube ? 20 : core ? 1 : pn ? 3.2*d.nf : 1;
         }
         for (const Pentodes& p : pentodes) plates.push_back(p.at+2);
         auto moving = [&](int port, int s) -> Device& { for (auto* list : {&lone, &pairs}) for (Others& p : *list) if (const int l = slot[port]-p.at*W; l >= 0 && l < W) return p.d[l*C+s]; throw Error("a part got lost"); };

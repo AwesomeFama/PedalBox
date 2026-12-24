@@ -31,9 +31,19 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 **Click Mono at the bottom right for stereo.** Each side then goes through a pedal of its own, and one set of knobs, switches and trims moves both.
 
-- The sides never mix. Each one is exactly what the pedal gives in mono with that side's signal.
+- The sides never mix. Each one is what the pedal gives in mono with that side's signal.
 - Chorus, phaser and tremolo swing in step on both sides, so they do not widen a mono signal.
-- It takes twice the processor load. The heaviest measured in the plugin at 48 kHz were Muff-TS R4 (60 % of one core), the JCM800 (54 %) and the AC30 (52 %). With blocks of 128 samples, the slowest block of the Muff-TS took 93 % of its time, so use larger blocks if it crackles.
+- It takes about 1.4 times the processor load of mono, 1.8 times at most. The heaviest are the JCM800 (28 % of one core), the AC30 (25 %) and Muff-TS R4 (22 %).
+- **Muff-TS R4 and a whole amp fit on one track in stereo**, though REAPER runs a track's effects on one core. At 48 kHz with blocks of 128 samples, one after the other:
+
+  | Muff-TS R4 into | Average, one core | Slowest block |
+  |---|---|---|
+  | Marshall JCM800 | 61 % | 83 % |
+  | Vox AC30 | 51 % | 66 % |
+  | Dumble ODS | 43 % | 52 % |
+  | Fender 5E3 | 41 % | 56 % |
+
+  An amp works harder behind a fuzz than with a clean guitar, so these are more than the two loads added up. REAPER itself rendered 40 s of the first two in 68 % and 56 % of real time, loading included.
 - Switching starts the pedal afresh with a 20 ms fade, which cuts off echo and reverb tails. The setting cannot be automated.
 - The project remembers it, and it stays when you change pedal. Projects from before it open in mono.
 
@@ -57,14 +67,14 @@ A project saves the pedal's name, the knobs, mono or stereo, and a copy of `peda
 
 `designs.py` writes these from the part lists of the designs in the PCBstuff repository, so a changed board can be carried over with one command.
 
-| Pedal | Made from | Worst error against ngspice | Worst 1/3-octave band | Load, one core |
+| Pedal | Made from | Worst error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|---|
-| Argus R1 | `Argus-v1` | 0.007 % | 0.06 dB | 9 to 10 % |
-| Arkaim R1 (Megalith) | `Arkaim-Megalith-v1` | 0.03 % | 0.15 dB | 9 to 13 % |
-| Percolator R1 | `Percolator-v1` | 0.001 % | 0.02 dB | 18 to 23 % |
-| Hyper Fuzz R1 (FZ-2) | `Hyper-Fuzz-v1` | 0.006 % | 0.12 dB | 32 to 35 % |
-| Muff-TS R4 | `muff-ts-r1` | 0.001 % | 0.04 dB | 31 to 40 % |
-| Clean Boost R2 | `clean-boost-r2` | 0.008 % | 4.2 dB | 4 % |
+| Argus R1 | `Argus-v1` | 0.007 % | 0.06 dB | 8 / 12 % |
+| Arkaim R1 (Megalith) | `Arkaim-Megalith-v1` | 0.03 % | 0.15 dB | 8 / 12 % |
+| Percolator R1 | `Percolator-v1` | 0.001 % | 0.02 dB | 13 / 15 % |
+| Hyper Fuzz R1 (FZ-2) | `Hyper-Fuzz-v1` | 0.006 % | 0.12 dB | 11 / 15 % |
+| Muff-TS R4 | `muff-ts-r1` | 0.001 % | 0.04 dB | 16 / 22 % |
+| Clean Boost R2 | `clean-boost-r2` | 0.008 % | 4.2 dB | 3 / 3 % |
 
 The version is in the pedal's name and at the bottom of its window: revision, date and PCBstuff commit of the design file. `pedal.txt` also has a check sum of the circuit.
 
@@ -80,23 +90,23 @@ For a new revision, change `rev` and `source` in `DESIGNS` in `designs.py`, then
 - Trimmers on the board are knobs marked INSIDE. Solder jumpers are as they come from the factory, except the Muff-TS gate, which is a switch.
 - The Muff-TS has the jumper of its gate mod (JP2) as the Gate mod switch, starting on, and the trimmer (RV8) as the Gate knob, starting at 0. Off is the board without the mod, and the Gate knob then does nothing. On with Gate at 0 is close to that but not the same, because the trimmer's 100k stays across R14: 0.4 to 0.7 dB quieter on normal notes and about 2 dB on the quietest. The gate is useful up to about 0.5; near 1 the pedal is silent.
 - The Clean Boost's 4 dB is above 12 kHz, 48 dB under the note, and only when it clips at full Level: its simulation clips the op-amp with a sharp corner, the plugin with a softer one. With the same corner in both the difference is 0.13 dB. Which one is nearer to a real TL072 has not been measured.
-- Loads were measured with the processor less than half busy. The Muff-TS figure is from before it had its gate; measured in turns on a busy computer, the gate made no clear difference, on or off. With other programs using 80 to 96 % of it, the Muff-TS took 82 to 123 % in the plugin, which would drop out. That was before the engine got faster and has not been measured again.
+- Loads in this table and the next ones are the quickest of three runs in the plugin at 48 kHz, playing a guitar chord with the knobs at their starting positions. With other programs using most of the processor they can double.
 - None of these has been compared with a built pedal.
 
 ## Op-amp pedals from robine-spice
 
 These play robine-spice's circuit files and op-amp models unchanged ([licence](pedals/robine-spice%20licence.txt)).
 
-| Pedal | Op-amp model | Worst error against ngspice | Worst 1/3-octave band | Load, one core | Compared with a real one by robine-spice |
+| Pedal | Op-amp model | Worst error against ngspice | Worst 1/3-octave band | Load, mono / stereo | Compared with a real one by robine-spice |
 |---|---|---|---|---|---|
-| Tube Screamer TS9 | ideal | under 0.0001 % | 0.20 dB | 2 to 3 % | no |
-| Boss SD-1 | ideal | under 0.0001 % | 0.28 dB | 5 % | no |
-| Marshall Blues Breaker | ideal | under 0.0001 % | 0.14 dB | 6 % | no |
-| MXR Distortion+ | 741 | under 0.0001 % | 0.01 dB | 4 to 5 % | bronze: 2 of 3 settings close |
-| Orange Squeezer | ideal | under 0.0001 % | 0.004 dB | 5 to 6 % | no |
-| Pro Co Rat | LM308 | 0.0001 % | 0.14 dB | 7 to 8 % | tin: 0 of 1 settings close |
-| MXR Phase 90 | ideal, oscillator with supply limits | 0.0002 % | 0.005 dB | 15 % | no |
-| Klon Centaur | TL072 | under 0.0001 % | 0.14 dB | 8 to 11 % | silver: 6 of 8 comparisons close |
+| Tube Screamer TS9 | ideal | under 0.0001 % | 0.20 dB | 2 / 2 % | no |
+| Boss SD-1 | ideal | under 0.0001 % | 0.28 dB | 3 / 4 % | no |
+| Marshall Blues Breaker | ideal | under 0.0001 % | 0.14 dB | 4 / 6 % | no |
+| MXR Distortion+ | 741 | under 0.0001 % | 0.01 dB | 2 / 3 % | bronze: 2 of 3 settings close |
+| Orange Squeezer | ideal | under 0.0001 % | 0.004 dB | 4 / 4 % | no |
+| Pro Co Rat | LM308 | 0.0001 % | 0.14 dB | 4 / 4 % | tin: 0 of 1 settings close |
+| MXR Phase 90 | ideal, oscillator with supply limits | 0.0002 % | 0.005 dB | 8 / 11 % | no |
+| Klon Centaur | TL072 | under 0.0001 % | 0.14 dB | 3 / 5 % | silver: 6 of 8 comparisons close |
 
 - **A small error against ngspice does not mean it sounds like the pedal.** It means the plugin solves the file correctly. We have not compared any of these with a real pedal.
 - An ideal op-amp never clips. The TS9, SD-1 and Blues Breaker clip in their diodes instead, but where a real op-amp would run out of supply voltage, these do not.
@@ -109,19 +119,19 @@ These play robine-spice's circuit files and op-amp models unchanged ([licence](p
 
 These also play robine-spice's files and models unchanged.
 
-| Pedal | Parts | Worst error against ngspice | Worst 1/3-octave band | Load, one core | Compared with a real one by robine-spice |
+| Pedal | Parts | Worst error against ngspice | Worst 1/3-octave band | Load, mono / stereo | Compared with a real one by robine-spice |
 |---|---|---|---|---|---|
-| Dunlop Cry Baby | transistors and a coil | 0.0001 % | 0.02 dB | 6 to 7 % | not compared |
-| Fulltone OCD | MOSFETs, op-amps | under 0.0001 % | 0.12 dB | 7 to 9 % | 0 of 7 settings close |
-| MOSFET Overdrive | MOSFETs (BS170) | under 0.0001 % | 0.02 dB | 7 % | not a copy of a pedal |
-| Bassman Preamp | 12AY7, 12AX7 | 0.0001 % | 0.03 dB | 6 to 7 % | not compared |
-| JCM800 Preamp | 12AX7 | 0.001 % | 0.04 dB | 8 to 9 % | not compared |
-| JCM2000 Preamp | 12AX7 | 0.01 % | 0.05 dB | 8 to 9 % | not compared |
-| Rockerverb Preamp | 12AX7 | 0.01 % | 0.02 dB | 10 to 11 % | 0 of 12 settings close |
-| Fender 5E3 | whole amp, 6V6, 15 W | 0.002 % | 0.22 dB | 16 to 23 % | 0 of 9 settings close |
-| Dumble ODS | whole amp, EL34, 50 W | 0.02 % | 0.26 dB | 26 to 30 % | not compared |
-| Vox AC30 | whole amp, EL84, 30 W | 0.0002 % | 0.03 dB | 33 to 38 % | 0 of 11 settings close |
-| Marshall JCM800 | whole amp (2203), EL34, 100 W | 0.07 % | 0.18 dB | 34 to 49 % | 0 of 7 settings close |
+| Dunlop Cry Baby | transistors and a coil | 0.0001 % | 0.02 dB | 4 / 6 % | not compared |
+| Fulltone OCD | MOSFETs, op-amps | under 0.0001 % | 0.12 dB | 3 / 5 % | 0 of 7 settings close |
+| MOSFET Overdrive | MOSFETs (BS170) | under 0.0001 % | 0.02 dB | 8 / 13 % | not a copy of a pedal |
+| Bassman Preamp | 12AY7, 12AX7 | 0.0001 % | 0.03 dB | 6 / 6 % | not compared |
+| JCM800 Preamp | 12AX7 | 0.001 % | 0.04 dB | 5 / 7 % | not compared |
+| JCM2000 Preamp | 12AX7 | 0.01 % | 0.05 dB | 5 / 7 % | not compared |
+| Rockerverb Preamp | 12AX7 | 0.01 % | 0.02 dB | 5 / 8 % | 0 of 12 settings close |
+| Fender 5E3 | whole amp, 6V6, 15 W | 0.002 % | 0.22 dB | 8 / 10 % | 0 of 9 settings close |
+| Dumble ODS | whole amp, EL34, 50 W | 0.02 % | 0.26 dB | 15 / 19 % | not compared |
+| Vox AC30 | whole amp, EL84, 30 W | 0.0002 % | 0.03 dB | 20 / 25 % | 0 of 11 settings close |
+| Marshall JCM800 | whole amp (2203), EL34, 100 W | 0.07 % | 0.18 dB | 18 / 28 % | 0 of 7 settings close |
 
 - **None of these is shown to sound like the real thing.** robine-spice's own comparisons with captures of the real devices mostly found them different, and we have made none.
 - **The preamps and amps need a cabinet after them**, as an impulse response in the next plugin. The four whole amps play into a fixed resistor, not a speaker.
@@ -133,20 +143,18 @@ These also play robine-spice's files and models unchanged.
 
 The first seven play robine-spice's circuit files unchanged. It has delay lines, but they are ideal ones, and it has no delay chip or optical part. Those are ours, made from data sheets, and so are the last three circuits.
 
-| Pedal | Circuit | What makes the effect | Load, one core |
+| Pedal | Circuit | What makes the effect | Load, mono / stereo |
 |---|---|---|---|
-| Analog Delay | robine-spice | two MN3005 bucket brigades (ours) | 2 to 3 % |
-| Chorus | robine-spice | MN3007 bucket brigade (ours) | 1 to 2 % |
-| Tape Echo | robine-spice | swept delay line and tape saturation | 3 % |
-| Tremolo | robine-spice | JFET and oscillator | 3 % |
-| Plate Reverb | robine-spice | delay lines | 5 % |
-| Room Reverb | robine-spice | delay lines | 7 % |
-| Ambient Reverb | robine-spice | delay lines, some swept | 6 to 7 % |
-| PT2399 Echo | our own, never built | PT2399 echo chip | 7 to 9 % |
-| Optical Tremolo | our own, never built | VTL5C3 photocell | 8 % |
-| Optical Compressor | our own, never built | VTL5C3 photocell | 10 to 11 % |
-
-The computer was busy when these loads were measured, so they are the quickest of 17 runs. Pedals with a known load gave their usual figure that way.
+| Analog Delay | robine-spice | two MN3005 bucket brigades (ours) | 2 / 2 % |
+| Chorus | robine-spice | MN3007 bucket brigade (ours) | 2 / 2 % |
+| Tape Echo | robine-spice | swept delay line and tape saturation | 2 / 3 % |
+| Tremolo | robine-spice | JFET and oscillator | 3 / 3 % |
+| Plate Reverb | robine-spice | delay lines | 4 / 7 % |
+| Room Reverb | robine-spice | delay lines | 5 / 9 % |
+| Ambient Reverb | robine-spice | delay lines, some swept | 5 / 9 % |
+| PT2399 Echo | our own, never built | PT2399 echo chip | 2 / 4 % |
+| Optical Tremolo | our own, never built | VTL5C3 photocell | 5 / 7 % |
+| Optical Compressor | our own, never built | VTL5C3 photocell | 4 / 6 % |
 
 Two things were checked. First, that the engine solves the circuits as ngspice does (`check.py delays`):
 
@@ -184,11 +192,11 @@ Second, that the parts behave as their data sheets say (`check.py chips`):
 
 robine-spice has no coupled coils and no core that saturates or has hysteresis: its transformers are ideal. Those parts are ours, and it supplies the 5E3 circuit.
 
-| Pedal | Circuit | Transformer | Worst error against ngspice | Worst 1/3-octave band | Load, one core |
+| Pedal | Circuit | Transformer | Worst error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|---|---|
-| Transformer Octave | the [Octavia schematic at Fuzz Central](http://fuzzcentral.ssguitar.com/octavia.php) | coupled coils with a centre tap | 0.01 % | 0.06 dB | 9 to 16 % |
-| Ring Modulator | our own, never built | two, with a ring of four diodes between them | 0.0006 % | 0.04 dB | 9 to 16 % |
-| Fender 5E3 Iron | robine-spice's 5E3 | output transformer that saturates and has hysteresis | 0.0006 % | 0.30 dB | 17 to 24 % |
+| Transformer Octave | the [Octavia schematic at Fuzz Central](http://fuzzcentral.ssguitar.com/octavia.php) | coupled coils with a centre tap | 0.01 % | 0.06 dB | 6 / 9 % |
+| Ring Modulator | our own, never built | two, with a ring of four diodes between them | 0.0006 % | 0.04 dB | 5 / 5 % |
+| Fender 5E3 Iron | robine-spice's 5E3 | output transformer that saturates and has hysteresis | 0.0006 % | 0.30 dB | 10 / 13 % |
 
 The **Iron** switch on the 5E3 picks the transformer. The largest change in a 1/3-octave band against Perfect, with the same guitar; it is always a loss between 50 and 80 Hz:
 
@@ -270,7 +278,8 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 - **Pedals are data, not code.** A bad file can give an error, but it cannot run anything on the computer, and one fix to the engine helps every pedal.
 - **The host sees 16 fixed slots**, named after the current pedal's knobs, because hosts do not expect a plugin's list of knobs to change. So automation belongs to a slot, not a name: draw it after picking the pedal.
 - **Every switch position is worked out when the pedal loads.** Flipping one while playing fades over 20 ms.
-- **Big circuits are solved with fewer unknowns.** A tube without grid current has one current that answers to its voltages, not two, and a diode that blocks has none. Leaving those out makes the whole amps take about half the time they did. Circuits with a few transistors are quicker the direct way and keep it.
+- **Every circuit is solved with as few unknowns as it has at that moment.** A tube without grid current has one current that answers to its voltages, not two, and a diode that blocks has none. A circuit with a node that only devices reach, such as two diodes in a row, is solved whole, because the smaller system loses its digits there.
+- **Both sides of a stereo pedal are solved together.** The processor works on four numbers at once, so the second side mostly fills places that mono leaves empty. The sides agree with the mono pedal to a hundred-billionth of the energy or better, not to the bit.
 - **The first guess follows the last two changes**, which is close enough that most samples of an amp need one round of solving.
 - **The plugin adds 31 samples of delay** (0.65 ms at 48 kHz), which the host makes up for. It runs at 4× the sample rate at 44.1 and 48 kHz, 2× at 88.2 and 96.
 
@@ -280,11 +289,11 @@ Against ngspice with the same parts. Error is the energy of the difference divid
 
 | Circuit | Worst error | Worst 1/3-octave band | Load, one core |
 |---|---|---|---|
-| Silicon Bender, all modes, 4 knob settings each | 0.03 % | 0.22 dB (Mk I), 0.05 dB (others) | 7 to 13 % |
-| Two J201 stages | under 0.0001 % | 0.03 dB | 6 to 8 % |
-| Two 12AX7 halves, the second into grid current | under 0.0001 % | 0.10 dB | 7 to 9 % |
-| PNP booster | under 0.0001 % | 0.04 dB | 3 % |
-| Clipping diodes and a 2N3904 | under 0.0001 % | 0.06 dB | 9 % |
+| Silicon Bender, all modes, 4 knob settings each | 0.03 % | 0.22 dB (Mk I), 0.05 dB (others) | 7 to 11 % |
+| Two J201 stages | under 0.0001 % | 0.03 dB | 5 to 6 % |
+| Two 12AX7 halves, the second into grid current | under 0.0001 % | 0.10 dB | 8 % |
+| PNP booster | under 0.0001 % | 0.04 dB | 4 % |
+| Clipping diodes and a 2N3904 | under 0.0001 % | 0.06 dB | 5 % |
 
 Loads are on a Ryzen 5 5600X. The Mk I's 0.2 dB is not explained yet.
 
@@ -292,7 +301,7 @@ This only shows that the plugin solves the circuit correctly. Whether the circui
 
 ## Compared with robine-spice
 
-[robine-spice](https://github.com/bailleul-dev/robine-spice) (MIT, commit `81be102`) solves circuits the same way and knows more parts. Both engines played the same 3 s of guitar on 2026-12-24, one solve per sample at 192 kHz, on a Ryzen 5 5600X. Load is the median of three runs, in % of one core. This first table is from before the engine got faster, which changes these small circuits little.
+[robine-spice](https://github.com/bailleul-dev/robine-spice) (MIT, commit `81be102`) solves circuits the same way and knows more parts. Both engines played the same 3 s of guitar on 2026-12-24, one solve per sample at 192 kHz, on a Ryzen 5 5600X. Load is the median of three runs, in % of one core. The tables here were made before the solver that takes both sides at once.
 
 | Circuit | Pedal Box | robine-spice, built for AVX2 | robine-spice, default build |
 |---|---|---|---|
@@ -363,8 +372,9 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `check.py chips` | the delay chips and the photocell against their data sheets |
 | `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the three transformer pedals |
 | `check.py knobs`, `rates` | moving knobs, other sample rates |
+| `check.py loud` | every pedal at three levels: no sample may be left unsolved |
 | `host.py sound`, `state`, `hands` | the built plugin: sound, saved projects, mouse |
-| `host.py stereo` | each side against the same pedal in mono, to the bit, and switching while it plays |
+| `host.py stereo` | each side against the same pedal in mono, and switching while it plays |
 | `host.py reaper` | the plugin inside REAPER, in a setup of its own |
 | `host.py window "Name"` | makes a picture of the window |
 
@@ -373,7 +383,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | File | What it is |
 |---|---|
 | `src/engine.h`, `src/vec.h` | reads a pedal file and solves the circuit |
-| `src/box.h` | knob smoothing, switch fades, one pedal or two for stereo, the pedal folder |
+| `src/box.h` | knob smoothing, switch fades, mono and stereo, the pedal folder |
 | `src/plugin.cpp`, `src/window.h` | the plugin and its window |
 | `src/clap.h` | the parts of the [CLAP](https://github.com/free-audio/clap) plugin interface used here, written out by hand |
 | `designs.py`, `designs_check.py` | our own pedals: written from the designs, versions, comparison with ngspice |
