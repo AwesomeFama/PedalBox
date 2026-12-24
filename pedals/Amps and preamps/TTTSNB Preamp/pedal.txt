@@ -1,0 +1,138 @@
+* N.E.W. TTTSNB ("The Thing That Should Not Be"), Main PCB, N.E. Williams 2021: the lead channel of a Mesa Mark IIC+ with op-amps in place of tubes.
+* Part names and values are those of the build guide's schematic: https://kurtballou.com/docs/N.E.W.%20TTTSNB%20Main%20PCB%20Build%20guide.pdf
+* The guide's second board is the pedal TTTSNB EQ; it goes after this one.
+*
+* The guide leaves these out, so they are estimates:
+* - The colour of the clipping LEDs D1 and D2, "3mm LED": red is taken.
+* - The supply. The LT1054 makes the negative one from the 9 V; 8.6 V is taken for its loss of about 0.4 V. Its switching noise is left out.
+* Left out because they are not heard: R34 and the lamp, C23 to C26 at the supply.
+.pedal "TTTSNB Preamp"
+.version 1
+.about "Mark IIC+ style preamp by N.E. Williams, 2021. Needs a cabinet after it"
+.size 119 100
+.led 0 -9
+.foot 0 -39
+.knob "Volume 1"     -44    35.5  0.6
+.knob Treble         -22    35.5  0.7
+.knob Bass             0    35.5  0.2
+.knob Middle          22    35.5  0.3
+.knob "Lead Drive"    44    35.5  0.6
+.knob "Lead Volume"   44    11.5  0.3
+.switch T-Shift      -44    11.5  "Off"     "On" "Off"
+.switch B-Shift      -22    11.5  "Off"     "On" "Off"
+.switch C-Bright       0    11.5  "Off"     "On" "Off"
+.switch L-Bright      22    11.5  "Bright"  "Bright" "Dark"
+.in SRC
+.out OUT
+
+* The guitar side as a buffered pedal or an interface, the supplies, and the next input
+RSOURCE SRC I 1k
+VPLUS VP 0 9
+VMINUS VN 0 -8.6
+RLOAD OUT 0 1Meg
+
+* Input stage, IC1B
+R1 I 0 10Meg
+C3 I A 100n
+R2 A 0 1Meg
+R5 A P1 68k
+C4 P1 0 150p
+X1B P1 M1 O1 VP VN tl072
+R4 M1 0 1.6k
+R3 M1 BS 1.6k
+C2 BS 0 220n
+SB BS BC B-Shift "On"
+C1 BC 0 6.8u
+R6 M1 O1 10k
+
+* Tone controls
+R7 O1 TS 33k
+C5 TS TT 250p
+ST TS TC T-Shift "On"
+C8 TC TT 750p
+R8 TS SL 100k
+C6 SL TB 100n
+C7 SL BB 47n
+P_TREB TB W TT 250k B Treble
+P_BASS BB TB TB 250k A Bass
+P_MIDS 0 BB BB 10k B Middle
+P_VOL1 0 V2 W 1Meg A "Volume 1"
+SC W CB C-Bright "On"
+C27 CB V2 330p
+
+* Second stage, IC1A
+X1A V2 M2 O2 VP VN tl072
+R9 M2 0 1.6k
+R10 M2 K2 1.6k
+C9 K2 0 15u
+R11 M2 O2 10k
+C10 M2 O2 1.2n
+C11 O2 A2 47n
+R12 A2 0 100k
+C12 A2 B2 22n
+R13 B2 LG 680k
+P_LGAIN 0 P3 LG 1Meg A "Lead Drive"
+C14 P3 0 330p
+R16 P3 0 470k
+
+* First lead stage, IC2B, with LEDs
+X2B P3 M3 O3 VP VN tl072
+R14 M3 0 1.6k
+R15 M3 K3 1.6k
+C13 K3 0 1u
+R17 M3 O3 33k
+C15 M3 O3 470p
+D2 M3 O3 led
+D1 O3 M3 led
+R18 O3 DN 10k
+D3 DN DK 1n4148
+D4 DK DN 1n4148
+R19 DK 0 47
+C16 DN E 22n
+R20 E P4 270k
+C18 P4 0 1n
+R24 P4 0 62k
+
+* Second lead stage, IC2A
+X2A P4 M4 O4 VP VN tl072
+R23 M4 0 1.8k
+R25 M4 O4 22k
+C28 M4 O4 1.8n
+SL1 M4 LB L-Bright "Bright"
+R22 LB LC 1.8k
+C17 LC 0 220n
+SL2 M4 LD L-Bright "Dark"
+C29 LD O4 3n
+R27 O4 F 100k
+C19 F G 56n
+R28 G H 220k
+C20 G H 100p
+C21 H 0 300p
+R29 H 0 100k
+P_LVOL 0 P5 H 1Meg A "Lead Volume"
+
+* Output, IC3B and IC3A
+X3B P5 O5 O5 VP VN tl072
+R30 O5 M6 4.7k
+X3A 0 M6 O6 VP VN tl072
+R31 M6 O6 33k
+C22 O6 X 1u
+R32 X OUT 100
+R33 OUT 0 100k
+
+.model 1n4148 D IS=2.52n RS=.568 N=1.752 CJO=4p TT=20n
+.model led D IS=1.5e-19 N=1.84 RS=3 CJO=30p
+
+* TL072: 2.5 MHz, output stops 1.5 V from either supply. The same model as in our Hyper Fuzz
+.subckt tl072 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 6.366e-11
+Vhigh vcc top 2.1
+Dhigh stage top opamp_limit
+Vlow bottom vee 2.1
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+.model opamp_limit D IS=1e-14 N=1

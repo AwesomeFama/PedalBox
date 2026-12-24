@@ -112,6 +112,7 @@ def sound():
     tube('Dunlop Cry Baby', Pedal=.8); tube('Fulltone OCD', Drive=.9); tube('JCM800 Preamp', 75, Gain=.8); tube('Fender 5E3', 30, Volume=.6); tube('Fender 5E3 Iron', 30, Volume=1); tube('Dumble ODS', 55, Channel=1); tube('Vox AC30', 30, Cut=.7); tube('Marshall JCM800', 55, Master=.4)
     for n, k in {'Analog Delay': dict(Time=.3), 'Chorus': {}, 'Tape Echo': {}, 'Ambient Reverb': dict(Mod=1), 'PT2399 Echo': dict(Time=.2), 'Optical Tremolo': {}, 'Optical Compressor': {}, 'Transformer Octave': dict(Boost=.9), 'Ring Modulator': dict(Mix=1)}.items(): same(n, where(n)/'pedal.txt', n, **k)   # delay lines, chips, oscillators, photocells, transformers
     for n in ('Arkaim R1', 'Percolator R1'): same(n, where(n)/'pedal.txt', n)   # nodes that only transistors and capacitors reach
+    for n, k in {'TTTSNB Preamp': {'Volume 1': .9, 'L-Bright': 1}, 'TTTSNB EQ': {'Low': .6, '80 Hz': .9, '750 Hz': .1}}.items(): same(n, where(n)/'pedal.txt', n, **k)   # knob names with spaces
 
     # knob events, block size must not matter; a switch flipped while playing settles into the other circuit
     def moved(block):

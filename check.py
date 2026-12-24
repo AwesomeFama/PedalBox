@@ -88,7 +88,7 @@ def deck(file, **knobs):
     out, models, value, only = ['* '+Path(file).stem, '.options method=trap'], {}, {}, None
     for w in raw:
         k = w[0].lower()
-        if k == '.knob': value[w[1]] = float(w[4])
+        if k == '.knob': value[un(w[1])] = float(w[4])
         elif k == '.switch': value[w[1]] = [un(q) for q in w[5:]].index(un(w[4])); value[w[1]+'?'] = [un(q) for q in w[5:]]
         elif k == '.model': models[w[1]] = (w[2].upper(), w[3:])
     coils = {w[0]: (w[1], w[2], old.dk.num(w[3])) for w in raw if w[0][0] in 'lL'}; cored = {c for w in raw if w[0][0] in 'kK' and w[-1] in models for c in w[1:-2]}
@@ -104,7 +104,7 @@ def deck(file, **knobs):
         elif k == 'V' and w[3].upper() == 'SIN':
             q = dict(e.lower().split('=') for e in w if '=' in e); a = [e for e in w[4:] if '=' not in e]; a[2] = f"{old.dk.num(q['min'])*(old.dk.num(q['max'])/old.dk.num(q['min']))**next(v for c, v in value.items() if c.lower() == q['gang']):.12g}" if 'gang' in q else a[2]; out.append(f"{n} {w[1]} {w[2]} SIN({' '.join(a)})")
         elif k == 'P':
-            r, x = old.dk.num(w[4]), value[w[6]]; x = {'B': x, 'A': taper(x), 'C': 1-taper(1-x)}[w[5].upper()]
+            r, x = old.dk.num(w[4]), value[un(w[6])]; x = {'B': x, 'A': taper(x), 'C': 1-taper(1-x)}[w[5].upper()]
             out += [f'R{n}{e} {a} {b} {max(r*q, .02):.9g}' for e, a, b, q in (('a', w[1], w[2], x), ('b', w[2], w[3], 1-x)) if a != b]
         elif k == 'S':
             if at(w[3], w[4:]): out.append(f'R{n} {w[1]} {w[2]} .001')
@@ -176,17 +176,20 @@ def native(cir, **knobs):
     return d+([] if [o.lower() for o in out] == ['out'] else [f'EOUT OUT 0 {out[0]} {out[1] if len(out) > 1 else 0} 1'])
 
 OPAMPS = {'Tube Screamer TS9': [dict(), dict(Drive=1, Tone=.8)], 'Boss SD-1': [dict(), dict(Drive=1)], 'Pro Co Rat': [dict(), dict(Distortion=1, Tone=.8)], 'Klon Centaur': [dict(), dict(Gain=1), dict(Gain=.1, Treble=.8)],
-          'MXR Distortion+': [dict(), dict(Drive=1)], 'Marshall Blues Breaker': [dict(), dict(Drive=1)], 'MXR Phase 90': [dict()], 'Orange Squeezer': [dict(), dict(R5=.2)]}
+          'MXR Distortion+': [dict(), dict(Drive=1)], 'Marshall Blues Breaker': [dict(), dict(Drive=1)], 'MXR Phase 90': [dict()], 'Orange Squeezer': [dict(), dict(R5=.2)],
+          'TTTSNB Preamp': [dict(), {'Volume 1': 1, 'Lead Drive': 1, 'C-Bright': 0, 'B-Shift': 0, 'T-Shift': 0}, {'Volume 1': .3, 'Bass': .8, 'L-Bright': 1}],
+          'TTTSNB EQ': [dict(), {'Low': .8, 'Low freq': .2, 'Mid': .7, 'High': .8, '80 Hz': .8, '750 Hz': .1, '6.6 kHz': .8}, {'EQF-1': 1, '240 Hz': 1, '2.2 kHz': 0}]}
 
-netlist = lambda n: next(where(n).glob('*.cir'))
+netlist = lambda n: next(where(n).glob('*.cir'), where(n)/'pedal.txt')
 
 def opamp_truth(a):
-    n, k = a; u = feed(SPANS[SPAN]); f = netlist(n); d = native(f, **k)
+    n, k = a; u = feed(SPANS[SPAN]); f = netlist(n); d = native(f, **k) if f.suffix == '.cir' else deck(f, **k)
     if n == 'MXR Phase 90': d[1] = '.options method=gear'                # with trap ngspice stops at 0.8 s, when the sweep turns around: timestep too small
-    return old.cached('box_op_'+f.stem+'_'+'_'.join(f'{q}{v}' for q, v in k.items()), u, {}, deck=d, step=2e-6, reltol=1e-4)
+    if n.startswith('TTTSNB'): d[1] += ' rshunt=1e12'                     # a capacitor at an open switch
+    return old.cached('box_op_'+(f.stem if f.suffix == '.cir' else n)+'_'+'_'.join(f'{q}{v}' for q, v in k.items()), u, {}, deck=d, step=2e-6, reltol=1e-4)
 
 def opamps():
-    """The op-amp pedals from robine-spice's files against ngspice reading the same files."""
+    """The op-amp pedals against ngspice reading the same files."""
     jobs = [(n, k) for n, l in OPAMPS.items() for k in l]; u = feed(SPANS[SPAN]); out = {}
     with ProcessPoolExecutor(7) as ex: refs = list(ex.map(opamp_truth, jobs))
     for (n, k), (y0, took) in zip(jobs, refs):

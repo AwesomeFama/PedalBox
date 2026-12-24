@@ -142,5 +142,59 @@
   "stuck": 0,
   "worst_iterations": 1,
   "iterations": 1.0
+ },
+ "TTTSNB Preamp, start": {
+  "esr": 3.386069758470715e-07,
+  "band": 0.32487755677719543,
+  "load": 0.09652,
+  "ngspice_load": 13.826581731344374,
+  "stuck": 0,
+  "worst_iterations": 7,
+  "iterations": 1.161
+ },
+ "TTTSNB Preamp, {'Volume 1': 1, 'Lead Drive': 1, 'C-Bright': 0, 'B-Shift': 0, 'T-Shift': 0}": {
+  "esr": 2.3549092015643127e-06,
+  "band": 0.3304243408864749,
+  "load": 0.10726,
+  "ngspice_load": 14.548840895523195,
+  "stuck": 0,
+  "worst_iterations": 10,
+  "iterations": 1.48
+ },
+ "TTTSNB Preamp, {'Volume 1': 0.3, 'Bass': 0.8, 'L-Bright': 1}": {
+  "esr": 1.41159650115251e-07,
+  "band": 0.06551921376560822,
+  "load": 0.10329,
+  "ngspice_load": 14.481055701493352,
+  "stuck": 0,
+  "worst_iterations": 3,
+  "iterations": 1.041
+ },
+ "TTTSNB EQ, start": {
+  "esr": 5.0106947787294605e-08,
+  "band": 0.008466722912934451,
+  "load": 0.14707,
+  "ngspice_load": 18.05838740298502,
+  "stuck": 0,
+  "worst_iterations": 2,
+  "iterations": 1.0
+ },
+ "TTTSNB EQ, {'Low': 0.8, 'Low freq': 0.2, 'Mid': 0.7, 'High': 0.8, '80 Hz': 0.8, '750 Hz': 0.1, '6.6 kHz': 0.8}": {
+  "esr": 2.0812333168218615e-07,
+  "band": 0.030640960836390098,
+  "load": 0.17968,
+  "ngspice_load": 17.854556179105447,
+  "stuck": 0,
+  "worst_iterations": 2,
+  "iterations": 1.0
+ },
+ "TTTSNB EQ, {'EQF-1': 1, '240 Hz': 1, '2.2 kHz': 0}": {
+  "esr": 1.1625058610591019e-08,
+  "band": 0.007666070582875878,
+  "load": 0.05584,
+  "ngspice_load": 12.095698208955147,
+  "stuck": 0,
+  "worst_iterations": 2,
+  "iterations": 1.0
  }
 }

@@ -16,9 +16,9 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 
 | Category | Pedals | What goes in |
 |---|---|---|
-| Amps and preamps | 10 | anything that needs a cabinet after it |
+| Amps and preamps | 11 | anything that needs a cabinet after it |
 | Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
-| Compressors and filters | 3 | compressors, wahs, and later EQs and envelope filters |
+| Compressors and filters | 4 | compressors, wahs, EQs, and later envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
 | Distortions | 2 | hard clipping |
 | Fuzzes | 7 | fuzzes, octave fuzzes and the Big Muff family |
@@ -166,6 +166,23 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 - **Estimated, because the drawing does not say:** the output transformer (2.2k from a maker of replacements, the rest typical values), and which way the Presence knob turns.
 - **One value is a reading of handwriting:** the capacitor across R13, 22 µF. If it is 2.2 µF, the amp is 3 dB quieter at 30 and 60 Hz.
 - It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
+
+## TTTSNB Preamp and TTTSNB EQ
+
+N.E. Williams's TTTSNB (2021) is a Mesa Mark IIC+ lead channel with op-amps in place of tubes. Its two boards are two pedals here, so each can be used alone. For both, put the EQ after the preamp and a cabinet last.
+
+| Pedal | Built from | Worst error against ngspice, three settings | Worst 1/3-octave band | Load, mono / stereo |
+|---|---|---|---|---|
+| TTTSNB Preamp | [Main PCB guide](https://kurtballou.com/docs/N.E.W.%20TTTSNB%20Main%20PCB%20Build%20guide.pdf) | 0.0002 % | 0.33 dB | about 6 / 10 % |
+| TTTSNB EQ | [EQ PCB guide](https://kurtballou.com/docs/N.E.W.%20TTTSNB%20EQ%20PCB%20Build%20guide.pdf) | under 0.0001 % | 0.03 dB | about 8 / 12 % |
+
+- **The EQ has two halves, each with its own switch.** EQF-1 has a low boost, a mid cut and a high boost whose frequencies move. Graphic has five fixed bands. At the starting positions both are flat within 1 dB up to 15 kHz.
+- **Clockwise on Mid cuts.** Low and High only boost, Mid only cuts.
+- **The graphic bands are not where their names say.** The guide's part values put them near 100, 370, 700, 1500 and 4400 Hz, not 80, 240, 750, 2200 and 6600. Every resistor and capacitor was checked against the guide's parts list.
+- **Estimated, because the guide does not say:** the colour of the preamp's clipping LEDs (red), and the voltage lost in the chip that makes the negative supply (0.4 V).
+- The preamp's 0.33 dB is at 16 kHz. Below 8 kHz it is under 0.1 dB.
+- The loads were measured on a busy computer, in turns with four of the pedals above, and scaled to their figures.
+- Neither has been compared with a built one.
 
 ## Delay, reverb, tremolo and optical pedals
 
