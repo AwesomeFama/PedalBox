@@ -1,0 +1,9 @@
+* The circuit is the file robine-tremolo.cir from robine-spice, unchanged. See ../robine-spice licence.txt.
+.pedal "Tremolo"
+.version 1
+.about "JFET tremolo"
+.led 0 12.7
+.foot 0 -45.1
+.knob Speed           -15  38.1  0.65
+.knob Depth            15  38.1  0.8
+.circuit "robine-tremolo.cir"

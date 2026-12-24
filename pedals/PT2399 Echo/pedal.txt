@@ -1,0 +1,95 @@
+* Our own circuit around the usual PT2399 echo hookup, not a copy of a pedal. Nobody has built it.
+.pedal "PT2399 Echo"
+.version 1
+.about "Our own echo around a PT2399 chip, 41 to 614 ms"
+.led 0 12.7
+.foot 0 -45.1
+.knob Time      -20.32  38.1  0.5
+.knob Repeats        0  38.1  0.45
+.knob Echo       20.32  38.1  0.5
+.in SRC
+.out OUT
+
+V1 V 0 9
+V2 REF 0 4.5
+V3 V5 0 5
+V4 HALF 0 2.5
+
+* Input buffer
+RSOURCE SRC IN 1k
+R1 IN 0 2.2Meg
+C1 IN A 100n
+R2 A REF 1Meg
+XU1 A B B V 0 opamp
+
+* Filter before the memory, pins 15 and 16; the repeats come in at N1
+C2 B F 4.7u
+R3 F N1 15k
+C3 N1 0 5.6n
+R4 N1 P16 10k
+R5 N1 P15 15k
+C4 P16 P15 560p
+XU2 HALF P16 P15 V5 0 chipamp
+
+* Memory. The current out of pin 6 sets the delay. R7, C7 and E1 stand for the treble its coding loses.
+.model PT2399 ECHO CELLS=44000 BASE=29.7m SCALE=28.65u FULL=1.9 K3=.0015 K3S=.091
+VSET P6 0 2.5
+P1 P6 TW TW 50k B Time
+R6 TW 0 1k
+A1 MEM 0 P15 0 PT2399 BY=VSET
+R7 MEM Q 10k
+C7 Q 0 5.6n
+E1 LOST 0 Q 0 1
+
+* Filter after the memory, pins 13 and 14
+R8 LOST N2 15k
+C8 N2 0 5.6n
+R9 N2 P13 10k
+R10 N2 P14 10k
+C9 P13 P14 560p
+XU3 HALF P13 P14 V5 0 chipamp
+R11 P14 W 5.6k
+C10 W 0 10n
+
+* Repeats
+C11 P14 RT 4.7u
+P2 0 RW RT 10k B Repeats
+C12 RW RZ 4.7u
+R12 RZ N1 8.2k
+
+* Mixer
+C13 W ET 1u
+P3 REF EW ET 100k B Echo
+R13 EW SUM 47k
+R14 B SUM 100k
+R15 SUM O 100k
+XU4 REF SUM O V 0 opamp
+C14 O OUT 1u
+R16 OUT 0 100k
+
+* Op-amp: 3 MHz, output stops 1.2 V from either supply
+.subckt opamp plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 5.305e-11
+Vhigh vcc top 1.8
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.8
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.003333
+.ends
+
+* Op-amp: 3 MHz, output stops 0.3 V from either supply
+.subckt chipamp plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 5.305e-11
+Vhigh vcc top 0.9
+Dhigh stage top opamp_limit
+Vlow bottom vee 0.9
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.003333
+.ends
+.model opamp_limit D IS=1e-14 N=1

@@ -1,0 +1,50 @@
+* Our own circuit, not a copy of a pedal. Nobody has built it. The oscillator is an ideal sine.
+.pedal "Optical Tremolo"
+.version 1
+.about "Our own tremolo around a VTL5C3 photocell"
+.led 0 12.7
+.foot 0 -45.1
+.knob Speed     -20.32  38.1  0.7
+.knob Depth          0  38.1  0.7
+.knob Volume     20.32  38.1  0.75
+.in SRC
+.out OUT
+
+V1 V 0 9
+V2 REF 0 4.5
+
+RSOURCE SRC IN 1k
+R1 IN 0 2.2Meg
+C1 IN A 100n
+R2 A REF 1Meg
+XU1 A B B V 0 opamp
+
+* The cell pulls the signal down when the lamp lights
+.model VTL5C3 OPTO
+R3 B X 47k
+VLFO LFO 0 SIN(4.5 3 4.7) MIN=.8 MAX=10 GANG=Speed
+R4 LFO LA 2.2k
+P1 LB LB LA 100k C Depth
+O1 LB 0 X REF VTL5C3
+
+* Makes up for the loss
+XU2 X M O V 0 opamp
+R5 M REF 10k
+R6 O M 22k
+C2 O VT 1u
+P2 0 OUT VT 100k A Volume
+R7 OUT 0 1Meg
+
+* Op-amp: 3 MHz, output stops 1.2 V from either supply
+.subckt opamp plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 5.305e-11
+Vhigh vcc top 1.8
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.8
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.003333
+.ends
+.model opamp_limit D IS=1e-14 N=1

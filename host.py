@@ -107,6 +107,7 @@ def sound():
     same('Orange Squeezer, knobs renamed', HERE/'pedals/Orange Squeezer/pedal.txt', 'Orange Squeezer', Bias=.3, Volume=.8); same('MXR Phase 90', box('MXR Phase 90'), 'MXR Phase 90', Speed=.9, Trimmer=.56)
     tube = lambda n, full=5, **k: same(n, HERE/'pedals'/n/'pedal.txt', n, full=full, **k)   # tubes, MOSFETs and coils
     tube('Dunlop Cry Baby', Pedal=.8); tube('Fulltone OCD', Drive=.9); tube('JCM800 Preamp', 75, Gain=.8); tube('Fender 5E3', 30, Volume=.6); tube('Dumble ODS', 55, Channel=1); tube('Vox AC30', 30, Cut=.7); tube('Marshall JCM800', 55, Master=.4)
+    for n, k in {'Analog Delay': dict(Time=.3), 'Chorus': {}, 'Tape Echo': {}, 'Ambient Reverb': dict(Mod=1), 'PT2399 Echo': dict(Time=.2), 'Optical Tremolo': {}, 'Optical Compressor': {}}.items(): same(n, HERE/'pedals'/n/'pedal.txt', n, **k)   # delay lines, chips, oscillators, photocells
     for n in ('Arkaim R1', 'Percolator R1'): same(n, HERE/'pedals'/n/'pedal.txt', n)   # nodes that only transistors and capacitors reach
 
     # knob events, block size must not matter; a switch flipped while playing settles into the other circuit

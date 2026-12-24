@@ -39,7 +39,9 @@ class View {
     static void shadow(gp::Graphics& g, double x, double y, double r) { for (int k = 0; k < 6; k++) disc(g, x, y, r*(1.02+.035*k), rgb(0, 0, 0, 26)); }
     static void write(gp::Graphics& g, const string& s, double x, double y, double w, double h, double size, gp::Color c, int align = 0, bool bold = false) {
         gp::FontFamily f(L"Segoe UI"); gp::Font font(&f, (float)size, bold ? gp::FontStyleBold : gp::FontStyleRegular, gp::UnitPixel); gp::SolidBrush q(c); gp::StringFormat t(gp::StringFormatFlagsNoWrap); t.SetAlignment(align < 0 ? gp::StringAlignmentNear : align ? gp::StringAlignmentFar : gp::StringAlignmentCenter); t.SetLineAlignment(gp::StringAlignmentCenter); t.SetTrimming(gp::StringTrimmingEllipsisCharacter);
-        const std::wstring u = wide(s); g.DrawString(u.c_str(), (int)u.size(), &font, gp::RectF((float)x, (float)y, (float)w, (float)h), &t, &q);
+        const std::wstring u = wide(s);
+        if (!align) { gp::RectF r; g.MeasureString(u.c_str(), (int)u.size(), &font, gp::PointF(0, 0), &r); if (r.Width > w) { write(g, s, x, y, w, h, size*std::min(.97, w/r.Width), c, 0, bold); return; } }   // a long name gets smaller letters
+        g.DrawString(u.c_str(), (int)u.size(), &font, gp::RectF((float)x, (float)y, (float)w, (float)h), &t, &q);
     }
 
     // The parts that never move, kept as one picture until the pedal or the size changes.

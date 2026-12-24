@@ -1,0 +1,54 @@
+* Our own circuit, not a copy of a pedal. Nobody has built it.
+.pedal "Optical Compressor"
+.version 1
+.about "Our own compressor around a VTL5C3 photocell"
+.led 0 12.7
+.foot 0 -45.1
+.knob Squeeze   -15  38.1  0.5
+.knob Level      15  38.1  0.8
+.in SRC
+.out OUT
+
+V1 V 0 9
+V2 REF 0 4.5
+
+RSOURCE SRC IN 1k
+R1 IN 0 2.2Meg
+C1 IN A 100n
+R2 A REF 1Meg
+XU1 A B B V 0 opamp
+
+* The cell pulls the signal down when the lamp lights
+.model VTL5C3 OPTO
+R3 B X 47k
+XU2 X M O V 0 opamp
+R4 M REF 10k
+R5 O M 51k
+
+* Lamp driver, fed from the output
+P1 REF S O 100k B Squeeze
+XU3 S K L V 0 opamp
+R6 K REF 10k
+R7 L K 200k
+R8 L LA 220
+O1 LA REF X REF VTL5C3
+D1 REF LA D4148
+.model D4148 D IS=2.52n N=1.752 RS=.568 CJO=4p
+
+C2 O VT 1u
+P2 0 OUT VT 100k A Level
+R9 OUT 0 1Meg
+
+* Op-amp: 3 MHz, output stops 1.2 V from either supply
+.subckt opamp plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 5.305e-11
+Vhigh vcc top 1.8
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.8
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.003333
+.ends
+.model opamp_limit D IS=1e-14 N=1
