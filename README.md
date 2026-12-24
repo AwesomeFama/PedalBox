@@ -16,7 +16,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 
 | Category | Pedals | What goes in |
 |---|---|---|
-| Amps and preamps | 14 | anything that needs a cabinet after it |
+| Amps and preamps | 15 | anything that needs a cabinet after it |
 | Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 4 | compressors, wahs, EQs, and later envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
@@ -168,6 +168,23 @@ These also play robine-spice's files and models unchanged.
 - **Estimated, because the document does not say:** the supplies, 16.7 V for the "+18V", 8.75 V and −8.5 V, after the losses in the diodes and the charge pump. The charge pump's noise is left out.
 - **The JFETs are typical ones.** Real 2N5457s differ a lot from one to the next, and the trimmers are there to even that out.
 - **It can get loud.** With every knob but the trimmers up, the peaks reach 7.8 V, 4 dB over digital full scale. Turn Out down there.
+- It needs a cabinet after it, and has not been compared with a built one.
+
+## Intersound IVP
+
+[Aion FX's IVP Preamp](https://aionfx.com/app/files/docs/ivp_documentation.pdf) (document of October 2025) is a pedal version of the solid state preamp of 1978: Bass and Treble, four movable EQ bands, then a Clean or a Tube channel. "Tube" is an op-amp, a pair of 2N5088s and a small transformer. The **Channel** switch is the pedal's right footswitch.
+
+| | |
+|---|---|
+| Worst error against ngspice, six settings of both channels | 0.0002 % |
+| Worst 1/3-octave band | 0.03 dB |
+| Load, mono / stereo | Tube about 16 / 25 %, Clean about 9 / 15 %, measured in turns with three of the pedals above on a busy computer and scaled to their figures |
+
+- **The Tube channel's bass rests on one uncertain number**, the transformer's 2.6 H, which comes from builders' forums. It agrees with the 300 Hz at which the part's rating ends. With it the channel is 6.7 dB down at 82 Hz; 1.8 H would give 9.3 dB and 3.4 H 5 dB. Its winding resistances are from distributors' listings, and its core never saturates here.
+- **The bands reach further than the document says:** 16 to 24 dB each way as drawn, not 15. Their frequencies agree with it.
+- **Clean is Aion's louder one.** The original's two resistor values are in the file.
+- **Left out:** the overload lamp, the effects loops, and the −10 dB output, for which there is Out. The three transistor buffers count as part of their op-amps.
+- **Set Input to High for loud signals.** Low is for guitars.
 - It needs a cabinet after it, and has not been compared with a built one.
 
 ## Sunn Model T
@@ -488,7 +505,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta and the Kewpie Fuzz, the op-amp pedals, and the tube, MOSFET and coil ones |
+| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta and the Kewpie Fuzz, the op-amp pedals with the Intersound IVP, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell |
 | `check.py chips` | the delay chips and the photocell against their data sheets |
 | `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the three transformer pedals |

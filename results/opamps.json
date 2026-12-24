@@ -196,5 +196,59 @@
   "stuck": 0,
   "worst_iterations": 2,
   "iterations": 1.0
+ },
+ "Intersound IVP, start": {
+  "esr": 4.5732357229031585e-09,
+  "band": 0.016771984808952662,
+  "load": 0.31126,
+  "ngspice_load": 23.700046865671347,
+  "stuck": 0,
+  "worst_iterations": 2,
+  "iterations": 1.033
+ },
+ "Intersound IVP, {'Pregain': 0.8, 'Tube drive': 1}": {
+  "esr": 3.1211181959194007e-07,
+  "band": 0.024799154203200946,
+  "load": 0.30445,
+  "ngspice_load": 23.83876686567161,
+  "stuck": 0,
+  "worst_iterations": 7,
+  "iterations": 1.28
+ },
+ "Intersound IVP, {'Low': 0.9, 'Low freq': 0.2, 'Low-mid': 0.2, 'High-mid': 0.8, 'High-mid freq': 0.7, 'High': 0.9, 'Bass': 0.2, 'Treble': 0.8, 'Tube drive': 0.8}": {
+  "esr": 1.4483488360841759e-06,
+  "band": 0.02534951490065773,
+  "load": 0.25009,
+  "ngspice_load": 23.37134555223921,
+  "stuck": 0,
+  "worst_iterations": 6,
+  "iterations": 1.541
+ },
+ "Intersound IVP, {'Input': 0}": {
+  "esr": 2.5307870584648994e-09,
+  "band": 0.0052243998499128,
+  "load": 0.21645,
+  "ngspice_load": 23.30892086567039,
+  "stuck": 0,
+  "worst_iterations": 2,
+  "iterations": 1.005
+ },
+ "Intersound IVP, {'Channel': 0}": {
+  "esr": 4.0617919242012187e-08,
+  "band": 0.008557960476679206,
+  "load": 0.14206,
+  "ngspice_load": 20.081519671640212,
+  "stuck": 0,
+  "worst_iterations": 2,
+  "iterations": 1.009
+ },
+ "Intersound IVP, {'Channel': 0, 'Clean drive': 1, 'Master': 1}": {
+  "esr": 9.828317606680522e-08,
+  "band": 0.028278407221259388,
+  "load": 0.12908,
+  "ngspice_load": 19.736960447760847,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 1.179
  }
 }
