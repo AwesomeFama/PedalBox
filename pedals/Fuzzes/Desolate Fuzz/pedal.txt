@@ -1,0 +1,108 @@
+* PedalPCB's Desolate Fuzz, revision 08.11.22: https://docs.pedalpcb.com/project/DesolateFuzz.pdf
+* A gated fuzz after Fairfield Circuitry's Unpleasant Surprise. Part names and values as in its schematic and parts list, places as on its drill template.
+* The drawing numbers the toggle positions and does not name them. Position 1, as drawn, is Off, Saturated and Cut. Position 3 is On, Open and Full.
+* Not in the drawing: the names of the positions, which of Crush and Gain is the left toggle and which the middle one (read from the picture of the board), and the models of the parts.
+* The J201 is in the middle of its data sheet's range: cut off at .3 to 1.5 V, .2 to 1 mA. Real ones differ, and Onset gates earlier or later with them.
+.pedal "Desolate Fuzz"
+.version 1
+.face face.png 56 111
+.about "Gated fuzz with two JFETs and an op-amp, from PedalPCB"
+.led 0 38.1
+.foot 0 -45.1
+*       name     x mm    y mm  start
+.knob   Volume  -16.51   38.1  0.5
+.knob   Onset    16.51   38.1  0.7
+.switch Crush   -16.51   12.7  "Off"  "On" "Off"
+.switch Gain      0      12.7  "Saturated"  "Open" "Saturated"
+.switch Treble   16.51   12.7  "Full"  "Full" "Cut"
+.in SRC
+.out OUT
+
+.model J201 NJF VTO=-.67 BETA=1m LAMBDA=5m IS=30f CGS=4p CGD=4p RD=5 RS=5
+.model 2N3904 NPN IS=6.734f VAF=74.03 BF=416.4 NE=1.259 ISE=6.734f IKF=66.78m BR=.7371 NC=2 RC=1 CJC=3.638p MJC=.3085 VJC=.75 CJE=4.493p MJE=.2593 VJE=.75 TR=239.5n TF=301.2p RB=10
+.model 1N4148 D IS=2.52n RS=.568 N=1.752 CJO=4p TT=20n
+.model 1N5817 D IS=3.2u N=1.04 RS=.05 CJO=190p
+
+* Supply. The lamp sits straight on the 9 V and changes nothing
+V9 V9 0 9
+D100 V9 VCC 1N5817
+C100 VCC 0 220u
+C101 VCC 0 100n
+C102 VCC 0 100n
+I_IC1 VCC 0 2.8m
+
+* First JFET stage
+RSOURCE SRC IN 1k
+R1 IN 0 2Meg
+C1 IN IN_C 2.2n
+R2 IN_C G1 33k
+R3 G1 0 2Meg
+C2 G1 0 100p
+R4 VCC DR1 16k
+R5 S1 0 1k
+J1 DR1 G1 S1 J201
+
+* Second JFET stage. Onset sets how hard it is driven
+C3 DR1 ONSET_H 47n
+PONSET 0 G2 ONSET_H 100k A Onset
+R6 VCC DR2 33k
+R7 S2 0 680
+J2 DR2 G2 S2 J201
+
+* The voltage the op-amps rest at: a zener, here an ideal 5.1 V, then R14 and R13
+R16 VCC Z 680
+VD2 Z 0 5.1
+R14 Z BIAS 100k
+R13 BIAS 0 270k
+R8 DR2 DRIVE 10k
+
+* Gain toggle. Saturated: R11 pulls that voltage down to 1.8 V, so the first op-amp has little room below it. Open: 3.7 V, and R11 loads the second JFET stage instead
+SGAINa GAIN_W BIAS Gain "Saturated"
+SGAINb GAIN_W DRIVE Gain "Open"
+R11 GAIN_W 0 68k
+
+* First op-amp
+C4 DR2 C4_R 47n
+R10 C4_R M1 100k
+R9 M1 M1_G 10Meg
+R12 M1_G 0 10Meg
+R15 M1 O1 10Meg
+D1 O1 M1 1N4148
+XIC1A BIAS M1 O1 VCC 0 TL072
+
+* Second op-amp. Crush off: it is compared with the resting voltage. On: with the second JFET stage itself
+SCRUSHa P2 BIAS Crush "Off"
+SCRUSHb P2 DRIVE Crush "On"
+D3 O1 O2 1N4148
+XIC1B P2 O1 O2 VCC 0 TL072
+
+* Output
+C5 O2 C5_R 47n
+R17 C5_R T 150k
+STREBLE T C6_T Treble "Cut"
+C6 C6_T 0 2.2n
+R18 T VOL_H 68k
+PVOLUME 0 VOL_W VOL_H 100k A Volume
+C7 VOL_W B3 47n
+R19 VCC B3 1Meg
+R20 B3 0 1Meg
+Q3 VCC B3 E3 2N3904
+R21 E3 0 10k
+R22 E3 C8_R 1k
+C8 C8_R OUT 1u
+R23 OUT 0 1Meg
+RLOAD OUT 0 1Meg
+
+* TL072: 2.5 MHz, output stops 1.5 V above the lower and 1.5 V below the upper supply
+.subckt TL072 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 6.366e-11
+Vhigh vcc top 2.1
+Dhigh stage top opamp_limit
+Vlow bottom vee 2.1
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+.model opamp_limit D IS=1e-14 N=1

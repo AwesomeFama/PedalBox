@@ -21,7 +21,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Compressors and filters | 4 | compressors, wahs, EQs, and later envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
 | Distortions | 2 | hard clipping |
-| Fuzzes | 10 | fuzzes, octave fuzzes and the Big Muff family |
+| Fuzzes | 11 | fuzzes, octave fuzzes and the Big Muff family |
 | Modulation | 5 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
 | Testing circuits | 1 | breadboards and experiments |
 
@@ -33,7 +33,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 - The sides never mix. Each one is what the pedal gives in mono with that side's signal.
 - Chorus, phaser and tremolo swing in step on both sides, so they do not widen a mono signal.
-- It takes about 1.4 times the processor load of mono, 1.8 times at most. The heaviest are the Orange Rockerverb 50 (about 55 % of one core with its springs on, 30 % without), the Friedman BE-100 (about 45 % in HBE with Gain full, 20 % as it starts), the Sunn Model T (about 30 %), the JCM800 (28 %), the AC30 (25 %) and Muff-TS R4 (22 %).
+- It takes about 1.4 times the processor load of mono, 1.8 times at most, and twice for the Desolate Fuzz with Crush on and Gain open. The heaviest are the Orange Rockerverb 50 (about 55 % of one core with its springs on, 30 % without), the Friedman BE-100 (about 45 % in HBE with Gain full, 20 % as it starts), the Desolate Fuzz (about 44 % at its heaviest, 27 % as it starts), the Sunn Model T (about 30 %), the JCM800 (28 %), the AC30 (25 %) and Muff-TS R4 (22 %).
 - **Muff-TS R4 and a whole amp fit on one track in stereo**, though REAPER runs a track's effects on one core. At 48 kHz with blocks of 128 samples, one after the other:
 
   | Muff-TS R4 into | Average, one core | Slowest block |
@@ -299,6 +299,31 @@ ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a 
 
 - **On and Off are our names.** The drawing only numbers the positions: Off is position 1, as drawn, and On is position 3. Which way up they sit on a built pedal is not known.
 - **The transistors and diodes are typical models**, not measured parts. The 2N5088 is the one in Argus R1.
+- It has not been compared with a built pedal.
+
+## Desolate Fuzz
+
+[This gated fuzz after Fairfield Circuitry's Unpleasant Surprise](pedals/Fuzzes/Desolate%20Fuzz/pedal.txt) is read from [PedalPCB's build document](https://docs.pedalpcb.com/project/DesolateFuzz.pdf), revision 08.11.22. Knobs, toggles and lamp are where its drill template has them.
+
+| | |
+|---|---|
+| Worst error against ngspice, all eight toggle positions and three knob settings | 0.12 % |
+| Worst 1/3-octave band | 0.27 dB |
+| Load, mono / stereo | about 15 / 27 % as it starts, 22 / 44 % with Crush on, Gain open and Onset full. Measured in turns with Kewpie Fuzz, Muff-TS R4 and Percolator R1 on a busy computer and scaled to their figures |
+
+ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a slip in typing would have shown. A misread drawing would not. The error is larger than the other fuzzes' because the second op-amp switches between its limits, and those edges fall between the engine's steps: at one setting with 0.07 %, half the step gave 0.01 %.
+
+| Control | What it does, with the others at their starting positions |
+|---|---|
+| Onset | how far a note fades before it is cut off. A 200 Hz tone stops at 13 mV with it at 0.2, at 1 mV where it starts and at 0.3 mV fully up |
+| Volume | as loud as the guitar at about 0.3 to 0.45 |
+| Crush | On cuts notes off far sooner, at 28 mV instead of 1 mV. A chord is 2 dB quieter, and one a tenth as strong 15 dB quieter |
+| Gain | Open is 5 dB quieter on a chord and cuts notes off at 4 mV instead of 1 mV |
+| Treble | Cut takes off 4 dB at 1 kHz, 8 dB at 2 kHz and 19 dB at 8 kHz |
+
+- **The names of the toggle positions are ours.** The drawing only numbers them: Off, Saturated and Cut are position 1, as drawn, and On, Open and Full are position 3. That Crush is the left toggle and Gain the middle one is read from the picture of the board.
+- **The J201s decide where notes are cut off.** These are in the middle of the data sheet's range, -0.67 V and 0.45 mA. With one of -0.8 V and 0.77 mA instead, a riff with Crush on and Onset halfway up comes out 42 dB quieter, and a strong chord 12 dB, so built pedals will differ a lot.
+- **Not modelled:** the current limit of the TL072's outputs, and what a real one does when its inputs come close to ground, as they do with Crush on. The zener is a fixed 5.1 V. With a zener model in ngspice instead, the difference was 0.2 % at most in the two settings tried.
 - It has not been compared with a built pedal.
 
 ## Beatle Juice Fuzz
@@ -574,7 +599,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Beatle Juice Fuzz and the Blender, the op-amp pedals with the Intersound IVP, and the tube, MOSFET and coil ones |
+| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Beatle Juice Fuzz and the Blender, the op-amp pedals with the Intersound IVP, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell |
 | `check.py chips` | the delay chips and the photocell against their data sheets |
 | `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the three transformer pedals |

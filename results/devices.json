@@ -107,6 +107,33 @@
   "worst_iterations": 7,
   "iterations": 1.12
  },
+ "Desolate Fuzz, 1": {
+  "esr": 0.0003980152075716663,
+  "band": 0.05960695403071216,
+  "load": 0.33901,
+  "ngspice_load": 6.385272417911207,
+  "stuck": 0,
+  "worst_iterations": 14,
+  "iterations": 2.447
+ },
+ "Desolate Fuzz, 0.6": {
+  "esr": 0.0006356776860747648,
+  "band": 0.10161531230632244,
+  "load": 0.31205,
+  "ngspice_load": 6.039951820894745,
+  "stuck": 0,
+  "worst_iterations": 12,
+  "iterations": 1.486
+ },
+ "Desolate Fuzz, 0.3": {
+  "esr": 4.064626382731669e-05,
+  "band": 0.2696193364275496,
+  "load": 0.27562,
+  "ngspice_load": 8.719954298506838,
+  "stuck": 0,
+  "worst_iterations": 10,
+  "iterations": 1.203
+ },
  "Mofeta, 0.5": {
   "esr": 4.003306941431654e-08,
   "band": 0.07677256507779458,

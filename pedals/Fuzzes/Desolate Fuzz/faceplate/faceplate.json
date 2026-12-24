@@ -1,0 +1,15 @@
+{
+  "name": "Desolate-Fuzz",
+  "enclosure": "125B",
+  "layout": {"pots": [[-16.51, 38.1], [16.51, 38.1]], "toggles": [[-16.51, 12.7], [0, 12.7], [16.51, 12.7]], "led": [0, 38.1]},
+  "knob_d": 15.0,
+  "notes": "For the plugin. Controls as on PedalPCB's drill template, positions as in ../pedal.txt.",
+  "labels": {"K1": "VOLUME", "K2": "ONSET", "T1": ["CRUSH", "OFF"], "T2": ["GAIN", "SAT"], "T3": ["TREBLE", "CUT"]},
+  "front": {
+    "background": {"gradient": ["#c9b79a", "#7d6a55"], "direction": "vertical"},
+    "grain": 9,
+    "label_color": "#2b2018",
+    "items": [{"text": "DESOLATE", "at": [0, -12], "cap": 7, "color": "#2b2018"}, {"text": "FUZZ", "at": [0, -22], "cap": 7, "color": "#2b2018"}],
+    "shadow": true
+  }
+}
