@@ -155,7 +155,7 @@ def pickup():
     for n, full in (('Kewpie Fuzz', 5), ('Silicon Bender', 5), ('Tube Screamer TS9', 5), ('Fender 5E3', 30)):
         off = one(n, x)[0]
         for k, g in enumerate(GUITARS, 1):
-            y = one(n, x, guitar=k)[0]; ref, s = play(where(n)/'pedal.txt', np.concatenate([np.zeros(9600), x.astype(float)*5]), 'host', extra=['pickup='+':'.join(map(repr, GUITARS[g]))]); late = s['latency']; e = diff(y[late:], ref[9600:][:len(x)-late]/full)
+            y = one(n, x, guitar=k)[0]; ref, s = play(where(n)/'pedal.txt', np.concatenate([np.zeros(9600), x.astype(float)*5]), 'host pickup', extra=['pickup='+':'.join(map(repr, GUITARS[g]))]); late = s['latency']; e = diff(y[late:], ref[9600:][:len(x)-late]/full)
             ok(e < 1e-9 and not s['stuck'], f'{n}, {g}: differs from the test program by {e:.1e}, and from the same pedal without loading by {diff(off, y):.1e}')
     n = 'Kewpie Fuzz'; both = one(n, x, z, 2, 1); left, right, plain = one(n, x, guitar=2)[0], one(n, z, guitar=2)[0], one(n, x)[0]; e = max(diff(both[0], left), diff(both[1], right)); ok(e < 1e-9, f'in stereo each side has a guitar of its own: {e:.1e}')
 
