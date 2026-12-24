@@ -1,4 +1,4 @@
-"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|tubes|knobs|rates"""
+"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|tubes|delays|chips|knobs|rates"""
 import json, re, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
@@ -53,6 +53,22 @@ def grid():
         out[f'{m}, {n}'] = r; print(f"{m:6s} {n:6s} ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB  peak {abs(y).max():.2f} V  load {100*s['load']:.1f} %  (ngspice {100*r['ngspice_load']:.0f} %)  stuck {s['stuck']}, {s['junctions']} junctions")
     save('grid', out)
 
+def line(w, seconds):
+    """An ideal delay line for ngspice: a transmission line between matched ends."""
+    n = w[0]; return [f'E{n}i {n}i 0 {w[3]} {w[4]} 2', f'R{n}i {n}i {n}a 1k', f'T{n} {n}a 0 {n}b 0 Z0=1k TD={seconds:.12g}', f'R{n}b {n}b 0 1k', f'E{n}o {w[1]} {w[2]} {n}b 0 1']
+
+def buckets(w, stages, seconds, step):
+    """A bucket brigade bucket by bucket: every stage a switch, a capacitor and a follower, the odd ones on one clock and the even ones on its opposite."""
+    n = w[0]; T = 2*seconds/stages; out = [f'V{n}{p} {n}k{p} 0 PULSE(0 1 {T*(1-p/2)-T/2-step:.12g} 1n 1n {T/2-2e-8:.12g} {T:.12g})' for p in (0, 1)]+[f'.model {n}s SW(VT=.5 VH=0 RON=100 ROFF=1e12)', f'E{n}0 {n}f0 0 {w[3]} {w[4]} 1']
+    for k in range(1, stages+3): out += [f'S{n}{k} {n}f{k-1} {n}c{k} {n}k{(k+1)%2} 0 {n}s', f'C{n}{k} {n}c{k} 0 100p', f'E{n}{k} {n}f{k} 0 {n}c{k} 0 1']
+    return out+[f'E{n}o {w[1]} {w[2]} {n}f{stages+2} 0 1']
+
+def cell(w):
+    """The light-emitting diode and photocell of a VTL5C3 with the engine's equations; conductances in microsiemens."""
+    n = w[0]; I = f'max(I(V{n}),1e-12)'; loss = lambda g: f'({g}*{g}*1.18e-2/(1+1.18e7*.0024*1e-6*{g}))'
+    return [f'V{n} {n}a {n}k 0', f'D{n} {w[1]} {n}a {n}d', f'R{n}s {n}k {w[2]} 1e-3', f'.model {n}d D(IS=1.5e-28 N=1)', f'B{n}s {n}s 0 V=.1+1e6/(17740*pwr({I}*1e3,-1.673)+12540*pwr({I}*1e3,-.723))',
+            f'C{n}l {n}l 0 1u', f'B{n}l 0 {n}l I=1e-6/.00165*({loss(f"V({n}s)")}-V({n}l))', f'C{n}g {n}g 0 1u', f'R{n}g {n}g 0 1e10', f'B{n}g 0 {n}g I=1e-3*(V({n}l)-{loss(f"V({n}g)")})', f'B{n}c {w[3]} {w[4]} I=V({w[3]},{w[4]})*V({n}g)*1e-6']
+
 def deck(file, **knobs):
     """The same pedal file as an ngspice deck. A triode becomes two B sources."""
     raw = [re.findall(r'"[^"]*"|[^\s(),]+', l.split(';')[0]) for l in Path(file).read_text().splitlines() if l.strip() and l[0] != '*']; un = lambda q: q.strip('"')
@@ -80,8 +96,10 @@ def deck(file, **knobs):
             P, G, K = f'V({w[1]},{w[3]})', f'V({w[2]},{w[3]})', w[3]
             out += [f'BE{n} e{n} 0 V=max({P},0)/{kp}*ln(1+exp(min({kp}*(1/{mu}+{G}/sqrt({kvb}+max({P},0)^2)),200)))', f'B{n} {w[1]} {K} I=2/{kg}*pwr(V(e{n}),{ex})', f'BG{n} {w[2]} {K} I={gg}*pwr(ln(1+exp(min({cg}*{G},200)))/{cg},{xg})',
                     *(f'C{n}{q} {a} {b} {m[q]}' for q, a, b in (('cgk', w[2], K), ('cgp', w[2], w[1]), ('cpk', w[1], K)) if q in m)]
+        elif k == 'A': m, q = models[w[5]][1], old.dk.num(w[6].split('=')[1]); out += buckets(w, int(m[0].split('=')[1]), q, 1/(4*SR))
+        elif k == 'O': out += cell(w)
         else: out.append(' '.join(w))
-    return out+[f'.model {a} {t}({" ".join(q)})' for a, (t, q) in models.items() if t != 'TRIODE']+([] if name == 'OUT' else [f'EOUT OUT 0 {name} 0 1'])
+    return out+[f'.model {a} {t}({" ".join(q)})' for a, (t, q) in models.items() if t not in ('TRIODE', 'BBD', 'OPTO')]+([] if name == 'OUT' else [f'EOUT OUT 0 {name} 0 1'])
 
 TESTS = {'jfet': [dict(Gain=1), dict(Gain=.4)], 'tube': [dict(Gain=1), dict(Gain=.5)], 'pnp': [dict(Boost=1)], 'diodes': [dict(Sustain=1), dict(Sustain=.4)]}
 
@@ -125,6 +143,14 @@ def native(cir, **knobs):
             q = dict(e.lower().split('=') for e in w[5:]); name = q.get('gang', w[0][1:].lower()); seen.add(name); x = knobs.get(name, float(q.get('pos', .5))); x = {'l': x, 'b': x, 'a': two(x), 'c': 1-two(1-x)}[{'log': 'a', 'audio': 'a', 'antilog': 'c', 'revlog': 'c'}.get(q.get('taper', 'lin'), q.get('taper', 'lin')[0])]
             d += [f'R{w[0]}{e} {a} {b} {max(old.dk.num(w[4])*r, .02):.9g}' for e, a, b, r in (('a', w[3], w[2], x), ('b', w[2], w[1], 1-x)) if a != b]
         elif w[0][0] in 'Uu': d += tube(w, models)
+        elif w[0][0] in 'Aa':                                              # a swept line stands still here: ngspice cannot move one
+            q = dict(e.lower().split('=') for e in w[5:]); t = q.get('delay'); lo, hi = (old.dk.num(q.get(e, t or '0')) for e in ('min', 'max')); name = q.get('gang', w[0][1:].lower())
+            if t is None: seen.add(name)
+            d += line(w, lo*(hi/lo)**knobs.get(name, float(q.get('pos', .5))))
+        elif w[0][0] in 'Vv' and 'min=' in l.lower():
+            q = dict(e.lower().split('=') for e in re.findall(r'\w+=\S+', l)); a = re.search(r'\((.*?)\)', l)[1].split(); name = q.get('gang', w[0][1:].lower()); seen.add(name)
+            if 'pos' in q or name in knobs: lo, hi = old.dk.num(q['min']), old.dk.num(q['max']); a[2] = f"{lo*(hi/lo)**knobs.get(name, float(q.get('pos', .5))):.12g}"
+            d.append(f"{w[0]} {w[1]} {w[2]} SIN({' '.join(a)})")
         elif w[0][0] in 'Ll': d += [f'R{w[0]}s {w[1]} {w[0]}_s .001', f'{w[0]} {w[0]}_s {w[2]} {w[3]}']   # ngspice finds no resting point when a coil sits straight across an ideal transformer
         else: d.append(l)
     assert set(knobs) <= seen, (knobs, seen)
@@ -172,6 +198,49 @@ def tubes():
         r = dict(esr=esr(y0, y), band=worst(y0, y), load=s['load'], ngspice_load=took/(len(u)/SR), stuck=s['stuck'], worst_iterations=s['worst'], iterations=s['iterations']); out[f'{n}, {k or "start"}'] = r
         print(f"{n:18s} {str(k or 'start'):48s} ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB  peak {abs(y).max():.2f} V (ngspice {abs(y0).max():.2f})  load {100*s['load']:.1f} %  (ngspice {100*r['ngspice_load']:.0f} %)  {s['iterations']:.2f} iterations, worst {s['worst']}, stuck {s['stuck']}, {s['junctions']} junctions")
     save('tubes', out)
+
+DELAYS = {'robine-analog-delay': [dict(), dict(Time=0, Repeat=.8)], 'robine-chorus': [dict(Depth=0)], 'robine-tape-echo': [dict(Age=0)], 'robine-tremolo': [dict(), dict(Speed=1, Depth=1)], 'robine-plate-reverb': [dict()], 'robine-room-reverb': [dict()]}
+
+def delay_truth(a):
+    n, k, u = a
+    if n in ('chip', 'opto'): return old.cached(f'box_{n}_'+'_'.join(map(str, k.values())), u, {}, deck=deck(HERE/f'tests/{n}.txt', **k), step=5e-6 if n == 'chip' else 2e-6, reltol=1e-4)
+    return old.cached('box_delay_'+n+'_'+'_'.join(f'{q}{v}' for q, v in k.items()), u, {}, deck=native(next((HERE/'pedals').glob(f'*/{n}.cir')), **k), step=4e-6, reltol=1e-4)
+
+def delays():
+    """Delay lines, oscillators, a bucket brigade and a photocell against ngspice. The brigade is built there from switches and capacitors."""
+    from scipy.signal import resample_poly
+    guitar = feed(SPANS[SPAN]); jobs = [(n, k, guitar[int(1.1*SR):int(2.3*SR)]) for n, l in DELAYS.items() for k in l]+[('chip', {}, guitar[int(1.1*SR):int(1.8*SR)])]+[('opto', dict(Light=x), guitar[int(1.1*SR):int(2.3*SR)]) for x in (1, .6)]; out = {}
+    with ProcessPoolExecutor(6) as ex: refs = list(ex.map(delay_truth, jobs))
+    for (n, k, u), (y0, took) in zip(jobs, refs):
+        if n == 'chip': y, s = play(HERE/'tests/chip.txt', resample_poly(u, 4, 1), 'delay', 4*SR); y = resample_poly(y, 1, 4)   # one solve for each sample, so that both clocks tick at the same moments
+        else: y, s = play(HERE/f'tests/{n}.txt' if n == 'opto' else next((HERE/'pedals').glob(f'*/{n}.cir')), u, 'delay', **k)
+        r = dict(esr=esr(y0, y), band=worst(y0, y), load=s['load'], ngspice_load=took/(len(u)/SR), stuck=s['stuck'], worst_iterations=s['worst'], iterations=s['iterations']); out[f'{n}, {k or "start"}'] = r
+        print(f"{n:22s} {str(k or 'start'):28s} ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB  peak {abs(y).max():.2f} V (ngspice {abs(y0).max():.2f})  load {100*s['load']:.1f} %  (ngspice {100*r['ngspice_load']:.0f} %)  worst {s['worst']}, stuck {s['stuck']}")
+    save('delays', out)
+
+def chips():
+    """The bucket brigade, the PT2399 and the photocell alone against numbers from their datasheets."""
+    R = 4*SR; t = np.arange(R)/R; out = {}; tone = lambda f, v: v*2**.5*np.sin(2*np.pi*f*t); level = lambda y, f: abs(np.exp(-2j*np.pi*f*t[R//2:])@(y[R//2:]*np.hanning(R-R//2)))*4/(R-R//2)/2**.5
+    def show(what, got, sheet): out[what] = [got, sheet]; print(f'{what:44s} {got:10.4g}   sheet {sheet:g}')
+    def tones(file, what, fs, v, **k):
+        ref = None
+        for f, db in fs:
+            y, _ = play(HERE/'tests'/file, tone(f, v), 'chip', R, **k); a = 20*np.log10(level(y, f)); ref = a if ref is None else ref
+            if db is not None: show(f'{what}, dB at {f} Hz', a-ref, db)
+    def thd(file, what, v, sheet, **k): y, _ = play(HERE/'tests'/file, tone(1000, v), 'chip', R, **k); show(f'{what}, % distortion at {v} Vrms', 100*sum(level(y, 1000*h)**2 for h in range(2, 8))**.5/level(y, 1000), sheet)
+    def late(file, what, sheet, **k):
+        u = np.where(t < .01, np.sin(2*np.pi*500*t)*np.sin(np.pi*t/.01)**2, 0); y, _ = play(HERE/'tests'/file, u, 'chip', R, **k); c = np.fft.irfft(np.fft.rfft(y, 2*R)*np.conj(np.fft.rfft(u, 2*R))); show(f'{what}, delay in ms', 1000*np.argmax(c[:R])/R, sheet)
+    k = dict(Delay=float(np.log(12.8/5.12)/np.log(10)))              # clock at 40 kHz
+    late('mn3007.txt', 'MN3007 at 40 kHz', 12.8, **k); tones('mn3007.txt', 'MN3007 at 40 kHz', [(500, None), (12000, -3)], .1, **k)
+    for v, d in ((.78, .5), (1.5, 2.5)): thd('mn3007.txt', 'MN3007 at 40 kHz', v, d, **k)
+    for r, ms, d in ((.1, 31, .13), (10.6, 151, .41), (17.3, 228, .63), (27.25, 342, 1)): late('pt2399.txt', f'PT2399 with {r}k', ms, Time=r/50); thd('pt2399.txt', f'PT2399 with {r}k', 1, d, Time=r/50)
+    tones('pt2399.txt', 'PT2399', [(300, None), (2500, -3), (4500, -10), (10000, -25)], .1, Time=.1)
+    ohms = lambda y: 1e5*y/(1-y); mA = {1: 30e3, 5: 5e3, 10: 2.8e3, 35: 1e3}; y, _ = play(HERE/'tests/cell.txt', np.repeat(list(mA), R), 'chip', R); y = ohms(y)
+    for n, (i, r) in enumerate(mA.items()): show(f'VTL5C3 at {i} mA, ohm', y[(n+1)*R-10], r)
+    y, _ = play(HERE/'tests/cell.txt', np.repeat([0., 40., 0.], R), 'chip', R); y = ohms(y)
+    for ms, r in ((2, 2.9e3), (4, 1.35e3)): show(f'VTL5C3, {ms} ms after 40 mA comes on, ohm', y[R+R*ms//1000], r)
+    for ms, r in ((10, 14e3), (20, 90e3), (40, 290e3), (100, 900e3)): show(f'VTL5C3, {ms} ms after it goes off, ohm', y[2*R+R*ms//1000], r)
+    save('chips', out)
 
 def knobs():
     """A knob turned from 0 to 1 over 3 s. Around three moments the sound must be that of the same knob standing still there."""

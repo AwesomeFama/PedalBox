@@ -1,0 +1,14 @@
+* A 128-stage bucket brigade between two filters, its clock at 10 kHz: a coarse staircase and mirrored treble.
+.pedal "Bucket test"
+.in SRC
+.out OUT
+.model SHORT BBD STAGES=128
+R1 SRC A 10k
+C1 A 0 4.7n
+R2 A B 10k
+C2 B 0 2.2n
+A1 L 0 B 0 SHORT DELAY=6.4m
+R3 L C 10k
+C3 C 0 4.7n
+R4 C OUT 10k
+C4 OUT 0 2.2n

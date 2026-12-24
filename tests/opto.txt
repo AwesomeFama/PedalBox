@@ -1,0 +1,14 @@
+* The guitar drives the lamp of a VTL5C3 photocell, and its cell turns the guitar down.
+.pedal "Photocell test"
+.knob Light -20 38 1
+.in SRC
+.out OUT
+.model VTL5C3 OPTO
+V1 BIAS 0 .8
+E1 LOUD BIAS SRC 0 10
+P1 0 DRV LOUD 1k B Light
+R4 DRV LAMP 220
+O1 LAMP 0 X 0 VTL5C3
+R1 SRC X 47k
+R2 X OUT 1k
+R3 OUT 0 1Meg

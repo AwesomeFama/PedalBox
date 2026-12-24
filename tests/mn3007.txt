@@ -1,0 +1,8 @@
+* An MN3007 bucket brigade alone, for its datasheet numbers.
+.pedal "MN3007"
+.in SRC
+.out OUT
+.knob Delay 0 0 .4
+.model MN3007 BBD STAGES=1024 SMEAR=.15 K2=.0075 K3=.01 FULL=2.03
+A1 OUT 0 SRC 0 MN3007 MIN=5.12m MAX=51.2m POS=.398 GANG=Delay
+R1 OUT 0 100k

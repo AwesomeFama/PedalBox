@@ -1,0 +1,10 @@
+* A VTL5C3 with 1 mA through its lamp for each volt at the input. The cell pulls 1 V down through 100k.
+.pedal "VTL5C3"
+.in SRC
+.out OUT
+.model VTL5C3 OPTO
+G1 0 LAMP SRC 0 1m
+R1 LAMP 0 1g
+O1 LAMP 0 OUT 0 VTL5C3
+V1 REF 0 1
+R2 REF OUT 100k

@@ -21,7 +21,7 @@
 namespace pedal {
 using std::string; using std::vector;
 constexpr double VT = 8.617333262e-5*300.15, GMIN = 1e-12;
-constexpr int MAXP = 32, MAXX = 64, MAXITER = 30, TAPS = 32;              // junctions, capacitors and coils
+constexpr int MAXP = 32, MAXX = 64, MAXF = 48, MAXITER = 30, TAPS = 32;   // junctions; capacitors and coils; delay lines and oscillators
 constexpr double TOL = 1e-3;                                               // Newton stops below 1 mV at a junction (more where volts matter less); the error left is far smaller
 struct Error : std::runtime_error { using std::runtime_error::runtime_error; };
 
@@ -38,7 +38,8 @@ inline double number(const string& s) {
 }
 
 struct Control { string name; double x = 0, y = 0, start = .5; vector<string> positions; bool placed = true; bool isSwitch() const { return !positions.empty(); } };
-struct Part { char kind; string name; vector<string> nodes; double value = 0; string model, control; char taper = 'B'; double width = 1; vector<int> at; string onlyControl; vector<int> only; };   // model: also the .subckt of an X and the voltage source an F listens to; width: W/L of a MOSFET
+struct Part { char kind; string name; vector<string> nodes; double value = 0; string model, control, by; vector<double> range, wave; char taper = 'B'; double width = 1; vector<int> at; string onlyControl; vector<int> only; };   // model: also the .subckt of an X and the voltage source an F listens to; width: W/L of a MOSFET
+                                                                           // by: the voltage source whose current sets a delay; range: shortest and longest delay, lowest and highest frequency; wave: see Wave
 struct Block { vector<string> ports; vector<Part> parts; };                // a .subckt
 struct Model { string type; std::map<string, double> p; double get(const char* k, double d) const { auto i = p.find(k); return i == p.end() ? d : i->second; } };
 
@@ -67,7 +68,7 @@ inline void unpack(const vector<Part>& from, const std::map<string, Block>& bloc
     for (Part q : from) {
         if (x) {
             for (string& n : q.nodes) { const string k = low(n); const auto i = ports.find(k); n = i != ports.end() ? i->second : k == "0" || k == "gnd" ? "0" : prefix+n; }
-            q.name = prefix+q.name; if (q.kind == 'F') q.model = low(prefix)+q.model;
+            q.name = prefix+q.name; if (q.kind == 'F') q.model = low(prefix)+q.model; if (!q.by.empty()) q.by = low(prefix)+q.by;
             if (!x->onlyControl.empty()) { q.onlyControl = x->onlyControl; q.only = x->only; }
         }
         if (q.kind != 'X') { if (to.size() >= 2000) throw Error("too many parts"); to.push_back(q); continue; }
@@ -80,7 +81,7 @@ inline void unpack(const vector<Part>& from, const std::map<string, Block>& bloc
 
 // Between ".spice file" and ".endspice" the text is a robine-spice netlist: its own title line, P and .input lines, the rest is SPICE as everywhere.
 inline Pedal parse(const string& text) {
-    Pedal p; p.text = text; string onlyC, file, input, title, block; vector<int> only; vector<Part> parts; std::map<string, Block> blocks; std::map<string, std::pair<string, bool>> renamed; vector<string> output; size_t at = 0; int row = 0, outer = 0; bool spice = false, ended = false, named = false;
+    Pedal p; p.text = text; string onlyC, file, input, title, block; vector<int> only; vector<Part> parts; std::map<string, Block> blocks; std::map<string, std::pair<string, bool>> renamed; std::map<string, string> chips; vector<string> output; size_t at = 0; int row = 0, outer = 0; bool spice = false, ended = false, named = false;
     auto place = [&](const string& control, const vector<string>& w, size_t from) {   // switch positions by name
         const Control& c = p.controls[p.control(control)]; vector<int> r;
         for (size_t k = from; k < w.size(); k++) { size_t i = 0; while (i < c.positions.size() && low(c.positions[i]) != low(w[k])) i++; if (i == c.positions.size()) throw Error(control+" has no position "+w[k]); r.push_back((int)i); }
@@ -90,6 +91,11 @@ inline Pedal parse(const string& text) {
     auto fresh = [&](const Control& c) {                                   // a .knob or .switch line takes over from the knob a netlist asked for
         for (size_t k = 0; k < p.controls.size(); k++) if (low(p.controls[k].name) == low(c.name)) { if (p.controls[k].placed) throw Error("there are two "+c.name); Control n = c; if (std::isnan(n.start)) n.start = p.controls[k].start; p.controls.erase(p.controls.begin()+k); p.controls.push_back(n); return; }
         p.controls.push_back(c);
+    };
+    auto wants = [&](Part& q, double start) {                              // a netlist asks for a knob
+        if (auto n = renamed.find(low(q.control)); n != renamed.end()) { q.control = n->second.first; n->second.second = true; }
+        size_t c = 0; while (c < p.controls.size() && low(p.controls[c].name) != low(q.control)) c++;
+        if (c == p.controls.size()) p.controls.push_back({q.control, 0, 0, start, {}, false}); else if (std::isnan(p.controls[c].start)) p.controls[c].start = start;
     };
     while (at < text.size()) {
         auto next = [&] { size_t e = text.find('\n', at); if (e == string::npos) e = text.size(); string l = text.substr(at, e-at); at = e+1; if (!l.empty() && l.back() == '\r') l.pop_back(); return l; };
@@ -127,6 +133,7 @@ inline Pedal parse(const string& text) {
                 else if (k == ".out") { need(2); p.out = w[1]; }
                 else if (k == ".led") { need(3); p.led = true; p.ledX = number(w[1]); p.ledY = number(w[2]); }
                 else if (k == ".foot") { need(3); p.footX = number(w[1]); p.footY = number(w[2]); }
+                else if (k == ".chip") { need(3); chips[low(w[1])] = low(w[2]); }  // .chip ATime MN3005: the ideal delay line of a netlist becomes this .model
                 else if (k == ".rename") { need(3); renamed[low(w[1])] = {w[2], false}; }   // .rename R13 Volume: a netlist's own name for a knob, and a better one
                 else if (k == ".knob") { need(4); fresh({w[1], number(w[2]), number(w[3]), w.size() > 4 ? std::clamp(number(w[4]), 0., 1.) : NAN, {}}); }
                 else if (k == ".switch") {                                 // .switch Mode x y start-position "Mk I" "Mk II" ...
@@ -138,7 +145,26 @@ inline Pedal parse(const string& text) {
                 continue;
             }
             Part q; q.kind = (char)toupper(w[0][0]); q.name = w[0]; q.onlyControl = onlyC; q.only = only;
-            if (strchr("RCLVI", q.kind)) {
+            auto options = [&](size_t from, auto&& each) { for (size_t i = from; i < w.size(); i++) { const size_t e = w[i].find('='); if (e == string::npos) throw Error("write NAME=value: "+w[i]); if (const string key = low(w[i].substr(0, e)); !each(key, w[i].substr(e+1))) throw Error("unknown "+key); } };
+            if (const size_t f = w.size() > 4 && low(w[3]) == "dc" ? 5 : 3; q.kind == 'V' && w.size() > f && (low(w[f]) == "sin" || low(w[f]) == "pulse")) {   // V1 a b SIN(offset peak hertz 0 0 degrees), V1 a b PULSE(low high 0 rise fall width period), both with min=hertz max=hertz pos=.5 gang=Speed
+                vector<double> x; size_t i = f+1; while (i < w.size() && w[i].find('=') == string::npos) x.push_back(number(w[i++])); double hertz, pos = NAN; string gang;
+                q.nodes = {w[1], w[2]}; auto bad = [&](bool b, const char* why) { if (b) throw Error(why); };
+                if (low(w[f]) == "sin") { bad(x.size() < 3 || x.size() > 6, "write SIN(offset peak hertz)"); x.resize(6); bad(x[3] != 0 || x[4] != 0, "a sine that starts late or dies away is not possible"); q.wave = {0, x[0], x[1], x[5]/360}; hertz = x[2]; }
+                else { bad(x.size() != 7, "write PULSE(low high 0 rise fall width period)"); bad(x[2] != 0, "a pulse that starts late is not possible"); bad(x[6] <= 0 || x[3] < 0 || x[4] < 0 || x[5] < 0 || x[3]+x[4]+x[5] > x[6]*(1+1e-9), "rise, width and fall must fit into the period"); q.wave = {1, x[0], x[1], x[3]/x[6], x[5]/x[6], x[4]/x[6]}; hertz = 1/x[6]; }
+                bad(!(hertz > 0), "the frequency must be above zero"); q.range = {hertz, hertz};
+                options(i, [&](const string& key, const string& v) { if (key == "min") q.range[0] = number(v); else if (key == "max") q.range[1] = number(v); else if (key == "gang") gang = v; else if (key == "pos") pos = std::clamp(number(v), 0., 1.); else return false; return true; });
+                if (q.range[0] != q.range[1]) { bad(!(q.range[0] > 0 && q.range[0] < q.range[1]), "min must be above zero and below max"); q.control = !gang.empty() ? gang : w[0].size() > 1 ? w[0].substr(1) : "Speed"; wants(q, std::isnan(pos) ? std::clamp(std::log(hertz/q.range[0])/std::log(q.range[1]/q.range[0]), 0., 1.) : pos); } else bad(!gang.empty(), "gang= needs min= and max=");
+            }
+            else if (q.kind == 'A') {                                      // A1 out+ out- in+ in- [chip] delay=.3, or min=30m max=.6 pos=.5 gang=Time sweep=node, or by=V1: a chip whose delay follows a current
+                need(6); size_t i = 5; q.nodes = {w[1], w[2], w[3], w[4]}; double fixed = 0, lo = 0, hi = 0, pos = .5; string gang, sweep; if (w[5].find('=') == string::npos) q.model = low(w[i++]);
+                options(i, [&](const string& key, const string& v) { if (key == "delay") fixed = number(v); else if (key == "min") lo = number(v); else if (key == "max") hi = number(v); else if (key == "pos") pos = std::clamp(number(v), 0., 1.); else if (key == "gang") gang = v; else if (key == "sweep") sweep = v; else if (key == "by") q.by = low(v); else return false; return true; });
+                if (!q.by.empty()) { if (fixed != 0 || lo != 0 || hi != 0 || !gang.empty() || !sweep.empty()) throw Error("by= stands alone"); }
+                else if (fixed != 0) { if (fixed < 0 || lo != 0 || hi != 0 || !gang.empty() || !sweep.empty()) throw Error("write delay=seconds, or min= and max="); q.range = {fixed, fixed}; }
+                else { if (!(lo > 0 && lo < hi)) throw Error("write delay=seconds, or min= and max="); q.range = {lo, hi}; q.control = !gang.empty() ? gang : w[0].size() > 1 ? w[0].substr(1) : "Time"; wants(q, pos); if (!sweep.empty()) q.nodes.push_back(sweep); }
+                if (!q.range.empty() && q.range[1] > 10) throw Error("a delay of more than ten seconds");
+            }
+            else if (q.kind == 'O') { need(6); q.nodes = {w[1], w[2], w[3], w[4]}; q.model = low(w[5]); }   // O1 anode cathode cell cell model: a light-emitting diode and a photocell
+            else if (strchr("RCLVI", q.kind)) {
                 if (w.size() != 3 || q.kind != 'V') need(4); if (w.size() > 4 && (low(w[3]) != "dc" || w.size() > 5)) throw Error("only a fixed value is possible");
                 q.nodes = {w[1], w[2]}; q.value = w.size() == 3 ? 0 : number(w.back()); if (q.kind != 'V' && q.kind != 'I' && q.value <= 0) throw Error("value must be above zero");
             }
@@ -160,9 +186,7 @@ inline Pedal parse(const string& text) {
                     if (key == "gang") q.control = v; else if (key == "pos") start = std::clamp(number(v), 0., 1.);
                     else if (key != "taper") throw Error("unknown "+key); else if (l == "log" || l == "audio" || l == "a") q.taper = 'L'; else if (l == "antilog" || l == "revlog" || l == "c") q.taper = 'M'; else if (l != "lin" && l != "linear" && l != "b") throw Error("unknown taper "+v);
                 }
-                if (q.control.empty()) q.control = "Knob"; if (auto n = renamed.find(low(q.control)); n != renamed.end()) { q.control = n->second.first; n->second.second = true; } if (q.value <= 0) throw Error("value must be above zero");
-                size_t c = 0; while (c < p.controls.size() && low(p.controls[c].name) != low(q.control)) c++;
-                if (c == p.controls.size()) p.controls.push_back({q.control, 0, 0, start, {}, false}); else if (std::isnan(p.controls[c].start)) p.controls[c].start = start;
+                if (q.control.empty()) q.control = "Knob"; if (q.value <= 0) throw Error("value must be above zero"); wants(q, start);
             }
             else if (q.kind == 'P') {                                      // P2 low wiper high 100k A Level
                 need(7); q.nodes = {w[1], w[2], w[3]}; q.value = number(w[4]); q.taper = (char)toupper(w[5][0]); q.control = w[6]; p.control(w[6]);
@@ -181,13 +205,16 @@ inline Pedal parse(const string& text) {
     if (output.size() > 1) { Part e; e.kind = 'E'; e.name = "E.out"; e.value = 1; e.nodes = {p.out = ".out", "0", output[0], output[1]}; parts.push_back(e); } else if (!output.empty()) p.out = output[0];
     unpack(parts, blocks, "", {}, nullptr, 0, p.parts);
     if (p.in.empty() || p.out.empty()) throw Error(".in and .out are missing");
-    for (const Part& q : p.parts) if (strchr("DQJTUM", q.kind)) {
+    for (const auto& [name, chip] : chips) { bool any = false; for (Part& q : p.parts) if (q.kind == 'A' && low(q.name) == name) { q.model = chip; any = true; } if (!any) throw Error("no delay line called "+name); }
+    for (const Part& q : p.parts) if (strchr("DQJTUMO", q.kind) || (q.kind == 'A' && !q.model.empty())) {
         auto m = p.models.find(q.model); if (m == p.models.end()) throw Error(q.name+": no .model "+q.model);
-        const string& t = m->second.type; const bool ok = q.kind == 'D' ? t == "d" : q.kind == 'Q' ? t == "npn" || t == "pnp" : q.kind == 'J' ? t == "njf" || t == "pjf" : q.kind == 'M' ? t == "nmos" || t == "pmos" : t == "triode" || t == "dztriode" || t == "cltriode" || (t == "pentode" && q.kind == 'U');
+        const string& t = m->second.type; const bool ok = q.kind == 'D' ? t == "d" : q.kind == 'Q' ? t == "npn" || t == "pnp" : q.kind == 'J' ? t == "njf" || t == "pjf" : q.kind == 'M' ? t == "nmos" || t == "pmos" : q.kind == 'O' ? t == "opto" : q.kind == 'A' ? t == "bbd" || t == "echo" : t == "triode" || t == "dztriode" || t == "cltriode" || (t == "pentode" && q.kind == 'U');
         if (!ok) throw Error(q.name+": wrong kind of .model "+q.model);
+        if (q.kind == 'A' && (t == "echo") != !q.by.empty()) throw Error(q.name+": by= goes with a .model of the kind echo");
         if (q.kind == 'M' && m->second.get("level", 1) != 1) throw Error(q.name+": only LEVEL=1 is possible");
         if (q.kind == 'U' && q.nodes.size() != (t == "pentode" ? 4u : 3u)) throw Error(q.name+(t == "pentode" ? ": write plate grid screen cathode" : ": write plate grid cathode"));
     }
+    for (const Part& q : p.parts) if (q.kind == 'A' && q.model.empty() && !q.by.empty()) throw Error(q.name+": by= needs a chip");
     for (const auto& [from, to] : renamed) if (!to.second) throw Error("no circuit after .rename "+from+" has a knob of that name");
     int loose = 0, k = 0; double y = p.faceH/2-17; for (Control& c : p.controls) { if (std::isnan(c.start)) c.start = .5; if (c.placed) y = std::min(y, c.y-19); else loose++; }
     const int wide = loose == 1 ? 1 : loose <= 4 ? 2 : loose <= 9 ? 3 : 4;  // knobs without a .knob line stand in rows
@@ -232,13 +259,18 @@ struct Junction {                                                          // ch
 struct Device {
     // D diode: one port. Q bipolar: base-emitter, base-collector. J JFET: gate-source, gate-drain. M MOSFET: gate-source, source-drain, the way its body diode conducts.
     // T, Z, Y triodes of Koren, Dempwolf-Zoelzer, Child-Langmuir: grid-cathode, plate-cathode. N pentode: grid-cathode, screen-cathode, plate-cathode.
+    // O light-emitting diode and photocell: anode-cathode, the cell.
     char kind; int port; int size() const { return kind == 'D' ? 1 : kind == 'N' ? 3 : 2; } bool tube() const { return strchr("TZYN", kind) != nullptr; }
     double is = 0, nf = VT, nr = VT, bf = 1, br = 1, ivaf = 0, ivar = 0, ikf = 0, ikr = 0, ise = 0, ne = VT, isc = 0, nc = VT, tf = 0, tr = 0, beta = 0, vto = 0, lambda = 0;
     double mu = 0, ex = 1.5, kg1 = 1, kp = 1, kvb = 1, gg = 0, cg = 1, xg = 1.5, g = 0, c = 1, ig0 = 0, kg2 = 1, rgk = 1, vg = 0, kn = 1;
+    double ra = 1, pa = 1, rb = 0, pb = 1, dark = 0; bool held = false;     // a cell: g its conductance; held: it stays during a sample and Cell moves it
     Junction ja, jb;
+    double lit(double amps, double& slope) const {                         // conductance after a long time in the light of a steady current
+        slope = 0; if (amps <= 0) return dark; const double x = ra*std::pow(amps, -pa), y = rb*std::pow(amps, -pb), c = 1/(x+y); slope = c*c*(pa*x+pb*y)/amps; return dark+c;
+    }
 };
 
-inline double ex(double u) { return std::exp(std::min(u, 60.)); }
+inline double ex(double u) { return std::exp(std::min(u, 100.)); }   // an LED with a tiny saturation current gets past 60
 inline double softplus(double u) { return u > 40 ? u : u < -40 ? std::exp(u) : std::log1p(std::exp(u)); }
 inline double sigmoid(double u) { return u > 40 ? 1 : u < -40 ? std::exp(u) : 1/(1+std::exp(-u)); }
 
@@ -247,7 +279,10 @@ inline double raise(double x, double p, double& slope) { if (x <= 0) return slop
 // Current into every port, its slopes G = d(i)/d(v) row by row, and the charge on the ports with its slopes H.
 inline void device(const Device& d, const double* v, double* i, double* G, double* q, double* H) {
     const int size = d.size(); for (int k = 0; k < size*size; k++) H[k] = 0; for (int k = 1; k < size; k++) q[k] = 0;   // a diode has one port: q[1] belongs to the next device
-    if (d.kind == 'Q') {
+    if (d.kind == 'O') {
+        const double e = ex(v[0]/d.nf), a = d.is*(e-1); double s = 0; const double c = d.held ? d.g : d.lit(a, s);
+        q[0] = 0; i[0] = a+GMIN*v[0]; G[0] = d.is*e/d.nf+GMIN; G[1] = 0; i[1] = c*v[1]; G[2] = s*G[0]*v[1]; G[3] = c;
+    } else if (d.kind == 'Q') {
         const double ef = ex(v[0]/d.nf), er = ex(v[1]/d.nr), f = d.is*(ef-1), r = d.is*(er-1), gf = d.is*ef/d.nf, gr = d.is*er/d.nr;
         const double q1 = 1/(1-v[1]*d.ivaf-v[0]*d.ivar); double qb = q1, da = q1*q1*d.ivar, db = q1*q1*d.ivaf;
         if (d.ikf != 0 || d.ikr != 0) { const double s = std::sqrt(std::max(1+4*(f*d.ikf+r*d.ikr), 1e-12)), h = (1+s)/2; da = da*h+q1*gf*d.ikf/s; db = db*h+q1*gr*d.ikr/s; qb = q1*h; }
@@ -375,6 +410,60 @@ struct alignas(32) Pentodes {
     }
 };
 
+// --- Delay lines, delay chips and oscillators: voltages known before the circuit is solved ---------
+struct Wave {                                                              // SIN: offset, peak, phase. PULSE: low, high, then rise, width and fall as parts of the period
+    int source, control; double lo, hi; vector<double> shape; double phase = 0, speed = 0;
+    double at(double t) const {
+        const double* s = shape.data(); if (s[0] == 0) return s[1]+s[2]*std::sin(6.283185307179586*(t+s[3]));
+        return t < s[3] ? s[1]+(s[2]-s[1])*t/s[3] : t < s[3]+s[4] ? s[2] : t < s[3]+s[4]+s[5] ? s[2]-(s[2]-s[1])*(t-s[3]-s[4])/s[5] : s[1];
+    }
+    double rest() const { return shape[0] == 0 ? at(0) : shape[1]; }
+    double next() { const double x = at(phase); phase += speed; phase -= std::floor(phase); return x; }
+};
+
+// A delay line, ideal or a chip. The ideal one is robine-spice's: any delay, read between its samples. A chip is a row of cells that hold one sample
+// each and move on by one at every tick of a clock, a bucket brigade or the memory of a digital echo chip. The clock sets the delay: slow means long, a
+// coarse staircase and mirrored treble, and what is inside comes out at the new speed when it changes.
+struct Line {
+    static constexpr int TICKS = 32;                                       // most ticks in one step
+    int source, tap, sweep = -1, control = -1; bool by = false; double lo = 0, hi = 0;   // tap, sweep: which voltage goes in and which moves the delay; by: tap `sweep` is a current that sets it
+    double target = 0, current = 0, bend = 1, stretch = 0, rate = 0; vector<double> ring; size_t mask = 0, at = 0;
+    int cells = 0, terms = 1, ticks = 0; double full = 1e9, k2 = 0, k3 = 0, k3s = 0, gain = 1, base = 0, scale = 0, longest = 0, left[12] = {1};
+    double phase = 0, held = 0, before = 0, mid = 0, when[TICKS] = {};
+    void open(double r) {
+        rate = r; size_t n = 1; const double need = cells ? cells+2.*TICKS+12 : std::ceil(hi*rate)+8; while (n < need) n *= 2; ring.assign(n, 0); mask = n-1; stretch = hi > lo ? std::log(hi/lo) : 0; longest = cells ? 1e12 : (double)n-4;
+    }
+    void chip(const Model& m, const string& name) {
+        const bool echo = m.type == "echo"; cells = (int)std::lround(echo ? m.get("cells", 44000) : m.get("stages", 1024)/2); if (cells < 64 || cells > 1<<20) throw Error(name+": 128 to two million stages");   // two buckets per sample
+        full = m.get("full", 1e9); k2 = m.get("k2", 0); k3 = m.get("k3", 0); k3s = m.get("k3s", 0); gain = m.get("gain", 1); base = m.get("base", 0); scale = m.get("scale", 0);
+        const double a = m.get("smear", 0); if (a < 0 || a > 3) throw Error(name+": smear must be 0 to 3"); double w = std::exp(-a), sum = 0; terms = 0;   // what every bucket leaves behind for the next sample, summed over the chip
+        do { left[terms] = w; sum += w; w *= a/++terms; } while (terms < 12 && sum < .9995); for (int k = 0; k < terms; k++) left[k] /= sum;
+    }
+    void set(double seconds) { target = std::clamp(seconds*rate, std::max(1., cells/(TICKS-1.)), longest); }
+    void turn(double knob) { set(control < 0 ? lo : lo*std::exp(stretch*knob)); }
+    void swept(double x) { if (by) { set(base+scale/std::max(std::abs(x), 1e-9)); current = target; } else bend = std::exp(stretch*x); }
+    void fill(double x) { std::fill(ring.begin(), ring.end(), x); mid = held = before = x; phase = 0; ticks = 0; current = target; }
+    double read(double glide) {
+        current += glide*(target-current); double d = current; if (bend != 1) d = std::clamp(d*bend, std::max(1., lo*rate), hi*rate);
+        if (cells) {                                                       // the staircase, averaged over the step
+            const double speed = std::min(cells/d, TICKS-1.), was = phase; double sum = 0, from = 0; phase += speed; ticks = (int)phase; phase -= ticks;
+            for (int k = 0; k < ticks; k++) {
+                const double t = (k+1-was)/speed; sum += held*(t-from); from = when[k] = t; const size_t j = at+k-cells;
+                held = 0; for (int e = 0; e < terms; e++) held += left[e]*ring[(j-e)&mask];
+            }
+            return sum+held*(1-from);
+        }
+        const double whole = std::floor(d), f = d-whole; const size_t j = at-(size_t)whole; const double *r = ring.data(), x = r[j&mask]; if (f == 0) return x;
+        const double y = r[(j-1)&mask]; if (whole < 2) return x+f*(y-x);
+        const double p = 1+f, b = p-2, c = p-3; return -f*b*c/6*r[(j+1)&mask]+p*b*c/2*x-p*f*c/2*y+p*f*b/6*r[(j-2)&mask];   // third order through four samples
+    }
+    void write(double x) {
+        if (!cells) { ring[at++&mask] = x; return; }
+        const double k = k3+k3s*current/rate; for (int e = 0; e < ticks; e++) { const double u = std::clamp(before+(x-before)*when[e]-mid, -full, full); ring[at++&mask] = mid+gain*u*(1-u*(k2+u*k)); }
+        before = x;
+    }
+};
+
 // --- One circuit at one position of its switches ---------------------------------------------------
 struct alignas(32) Filter { double up[4][TAPS], down[4*TAPS]; };
 
@@ -397,14 +486,20 @@ public:
         auto node = [&](const string& s) { const string n = real(s); if (n == "0") return -1; auto i = index.find(n); if (i != index.end()) return i->second; const int k = (int)index.size(); index[n] = k; nodeNames.push_back(low(s) == n ? s : n); return k; };
         auto inner = [&](const string& s) { index[s] = (int)index.size(); nodeNames.push_back(s); return index[s]; };
         auto cap = [&](int a, int b, double c) { if (a != b && c > 0) { caps.push_back({a, b, c}); coil.push_back(-1); } };
-        vector<Source> sources; vector<Link> currents; vector<Controlled> controlled; std::map<string, int> named;
+        vector<Source> sources; vector<Link> currents, taps; vector<string> setters; vector<Controlled> controlled; std::map<string, int> named;
         for (const Part* q : parts) {
             if (q->kind == 'S') continue;
-            int n[4]; for (size_t k = 0; k < q->nodes.size(); k++) n[k] = node(q->nodes[k]);
+            int n[5]; for (size_t k = 0; k < q->nodes.size(); k++) n[k] = node(q->nodes[k]);
             if (q->kind == 'R') { if (n[0] != n[1]) fixed.push_back({n[0], n[1], 1/std::max(q->value, .001)}); }
             else if (q->kind == 'C') cap(n[0], n[1], q->value);
             else if (q->kind == 'L') { if (n[0] != n[1]) { caps.push_back({n[0], n[1], q->value}); coil.push_back(coils++); } }
-            else if (q->kind == 'V') { named[low(q->name)] = (int)sources.size(); sources.push_back({n[0], n[1], q->value, false}); }
+            else if (q->kind == 'V') { named[low(q->name)] = (int)sources.size(); sources.push_back({n[0], n[1], q->value, false}); if (!q->wave.empty()) waves.push_back({named[low(q->name)], q->control.empty() ? -1 : p.control(q->control), q->range[0], q->range[1], q->wave}); }
+            else if (q->kind == 'A') {
+                Line l; l.source = (int)sources.size(); named[low(q->name)] = l.source; sources.push_back({n[0], n[1], 0, false}); l.tap = (int)taps.size(); taps.push_back({n[2], n[3], 0}); if (!q->control.empty()) l.control = p.control(q->control);
+                if (!q->range.empty()) { l.lo = q->range[0]; l.hi = q->range[1]; } if (!q->model.empty()) l.chip(p.models.at(q->model), q->name);
+                if (q->nodes.size() > 4) { l.sweep = (int)taps.size(); taps.push_back({n[4], -1, 0}); } else if (!q->by.empty()) { l.by = true; l.sweep = (int)taps.size(); taps.push_back({-1, -1, 0}); }
+                setters.resize(taps.size()); setters.back() = q->by; l.open(rate); lines.push_back(std::move(l));
+            }
             else if (q->kind == 'E') { controlled.push_back({'E', (int)sources.size(), 0, n[2], n[3], q->value, ""}); named[low(q->name)] = (int)sources.size(); sources.push_back({n[0], n[1], 0, false}); }
             else if (q->kind == 'G') controlled.push_back({'G', n[0], n[1], n[2], n[3], q->value, ""});
             else if (q->kind == 'F') controlled.push_back({'F', n[0], n[1], 0, 0, q->value, q->model});
@@ -413,9 +508,9 @@ public:
             else device(p, *q, n, inner, cap);
         }
         sources.push_back({node(p.in), -1, 0, true}); const int o = node(p.out);
-        nodes = (int)index.size(); N = nodes+(int)sources.size()+coils; NX = (int)caps.size(); NP = (int)ports.size();
+        nodes = (int)index.size(); N = nodes+(int)sources.size()+coils; NX = (int)caps.size(); NP = (int)ports.size(); NF = (int)(lines.size()+waves.size()); NT = (int)taps.size();
         if (NP > MAXP) throw Error("too many transistors, tubes and diodes at once ("+std::to_string(NP)+" junctions, limit "+std::to_string(MAXP)+")");
-        if (NX > MAXX) throw Error("too many capacitors and coils at once"); if (N > 400) throw Error("too many nodes at once");
+        if (NX > MAXX) throw Error("too many capacitors and coils at once"); if (NF > MAXF) throw Error("too many delay lines and oscillators at once"); if (N > 400) throw Error("too many nodes at once");
         S0.assign(N*N, 0); b0.assign(N, 0); bu.assign(N, 0); outNode = o; if (o < 0) throw Error("the output is grounded");
         for (const Link& r : fixed) stamp(S0, r.a, r.b, r.v);
         for (size_t k = 0; k < sources.size(); k++) {
@@ -428,24 +523,27 @@ public:
             else if (c.kind == 'G') { put(c.a, c.c, c.v); put(c.a, c.d, -c.v); put(c.b, c.c, -c.v); put(c.b, c.d, c.v); }
             else { const auto s = named.find(c.source); if (s == named.end()) throw Error("no voltage source called "+c.source); put(c.a, nodes+s->second, c.v); put(c.b, nodes+s->second, -c.v); }
         }
+        for (int k = 0; k < NT; k++) if (!setters[k].empty()) { const auto e = named.find(setters[k]); if (e == named.end()) throw Error("no voltage source called "+setters[k]); taps[k].a = nodes+e->second; }
+        this->taps = taps;
         for (const Link& c : currents) { if (c.a >= 0) b0[c.a] -= c.v; if (c.b >= 0) b0[c.b] += c.v; }
         for (int k = 0; k < NX; k++) {                                     // a coil has a row of its own, for its current; at rest it is a wire
             if (int& r = coil[k]; r >= 0) { r += N-coils; gc.push_back(1/(2*rate*caps[k].v)); put(caps[k].a, r, 1); put(caps[k].b, r, -1); put(r, caps[k].a, 1); put(r, caps[k].b, -1); put(r, r, -1e-9); }
             else gc.push_back(2*rate*caps[k].v);
         }
-        rowsA = NP+NX+1; strideA = (rowsA+3)&~3; colsA = NX+2; rowsB = NX+1; strideB = (rowsB+3)&~3; strideP = (NP+3)&~3;
-        A.resize(strideA*colsA+4); B.resize(strideB*NP+4); K.resize(strideP*NP+4); work.resize(N*N); rhs.resize(N*(NX+NP+2)); state.resize(NX+2+4);
+        rowsA = NP+NX+1+NT; strideA = (rowsA+3)&~3; colsA = NX+2+NF; rowsB = NX+1+NT; strideB = (rowsB+3)&~3; strideP = (NP+3)&~3;
+        A.resize(strideA*colsA+4); B.resize(strideB*NP+4); K.resize(strideP*NP+4); work.resize(N*N); rhs.resize(N*(NX+NP+2+NF)); state.resize(NX+2+NF+4);
         for (const Device& d : devices) {                                  // top: where a volt more starts to matter more than the circuit around it
             for (int r = d.port; r < d.port+d.size(); r++) {
                 const bool pn = !d.tube() && (d.kind != 'M' || (r > d.port && d.is != 0));
                 tol[r] = !d.tube() ? TOL : r == d.port ? .02 : .4; lead[r] = !d.tube() ? .05 : r == d.port ? .5 : 20; off[r] = d.kind == 'D' || d.kind == 'Q';
                 top[r] = !pn ? 1e9 : strchr("DM", d.kind) ? d.nf*std::max(16., std::log(d.nf/(1.4*d.is))) : 16*d.nf; tight[r] = 2.4*d.nf; far[r] = d.tube() ? 200 : 1e9; first[r] = d.tube() ? 20 : pn ? 3.2*d.nf : 1;
             }
+            if (d.kind == 'O') { const int r = d.port; off[r] = true; top[r] = d.nf*std::max(16., std::log(d.nf/(1.4*d.is))); tol[r+1] = 1; lead[r+1] = first[r+1] = 20; top[r+1] = 1e9; }   // the cell is a resistor
             if (d.kind == 'N') plates.push_back(d.port+2);
         }
         for (const Device& d : devices) if (d.kind == 'Q') { if (packs.empty() || packs.back().n == 4) packs.emplace_back(); packs.back().add(d); }
             else if (d.kind == 'Z') { if (triodes.empty() || triodes.back().n == 4) triodes.emplace_back(); triodes.back().add(d); }
-            else if (d.kind == 'N') { if (pentodes.empty() || pentodes.back().n == 4) pentodes.emplace_back(); pentodes.back().add(d); } else others.push_back(d);
+            else if (d.kind == 'N') { if (pentodes.empty() || pentodes.back().n == 4) pentodes.emplace_back(); pentodes.back().add(d); } else { for (Cell& c : cells) if (d.kind == 'O' && devices[c.other].port == d.port) c.other = (int)others.size(); others.push_back(d); others.back().held = d.kind == 'O'; }
         double answer = 0; for (const Device& d : devices) answer += d.kind == 'D' ? .5 : d.tube() && d.kind != 'N' ? 1 : 2;   // about how many currents answer to their voltages
         fewer = answer < .8*NP || NP > 14;
         filters(); choose(std::make_integer_sequence<int, 25>()); sizes(std::make_integer_sequence<int, MAXP>()); values = knobs; fold(values); rest();
@@ -461,6 +559,9 @@ public:
         for (int k = 0; k < NX; k++) state[2+k] = coil[k] < 0 ? gc[k]*across(operating, caps[k].a, caps[k].b) : -operating[coil[k]];
         state[0] = 1; state[1] = 0; memset(q1, 0, sizeof q1); memset(iq, 0, sizeof iq);
         double g[9], h[9]; for (const Device& d : devices) pedal::device(d, v+d.port, i+d.port, g, q1+d.port, h);
+        for (Cell& c : cells) { Device& d = others[c.other]; double s; d.g = d.lit(i[d.port], s); c.light = c.loss(d.g); }
+        for (Line& l : lines) { if (l.sweep >= 0) l.swept(across(operating, taps[l.sweep].a, taps[l.sweep].b)); l.fill(across(operating, taps[l.tap].a, taps[l.tap].b)); }
+        for (Wave& w : waves) w.phase = 0;
         memcpy(vold, v, sizeof v); memset(dold, 0, sizeof dold); memset(hist, 0, sizeof hist); hp = 0; std::fill(std::begin(lowbuf), std::end(lowbuf), operating[outNode]); lp = 0;
     }
 
@@ -476,6 +577,9 @@ private:
     struct Link { int a, b; double v; };
     struct Source { int a, b; double v; bool input; };
     struct Controlled { char kind; int a, b, c, d; double v; string source; };   // E: a is its source; G and F: current out of a into b
+    // How a photocell follows its light. Free charges make it conduct; few of them find each other slowly, so the resistance climbs by `rise` ohms a step in the dark; many vanish in `tau` steps.
+    struct Cell { int other; double tau, rise, lag, light; double loss(double g) const { return rise*g*g/(1+rise*tau*g); } void follow(Device& d, double amps) { double s; light += lag*(loss(d.lit(amps, s))-light); d.g += light-loss(d.g); } };
+    vector<Cell> cells; vector<Line> lines; vector<Wave> waves; vector<Link> taps; int NF = 0, NT = 0;   // known voltages: lines, then waves; taps: what goes into the lines, read after every step
     struct Pot { int a, w, b; double r; char taper; int control; double scale; };
     vector<Link> fixed, caps, ports; vector<int> coil, plates; int coils = 0;   // coil: its row, -1 for a capacitor
     vector<Pot> pots; vector<Device> devices, others; vector<Pack> packs; vector<Triodes> triodes; vector<Pentodes> pentodes; double (Circuit::*run)(double) = nullptr; vector<double> S0, b0, bu, gc, K, work, rhs, values;
@@ -523,6 +627,10 @@ private:
             ports.push_back({n[1], n[2], 0}); ports.push_back({n[0], n[2], 0});
             d.mu = m.get("mu", 100); d.ex = m.get("ex", 1.4); d.kg1 = m.get("kg1", 1060); d.kp = m.get("kp", 600); d.kvb = m.get("kvb", 300); d.gg = m.get("gg", 6e-4); d.cg = m.get("cg", 10); d.xg = m.get("xg", 1.3);
             cap(n[1], n[2], m.get("cgk", 0)); cap(n[1], n[0], m.get("cgp", 0)); cap(n[0], n[2], m.get("cpk", 0));
+        } else if (d.kind == 'O') {                                        // anode cathode cell cell; without numbers a VTL5C3 after PerkinElmer's curves
+            const int k = series(n[1], "rs"); ports.push_back({n[0], k, 0}); ports.push_back({n[2], n[3], 0}); d.is = m.get("is", 1.5e-28); d.nf = VT*m.get("n", 1);
+            d.pa = m.get("pa", 1.673); d.pb = m.get("pb", .723); d.ra = m.get("ra", 17740)*std::pow(1e-3, d.pa); d.rb = m.get("rb", 12540)*std::pow(1e-3, d.pb); d.dark = 1/m.get("dark", 1e7);
+            cells.push_back({(int)devices.size(), rate*m.get("tau", .0024), m.get("rise", 1.18e7)/rate, 1/(rate*m.get("lag", .00165)), 0});
         } else {
             const int k = series(n[1], "rs"); ports.push_back({n[0], k, 0});
             d.is = m.get("is", 1e-14); d.nf = VT*m.get("n", 1); d.tf = m.get("tt", 0); d.ja.set(m.get("cjo", 0), m.get("vj", 1), m.get("m", .5), fc);
@@ -567,21 +675,24 @@ private:
             if (coil[k] < 0) { stamp(work, caps[k].a, caps[k].b, gc[k]); continue; }
             double* r = &work[coil[k]*N]; if (caps[k].a >= 0) r[caps[k].a] = gc[k]; if (caps[k].b >= 0) r[caps[k].b] = -gc[k]; r[coil[k]] = -1;
         }
-        const int m = NX+NP+2; std::fill(rhs.begin(), rhs.end(), 0);      // columns: constant, input, capacitors, ports
+        const int m = NX+NP+2+NF; std::fill(rhs.begin(), rhs.end(), 0);   // columns: constant, input, capacitors, ports, delay lines and oscillators
+        for (int k = 0; k < NF; k++) rhs[(nodes+(k < (int)lines.size() ? lines[k].source : waves[k-lines.size()].source))*m+2+NX+NP+k] = 1;
+        for (Line& l : lines) if (!l.by) l.turn(l.control < 0 ? 0 : knobs[l.control]);
+        for (Wave& w : waves) w.speed = (w.control < 0 ? w.lo : w.lo*std::pow(w.hi/w.lo, knobs[w.control]))/rate;
         for (int r = 0; r < N; r++) { rhs[r*m] = b0[r]; rhs[r*m+1] = bu[r]; }
         for (int k = 0; k < NX; k++) if (coil[k] >= 0) rhs[coil[k]*m+2+k] = 1; else { if (caps[k].a >= 0) rhs[caps[k].a*m+2+k] += 1; if (caps[k].b >= 0) rhs[caps[k].b*m+2+k] -= 1; }
         for (int k = 0; k < NP; k++) { if (ports[k].a >= 0) rhs[ports[k].a*m+2+NX+k] -= 1; if (ports[k].b >= 0) rhs[ports[k].b*m+2+NX+k] += 1; }
         solve(work, rhs, N, m);
         auto pick = [&](const Link& l, int c) { return (l.a >= 0 ? rhs[l.a*m+c] : 0)-(l.b >= 0 ? rhs[l.b*m+c] : 0); };
-        for (int c = 0; c < colsA; c++) {
-            double* a = A.data()+c*strideA;
+        for (int col = 0; col < colsA; col++) {
+            double* a = A.data()+col*strideA; const int c = col < NX+2 ? col : col+NP;
             for (int r = 0; r < NP; r++) a[r] = pick(ports[r], c);
             for (int r = 0; r < NX; r++) a[NP+r] = sign(r)*(2*gc[r]*pick(caps[r], c)-(c == 2+r ? 1 : 0));   // next state of capacitor r; a coil's runs the other way
-            a[NP+NX] = rhs[outNode*m+c];
+            a[NP+NX] = rhs[outNode*m+c]; for (int r = 0; r < NT; r++) a[NP+NX+1+r] = pick(taps[r], c);
         }
         for (int c = 0; c < NP; c++) {
             double* b = B.data()+c*strideB; for (int r = 0; r < NX; r++) b[r] = sign(r)*2*gc[r]*pick(caps[r], 2+NX+c);
-            b[NX] = rhs[outNode*m+2+NX+c]; for (int r = 0; r < NP; r++) K[c*strideP+r] = pick(ports[r], 2+NX+c);
+            b[NX] = rhs[outNode*m+2+NX+c]; for (int r = 0; r < NT; r++) b[NX+1+r] = pick(taps[r], 2+NX+c); for (int r = 0; r < NP; r++) K[c*strideP+r] = pick(ports[r], 2+NX+c);
             reach[c] = 0; for (int r = 0; r < NP; r++) reach[c] = std::max(reach[c], std::abs(K[c*strideP+r]));
         }
     }
@@ -643,7 +754,8 @@ private:
 
     template<int M> double step(double u) {                                // M: number of junctions, 0 when only known at run time
         const int np = M ? M : NP, w = (np+3)&~3, nd = (int)devices.size(); const double kq = 2*rate;
-        alignas(32) double p[MAXP+MAXX+8], y[MAXX+8], dv[MAXP+4], leap[MAXP]; int n = 0; bool done = false;
+        alignas(32) double p[MAXP+MAXX+2*MAXF+8], y[MAXX+2*MAXF+8], dv[MAXP+4], leap[MAXP]; int n = 0; bool done = false;
+        if (NF) { double* x = &state[2+NX]; const double glide = 1/(.05*rate); for (Line& l : lines) *x++ = l.read(glide); for (Wave& w : waves) *x++ = w.next(); }
         state[1] = u; mul(A.data(), strideA, colsA, state.data(), p);
         for (int r = 0; r < np; r++) {                                     // start from the trend, bent like the last change where the trend is steady
             const double d = v[r]-vold[r], bend = d-dold[r]; vold[r] = v[r]; dold[r] = d; const bool free = off[r] && v[r] < 0;
@@ -701,6 +813,8 @@ private:
         mul(B.data(), strideB, np, i, y);
         const double out = p[np+NX]+y[NX]; for (int r = 0; r < NX; r++) state[2+r] = p[np+r]+y[r];
         for (int r = 0; r < np; r++) { iq[r] = kq*(q[r]-q1[r])-iq[r]; q1[r] = q[r]; }
+        for (Cell& c : cells) { Device& d = others[c.other]; c.follow(d, i[d.port]); }
+        for (Line& l : lines) { auto tap = [&](int t) { return p[np+NX+1+t]+y[NX+1+t]; }; l.write(tap(l.tap)); if (l.sweep >= 0) l.swept(tap(l.sweep)); }
         return out;
     }
 
@@ -776,9 +890,11 @@ private:
     // Resting point: the supply is turned up in 20 steps so that Newton's method never has to jump.
     double vrest[MAXP+4] = {};
     vector<double> dcS, dcR;
+    void still(vector<double>& S) const { S = S0; withPots(S, values); for (int k = 0; k < nodes; k++) S[k*N+k] += 1e-13; for (const Line& l : lines) { const int r = nodes+l.source; const Link& t = taps[l.tap]; if (t.a >= 0) S[r*N+t.a] -= 1; if (t.b >= 0) S[r*N+t.b] += 1; } }   // at rest a delay line gives what it gets
+    double supply(int r) const { for (const Wave& w : waves) if (r == nodes+w.source) return w.rest(); return b0[r]; }
     bool dc(bool warm) {
-        vector<double> &S = dcS, &R = dcR; S = S0; R.assign(N*(NP+1), 0); withPots(S, values); const int m = NP+1; for (int k = 0; k < nodes; k++) S[k*N+k] += 1e-13;
-        for (int r = 0; r < N; r++) R[r*m] = b0[r];
+        vector<double> &S = dcS, &R = dcR; still(S); R.assign(N*(NP+1), 0); const int m = NP+1;
+        for (int r = 0; r < N; r++) R[r*m] = supply(r);
         for (int k = 0; k < NP; k++) { if (ports[k].a >= 0) R[ports[k].a*m+1+k] -= 1; if (ports[k].b >= 0) R[ports[k].b*m+1+k] += 1; }
         solve(S, R, N, m);
         auto pick = [&](const Link& l, int c) { return (l.a >= 0 ? R[l.a*m+c] : 0)-(l.b >= 0 ? R[l.b*m+c] : 0); };
@@ -806,8 +922,7 @@ private:
         // would otherwise be off by volts from the last nanoampere.
         double big = 0;
         for (int t = 0; t < 8; t++) {
-            S = S0; withPots(S, values); for (int k = 0; k < nodes; k++) S[k*N+k] += 1e-13;
-            operating.assign(b0.begin(), b0.end()); big = 0;
+            still(S); operating.resize(N); for (int r = 0; r < N; r++) operating[r] = supply(r); big = 0;
             for (size_t k = 0; k < devices.size(); k++) {
                 const int p = devices[k].port, w = devices[k].size(); const double* g = G[k]; pedal::device(devices[k], v+p, i+p, G[k], q+p, H);
                 for (int r = 0; r < w; r++) {

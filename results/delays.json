@@ -1,0 +1,101 @@
+{
+ "robine-analog-delay, start": {
+  "esr": 1.274643251564064e-08,
+  "band": 0.019004946124388463,
+  "load": 0.1119,
+  "ngspice_load": 22.820054431497947,
+  "stuck": 0,
+  "worst_iterations": 1,
+  "iterations": 1.0
+ },
+ "robine-analog-delay, {'Time': 0, 'Repeat': 0.8}": {
+  "esr": 3.207183112678713e-08,
+  "band": 0.010863980401633357,
+  "load": 0.10335,
+  "ngspice_load": 7.424998239552069,
+  "stuck": 0,
+  "worst_iterations": 1,
+  "iterations": 1.0
+ },
+ "robine-chorus, {'Depth': 0}": {
+  "esr": 7.81437460815283e-09,
+  "band": 0.026996082551380595,
+  "load": 0.03375,
+  "ngspice_load": 3.573264119167134,
+  "stuck": 0,
+  "worst_iterations": 1,
+  "iterations": 1.0
+ },
+ "robine-tape-echo, {'Age': 0}": {
+  "esr": 1.5170390077029075e-08,
+  "band": 0.029304691223760934,
+  "load": 0.27739,
+  "ngspice_load": 26.104263115679586,
+  "stuck": 0,
+  "worst_iterations": 1,
+  "iterations": 1.0
+ },
+ "robine-tremolo, start": {
+  "esr": 2.4115146805768028e-05,
+  "band": 0.07118356078389512,
+  "load": 0.0461,
+  "ngspice_load": 2.027972957866066,
+  "stuck": 0,
+  "worst_iterations": 1,
+  "iterations": 1.0
+ },
+ "robine-tremolo, {'Speed': 1, 'Depth': 1}": {
+  "esr": 0.00024125690257554894,
+  "band": 0.13028123866634345,
+  "load": 0.08844,
+  "ngspice_load": 2.037532957168941,
+  "stuck": 0,
+  "worst_iterations": 1,
+  "iterations": 1.0
+ },
+ "robine-plate-reverb, start": {
+  "esr": 6.9755117928522825e-09,
+  "band": 0.02658736957231963,
+  "load": 0.09112,
+  "ngspice_load": 146.25359737495435,
+  "stuck": 0,
+  "worst_iterations": 1,
+  "iterations": 1.0
+ },
+ "robine-room-reverb, start": {
+  "esr": 7.189428039688252e-09,
+  "band": 0.02099989088091064,
+  "load": 0.117,
+  "ngspice_load": 62.4397923575054,
+  "stuck": 0,
+  "worst_iterations": 1,
+  "iterations": 1.0
+ },
+ "chip, start": {
+  "esr": 7.89133815399327e-05,
+  "band": 0.151693093047657,
+  "load": 0.05213,
+  "ngspice_load": 47.54212014285648,
+  "stuck": 0,
+  "worst_iterations": 1,
+  "iterations": 1.0
+ },
+ "opto, {'Light': 1}": {
+  "esr": 8.42892963421961e-08,
+  "band": 0.010372068154481686,
+  "load": 0.16522,
+  "ngspice_load": 7.949949353288512,
+  "stuck": 0,
+  "worst_iterations": 4,
+  "iterations": 1.061
+ },
+ "opto, {'Light': 0.6}": {
+  "esr": 7.46578863832958e-09,
+  "band": 0.00952244320488944,
+  "load": 0.29376,
+  "ngspice_load": 7.940226767825519,
+  "stuck": 0,
+  "worst_iterations": 3,
+  "iterations": 1.03
+ }
+}

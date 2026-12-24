@@ -1,0 +1,26 @@
+* A PT2399 as in the usual echo circuit, repeats only: input filter, memory, coding loss (R7 C5), output filters. Time is the resistor on pin 6.
+.pedal "PT2399"
+.in SRC
+.out OUT
+.knob Time 0 0 .5
+.model PT2399 ECHO CELLS=44000 BASE=29.7m SCALE=28.65u FULL=1.9 K3=.0015 K3S=.091
+R1 SRC A 15k
+C1 A 0 5.6n
+R2 A B 10k
+R3 A IN 15k
+C2 B IN 560p
+E1 IN 0 0 B 1e4
+VSET P6 0 2.5
+P1 P6 0 0 50k B Time
+A1 M 0 IN 0 PT2399 BY=VSET
+R7 M N 10k
+C5 N 0 5.6n
+E2 Q 0 N 0 1
+R4 Q C 15k
+C3 C 0 5.6n
+R5 C D 10k
+R6 C W 10k
+C4 D W 560p
+E3 W 0 0 D 1e4
+R8 W OUT 5.6k
+C6 OUT 0 10n
