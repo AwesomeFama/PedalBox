@@ -1,4 +1,4 @@
-"""A tiny plugin host for checking the built plugin. Usage: python host.py sound|stereo|pickup|gate|state|hands|reaper|window [pedal]   (python build.py first)"""
+"""A tiny plugin host for checking the built plugin. Usage: python host.py sound|stereo|pickup|guitar|gate|state|hands|reaper|window [pedal]   (python build.py first)"""
 import ctypes as C, os, sys, time, re
 from ctypes import wintypes as W
 from pathlib import Path
@@ -30,6 +30,7 @@ class Latency(C.Structure): _fields_ = [('get', F(u32, vp))]
 class Window(C.Structure): _fields_ = [('api', cp), ('handle', vp)]
 class Gui(C.Structure): _fields_ = [('supported', F(C.c_bool, vp, cp, C.c_bool)), ('preferred', vp), ('create', F(C.c_bool, vp, cp, C.c_bool)), ('destroy', F(None, vp)), ('set_scale', F(C.c_bool, vp, dbl)), ('get_size', F(C.c_bool, vp, C.POINTER(u32), C.POINTER(u32))), ('can_resize', F(C.c_bool, vp)), ('hints', vp), ('adjust', F(C.c_bool, vp, C.POINTER(u32), C.POINTER(u32))), ('set_size', F(C.c_bool, vp, u32, u32)), ('set_parent', F(C.c_bool, vp, C.POINTER(Window))), ('transient', vp), ('title', vp), ('show', F(C.c_bool, vp)), ('hide', F(C.c_bool, vp))]
 
+USER = OUT/'user'; os.environ['APPDATA'] = str(USER); CHOICES = USER/'Pedal Box/settings.txt'   # what is chosen under Advanced here stays away from the user's own choice
 LIB = C.CDLL(str(CLAP)); ENTRY = Entry.in_dll(LIB, 'clap_entry'); assert ENTRY.init(str(CLAP).encode())
 
 class Box:
@@ -224,33 +225,45 @@ def window(folder='Silicon Bender', size=None, off=False, hover=None):
     if size: w.value, h.value = size; b.gui.adjust(b.p, C.byref(w), C.byref(h)); b.gui.set_size(b.p, w, h)
     parent = u.CreateWindowExW(0x08000080, 'Static', 'check', 0x80000000, -4000, 0, w.value, h.value, None, None, None, None); assert b.gui.set_parent(b.p, C.byref(Window(b'win32', parent))); u.ShowWindow(vp(parent), 4)   # off screen, takes no focus
     child = u.FindWindowExW(parent, None, 'PcbstuffPedalBox', None); assert child; at = lambda x, y: (int(y)&0xffff)<<16 | (int(x)&0xffff); send = lambda m, x=0, y=0, k=0: u.SendMessageW(child, m, k, at(x, y))
+    u.GetClientRect.argtypes = [vp, vp]
     def shot(name):
-        d = g.CreateCompatibleDC(None); s = u.GetDC(child); m = g.CreateCompatibleBitmap(s, w.value, h.value); g.SelectObject(d, m); u.PrintWindow(child, d, 0); head = (C.c_int32*10)(40, w.value, -h.value, 1|32<<16, 0, 0, 0, 0, 0, 0); q = C.create_string_buffer(w.value*h.value*4); g.GetDIBits(d, m, 0, h.value, q, head, 0)
+        r = (C.c_long*4)(); u.GetClientRect(child, r); w.value, h.value = r[2], r[3]; d = g.CreateCompatibleDC(None); s = u.GetDC(child); m = g.CreateCompatibleBitmap(s, w.value, h.value); g.SelectObject(d, m); u.PrintWindow(child, d, 0); head = (C.c_int32*10)(40, w.value, -h.value, 1|32<<16, 0, 0, 0, 0, 0, 0); q = C.create_string_buffer(w.value*h.value*4); g.GetDIBits(d, m, 0, h.value, q, head, 0)
         f = OUT/f'{name}.png'; Image.frombuffer('RGB', (w.value, h.value), q.raw, 'raw', 'BGRX', 0, 1).save(f); print(f, w.value, h.value)
     return b, send, shot, (w.value, h.value), lambda: (b.gui.destroy(b.p), b.close(), u.DestroyWindow(parent))
 
 def hands():
     """A hand in the window: drag, wheel, double click, toggle, footswitch, and what the host hears of it."""
     ok = lambda y, t: print('ok ' if y else 'BAD', t); DOWN, UP, DOUBLE, MOVE = 0x201, 0x202, 0x203, 0x200
-    b, send, shot, (w, h), end = window(); s = h/700; W, X = w/s, w/s/2; at = {'Input': (X-106, 155), 'Attack': (X, 155), 'Bias': (X+106, 155), 'Tone': (X-106, 288), 'Level': (X+106, 288), 'Mode': (X, 288), 'Bypass': (X, 589), 'Stereo': (W-33, 687), 'Pickup': (W-106, 687), 'Gate': (W-180, 687)}; at = {k: (x*s, y*s) for k, (x, y) in at.items()}
+    CHOICES.unlink(missing_ok=True); b, send, shot, (w, h), end = window(); s = h/700; W, X = w/s, w/s/2; at = {'Input': (X-106, 155), 'Attack': (X, 155), 'Bias': (X+106, 155), 'Tone': (X-106, 288), 'Level': (X+106, 288), 'Mode': (X, 288), 'Bypass': (X, 589), 'Stereo': (W-33, 687), 'Gate': (W-90, 687)}; at = {k: (x*s, y*s) for k, (x, y) in at.items()}
     def heard(): b.told.clear(); b.params.flush(b.p, None, C.byref(b.out)); return [t for t, _, _ in b.told]
     x, y = at['Attack']; send(DOWN, x, y, 1); send(MOVE, x, y-55*s, 1); send(UP, x, y-55*s); ok(abs(b.get('Attack')-.75) < .01, f"dragged Attack up: {b.text('Attack')}"); t = heard(); ok(t[0] == 7 and t[-1] == 8 and 5 in t, 'the host hears touch, value, release')
     send(DOUBLE, x, y, 1); ok(b.get('Attack') == .5, 'double click puts it back'); send(DOWN, x, y, 1); send(MOVE, x, y-55*s, 5); send(UP, x, y); ok(.52 < b.get('Attack') < .55, f"with Shift it moves finely: {b.text('Attack')}")
     m = [];
     for _ in range(3): send(DOWN, *at['Mode'], 1); send(UP, *at['Mode']); m.append(b.text('Mode'))
     ok(m == ['Mk I', 'Mk 1.5', 'Mk II'], f'clicks on the toggle: {m}'); send(DOWN, *at['Bypass'], 1); send(UP, *at['Bypass']); ok(b.get('Bypass') == 1, 'footswitch bypasses'); b.put(Input=.2, Bias=.8, Tone=.35, Mode=.5); shot('window-off'); send(DOWN, *at['Bypass'], 1); send(UP, *at['Bypass']); shot('window'); heard()
-    send(MOVE, *at['Stereo']); shot('window-mono'); send(DOWN, *at['Stereo'], 1); send(UP, *at['Stereo']); ok(b.get('Stereo') == 1 and heard() == [7, 5, 8], 'the button in the corner turns stereo on, and the host hears of it'); shot('window-stereo'); b.start(); z = np.sin(np.arange(4000)/20)/9; y = b.run(z, right=.5*z); ok(not np.array_equal(y[0], y[1]), 'the sides differ'); send(DOWN, *at['Stereo'], 1); send(UP, *at['Stereo']); y = b.run(np.tile(z, 3), right=.5*np.tile(z, 3))[:, 4000:]; ok(b.get('Stereo') == 0 and np.array_equal(y[0], y[1]), 'another click while it plays: mono'); send(MOVE, *at['Pickup']); b.put(Pickup_loading=3); shot('window-pickup'); send(MOVE, *at['Gate']); b.put(Input_gate=3); shot('window-gate'); end()
+    send(MOVE, *at['Stereo']); shot('window-mono'); send(DOWN, *at['Stereo'], 1); send(UP, *at['Stereo']); ok(b.get('Stereo') == 1 and heard() == [7, 5, 8], 'the button in the corner turns stereo on, and the host hears of it'); shot('window-stereo'); b.start(); z = np.sin(np.arange(4000)/20)/9; y = b.run(z, right=.5*z); ok(not np.array_equal(y[0], y[1]), 'the sides differ'); send(DOWN, *at['Stereo'], 1); send(UP, *at['Stereo']); y = b.run(np.tile(z, 3), right=.5*np.tile(z, 3))[:, 4000:]; ok(b.get('Stereo') == 0 and np.array_equal(y[0], y[1]), 'another click while it plays: mono'); send(MOVE, *at['Gate']); b.put(Input_gate=3); shot('window-gate'); send(MOVE, X, 60*s); b.put(Pickup_loading=2); shot('window-hidden'); end()
     b, send, shot, size, end = window('Silicon Bender breadboard', (900, 1000)); shot('window-plain'); ok(abs(size[1]-1000) < 2, f'resized to {size}'); b.load(pedal('Silicon Bender').replace(b'Q2 ', b'* Q2 ')); send(0x113); shot('window-changed'); old = pedal('Silicon Bender breadboard'); looks = []
     for s in (old, old.replace(b'\ntext\n', b'\ntext\n* another comment\n'), old.replace(b'C12 VF 0 470u', b'C12 VF 0 47u')): b.load(s); send(0x113); shot('window-compare'); looks.append((OUT/'window-compare.png').read_bytes())
     ok(looks[0] == looks[1] != looks[2], 'another comment in the pedal file gives no notice, another part does'); end()
+    b, send, shot, (w, h), end = window(); s = h/700
+    def grown(c, send, shot, size): send(0x113); ok(c.resized == (size[0], round(size[1]*726/700)), f'Advanced in the menu shows the guitar, and the window grows from {size} to {c.resized}'); shot('window-guitar-off')
+    *_, listed, _ = menu([0x26, 0x27, 0x0d], then=grown); more = lambda q: [(t, s) for t, s, _ in q][-1]; ok(more(listed) == ('Advanced', [('Show the guitar: pickup, volume and tone', None, False)]), f'it is not shown at first: {more(listed)}'); (OUT/'menu.png').replace(OUT/'menu-advanced.png'); ok(CHOICES.read_text() == 'guitar 1\n', 'the choice is kept in a file of the user')
+    b.resized = None; send(0x113); ok(b.resized == (w, round(h*726/700)), f'a window that was open already follows: {b.resized}'); b.put(Pickup_loading=0); heard(); at |= {'Pickup': (108*s, 687*s), 'Volume': ((W-150)*s, 687*s), 'Guitar tone': ((W-40)*s, 687*s)}
+    def drag(n, by): x, y = at[n]; send(DOWN, x, y, 1); send(MOVE, x, y+by*s, 1); send(UP, x, y+by*s)
+    drag('Volume', 66); drag('Guitar tone', 66); send(MOVE, *at['Volume']); send(0x20a, at['Volume'][0]-4000, at['Volume'][1], -120 << 16 & 0xffffffff); ok(b.get('Guitar volume') == b.get('Guitar tone') == 1 and not heard(), 'without a pickup the volume and tone do not turn'); shot('window-guitar-none')
+    b.put(Pickup_loading=2); heard(); drag('Volume', 66); t = heard(); ok(abs(b.get('Guitar volume')-.7) < .01 and t[0] == 7 and t[-1] == 8 and 5 in t, f"with one the volume does: {b.text('Guitar volume')}, and the host hears of it"); drag('Guitar tone', 132); ok(abs(b.get('Guitar tone')-.4) < .01, f"so does the tone: {b.text('Guitar tone')}"); send(MOVE, *at['Volume']); shot('window-guitar')
+    v = b.get('Guitar volume'); send(0x20a, at['Volume'][0]-4000, at['Volume'][1], 120 << 16); ok(v < b.get('Guitar volume') < v+.1, f"the wheel turns it too: {b.text('Guitar volume')}"); send(DOUBLE, *at['Volume'], 1); ok(b.get('Guitar volume') == 1, 'double click: full up'); send(DOWN, (W-33)*s, 713*s, 1); send(UP, (W-33)*s, 713*s); ok(b.get('Stereo') == 1, 'the bottom line works at its new place'); end()
+    b, send, shot, size, end = window('Silicon Bender breadboard', (900, 1000)); ok(abs(size[1]-1000) < 2, f'a new window shows it at once, resized to {size}'); shot('window-guitar-plain')
+    def shrunk(c, q, shot, z): q(0x113); ok(c.resized == (z[0], round(z[1]*700/726)), f'Advanced hides it again: {z} to {c.resized}')
     _, listed, got = menu([0x28]*3+[0x0d], at['Pickup']); names = [t for t, *_ in listed]; got = got['Pickup loading']; ok(got == 'Humbucker' and names[1:4] == ['Single coil', 'Humbucker', 'Hot humbucker'] and [k for *_, k in listed] == [True]+4*[False], f'the pickup button has a menu: {names}; chosen: {got}'); (OUT/'menu.png').replace(OUT/'menu-pickup.png')
+    *_, listed, _ = menu([0x26, 0x27, 0x0d], then=shrunk); ok(more(listed)[1][0][2], 'and has its mark while it is shown'); ok(CHOICES.read_text() == 'guitar 0\n', 'that is kept too'); send(0x113); z = b.resized; ok(z == (size[0], round(size[1]*700/726)), f'a window of another size follows: {size} to {z}'); end()
     _, listed, got = menu([0x28]*4+[0x0d], at['Gate']); names = [t for t, *_ in listed]; got = got['Input gate']; ok(got == '-60 dB' and names[:6] == ['Off', '-80 dB', '-70 dB', '-60 dB', '-50 dB', '-40 dB'] and [k for *_, k in listed] == [True]+6*[False], f'so has the gate button: {names}; chosen: {got}'); (OUT/'menu.png').replace(OUT/'menu-gate.png')
-    shut, listed, _ = menu([]); names = [t for t, *_ in listed]; groups = {t: [q for q, *_ in s] for t, s, _ in listed if s}; here = {d.name: sorted(p.name for p in d.iterdir() if p.is_dir()) for d in (HERE/'pedals').iterdir() if d.is_dir()}
+    shut, listed, _ = menu([]); names = [t for t, *_ in listed]; groups = {t: [q for q, *_ in s] for t, s, _ in listed if s and t != 'Advanced'}; here = {d.name: sorted(p.name for p in d.iterdir() if p.is_dir()) for d in (HERE/'pedals').iterdir() if d.is_dir()}
     ok(list(groups) == sorted(here) and all(len(groups[g]) == len(here[g]) for g in here), f"the menu has a sub-menu for each category: {', '.join(f'{g} {len(q)}' for g, q in groups.items())}"); ok([(t, [q for q, _, k in s if k]) for t, s, k in listed if k] == [('Fuzzes', ['Silicon Bender'])], 'the pedal that is on has its mark, and so has its category'); ok(shut == 'Fuzzes/Silicon Bender', 'closing the menu leaves the pedal')
     at = names.index('Distortions'); got, *_ = menu([0x28]*(at+1)+[0x27, 0x28, 0x0d]); ok(got == 'Distortions/'+here['Distortions'][1], f'chosen from a sub-menu: {got}')
 
-def menu(keys, at=(20, 10)):
-    """Opens the menu under this place, reads it, presses these keys in it and tells which pedal, pickup and gate are on after that. A picture of the menu is taken before the last key."""
+def menu(keys, at=(20, 10), then=None):
+    """Opens the menu under this place, reads it, presses these keys in it and tells which pedal, pickup and gate are on after that; then() looks at the window before it closes. A picture of the menu is taken before the last key."""
     from PIL import Image
     from threading import Thread
     b, send, shot, size, end = window(); u, g = C.WinDLL('user32'), C.WinDLL('gdi32'); u.GetWindowThreadProcessId.argtypes = [vp, vp]; u.GetMenuStringW.argtypes = [vp, C.c_uint, W.LPWSTR, C.c_int, C.c_uint]; u.GetSubMenu.argtypes = [vp, C.c_int]; u.GetSubMenu.restype = vp; u.GetMenuState.argtypes = [vp, C.c_uint, C.c_uint]; u.GetMenuItemCount.argtypes = [vp]; u.PostMessageW.argtypes = [vp, C.c_uint, C.c_size_t, C.c_ssize_t]; u.GetWindowRect.argtypes = [vp, vp]; u.IsWindowVisible.argtypes = [vp]
@@ -280,10 +293,10 @@ def menu(keys, at=(20, 10)):
         finally:
             time.sleep(.1); end = time.time()+10
             while menus() and time.time() < end: [u.PostMessageW(h, 0x100, 0x1b, 1) for h in menus()]; time.sleep(.2)   # a key can come too early on a busy computer, and an open menu would wait for ever
-    t = Thread(target=hand); t.start(); send(0x201, *at, 1); t.join(); chosen = {q: b.text(q) for q in ('Pickup loading', 'Input gate')}; r = re.search(rb'\nfile (.*)\n', b.save())[1].decode(); end(); return r, seen, chosen
+    t = Thread(target=hand); t.start(); send(0x201, *at, 1); t.join(); chosen = {q: b.text(q) for q in ('Pickup loading', 'Input gate')}; r = re.search(rb'\nfile (.*)\n', b.save())[1].decode(); then and then(b, send, shot, size); end(); return r, seen, chosen
 
 def reaper():
-    """In REAPER itself, in a setup of its own: put on by a script, played in stereo with a pickup in front, saved, then opened again and played."""
+    """In REAPER itself, in a setup of its own: put on by a script, played in stereo with a pickup in front, the guitar shown from its menu, saved, then opened again and played."""
     import base64, subprocess, warnings
     from scipy.io import wavfile; warnings.filterwarnings('ignore', message='Chunk')
     from PIL import Image
@@ -298,16 +311,28 @@ def reaper():
 local set = {{Attack = .9, Bias = .3, Mode = 0, Stereo = 1, ['Pickup loading'] = 2, ['Guitar volume'] = .7, ['Guitar tone'] = .4}}
 for i = 0, reaper.TrackFX_GetNumParams(tr, fx)-1 do local _, n = reaper.TrackFX_GetParamName(tr, fx, i); if set[n] then reaper.TrackFX_SetParam(tr, fx, i, set[n]) end end
 reaper.TrackFX_Show(tr, fx, 3); local t = reaper.time_precise()
-function go() if reaper.time_precise()-t < 4 then reaper.defer(go) else for i = 0, reaper.TrackFX_GetNumParams(tr, fx)-1 do local _, n = reaper.TrackFX_GetParamName(tr, fx, i); local _, v = reaper.TrackFX_GetFormattedParamValue(tr, fx, i); if v ~= '-' then f:write(n, ' = ', v, '\\n') end end; f:close(); reaper.Main_SaveProject(0, false); reaper.Main_OnCommand(42230, 0); reaper.Main_OnCommand(40004, 0) end end
+function go() if reaper.time_precise()-t < 7 then reaper.defer(go) else for i = 0, reaper.TrackFX_GetNumParams(tr, fx)-1 do local _, n = reaper.TrackFX_GetParamName(tr, fx, i); local _, v = reaper.TrackFX_GetFormattedParamValue(tr, fx, i); if v ~= '-' then f:write(n, ' = ', v, '\\n') end end; f:close(); reaper.Main_SaveProject(0, false); reaper.Main_OnCommand(42230, 0); reaper.Main_OnCommand(40004, 0) end end
 go()
 """)
-    exe = 'C:/Program Files/REAPER (x64)/reaper.exe'; env = os.environ | {'__COMPAT_LAYER': 'RunAsInvoker'}; p = subprocess.Popen([exe, '-newinst', '-nosplash', '-cfgfile', str(ini), str(d/'t.RPP'), str(d/'go.lua')], env=env)
+    exe = 'C:/Program Files/REAPER (x64)/reaper.exe'; (d/'Pedal Box/settings.txt').unlink(missing_ok=True); env = os.environ | {'__COMPAT_LAYER': 'RunAsInvoker', 'APPDATA': str(d)}; p = subprocess.Popen([exe, '-newinst', '-nosplash', '-cfgfile', str(ini), str(d/'t.RPP'), str(d/'go.lua')], env=env)
     u, g = C.WinDLL('user32'), C.WinDLL('gdi32'); u.SetProcessDpiAwarenessContext.argtypes = [vp]; u.SetProcessDpiAwarenessContext(vp(-4 & (2**64-1))); E = F(C.c_bool, vp, vp); found = []; u.EnumWindows.argtypes = [E, vp]; u.EnumChildWindows.argtypes = [vp, E, vp]; u.GetClassNameW.argtypes = [vp, W.LPWSTR, C.c_int]; u.GetWindowRect.argtypes = [vp, vp]
-    def child(h, top): n = C.create_unicode_buffer(64); u.GetClassNameW(h, n, 64); found.append((top, h)) if n.value == 'PcbstuffPedalBox' else None; return True
+    u.GetWindowThreadProcessId.argtypes = [vp, vp]; whose = u32()
+    def child(h, top): n = C.create_unicode_buffer(64); u.GetClassNameW(h, n, 64); u.GetWindowThreadProcessId(h, C.byref(whose)); found.append((top, h)) if n.value == 'PcbstuffPedalBox' and whose.value == p.pid else None; return True   # only in the REAPER started here: the user may have one open too
     end = time.time()+40
     while not found and time.time() < end and p.poll() is None: time.sleep(.3); u.EnumWindows(E(lambda h, _: bool(u.EnumChildWindows(h, E(lambda c, t: child(c, t)), h)) or True), None)
     if found:
-        time.sleep(.8); top = found[0][0]; r = (C.c_long*4)(); u.GetWindowRect(top, r); w, h = r[2]-r[0], r[3]-r[1]; u.GetDC.restype = g.CreateCompatibleDC.restype = g.CreateCompatibleBitmap.restype = vp; g.CreateCompatibleDC.argtypes = [vp]; g.CreateCompatibleBitmap.argtypes = [vp, C.c_int, C.c_int]; g.SelectObject.argtypes = [vp, vp]; g.GetDIBits.argtypes = [vp, vp, C.c_uint, C.c_uint, vp, vp, C.c_uint]; u.PrintWindow.argtypes = [vp, vp, C.c_uint]
+        time.sleep(.8); top, view = found[0]; r = (C.c_long*4)(); u.PostMessageW.argtypes = [vp, C.c_uint, C.c_size_t, C.c_ssize_t]; u.FindWindowExW.argtypes = [vp, vp, W.LPCWSTR, W.LPCWSTR]; u.FindWindowExW.restype = vp; u.IsWindowVisible.argtypes = [vp]
+        def size(h): u.GetWindowRect(h, r); return r[2]-r[0], r[3]-r[1]
+        def menus():
+            q, h = [], None
+            while h := u.FindWindowExW(None, h, '#32768', None):
+                if u.GetWindowThreadProcessId(h, None) == u.GetWindowThreadProcessId(view, None) and u.IsWindowVisible(h): q.append(h)
+            return q
+        a, b = size(view), size(top); u.PostMessageW(view, 0x201, 1, 10 << 16 | 20); t = time.time()+3
+        while not menus() and time.time() < t: time.sleep(.05)
+        time.sleep(.4); m = menus()
+        for k in (0x26, 0x27, 0x0d) if m else (): u.PostMessageW(m[-1], 0x100, k, 1); time.sleep(.2)
+        time.sleep(.6); v, q = size(view), size(top); ok(v == (a[0], round(a[1]*726/700)) and q == (b[0], b[1]+v[1]-a[1]), f'Advanced in its menu shows the guitar, and REAPER makes its window as much taller: {a} in {b}, then {v} in {q}'); u.GetWindowRect(top, r); w, h = r[2]-r[0], r[3]-r[1]; u.GetDC.restype = g.CreateCompatibleDC.restype = g.CreateCompatibleBitmap.restype = vp; g.CreateCompatibleDC.argtypes = [vp]; g.CreateCompatibleBitmap.argtypes = [vp, C.c_int, C.c_int]; g.SelectObject.argtypes = [vp, vp]; g.GetDIBits.argtypes = [vp, vp, C.c_uint, C.c_uint, vp, vp, C.c_uint]; u.PrintWindow.argtypes = [vp, vp, C.c_uint]
         m = g.CreateCompatibleDC(None); b = g.CreateCompatibleBitmap(u.GetDC(None), w, h); g.SelectObject(m, b); u.PrintWindow(top, m, 2); head = (C.c_int32*10)(40, w, -h, 1|32<<16, 0, 0, 0, 0, 0, 0); q = C.create_string_buffer(w*h*4); g.GetDIBits(m, b, 0, h, q, head, 0); Image.frombuffer('RGB', (w, h), q.raw, 'raw', 'BGRX', 0, 1).save(d/'window.png')
     ok(found, f"its window opens in REAPER: {d/'window.png'}")
     try: p.wait(40)
