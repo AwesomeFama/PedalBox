@@ -439,9 +439,13 @@
 <polyline points="260,1060 330,1060" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="275" cy="1060" r="4" fill="#222"/>
 <circle cx="315" cy="1060" r="4" fill="#222"/>
-<polyline points="275,1060 275,1068" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="275,1112 275,1120" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<rect x="267" y="1068" width="16" height="44" fill="#fff" stroke="#222" stroke-width="1.8" rx="2"/>
+<polyline points="275,1060 275,1065" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="275" cy="1069" r="4" fill="#fff" stroke="#222" stroke-width="1.8"/>
+<polyline points="275,1073 275,1079" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="275,1101 275,1107" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="275" cy="1111" r="4" fill="#fff" stroke="#222" stroke-width="1.8"/>
+<polyline points="275,1115 275,1120" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="267" y="1079" width="16" height="22" fill="#fff" stroke="#222" stroke-width="1.8" rx="2"/>
 <text x="261" y="1095" text-anchor="end" font-size="15" fill="#222">10k NTC</text>
 <polyline points="275,1120 275,1128" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <polyline points="264,1128 286,1128" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
@@ -457,7 +461,8 @@
 <polyline points="308,1133 322,1133" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <polyline points="312,1138 318,1138" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="337" y="1065" text-anchor="start" font-size="15" fill="#1b6ca8" font-weight="600">0x49 A2</text>
-<text x="30" y="1180" text-anchor="start" font-size="14" fill="#555">The NTC touches the part in the socket.</text>
+<text x="30" y="1180" text-anchor="start" font-size="14" fill="#555">The NTC is on thin leads with a plug (JST XH)</text>
+<text x="30" y="1198" text-anchor="start" font-size="14" fill="#555">and is pressed against the part in the socket.</text>
 <text x="470" y="1020" text-anchor="start" font-size="17" fill="#222" font-weight="600">Relay coils, four alike</text>
 <text x="470" y="1065" text-anchor="start" font-size="15" fill="#1b6ca8" font-weight="600">Nano D2–D5</text>
 <polyline points="570,1060 680,1060" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>

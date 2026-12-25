@@ -35,7 +35,7 @@ class Circuit:
         self.p = p; nets = sorted({n for x in p.values() for n in x['pins'].values()}-{'NC', 'GND'}); self.at = {n: i for i, n in enumerate(nets)}; self.at['GND'] = -1; self.n = len(nets); self.of = lambda ref, pin: p[ref]['pins'][str(pin)]
         self.fixed = np.zeros((self.n+1, self.n+1))
         for ref, x in p.items():
-            if x['kind'] == 'R': self.link(self.fixed, *x['pins'].values(), 1/self.ohms(x))
+            if x['kind'] == 'R' or x['value'].startswith('NTC'): self.link(self.fixed, *x['pins'].values(), 1/self.ohms(x))
         self.amps = [(ref, *(self.of(ref, k) for k in a)) for ref, x in p.items() if x['kind'] == 'LMC6484' for a in AMPS]
         self.chips = [next((r for r, x in p.items() if x['kind'] == 'ADS1115' and {'GND': 0x48, '+5V': 0x49}.get(x['pins']['1']) == address), None) for address in CHIPS]
         self.dac = next(r for r, x in p.items() if x['kind'] == 'MCP4728')
@@ -109,7 +109,7 @@ def rules(p):
     taps = {of(r, k) for r in kinds['ADS1115'] for k in range(4, 8)}-{of(kinds['MCP4728'][0], 9)}
     for net in taps: have('10n', net, 'GND', 'a converter input')
     for x in p.values():
-        if x['kind'] == 'R' and not x['value'].startswith('NTC') and set(x['pins'].values()) & (taps | {of('J5', 1)}): need('0.1 %' in x['note'], f'{x["value"]} between {" and ".join(x["pins"].values())} has to be 0.1 %')
+        if x['kind'] == 'R' and set(x['pins'].values()) & (taps | {of('J5', 1)}): need('0.1 %' in x['note'], f'{x["value"]} between {" and ".join(x["pins"].values())} has to be 0.1 %')
     have('100p', of('IC1', 8), of('IC1', 9), 'the amplifier behind the 47 ohm swings without it')
     for k in (1, 2): have('100p', of('J2', k), of('J2', 3), 'the socket')
     for r in kinds['RELAY']:
@@ -137,14 +137,14 @@ def changes(p):
     for ref, x in p.items():
         if x['kind'] in ('TEST', 'JACK_12V') or ref in ('J3', 'J4'): continue
         def with_(**new): q = dict(p); q[ref] = {**x, **new}; return q
-        if x['kind'] in ('R', 'C') and not x['value'].startswith('NTC'):
+        if x['kind'] in ('R', 'C'):
             for f in (.6, 1.6): yield f'{ref} {parts.text(value(x["value"])*f)} for {x["value"]}', with_(value=parts.text(value(x['value'])*f))
         pins = {k: v for k, v in x['pins'].items() if v != 'NC' and (ref, k) not in spare}
         for k, net in pins.items():
             for to in {'GND', 'nowhere'}-{net}: yield f'{ref} pin {k} to {to} instead of {net}', with_(pins={**x['pins'], k: to})
         for a, b in itertools.combinations(pins, 2):
             same = {frozenset('36'), frozenset('45')} if x['kind'] == 'RELAY' else set()
-            if pins[a] != pins[b] and frozenset(a+b) not in same and not (x['kind'] in ('R', 'C', 'FUSE', 'JUMPER')): yield f'{ref} pins {a} and {b} exchanged', with_(pins={**x['pins'], a: pins[b], b: pins[a]})
+            if pins[a] != pins[b] and frozenset(a+b) not in same and not (x['kind'] in ('R', 'C', 'FUSE', 'JUMPER') or x['value'].startswith('NTC')): yield f'{ref} pins {a} and {b} exchanged', with_(pins={**x['pins'], a: pins[b], b: pins[a]})
     q = copy.deepcopy(p); q['K1']['pins'], q['K2']['pins'] = {**p['K1']['pins'], '4': 'CL', '5': 'CL'}, {**p['K2']['pins'], '4': 'CMID', '5': 'CMID'}; yield 'the contacts of K1 and K2 exchanged', q
 
 def mistakes(seen, part=0, of=1):

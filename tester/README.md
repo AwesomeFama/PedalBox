@@ -31,7 +31,7 @@ The simulated part is the model named by `--like`, so the fit should give it bac
 
 ## Parts
 
-Prices include VAT and were read on 2026-12-24. Look at stock before ordering: some were low.
+Prices include VAT and were read on 2026-12-24 and 25. Look at stock before ordering: some were low.
 
 | Part | Number | Price for all | Where |
 |---|---|---|---|
@@ -42,7 +42,9 @@ Prices include VAT and were read on 2026-12-24. Look at stock before ordering: s
 | Reed relay, 5 V, 500 Ω coil, one contact | 4 | 152 kr | [Electrokit](https://www.electrokit.com/reedrela-sip-4-5v-0.5a) |
 | 10k 0.1 % resistor, 7 for the board and 1 to calibrate with | 8 | | DigiKey, YAGEO MFP-25BRD52-10K |
 | 15k 0.1 % resistor | 6 | about €0.55 each | DigiKey, YAGEO MFP-25BRD52-15K |
-| NTC thermistor, 10k at 25 °C, B 3950, 1 % | 1 | 3.50 kr | [Electrokit](https://www.electrokit.com/ntc-termistor-10kohm-3950k) |
+| NTC thermistor on leads, 10k at 25 °C, B 3950, 1 % | 1 | 4.50 kr | [Electrokit](https://www.electrokit.com/ntc-termistor-10kohm-3950k-med-kabel) |
+| Its connector, JST XH with 2 pins | 1 | 7.30 kr | [Electrokit](https://www.electrokit.com/stiftlist-xh-2-pol-2.5mm) |
+| Plug for it, on 140 mm of wire | 1 | 12.50 kr | [Electrokit](https://www.electrokit.com/batterisladd-jst-xh-2-pol-140mm) |
 | 1 % metal film, 1M ×2, 100k ×4, 33k ×1, 15k ×3, 10k ×7, 1.5k ¼ W ×1, 47 Ω ×1 | 19 | | |
 | Capacitors, 100p ×3, 10n ×7, 100n ×2, 100µ 25 V ×1 | 13 | | |
 | 1N4148 ×4, 1N5819 ×1 | 5 | | |
@@ -70,7 +72,7 @@ The parts with a price come to about 900 kr without shipping.
 - The socket is a row of five holes, C B E C B, so that [any order of legs fits](#measure). Join the two C holes and the two B holes with short wires, and write the letters beside them.
 - The two 100p at the socket belong right at its pins.
 - The modules need pull-up resistors on SDA and SCL. Most have them; if a module does not answer, put 4.7k from each line to 5 V.
-- Let the NTC reach the part in the socket.
+- Solder the NTC to the wires of the plug, either way round, and cover both joints. Its leads must be long and soft enough to reach a part in any of the holes. No bare metal may show: the can of many old transistors is connected to one of its legs.
 
 ## First start
 
@@ -103,6 +105,8 @@ The socket has five holes in a row: **C B E C B**. Look up the order of the legs
 
 A diode goes from hole 1 or 4 to hole 3.
 
+**Press the NTC against the part.** Slide a short piece of soft sleeve over both, or hold them together with a bit of foam and a small clip. The clip must not be metal where it can touch a leg. Then wait a minute, so that both have the same temperature. If the NTC is unplugged, the tester says so and does not measure.
+
 ```
 python tester/tester.py pnp AC128-1
 python tester/tester.py fit AC128-1 --like germanium
@@ -133,14 +137,14 @@ Known parts on 12 simulated boards, each with its own errors in resistors, ampli
 
 | Part | Worst fitted difference | Peak terminal current | Peak part power | Peak junction rise |
 |---|---|---:|---:|---:|
-| Germanium PNP | gain 1.37 %, base voltage 0.94 mV, open-base leakage 1.79 %, or 0.36 % as measured | 4.25 mA | 6.65 mW | 0.69 °C |
-| Silicon NPN | gain 0.91 %, base voltage 1.68 mV | 6.01 mA | 13.89 mW | 1.37 °C |
-| J201 | current 0.94 %, cut-off 0.98 mV | 0.48 mA | 3.79 mW | 0.35 °C |
-| 2N5457 | current 0.87 %, cut-off 1.72 mV | 2.12 mA | 8.49 mW | 0.80 °C |
+| Germanium PNP | gain 1.37 %, base voltage 0.94 mV, open-base leakage 1.78 %, or 0.35 % as measured | 4.25 mA | 6.65 mW | 0.69 °C |
+| Silicon NPN | gain 0.90 %, base voltage 1.69 mV | 6.01 mA | 13.89 mW | 1.37 °C |
+| J201 | current 0.95 %, cut-off 0.99 mV | 0.48 mA | 3.79 mW | 0.35 °C |
+| 2N5457 | current 0.81 %, cut-off 1.69 mV | 2.12 mA | 8.43 mW | 0.80 °C |
 | 2N5460 | current 0.90 %, cut-off 2.82 mV | 3.48 mA | 14.03 mW | 1.14 °C |
 | 1N34A | voltage 0.54 mV, reverse current 0.59 % | 3.94 mA | 1.68 mW | 0.13 °C |
 
-These are separate maxima over seeds 1–12. The thermometer was within 0.24 °C of simulated ambient without offset calibration. The silicon NPN leakage is below useful resolution. Its error reached 14.67 % of the check's 3 nA floor. The model checks retain the original comparison points, including extrapolation beyond the reduced sweep range (for example 5 mA for the germanium diode).
+These are separate maxima over seeds 1–12. The thermometer was within 0.23 °C of simulated ambient without offset calibration. The silicon NPN leakage is below useful resolution. Its error reached 13.94 % of the check's 3 nA floor. The model checks retain the original comparison points, including extrapolation beyond the reduced sweep range (for example 5 mA for the germanium diode).
 
 The simulator accounts for separate E dividers, fixed resistors, contact resistance and emitter output saturation. It tracks DC peaks during intermediate attempts, including discarded points. A short across C, B and E with ±10 V requested across all nine range combinations reached 6.92 mA on E in both directions on seed 1. The checks also exercise 680 kΩ, 47 kΩ and 3.3 kΩ loads on each channel in both polarities, leaking films of 110 to 300 MΩ between the pins, relays that stay open or closed after calibration, a worn contact, a missing 12 V, a forgotten wire from CAL, and what the tester makes of parts of every type put in rightly and wrongly.
 
@@ -148,7 +152,7 @@ The simulated parts follow the plugin's own formulas. The table therefore shows 
 
 Rebuild with `python build.py tester`, then run `python tester/check.py 12`. The checks use the project Python environment and need no KiCad installation.
 
-The simulator knows nothing of the schematic, so the check compares them first: `circuit.py` solves the parts of `board/draw.py` as a circuit, with the sketch's pin numbers, and every converter input has to agree with a simulated board without errors (`tester-sim.exe 0`) in 65 combinations of voltages, relays and loads. What direct current does not show, such as supplies, capacitors and diodes, has rules. It then alters the schematic in more than 800 ways, one value or wire at a time, and every one has to be noticed. It does not read `wiring.svg` or a board layout.
+The simulator knows nothing of the schematic, so the check compares them first: `circuit.py` solves the parts of `board/draw.py` as a circuit, with the sketch's pin numbers, and every converter input has to agree with a simulated board without errors (`tester-sim.exe 0`) in 128 combinations of voltages, relays and loads. What direct current does not show, such as supplies, capacitors and diodes, has rules. It then alters the schematic in more than 800 ways, one value or wire at a time, and every one has to be noticed. It does not read `wiring.svg` or a board layout.
 
 ## Which parts to measure first
 

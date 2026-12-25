@@ -28,7 +28,7 @@ The part's three legs go to three lines, C, B and E. A program on the PC picks e
 | Pick the range | C uses 1.0015 MΩ, 11.40 kΩ or 1.5 kΩ. B uses 1.033 MΩ, 123.91 kΩ or 33 kΩ |
 | Measure the voltages | Followers (IC2) read C and B at the part itself, so the drop in the resistors does not count. They take almost no current of their own |
 | Read it all | Two 16-bit converters (IC3, IC4) read over whole cycles of 50 Hz, so mains hum averages out |
-| Know the temperature | A thermistor touches the part; the fit converts from that temperature to the plugin's 27 °C |
+| Know the temperature | A thermistor on a plug (J6) is held against the part; the fit converts from that temperature to the plugin's 27 °C |
 
 All three lines can go up and down, so NPN and PNP, and N and P channel, use the same socket. Its five holes, C B E C B, take [every order of legs](../README.md#measure): any three neighbours, either way round.
 
@@ -58,7 +58,9 @@ The Nano commands zero before moving relays, allows 15 ms each for release and o
 
 **The board is protected from a wrong supply.** The 12 V input has a fuse that resets itself and a diode against reversed polarity. The jumper JP1 keeps 12 V from the op-amps until it is soldered, so the voltage can be measured first. They break above 16 V, so the supply must be a regulated 12 V one with plus in the centre.
 
-The R2 schematic contains 97 parts including 13 test points. The jack, Nano strips, test and CAL sockets, keyed headers and thermistor are intended for hand assembly.
+The R2 schematic contains 97 parts including 13 test points. The jack, Nano strips, test and CAL sockets, keyed headers and the thermistor's connector J6 are intended for hand assembly.
+
+The thermistor is not on the board. It hangs on soft leads from J6, a 2-pin JST XH, because a part can sit in any three of the five holes and can be a small plastic body, a tall metal can or a glass diode. [How to make and hold it](../README.md#measure).
 
 ## First-board checks
 
@@ -100,7 +102,7 @@ No add-on is designed yet, and the measuring program knows only transistors, JFE
 
 | Piece | State on 2026-12-25 |
 |---|---|
-| Measuring and fitting program | works against a simulated board |
+| Measuring and fitting program | works against a simulated board, which is compared with the schematic |
 | Nano's program | runs in the simulation. Native Nano compilation and real relay timing remain unverified |
 | [Schematic](Easily-readable.pdf) | R2, 97 parts and 54 nets. KiCad netlist matches and ERC has zero errors and warnings |
 | Board layout | deferred. Earlier placement and routing trials predate R2 |

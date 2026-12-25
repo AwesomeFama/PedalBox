@@ -335,6 +335,23 @@
 (pin passive line (at -5.08 0 0) (length 3.81) (name "~" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.0 1.0)))))
 )
 (embedded_fonts no))
+(symbol "SOCKET2"
+
+(pin_numbers (hide no))
+(pin_names (offset 0) (hide yes)) (exclude_from_sim no) (in_bom yes) (on_board yes)
+(property "Reference" "J" (at 0 0 0) (effects (font (size 1.27 1.27))))
+(property "Value" "SOCKET2" (at 0 0 0) (effects (font (size 1.27 1.27))))
+(property "Footprint" "" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
+(property "Datasheet" "~" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
+(property "Description" "SOCKET2" (at 0 0 0) (effects (font (size 1.27 1.27)) (hide yes)))
+(symbol "SOCKET2_1_1"
+(rectangle (start -1.27 2.54) (end 1.6 -7.62) (stroke (width 0.254) (type default)) (fill (type none)))
+(circle (center 0.17 0) (radius 0.55) (stroke (width 0.254) (type default)) (fill (type none)))
+(circle (center 0.17 -5.08) (radius 0.55) (stroke (width 0.254) (type default)) (fill (type none)))
+(pin passive line (at -5.08 0 0) (length 3.81) (name "~" (effects (font (size 1.27 1.27)))) (number "1" (effects (font (size 1.0 1.0)))))
+(pin passive line (at -5.08 -5.08 0) (length 3.81) (name "~" (effects (font (size 1.27 1.27)))) (number "2" (effects (font (size 1.0 1.0)))))
+)
+(embedded_fonts no))
 (symbol "SOCKET6"
 
 (pin_numbers (hide no))

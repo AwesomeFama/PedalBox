@@ -65,11 +65,11 @@ def parts():
         r(20+2*i, '15k', top, tap, True); r(21+2*i, '10k', tap, 'GND', True); c(12+i, '10n', tap)
     r(38, '15k', 'PIN_E', 'S_EB', True); r(39, '10k', 'S_EB', 'GND', True); c(18, '10n', 'S_EB')
     r(30, '10k', 'DAC_D', 'S_T', True); c(17, '10n', 'S_T'); r(31, '4.7k', '+5V', 'SDA'); r(32, '4.7k', '+5V', 'SCL'); r(37, '10k', 'PIN_E', 'CAL', True)
-    two('TH1', 'R', 'NTC 10k', 'S_T', 'GND', 'Capacitor_THT:C_Disc_D3.0mm_W1.6mm_P2.50mm', note='B 3950')
     c(10, '100p', 'PIN_B', 'PIN_E'); c(11, '100p', 'PIN_C', 'PIN_E')
     def socket(ref, value, nets, note=''): p[ref] = dict(kind=f'SOCKET{len(nets)}', value=value, note=note, pins={str(i+1): n for i, n in enumerate(nets)}, fp=f'Connector_PinSocket_2.54mm:PinSocket_1x{len(nets):02d}_P2.54mm_Vertical')
     # Three neighbouring holes take a part's legs in any of their six orders, if the part may be turned round. CAL is no part of the row.
     socket('J2', 'Part', ('PIN_C', 'PIN_B', 'PIN_E', 'PIN_C', 'PIN_B'), 'C B E C B'); socket('J5', 'CAL', ('CAL',))
+    socket('J6', 'NTC 10k', ('S_T', 'GND'), 'B 3950'); p['J6']['fp'] = 'Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical'
     # Separate keyed cables. Unplug J3 to disconnect all three sensitive lines.
     for ref, label, nets in (('J3', 'Signals', ('PIN_C', 'GND', 'PIN_B', 'GND', 'PIN_E', 'GND')),
                              ('J4', 'Power + I/O', ('V12', 'GND', '+5V', 'GND', 'SDA', 'SCL', 'D7', 'D8', 'A6', 'A7'))):
@@ -96,7 +96,7 @@ def symbols_here(S):
     box('MCP4728', 4, 5, [(2, 'SCL', -3), (3, 'SDA', -1), (4, 'LDAC', 1), (5, 'RDY', 3)], [(6, 'A', -3), (7, 'B', -1), (8, 'C', 1), (9, 'D', 3)], [(1, 'VDD', 0)], [(10, 'VSS', 0)])
     box('NANO', 5, 12, [(5, 'D2', -10), (6, 'D3', -8), (7, 'D4', -6), (8, 'D5', -4), (9, 'D6', -2), (10, 'D7', 0), (11, 'D8', 2), *((n, s, 4+i) for i, (n, s) in enumerate(((1, 'D1/TX'), (2, 'D0/RX'), (12, 'D9'), (13, 'D10'), (14, 'D11'), (15, 'D12'), (16, 'D13'))))],
         [(23, 'A4', -10), (24, 'A5', -8), (27, '5V', -6), (4, 'GND', -4), (29, 'GND', -2), *((n, s, 1+i) for i, (n, s) in enumerate(((19, 'A0'), (20, 'A1'), (21, 'A2'), (22, 'A3'), (25, 'A6'), (17, '3V3'), (26, 'A7'), (18, 'AREF'), (3, 'RESET'), (28, 'RESET'), (30, 'VIN'))))])
-    for n in (1, 5, 6, 10):
+    for n in (1, 2, 5, 6, 10):
         out[f'SOCKET{n}'] = dict(ref='J', show_pin_numbers=True, units=1, bbox=(-1.27, -2.2, 1.6, (2*n-2)*G+2.2),
             body=[('rect', (-1.27, -2.54), (1.6, (2*n-2)*G+2.54), W, None)]+[('circle', (.17, 2*i*G), .55, W, None) for i in range(n)], pins=[pin(str(i+1), '~', (-2*G, 2*i*G), (1, 0), 2*G-1.27) for i in range(n)])
     coil = [('rect', (-1.4, -2.0), (1.4, 2.0), W, None), ('poly', [(-1.4, 1.0), (1.4, -1.0)], W, None), ('poly', [(-1.0, -2.9), (-.4, -2.9)], W, None), ('poly', [(-.7, -3.2), (-.7, -2.6)], W, None)]
@@ -158,9 +158,9 @@ def build():
     L.text('Converters', 100, -1, 1.1, 'head')
     for ref, x, cap in (('IC5', 107, 'C8'), ('IC3', 131, 'C6'), ('IC4', 155, 'C7')):
         box(ref, x, 8, ('t', 3.6, -4.5)); port('+5V', (x+11.5, 5)); L.v(cap, x+11.5, 5); L.gnd((x+11.5, 8))
-    L.text('Thermometer: touches the part', 42, 15, .74)
-    port('DAC_D', (43, 18)); L.w((43, 18), (44, 18)); L.h('R30', 44, 18, lab='b'); L.w((47, 18), (50, 18), (55, 18), (58, 18)); port('S_T', (58, 18))
-    L.v('TH1', 50, 18); L.gnd((50, 21)); L.v('C17', 55, 18); L.gnd((55, 21))
+    L.text('Thermometer: on a plug, touches the part', 42, 15, .74)
+    port('DAC_D', (43, 18)); L.w((43, 18), (44, 18)); L.h('R30', 44, 18, lab='b'); L.w((47, 18), (50, 18), (55, 18), (58, 18)); port('S_T', (55, 18))
+    L.v('C17', 50, 18); L.gnd((50, 21)); L.place('J6', 60, 18, lab='r'); L.w((58, 20), (57, 20)); L.gnd((57, 20))
     for i in range(4):
         n, x, y = i+1, 109+17*i, 18
         port('+5V', (x, y)); L.w((x, y), (x, y+1), (x+4, y+1), (x+4, y+1.5)); L.place(f'K{n}', x, y+3, unit=1, lab='l'); L.place(f'D{n+1}', x+4, y+3, 90); L.w((x+4, y+4.5), (x+4, y+5), (x, y+5), (x, y+6))

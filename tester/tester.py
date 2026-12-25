@@ -302,7 +302,7 @@ def measure(b, kind, say=lambda s: None, germanium=None):
         b.set(e, e, e, (0, 0), 100)
         t = b.temperature()
         b.off()
-        if t is None: sys.exit('No temperature: is the sensor connected?')
+        if t is None: sys.exit('No temperature: is the thermistor plugged in?')
         return t
     warm = [temperature()]; lines(b)
     if kind == 'diode':                                                   # only the megohms, before any contact closes
