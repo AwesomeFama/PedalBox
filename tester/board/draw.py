@@ -13,7 +13,7 @@ STEM, TITLE, REV = 'pedal-box-tester', 'Pedal Box Tester', 'R2'
 
 R0603, C0603, C1206 = 'Resistor_SMD:R_0603_1608Metric', 'Capacitor_SMD:C_0603_1608Metric', 'Capacitor_SMD:C_1206_3216Metric'
 SOD123, SOT23, SOIC14 = 'Diode_SMD:D_SOD-123', 'Package_TO_SOT_SMD:SOT-23', 'Package_SO:SOIC-14_3.9x8.7mm_P1.27mm'
-STOCK = {'100k': 'C25803', '10k': 'C25804', '15k': 'C22809', '1M': 'C22935', '100': 'C22775', '47': 'C23182', '4.7k': 'C23162',
+STOCK = {'100k': 'C25803', '10k': 'C25804', '15k': 'C22809', '1M': 'C22935', '33k': 'C4216', '47': 'C23182', '4.7k': 'C23162',
          '100n': 'C14663', '100p': 'C14858', '10n': 'C57112', '22u': 'C12891'}
 EXACT = {'10k': 'C95204', '15k': 'C326733'}
 # rails are joined by name; the rest of a net's name is what the drawing says beside its port
@@ -52,8 +52,8 @@ def parts():
         r(n, '100k', dac, 'GND'); r(n+1, '10k', dac, s+'P'); r(n+2, '10k', s+'M', 'GND'); r(n+3, '15k', s+'M', s+'D')
         r(n+4, '1M', s+'D', s+'L')
         r(n+5, '10k' if s == 'C' else '100k', s+'MID', s+'L')
-        if s == 'C': two('R7', 'R', '1.2k', 'CL', 'PIN_C', 'Resistor_SMD:R_1206_3216Metric', 'C17891', note='250 mW')
-        else: r(14, '10k', 'BL', 'PIN_B')
+        if s == 'C': two('R7', 'R', '1.5k', 'CL', 'PIN_C', 'Resistor_SMD:R_1206_3216Metric', 'C26030', note='250 mW')
+        else: r(14, '33k', 'BL', 'PIN_B')
         for j, at in ((k, s+'MID'), (k+1, s+'L')):
             p[f'K{j}'] = dict(kind='RELAY', value='G6K-2F-Y', note='5 V', pins={'1': '+5V', '8': f'L{j}', '3': s+'D', '6': s+'D', '4': at, '5': at, '2': 'NC', '7': 'NC'},
                               fp='Relay_SMD:Relay_DPDT_Omron_G6K-2F-Y', lcsc='C47190')

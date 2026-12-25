@@ -94,7 +94,7 @@
 <text x="500" y="117" text-anchor="middle" font-size="14" fill="#222" font-weight="600">K2</text>
 <path d='M590,100 H720 M720,190 H730 M780,190 H1290' fill='none' stroke='#222' stroke-width='1.8'/>
 <rect x='730' y='182' width='50' height='16' fill='#fff' stroke='#222' stroke-width='1.8' rx='2'/>
-<text x='755' y='177' text-anchor='middle' font-size='15' fill='#222'>1.2k ¼ W</text>
+<text x='755' y='177' text-anchor='middle' font-size='15' fill='#222'>1.5k ¼ W</text>
 <circle cx="782" cy="190" r="4" fill="#222"/>
 <polyline points="782,190 782,235 800,235" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M800,212 L800,288 L880,250 Z" fill="#fff" stroke="#222" stroke-width="1.8"/>
@@ -224,7 +224,7 @@
 <polyline points="525,390 590,390" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <path d='M590,390 H720 M720,480 H730 M780,480 H1290' fill='none' stroke='#222' stroke-width='1.8'/>
 <rect x='730' y='472' width='50' height='16' fill='#fff' stroke='#222' stroke-width='1.8' rx='2'/>
-<text x='755' y='467' text-anchor='middle' font-size='15' fill='#222'>10k</text>
+<text x='755' y='467' text-anchor='middle' font-size='15' fill='#222'>33k</text>
 <text x="500" y="407" text-anchor="middle" font-size="14" fill="#222" font-weight="600">K4</text>
 <circle cx="782" cy="480" r="4" fill="#222"/>
 <polyline points="782,480 782,525 800,525" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
