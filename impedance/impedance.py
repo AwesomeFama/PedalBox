@@ -1,0 +1,234 @@
+"""Measures live what a guitar looks like to a pedal, and reads its volume and tone knobs from that. README.md shows the box it needs.
+  python impedance.py                         the window, with the UMC404HD or the Quad Cortex, whichever is connected
+  python impedance.py --sim                   the same with a simulated guitar, box and interface
+  python impedance.py --list                  the ASIO devices
+--device "Quad Cortex" picks one. --rate 48000. --level -3: how loud the tones are, in dB below the most the output gives.
+--input 1 --copy-input 2 --tone 3 --copy 4: the channels. --copy-input 0: without the second cable; then calibrate at every start."""
+import argparse, json, math, os, sys, threading, time
+from pathlib import Path
+import numpy as np
+
+HERE = Path(__file__).resolve().parent; MEASURED = HERE/'measured'
+WINDING, TREBLE = 130e-12, 22e-9                                          # as in src/engine.h: the winding's capacitance and the capacitor at the tone pot
+GUITARS = {'Single coil': (2.4, 6e3, 610e-12, 125e3), 'Humbucker': (4.4, 8e3, 630e-12, 250e3), 'Hot humbucker': (8, 16e3, 650e-12, 250e3)}   # as in src/box.h: henry, ohms, farads with the cable, the two pots side by side
+SHORT = .32                                                               # seconds of sound behind each live answer. The sweep looks at three times as much
+STRANGE = 10                                                              # from here on the guitar is not the one that was measured
+STEPS = ('open', 'load', 'short', 'full', 'turn'); SECONDS = {'open': 5, 'load': 5, 'short': 5, 'full': 6, 'turn': 14}
+
+# --- The guitar as a circuit ----------------------------------------------------------------------
+def taper(x): a = (.88/.12)**2; return (a**np.clip(x, 0, 1)-1)/(a-1)      # share of the track below the wiper, the plugin's taper A
+def coil(f, henry, ohms, iron=0., edge=1e4):
+    """iron: the share of the inductance that currents in the pickup's metal take away far above the frequency edge. The plugin knows none of that, but the tones up there meet it."""
+    s = 2j*np.pi*f; return 1/(ohms+s*henry*(1-iron*s/(s+2*np.pi*edge)))+s*WINDING
+def guitar(f, pickup, cable, pot, volume=1., tone=1., tone_pot=None, treble=TREBLE):
+    """Admittance at the end of the cable, in siemens. pickup: the coil's own admittance at f."""
+    s = 2j*np.pi*f; a = taper(volume); top = pickup+1/((tone_pot or pot)*taper(tone)+1/(s*treble))
+    return s*cable+1/np.maximum(a*pot, 20)+1/((1-a)*pot+1/top)
+
+def fit(f, y, sigma):
+    """The pickup, its cable and pots that come closest to a guitar measured full up, and how far off they are. The first four are what the plugin takes. cable, ohm, coil: the same with the metal, for following the knobs."""
+    from scipy.optimize import least_squares
+    z = 1/y; weight = 1/np.hypot(.005, sigma/abs(y)); model = lambda h, r, c, pots, *metal: 1/guitar(f, coil(f, h, r, *metal), c-WINDING, 2*pots)
+    def off(p): d = (model(*np.exp(p))-z)/abs(z)*weight; return np.r_[d.real, d.imag]
+    low, high = np.log([.05, 100, WINDING*1.05, 5e3, 1e-3, 500]), np.log([60, 2e5, 2e-8, 5e6, .9, 1e5]); solve = lambda g, n: least_squares(off, np.log(g), bounds=(low[:n], high[:n]), loss='soft_l1')
+    best = np.exp(min((solve(g, 4) for g in GUITARS.values()), key=lambda q: q.cost).x); rich = np.exp(min((solve([*best, i, e], 6) for i in (.05, .3) for e in (3e3, 12e3)), key=lambda q: q.cost).x)
+    miss = lambda p: float(np.sqrt(np.mean(abs(model(*p)/z-1)**2))); return dict(zip(('henry', 'ohms', 'farads', 'pots'), map(float, best)), off=miss(best), rich=[float(q) for q in rich], rich_off=miss(rich))
+
+def nearest(g):
+    """The plugin's pickup whose impedance is closest over the guitar's range."""
+    f = np.geomspace(80, 8000, 60); curve = lambda h, r, c, p: np.log(abs(guitar(f, coil(f, h, r), c-WINDING, 2*p))); mine = curve(*(g[k] for k in ('henry', 'ohms', 'farads', 'pots')))
+    return min(GUITARS, key=lambda k: np.mean((curve(*GUITARS[k])-mine)**2))
+
+# --- The tones ------------------------------------------------------------------------------------
+class Tones:
+    """Tones that fit a whole number of times in one stretch of sound, so that none leaks into another. window: four terms of Blackman-Harris, silent four steps from its middle and beyond."""
+    def __init__(self, rate, sweep):
+        short = round(SHORT*rate); self.n = n = short*(3 if sweep else 1); high = (17e3, 19.5e3, 21.5e3) if rate < 88000 else (21e3, 27e3, 33e3)   # a guitar has next to nothing up there, even while it plays
+        live = np.array([7, 11]+[round(q*SHORT) for q in high]); step = rate/n; self.rate = rate
+        far = lambda k: k*step > 2000 or min(abs(k*step-m*q) for m in (50, 60) for q in (round(k*step/m), round(k*step/m)+1)) >= 4.2*step   # from mains hum and its harmonics
+        if sweep:
+            bins = [int(k)*3 for k in live]
+            for f in np.geomspace(24, high[-1], 64):
+                for k in sorted(range(int(f/step)-12, int(f/step)+13), key=lambda k: abs(k*step-f)):
+                    if k > 6 and far(k) and min(abs(k-b) for b in bins) >= 9: bins.append(k); break
+            self.bins = np.sort(bins); self.live = np.searchsorted(self.bins, live*3); size = np.ones(len(bins))
+        else: self.bins = live; self.live = np.arange(len(live)); size = np.array([.4, .4, .2/3, .2/3, .2/3])   # the low ones need more: they have the hand's thumps to compete with
+        self.f = self.bins*step
+        self.probe = [next(q for d in range(4, 60) for q in (k-d, k+d) if q > 2 and far(q) and min(abs(self.bins-q)) >= 4) for k in self.bins]   # places without a tone, to hear how much else there is
+        draw, best = np.random.default_rng(1), None
+        for _ in range(60):
+            s = np.zeros(n//2+1, complex); s[self.bins] = size*np.exp(2j*np.pi*draw.random(len(size))); w = np.fft.irfft(s, n); top = abs(w).max()/np.sqrt(np.mean(w*w))
+            if best is None or top < best[0]: best = top, w/abs(w).max()
+        self.wave = best[1].astype(np.float32); p = 2*np.pi*np.arange(n)/n; self.window = .35875-.48829*np.cos(p)+.14128*np.cos(2*p)-.01168*np.cos(3*p)
+    def ratio(self, x):
+        """Guitar line over the copy of the tones, at every tone, and how uncertain it is by what is heard beside the tones."""
+        s = np.fft.rfft(x*self.window[:, None], axis=0); copy = s[self.bins, 1]; copy = np.where(abs(copy) > 0, copy, 1e-30); return s[self.bins, 0]/copy, abs(s[self.probe, 0]/copy)
+
+# --- Measuring ------------------------------------------------------------------------------------
+class Trouble(Exception): pass
+
+class Meter:
+    """The line reads r = x + a/(y0 + y): y is the guitar, y0 the box and the input, x what leaks past the resistor. Nothing plugged in, a short and a known resistor give the three unknowns at every tone."""
+    def __init__(self, audio, level=-3., resistor=1e4):
+        self.audio, self.level, self.resistor = audio, level, resistor; self.sweep, self.live = Tones(audio.rate, True), Tones(audio.rate, False); self.raw, self.guitar, self.pot = {}, None, None; self.now = None; self.load()
+    # what is kept on disk
+    def place(self): return MEASURED/f'{self.audio.key}.json'
+    def about(self): return dict(rate=self.audio.rate, level=self.level, tones=[int(b) for b in self.sweep.bins])
+    def save(self):
+        if self.audio.steady: MEASURED.mkdir(exist_ok=True); self.place().write_text(json.dumps(dict(about=self.about(), resistor=self.resistor, when=time.strftime('%Y-%m-%d %H:%M'), raw={k: [v.real.tolist(), v.imag.tolist()] for k, v in self.raw.items()}), indent=1))
+    def load(self):
+        try: d = json.loads(self.place().read_text())
+        except (OSError, ValueError): return
+        if self.audio.steady and d['about'] == self.about(): self.resistor = d['resistor']; self.raw = {k: np.array(a)+1j*np.array(b) for k, (a, b) in d['raw'].items()}; self.when = d['when']
+    def calibrated(self): return all(k in self.raw for k in ('open', 'load', 'short'))
+    # sound in and out
+    def start(self, tones):
+        self.tones = tones; self.audio.play(tones.wave*10**(self.level/20)); self.wait = int(self.audio.rate*(.5+self.audio.latency)); self.kept = np.zeros((0, 2)); self.all = []
+    def feed(self):
+        x, lost = self.audio.take()
+        if lost: self.kept = self.kept[:0]                                # a gap: what was heard before it does not fit what comes after
+        cut = min(self.wait, len(x)); self.wait -= cut; self.kept = np.concatenate([self.kept, x[cut:]])
+    def check(self, x, playing=False):
+        top, copy = abs(x[:, 0]).max(), np.sqrt(np.mean(x[:, 1]**2)); self.loud = top > .985
+        if self.loud and not playing: raise Trouble('The guitar input is too loud. Turn its gain down, then calibrate again.')
+        if abs(x[:, 1]).max() > .985: raise Trouble('The input with the copy of the tones is too loud. Turn its gain down, then calibrate again.')
+        if copy < 1e-4: raise Trouble('No tones on the input for the copy. Check the cable from the copy output to it.')
+    # the steps
+    def sweep_now(self, x):
+        n = self.sweep.n
+        if len(x) < 2*n: raise Trouble('The sound from the interface has gaps. Close other audio programs and try again.')
+        self.check(x); r = np.array([self.sweep.ratio(x[i:i+n])[0] for i in range(0, len(x)-n+1, n//2)]); return np.median(r.real, 0)+1j*np.median(r.imag, 0), 1.25*np.std(r, axis=0)/np.sqrt(len(r)/2)
+    def admittance(self, r, sigma, at=slice(None)):
+        o, l, s = (self.raw[k][at] for k in ('open', 'load', 'short')); u, uo, ul = 1/(r-s), 1/(o-s), 1/(l-s); a = 1/self.resistor/(ul-uo); return a*(u-uo), abs(a)*abs(u)**2*sigma
+    def finish(self, step, x):
+        """Works out one step from its sound. Returns what to tell."""
+        if step == 'turn': return self.turned(x)
+        r, sigma = self.sweep_now(x); mid = (self.sweep.f > 200) & (self.sweep.f < 2000); size = lambda q: float(np.median(abs(q[mid])))
+        if step == 'open':
+            if size(r) < 1e-4: raise Trouble('The tones do not reach the guitar input. Check the resistor and the tone cable.')
+            self.raw = {'open': r}; self.guitar = self.pot = None; return 'Tones arrive.'
+        if 'open' not in self.raw: raise Trouble('Start with nothing plugged in.')
+        if step == 'load':
+            part = size(r)/size(self.raw['open'])
+            if part > .6: raise Trouble('No resistor found between tip and sleeve of the guitar jack.')
+            if part < 1e-4: raise Trouble('That looks like a short, not a resistor.')
+            self.raw['load'] = r; self.raw.pop('short', None); return f'Found: about {self.resistor/1e3:g} k.'
+        if 'load' not in self.raw: raise Trouble('Measure the known resistor first.')
+        if step == 'short':
+            ohms = self.resistor*size(r)/size(self.raw['load'])
+            if ohms > max(300, self.resistor/20): raise Trouble(f'Still about {ohms:,.0f} ohms there. Turn the volume to zero, all the way.')
+            self.raw['short'] = r; self.save(); y0 = 1/self.resistor*(self.raw['load']-r)/(self.raw['open']-self.raw['load']); f = self.sweep.f; low = f < 400; self.input = 1/np.median(y0.real[low]), float(np.median((y0.imag/(2*np.pi*f))[(f > 2000) & (f < 12000)]))
+            return f'Input and box: {self.input[0]/1e6:.2f} M, {self.input[1]*1e12:.0f} pF.'
+        if not self.calibrated(): raise Trouble('Calibrate first: steps 1 to 3.')
+        y, sy = self.admittance(r, sigma); keep = sy < .1*abs(y)
+        if keep.sum() < 20: raise Trouble('Too much noise. Mute the strings, and turn away from the computer.')
+        if size(y) > 1/500: raise Trouble('The guitar is as good as shorted. Is its volume at 10?')
+        g = fit(self.sweep.f[keep], y[keep], sy[keep])
+        if size(y) < 3e-7: raise Trouble('Nothing plugged in, it seems.')
+        self.guitar = g; self.full = y; self.pot = None; self.know(2*g['rich'][3]); return f"{g['henry']:.1f} H, {g['ohms']/1e3:.1f} k, {g['farads']*1e12:.0f} pF, off by {100*g['off']:.1f} %."
+    def turned(self, x):
+        """At its worst place a volume pot adds a quarter of its value: that tells the pot, which full up hides behind the pickup's own losses."""
+        if self.guitar is None: raise Trouble('Measure the guitar full up first.')
+        n = self.live.n; z = []
+        for i in range(0, len(x)-n+1, n//8):
+            y, s = self.admittance(*self.live.ratio(x[i:i+n]), self.sweep.live)
+            z += [1/abs(y[k]) for k in (0, 1) if s[k] < .04*abs(y[k])]
+        r = self.guitar['rich'][1]; top = np.percentile(z, 99) if len(z) > 20 else 0
+        if top < 3*r or top < 2e4: raise Trouble('The volume did not turn. Turn it slowly from 10 to 0 and back.')
+        self.pot = 4*top-r; self.know(self.pot); return f'Volume pot: about {self.pot/1e3:.0f} k.'
+    def know(self, pot):
+        """Every place of the two knobs and what the tones would find there. The coil is taken as measured, not as fitted."""
+        f = self.live.f; s = 2j*np.pi*f; cable = self.guitar['rich'][2]-WINDING; self.own = self.full[self.sweep.live]-s*cable-1/pot-1/(pot+1/(s*TREBLE)); self.track = pot, cable
+        self.places = np.linspace(0, 1, 101); v, t = np.meshgrid(self.places, self.places, indexing='ij'); self.map = guitar(f, self.own, cable, pot, v[..., None], t[..., None]); self.belief = np.full(v.shape, 1/v.size); self.noise = 0
+    def look(self):
+        """One live answer from the last third of a second: volume, tone, how sure of each, whether the tone knob is heard at all, and whether this is still the guitar that was measured. None while there is too little sound."""
+        n = self.live.n
+        if self.guitar is None or len(self.kept) < n: return None
+        self.kept = self.kept[-n:]; self.check(self.kept, True)
+        if self.loud: return self.now                                     # a chord too loud for the input: the knobs stay where they were
+        r, sigma = self.live.ratio(self.kept); self.noise = np.maximum(sigma, .8*self.noise); y, s = self.admittance(r, self.noise, self.sweep.live)
+        far = abs(self.map-y)**2/(s**2+(.015*abs(y)+3e-7)**2+(.015*abs(self.map))**2+(30*abs(y)**2)**2); d = far.sum(-1)
+        from scipy.ndimage import gaussian_filter
+        b = self.belief; each = 1/len(self.places); one, other = b.sum(1, keepdims=True), b.sum(0, keepdims=True)   # mostly one knob moves at a time: with the volume down the tone is hard to hear, and then it stays what it was
+        b = (gaussian_filter(b, (1.5, .4), mode='nearest')+1e-4*each*other+1e-6*one*each+1e-9)*np.exp(-.3*(d-d.min())); self.belief = b/b.sum(); p = self.places; mean = lambda w: (float(w@p), float(np.sqrt(max(w@p**2-(w@p)**2, 0))))
+        (v, dv), (t, dt) = mean(self.belief.sum(1)), mean(self.belief.sum(0)); alone = np.exp(-.3*(d-d.min())).sum(0); heard = mean(alone/alone.sum())[1] < .11   # heard: the tones tell the tone knob's place now, without what was known before
+        self.now = dict(volume=v, tone=t, volume_off=dv, tone_off=dt, tone_heard=heard, miss=float(d.min()/(2*len(y)-2)), y=y, sigma=s); return self.now
+    def impedance(self, f, volume=1., tone=1.):
+        """Ohms by the fitted guitar with its knobs anywhere."""
+        h, r, c, pots, *metal = self.guitar['rich']; pot, cable = self.track; loss = 1/pots-2/pot; return 1/guitar(f, coil(f, h, r, *metal)+max(loss, 0), cable, pot, volume, tone)
+
+# --- The interface --------------------------------------------------------------------------------
+class Interface:
+    """An ASIO device: the tones out, the guitar and a copy of the tones in, all by one clock."""
+    def __init__(self, name=None, rate=None, inputs=(1, 2), outputs=(3, 4)):
+        os.environ['SD_ENABLE_ASIO'] = '1'; import sounddevice as sd
+        found = [d for d in sd.query_devices() if sd.query_hostapis(d['hostapi'])['name'] == 'ASIO']
+        fits = [d for w in ([name] if name else ['UMC', 'Quad Cortex']) for d in found if w.lower() in d['name'].lower()]
+        if not fits: raise Trouble(f"No ASIO device {'called '+name if name else 'that I know'} is connected. Connected: {', '.join(d['name'] for d in found) or 'none'}. Choose one with --device.")
+        d = fits[0]; self.name = d['name']; self.steady = inputs[1] > 0; ins = [c-1 for c in inputs if c]; outs = [c-1 for c in outputs if c]
+        if max(ins) >= d['max_input_channels'] or max(outs) >= d['max_output_channels']: raise Trouble(f"{self.name} has {d['max_input_channels']} inputs and {d['max_output_channels']} outputs. Choose others with --input, --copy-input, --tone and --copy.")
+        self.key = ''.join(c if c.isalnum() else '-' for c in f"{self.name} {'-'.join(map(str, (*inputs, *outputs)))}"); self.loop = np.zeros(1, np.float32); self.at = 0; self.heard = []; self.lost = False; self.lock = threading.Lock(); tried = []
+        for r in [rate] if rate else [96000, 48000, 44100]:
+            try: self.stream = sd.Stream(device=(d['index'], d['index']), samplerate=r, channels=(len(ins), len(outs)), dtype='float32', latency='high', extra_settings=(sd.AsioSettings(ins), sd.AsioSettings(outs)), callback=self.turn); break
+            except sd.PortAudioError as e: tried.append(f'{r}: {e}')
+        else: raise Trouble(f'{self.name} does not open. Close other programs that use it, such as REAPER. ({"; ".join(tried)})')
+        self.rate = r; self.stream.start(); self.latency = sum(self.stream.latency)
+    def turn(self, heard, out, frames, when, status):
+        with self.lock:
+            i = (self.at+np.arange(frames)) % len(self.loop); out[:] = self.loop[i, None]; self.at += frames; self.lost |= bool(status)
+            self.heard.append(np.column_stack([heard[:, 0], heard[:, 1] if self.steady else out[:, 0]]).astype(float))   # without the second cable: what was sent, which is late by the same time as long as the device stays open
+    def play(self, wave):
+        with self.lock: self.loop, self.at, self.heard, self.lost = wave.astype(np.float32), 0, [], False
+    def take(self):
+        with self.lock: x, lost, self.heard, self.lost = self.heard, self.lost, [], False
+        return (np.concatenate(x) if x else np.zeros((0, 2))), lost
+    def close(self): self.stream.stop(); self.stream.close()
+
+class Simulated:
+    """The box, an interface with its faults and a guitar that can be turned and played. Sound is worked out in overlapping pieces, each with the knobs where they stand."""
+    name = 'Simulated interface'; key = 'simulated'; steady = True; latency = .05
+    def __init__(self, rate=48000, seed=0, playing=None, clock=True, henry=4.1, ohms=7.6e3, cable=480e-12, pot=5.2e5, loss=9e5, resistor=1e4, output=1.55, full=2.2, iron=.25, tone_pot=None, treble=TREBLE):
+        self.rate, self.playing, self.clock, self.resistor = rate, playing, clock, resistor; self.draw = q = np.random.default_rng(seed); off = lambda x, part: x*(1+part*q.uniform(-1, 1)); self.output, self.full = output, full   # volts at digital full scale
+        self.inject, self.stray, self.input, self.lead = off(4.7e6, .05), off(4e-13, .5), off(1e6, .03), off(2e-10, .3); self.gain, self.copy, self.late = off(1, .1), off(.4, .3), q.uniform(0, 1e-6); self.leak = off(1e-4, .5)
+        self.henry, self.ohms, self.cable, self.pot, self.loss = henry, ohms, cable, pot, loss; self.iron, self.tone_pot, self.treble = iron, tone_pot or pot, treble; self.plugged, self.volume, self.tone, self.play_now = 'nothing', 1., 1., False
+        self.hop = round(rate*.04); self.n = 4*self.hop; self.f = np.fft.rfftfreq(self.n, 1/rate); self.f[0] = 1e-3; self.shape = .5-.5*np.cos(np.pi*np.arange(2*self.hop)/self.hop); self.play(np.zeros(1))
+    def play(self, wave): self.loop = wave.astype(float); self.at = 0; self.tail = np.zeros((self.n, 2)); self.began = time.monotonic(); self.done = 0; self.ready = np.zeros((0, 2))
+    def pickup(self, f):
+        s = 2j*np.pi*f; q = np.sqrt(s/(2*np.pi*3e3)); return 1/(self.ohms+s*self.henry*(1-self.iron*q/(1+q)))+s*WINDING+1/self.loss   # iron: currents in the metal parts, here pushed out of them bit by bit, which the fit's plain edge does not follow exactly
+    def truth(self, f, volume=None, tone=None): return guitar(f, self.pickup(f), self.cable, self.pot, self.volume if volume is None else volume, self.tone if tone is None else tone, self.tone_pot, self.treble)
+    def piece(self):
+        """The next 40 ms."""
+        h, f = self.hop, self.f; s = 2j*np.pi*f; i = self.at+np.arange(2*h); tones = np.fft.rfft(self.loop[i % len(self.loop)]*self.shape, self.n)*self.output; into = 1/self.inject+s*self.stray; own = into+1/self.input+s*self.lead
+        if self.plugged == 'guitar':
+            hum = sum(2e-3/k*np.sin(2*np.pi*50*k*i/self.rate+k) for k in range(1, 12)); e = hum+(self.playing[i % len(self.playing)] if self.play_now and self.playing is not None else 0); a = taper(self.volume); coil_, up = self.pickup(f), (1-a)*self.pot
+            low = 1/max(a*self.pot, 20)+s*self.cable+own; top = coil_+1/(self.tone_pot*taper(self.tone)+1/(s*self.treble))+1/(up+1/low); v = tones*into/(own+self.truth(f))+np.fft.rfft(e*self.shape, self.n)*coil_/top/(1+up*low)
+        else: v = tones*into/(own+(1/self.resistor if self.plugged == 'resistor' else 0))
+        v = v*self.gain*np.exp(-s*self.late)/self.full+tones/self.output*self.leak*(1j*f/2e4); self.tail += np.fft.irfft(np.array([v, tones/self.output*self.copy]).T, self.n, axis=0); y = self.tail[:h].copy(); self.tail = np.concatenate([self.tail[h:], np.zeros((h, 2))]); self.at += h
+        return np.clip(y+self.draw.normal(0, 5e-6, (h, 2)), -1, 1)
+    def run(self, seconds):
+        self.ready = np.concatenate([self.ready, *(self.piece() for _ in range(math.ceil(seconds*self.rate/self.hop)))])
+    def take(self):
+        if self.clock:
+            late = (time.monotonic()-self.began)*self.rate-self.done
+            if late > self.rate: self.began += late/self.rate-1; late = self.rate
+            if late >= self.hop: k = int(late//self.hop); self.done += k*self.hop; self.run(k*self.hop/self.rate)
+        x, self.ready = self.ready, np.zeros((0, 2)); return x, False
+    def close(self): pass
+
+def plucks(rate, seconds=20):
+    """Something to play in the simulation: decaying notes with a thump of the hand at each."""
+    q = np.random.default_rng(3); y = np.zeros(int(rate*seconds)); at = 0
+    while at < len(y)-rate//2:
+        f = 82.41*2**(q.integers(0, 24)/12); n = min(int(rate*1.5), len(y)-at); t = np.arange(n)/rate; y[at:at+n] += .12*sum(np.sin(2*np.pi*f*k*t+q.uniform(0, 6))*np.exp(-t*(2+k))/k for k in range(1, 12))*np.minimum(t/.002, 1)+.004*np.sin(2*np.pi*25*t)*np.exp(-t/.05); at += int(rate*q.uniform(.15, .7))
+    return y
+
+if __name__ == '__main__':
+    q = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); q.add_argument('--sim', action='store_true'); q.add_argument('--list', action='store_true'); q.add_argument('--device'); q.add_argument('--rate', type=int); q.add_argument('--level', type=float, default=-3.)
+    for k, d in (('input', 1), ('copy-input', 2), ('tone', 3), ('copy', 4)): q.add_argument('--'+k, type=int, default=d)
+    a = q.parse_args()
+    if a.list:
+        os.environ['SD_ENABLE_ASIO'] = '1'; import sounddevice as sd
+        for d in sd.query_devices():
+            if sd.query_hostapis(d['hostapi'])['name'] == 'ASIO': print(f"{d['name']}: {d['max_input_channels']} inputs, {d['max_output_channels']} outputs")
+        sys.exit()
+    import window; window.show(a)

@@ -794,6 +794,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `host.py gate` | the noise gate: hiss, notes, echoes, saved projects |
 | `host.py reaper` | the plugin inside REAPER, in a setup of its own |
 | `host.py window "Name"` | makes a picture of the window |
+| `impedance/check.py` | the guitar impedance program on simulated guitars |
 
 ## Files
 
@@ -806,3 +807,4 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `designs.py`, `designs_check.py` | our own pedals: written from the designs, versions, comparison with ngspice |
 | `src/render.cpp` | the engine as a command-line program, for the checks |
 | [`tester/`](tester/README.md) | a component tester to build: measures transistors, JFETs and diodes and writes their `.model` lines. Tried on a simulated board only |
+| [`impedance/`](impedance/README.md) | measures a guitar's impedance live through a box with one resistor, and gives its values for the plugin. Tried on simulated guitars only |

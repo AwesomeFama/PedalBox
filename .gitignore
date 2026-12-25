@@ -5,3 +5,5 @@ pedals/*/*/faceplate/build/
 __pycache__/
 # Schematics to work from; other people's drawings, kept out of the repository
 /source/
+# Calibrations of one's own box
+impedance/measured/
