@@ -1,0 +1,45 @@
+* ZVEX's Fuzz Factory: a silicon input stage and two germanium transistors in a feedback pair whose bias is on the knobs. From M. Chittum's drawing, rev 1.1: http://solgrind.files.wordpress.com/2008/02/zvex-fuzzfactory-rev1-1.gif
+* Not in the drawing: how much the germanium transistors amplify and leak, and their capacitances. Q2 amplifies about 90 times and Q3 about 120,
+* and both leak 100 uA with the base open. These decide where it starts to squeal and how high, so a built pedal squeals at other settings.
+.pedal "Fuzz Factory"
+.version 1
+.about "Fuzz that oscillates by itself, from ZVEX"
+.led 0 -27.3
+.foot 0 -45.1
+*      name      x mm   y mm  start
+.knob  Volume   -22.86  38.1  0.3
+.knob  Gate     -11.43  12.7  0.8
+.knob  Comp       0     38.1  0.2
+.knob  Drive     11.43  12.7  1
+.knob  Stab      22.86  38.1  1
+.in SRC
+.out OUT
+
+.model 2N3904 NPN IS=6.734f VAF=74.03 BF=416.4 NE=1.259 ISE=6.734f IKF=66.78m BR=.7371 NC=2 RC=1 CJC=3.638p MJC=.3085 VJC=.75 CJE=4.493p MJE=.2593 VJE=.75 TR=239.5n TF=301.2p RB=10
+.model GEQ2 PNP BF=80 IS=2u ISC=.9908u BR=20 NF=1.03 NR=1.03 NC=1.5 VAF=80 IKF=30m RB=10 RE=.5 RC=2 CJE=200p CJC=50p TF=150n TR=500n
+.model GEQ3 PNP BF=110 IS=2u ISC=.6957u BR=20 NF=1.03 NR=1.03 NC=1.5 VAF=80 IKF=30m RB=10 RE=.5 RC=2 CJE=200p CJC=50p TF=150n TR=500n
+
+V9 V9 0 9
+PSTAB VA VA V9 5k B Stab
+
+RSOURCE SRC IN 1k
+C1 IN B1 10u
+R1 C1 B1 220k
+R2 VA C1 10k
+Q1 C1 B1 0 2N3904
+
+C2 C1 B2 100n
+R3 B2 E3 47k
+Q2 C2 B2 VA GEQ2
+R4 C2 GATE 470
+PGATE 0 0 GATE 10k B Gate
+Q3 C3 C2 E3 GEQ3
+PCOMP E3 E3 VA 10k B Comp
+PDRIVE VA DRIVE_W E3 10k B Drive
+C3 DRIVE_W VA 10u
+
+R5 C3 VOL_H 5.1k
+PVOLUME 0 VOL_W VOL_H 5k B Volume
+C4 VOL_W OUT 10u
+R6 OUT 0 220k
+RLOAD OUT 0 1Meg

@@ -37,8 +37,8 @@
  "Arkaim R1, Humbucker": {
   "esr": 9.709601559326504e-05,
   "band": 0.11327853922319568,
-  "without": 0.4214806976025762,
-  "band_without": 4.392935015859414,
+  "without": 0.42148350731483986,
+  "band_without": 4.392618510016042,
   "stuck": 0
  },
  "Argus R1, Humbucker": {
@@ -46,6 +46,20 @@
   "band": 0.027553919945338116,
   "without": 0.29350760954819555,
   "band_without": 4.127532560649424,
+  "stuck": 0
+ },
+ "Fuzz Face, Humbucker": {
+  "esr": 1.3841788159004838e-06,
+  "band": 0.00618542132400075,
+  "without": 0.9054031192564679,
+  "band_without": 8.387717523146858,
+  "stuck": 0
+ },
+ "Fuzz Factory, Humbucker": {
+  "esr": 0.0001421451674032824,
+  "band": 0.1276013299232087,
+  "without": 0.7073113102591457,
+  "band_without": 6.787755848517132,
   "stuck": 0
  },
  "Kewpie Fuzz, Humbucker, volume 0.8, tone 1": {

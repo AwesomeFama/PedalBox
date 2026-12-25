@@ -2,7 +2,7 @@
  "jfet, 1": {
   "esr": 7.632485040177244e-07,
   "band": 0.027001616605913895,
-  "load": 0.05372,
+  "load": 0.07018,
   "ngspice_load": 4.425654417910433,
   "stuck": 0,
   "worst_iterations": 7,
@@ -11,7 +11,7 @@
  "jfet, 0.4": {
   "esr": 1.3939539295721911e-08,
   "band": 0.010855736773566289,
-  "load": 0.04536,
+  "load": 0.07376,
   "ngspice_load": 4.416357432835785,
   "stuck": 0,
   "worst_iterations": 5,
@@ -20,7 +20,7 @@
  "tube, 1": {
   "esr": 2.431464008001188e-07,
   "band": 0.004841005414938068,
-  "load": 0.06944,
+  "load": 0.11509,
   "ngspice_load": 20.089022477611945,
   "stuck": 0,
   "worst_iterations": 4,
@@ -29,7 +29,7 @@
  "tube, 0.5": {
   "esr": 1.940105470175628e-08,
   "band": 0.10037219292412308,
-  "load": 0.07104,
+  "load": 0.10528,
   "ngspice_load": 19.287756447761037,
   "stuck": 0,
   "worst_iterations": 2,
@@ -38,7 +38,7 @@
  "pnp, 1": {
   "esr": 1.2548332373802287e-07,
   "band": 0.04129563275190222,
-  "load": 0.0391,
+  "load": 0.05539,
   "ngspice_load": 4.291991164179185,
   "stuck": 0,
   "worst_iterations": 2,
@@ -47,7 +47,7 @@
  "diodes, 1": {
   "esr": 5.3887618108325915e-08,
   "band": 0.05555571543444635,
-  "load": 0.04969,
+  "load": 0.0921,
   "ngspice_load": 4.997355999999963,
   "stuck": 0,
   "worst_iterations": 3,
@@ -56,7 +56,7 @@
  "diodes, 0.4": {
   "esr": 1.8525996677704638e-08,
   "band": 0.03242656484811142,
-  "load": 0.0491,
+  "load": 0.07998,
   "ngspice_load": 4.9812410746266895,
   "stuck": 0,
   "worst_iterations": 2,
@@ -65,7 +65,7 @@
  "lm13700, 1": {
   "esr": 2.5138227985445082e-08,
   "band": 0.009783595304709562,
-  "load": 0.04817,
+  "load": 0.12058,
   "ngspice_load": 4.052959671641488,
   "stuck": 0,
   "worst_iterations": 2,
@@ -74,7 +74,7 @@
  "lm13700, 0.6": {
   "esr": 4.9985157975465914e-08,
   "band": 0.009797926926630686,
-  "load": 0.0494,
+  "load": 0.07539,
   "ngspice_load": 4.22853080596846,
   "stuck": 0,
   "worst_iterations": 2,
@@ -83,7 +83,7 @@
  "Figment Preamp, 0.5": {
   "esr": 4.0257531800562933e-07,
   "band": 0.047646079173689126,
-  "load": 0.123,
+  "load": 0.24416,
   "ngspice_load": 8.1533708955216,
   "stuck": 0,
   "worst_iterations": 9,
@@ -92,7 +92,7 @@
  "Figment Preamp, 1": {
   "esr": 1.1979087036571363e-06,
   "band": 0.043152725044700795,
-  "load": 0.142,
+  "load": 0.22676,
   "ngspice_load": 8.292929402983889,
   "stuck": 0,
   "worst_iterations": 10,
@@ -101,7 +101,7 @@
  "Figment Preamp, 0.2": {
   "esr": 1.8267053220475458e-08,
   "band": 0.017926430267581787,
-  "load": 0.10709,
+  "load": 0.1689,
   "ngspice_load": 7.940229283582329,
   "stuck": 0,
   "worst_iterations": 8,
@@ -110,7 +110,7 @@
  "Mofeta, 0.5": {
   "esr": 4.003306941431654e-08,
   "band": 0.07677256507779458,
-  "load": 0.13788,
+  "load": 0.22711,
   "ngspice_load": 10.11975077612051,
   "stuck": 0,
   "worst_iterations": 5,
@@ -119,7 +119,7 @@
  "Mofeta, 1": {
   "esr": 2.0705388207426155e-06,
   "band": 0.2093841156754907,
-  "load": 0.14628,
+  "load": 0.24406,
   "ngspice_load": 13.01914274626726,
   "stuck": 0,
   "worst_iterations": 7,
@@ -128,7 +128,7 @@
  "Mofeta, 0.8": {
   "esr": 1.236589340019115e-07,
   "band": 0.22168252068937774,
-  "load": 0.14381,
+  "load": 0.23073,
   "ngspice_load": 13.155891283581628,
   "stuck": 0,
   "worst_iterations": 5,
@@ -137,7 +137,7 @@
  "Mofeta, 0": {
   "esr": 6.96643307450752e-09,
   "band": 0.011079839203804991,
-  "load": 0.12502,
+  "load": 0.19025,
   "ngspice_load": 12.257434328357297,
   "stuck": 0,
   "worst_iterations": 4,
@@ -146,7 +146,7 @@
  "Kewpie Fuzz, 1": {
   "esr": 3.172602417818081e-07,
   "band": 0.05085978841549466,
-  "load": 0.10313,
+  "load": 0.15132,
   "ngspice_load": 8.823229432835351,
   "stuck": 0,
   "worst_iterations": 8,
@@ -155,7 +155,7 @@
  "Kewpie Fuzz, 0.7": {
   "esr": 1.288139697093234e-06,
   "band": 0.044946095694585464,
-  "load": 0.11115,
+  "load": 0.16628,
   "ngspice_load": 9.078013164179362,
   "stuck": 0,
   "worst_iterations": 7,
@@ -164,7 +164,7 @@
  "Desolate Fuzz, 1": {
   "esr": 0.00039801534259788164,
   "band": 0.05960691741295644,
-  "load": 0.25368,
+  "load": 0.5091,
   "ngspice_load": 6.385272417911207,
   "stuck": 0,
   "worst_iterations": 14,
@@ -173,7 +173,7 @@
  "Desolate Fuzz, 0.6": {
   "esr": 0.0006356776860849463,
   "band": 0.10161531261567462,
-  "load": 0.23185,
+  "load": 0.52348,
   "ngspice_load": 6.039951820894745,
   "stuck": 0,
   "worst_iterations": 12,
@@ -182,7 +182,7 @@
  "Desolate Fuzz, 0.3": {
   "esr": 4.066150502371294e-05,
   "band": 0.269962440101276,
-  "load": 0.20716,
+  "load": 0.50199,
   "ngspice_load": 6.796153164179839,
   "stuck": 0,
   "worst_iterations": 10,
@@ -191,7 +191,7 @@
  "Beatle Juice Fuzz, 0.5": {
   "esr": 2.4682830043886356e-06,
   "band": 0.14167227810353147,
-  "load": 0.07832,
+  "load": 0.12133,
   "ngspice_load": 6.185889432835306,
   "stuck": 0,
   "worst_iterations": 11,
@@ -200,7 +200,7 @@
  "Beatle Juice Fuzz, 0": {
   "esr": 2.240790495311791e-06,
   "band": 0.021344280086959905,
-  "load": 0.07377,
+  "load": 0.12518,
   "ngspice_load": 5.9242548358191405,
   "stuck": 0,
   "worst_iterations": 12,
@@ -209,7 +209,7 @@
  "Beatle Juice Fuzz, 1": {
   "esr": 3.3096180558516666e-06,
   "band": 0.144166457521346,
-  "load": 0.07194,
+  "load": 0.11242,
   "ngspice_load": 5.975271880597575,
   "stuck": 0,
   "worst_iterations": 10,
@@ -218,7 +218,7 @@
  "Muffin Factory, 1": {
   "esr": 1.7322103811255107e-08,
   "band": 0.058676402278819526,
-  "load": 0.22632,
+  "load": 0.35287,
   "ngspice_load": 7.125713910447927,
   "stuck": 0,
   "worst_iterations": 3,
@@ -227,7 +227,7 @@
  "Muffin Factory, 0.8": {
   "esr": 1.3451321846480327e-08,
   "band": 0.060936627899383006,
-  "load": 0.08712,
+  "load": 0.14433,
   "ngspice_load": 6.509153044777366,
   "stuck": 0,
   "worst_iterations": 3,
@@ -236,7 +236,7 @@
  "Muffin Factory, 0.6": {
   "esr": 1.1155946351259333e-07,
   "band": 0.045061715754412146,
-  "load": 0.24153,
+  "load": 0.36996,
   "ngspice_load": 6.193923313431737,
   "stuck": 0,
   "worst_iterations": 5,
@@ -245,7 +245,7 @@
  "Muffin Factory, 0.3": {
   "esr": 9.413776290663875e-07,
   "band": 0.008188596776752788,
-  "load": 0.07333,
+  "load": 0.11508,
   "ngspice_load": 5.239539134327875,
   "stuck": 0,
   "worst_iterations": 8,
@@ -254,7 +254,7 @@
  "Nein Fuzz, 0.7": {
   "esr": 3.6977378986599415e-08,
   "band": 0.0056289244604406565,
-  "load": 0.1079,
+  "load": 0.16209,
   "ngspice_load": 7.645969432835126,
   "stuck": 0,
   "worst_iterations": 6,
@@ -263,7 +263,7 @@
  "Nein Fuzz, 1": {
   "esr": 1.8221861250847787e-06,
   "band": 0.03595451580118342,
-  "load": 0.12511,
+  "load": 0.20103,
   "ngspice_load": 7.64643444776111,
   "stuck": 0,
   "worst_iterations": 10,
@@ -272,7 +272,7 @@
  "Nein Fuzz, 0.3": {
   "esr": 4.927838392680028e-09,
   "band": 0.017085054588635767,
-  "load": 0.09906,
+  "load": 0.15687,
   "ngspice_load": 7.71849217910429,
   "stuck": 0,
   "worst_iterations": 4,
@@ -281,7 +281,7 @@
  "Nein Fuzz, 0.9": {
   "esr": 1.361866369985688e-07,
   "band": 0.019168920993496062,
-  "load": 0.113,
+  "load": 0.16921,
   "ngspice_load": 7.7782834328362656,
   "stuck": 0,
   "worst_iterations": 7,
@@ -290,7 +290,7 @@
  "Nein Fuzz, 0": {
   "esr": 1.960861433184477e-09,
   "band": 0.005213077172211496,
-  "load": 0.09009,
+  "load": 0.13408,
   "ngspice_load": 7.81064298507582,
   "stuck": 0,
   "worst_iterations": 2,
@@ -299,7 +299,7 @@
  "Blender, 1": {
   "esr": 2.896694357154093e-05,
   "band": 0.08494344700818258,
-  "load": 0.20789,
+  "load": 0.33844,
   "ngspice_load": 7.863514268655267,
   "stuck": 0,
   "worst_iterations": 15,
@@ -308,7 +308,7 @@
  "Blender, 0.7": {
   "esr": 1.8722914151304948e-05,
   "band": 0.10749311455512348,
-  "load": 0.18,
+  "load": 0.28301,
   "ngspice_load": 7.862774776121073,
   "stuck": 0,
   "worst_iterations": 13,
@@ -317,7 +317,7 @@
  "Blender, 0.4": {
   "esr": 1.5007036924347573e-05,
   "band": 0.08186964907717122,
-  "load": 0.17167,
+  "load": 0.26778,
   "ngspice_load": 7.92967838805982,
   "stuck": 0,
   "worst_iterations": 11,
@@ -326,7 +326,7 @@
  "Blender, 0": {
   "esr": 1.0932463937052742e-06,
   "band": 0.12638287234615916,
-  "load": 0.15649,
+  "load": 0.25128,
   "ngspice_load": 7.732457164179798,
   "stuck": 0,
   "worst_iterations": 11,
@@ -335,7 +335,7 @@
  "Blender, 0.9": {
   "esr": 1.2588426680180994e-08,
   "band": 0.0256219490642611,
-  "load": 0.2019,
+  "load": 0.32745,
   "ngspice_load": 7.7752688358196425,
   "stuck": 0,
   "worst_iterations": 13,
@@ -344,7 +344,7 @@
  "Boss FZ-2, 0.5": {
   "esr": 4.424814340867922e-07,
   "band": 0.1598844636303456,
-  "load": 0.18463,
+  "load": 0.28939,
   "ngspice_load": 7.0467494328360445,
   "stuck": 0,
   "worst_iterations": 11,
@@ -353,7 +353,7 @@
  "Boss FZ-2, 1": {
   "esr": 1.1194900839856329e-07,
   "band": 0.03195062155840078,
-  "load": 0.08768,
+  "load": 0.14142,
   "ngspice_load": 4.8828349850745285,
   "stuck": 0,
   "worst_iterations": 11,
@@ -362,7 +362,7 @@
  "Boss FZ-2, 0.7": {
   "esr": 7.778908496154727e-09,
   "band": 0.029239654806337435,
-  "load": 0.07494,
+  "load": 0.12568,
   "ngspice_load": 4.8069274925373024,
   "stuck": 0,
   "worst_iterations": 5,
@@ -371,7 +371,7 @@
  "Boss FZ-2, 0.3": {
   "esr": 5.117843550626091e-07,
   "band": 0.15248939839885098,
-  "load": 0.19397,
+  "load": 0.28843,
   "ngspice_load": 7.118239462686606,
   "stuck": 0,
   "worst_iterations": 11,
@@ -380,10 +380,136 @@
  "Boss FZ-2, 0": {
   "esr": 3.821793494732176e-06,
   "band": 0.08731587080573835,
-  "load": 0.17367,
+  "load": 0.2921,
   "ngspice_load": 7.015768328358297,
   "stuck": 0,
   "worst_iterations": 10,
   "iterations": 1.087
+ },
+ "Fuzz Face, 1": {
+  "esr": 5.362883450457277e-06,
+  "band": 0.014538829048317915,
+  "load": 0.09087,
+  "ngspice_load": 5.642531999999765,
+  "stuck": 0,
+  "worst_iterations": 25,
+  "iterations": 1.27
+ },
+ "Fuzz Face, 0.5": {
+  "esr": 2.0552942394039098e-06,
+  "band": 0.018394829643611086,
+  "load": 0.08957,
+  "ngspice_load": 6.814355552237769,
+  "stuck": 0,
+  "worst_iterations": 21,
+  "iterations": 1.398
+ },
+ "Fuzz Face, 0": {
+  "esr": 6.503709881197366e-07,
+  "band": 0.011949070454296537,
+  "load": 0.08382,
+  "ngspice_load": 7.004984328358211,
+  "stuck": 0,
+  "worst_iterations": 14,
+  "iterations": 1.294
+ },
+ "Big Muff Triangle, 1": {
+  "esr": 3.946137393748136e-07,
+  "band": 0.042805962292039486,
+  "load": 0.12418,
+  "ngspice_load": 9.44918262686471,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 1.119
+ },
+ "Big Muff Triangle, 0.3": {
+  "esr": 9.237664032547134e-07,
+  "band": 0.0454036809370878,
+  "load": 0.11981,
+  "ngspice_load": 10.323566149254747,
+  "stuck": 0,
+  "worst_iterations": 5,
+  "iterations": 1.07
+ },
+ "Big Muff Triangle, 0": {
+  "esr": 7.881261153274362e-09,
+  "band": 0.051258774001859284,
+  "load": 0.11568,
+  "ngspice_load": 10.05700388059729,
+  "stuck": 0,
+  "worst_iterations": 3,
+  "iterations": 1.009
+ },
+ "Big Muff Ram's Head, 1": {
+  "esr": 4.469899702376269e-07,
+  "band": 0.04308567045616801,
+  "load": 0.12562,
+  "ngspice_load": 10.235000955225003,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 1.124
+ },
+ "Big Muff Ram's Head, 0.3": {
+  "esr": 9.529354121521536e-07,
+  "band": 0.04351199693144951,
+  "load": 0.1129,
+  "ngspice_load": 11.205075641791248,
+  "stuck": 0,
+  "worst_iterations": 6,
+  "iterations": 1.071
+ },
+ "Big Muff Ram's Head, 0": {
+  "esr": 6.819137328166021e-09,
+  "band": 0.050907262736245615,
+  "load": 0.10918,
+  "ngspice_load": 11.756767253732438,
+  "stuck": 0,
+  "worst_iterations": 3,
+  "iterations": 1.007
+ },
+ "Big Muff Green Russian, 1": {
+  "esr": 2.820154249927775e-07,
+  "band": 0.0507692599008647,
+  "load": 0.12148,
+  "ngspice_load": 10.08921083581978,
+  "stuck": 0,
+  "worst_iterations": 6,
+  "iterations": 1.08
+ },
+ "Big Muff Green Russian, 0.3": {
+  "esr": 8.825296623971457e-07,
+  "band": 0.048335981564578266,
+  "load": 0.12348,
+  "ngspice_load": 10.064347164178486,
+  "stuck": 0,
+  "worst_iterations": 4,
+  "iterations": 1.049
+ },
+ "Big Muff Green Russian, 0": {
+  "esr": 4.5664259343552835e-09,
+  "band": 0.03075486732079354,
+  "load": 0.10596,
+  "ngspice_load": 9.81823020895514,
+  "stuck": 0,
+  "worst_iterations": 2,
+  "iterations": 1.003
+ },
+ "Fuzz Factory, 0.3": {
+  "esr": 0.0005375029616967254,
+  "band": 0.7097261261894363,
+  "load": 0.13251,
+  "ngspice_load": 9.258216686567218,
+  "stuck": 0,
+  "worst_iterations": 30,
+  "iterations": 1.816
+ },
+ "Fuzz Factory, 1": {
+  "esr": 0.00029467562938481515,
+  "band": 0.15287592686440266,
+  "load": 0.10797,
+  "ngspice_load": 5.899995283580753,
+  "stuck": 0,
+  "worst_iterations": 22,
+  "iterations": 1.349
  }
 }

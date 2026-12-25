@@ -146,7 +146,10 @@ TESTS = {'jfet': [dict(Gain=1), dict(Gain=.4)], 'tube': [dict(Gain=1), dict(Gain
          'Muffin Factory': [dict(Sustain=1), {'Sustain': .8, **dict.fromkeys(['Stage 1 Transistor', 'Stage 2 Transistor', 'Stage 1 Clipping', 'Stage 2 Clipping'], 0)}, {'Sustain': .6, **dict.fromkeys(DIPS, 1)}, {'Sustain': .3, 'Tone Section': 0, 'Stage 1 Clipping': 1, 'Stage 2 Clipping': 1, 'Stage 1 Transistor': 0, **dict.fromkeys(DIPS[::2], 1)}],
          'Nein Fuzz': [dict(Fuzz=.7), dict(Fuzz=1, Input=1, Bias=.2, Volume=1), dict(Fuzz=.3, Input=.4, Bias=.6), dict(Fuzz=.9, Input=.8, Bias=1), dict(Fuzz=0, Input=0, Bias=0)],
          'Blender': [dict(Sustain=1), dict(Sustain=.7, Boost=0), dict(Sustain=.4, Level=1, Tone=1, Blend=.5), dict(Sustain=0, Level=.8, Tone=0, Blend=.8, Boost=0), dict(Sustain=.9, Blend=0)],
-         'Boss FZ-2': [dict(Gain=.5), dict(Gain=1, Mode=1), dict(Gain=.7, Mode=2, Bass=.2, Treble=.8), dict(Gain=1, Mode=2, Bass=1, Treble=1, Level=0), dict(Gain=.3, Bass=1, Treble=1, Level=1, Balance=1), dict(Gain=0, Mode=1, Bass=0, Treble=0, Level=.8, Balance=0)]}
+         'Boss FZ-2': [dict(Gain=.5), dict(Gain=1, Mode=1), dict(Gain=.7, Mode=2, Bass=.2, Treble=.8), dict(Gain=1, Mode=2, Bass=1, Treble=1, Level=0), dict(Gain=.3, Bass=1, Treble=1, Level=1, Balance=1), dict(Gain=0, Mode=1, Bass=0, Treble=0, Level=.8, Balance=0)],
+         'Fuzz Face': [dict(Fuzz=1), dict(Fuzz=.5), dict(Fuzz=0, Volume=1)],
+         **{'Big Muff '+n: [dict(Sustain=1), dict(Sustain=.3, Tone=1, Volume=1), dict(Sustain=0, Tone=0)] for n in ('Triangle', "Ram's Head", 'Green Russian')},
+         'Fuzz Factory': [dict(Volume=.3), dict(Volume=1, Gate=.75, Comp=0, Drive=0), dict(Volume=1, Gate=0, Comp=.25, Stab=.3), dict(Volume=1, Gate=0, Comp=1, Stab=.65)]}   # the last two squeal
 tested = lambda n: q if (q := HERE/f'tests/{n}.txt').exists() else where(n)/'pedal.txt'
 
 def device_truth(a):
@@ -445,7 +448,7 @@ def pickup():
     """Pickup loading: what an interface heard from a guitar with both pots full up, played with the setting on, against the guitar wired straight into the pedal, its pots where they are said to be. In ngspice for the pedals that load it most, in the engine for all."""
     from scipy.signal import resample_poly
     OUT.mkdir(parents=True, exist_ok=True); u = feed(SPANS[SPAN])[int(1.1*SR):int(2.3*SR)]; arg = lambda g, at: 'pickup='+':'.join(map(repr, [*GUITARS[g], *at])); out = {}; full = (1, 1)
-    jobs = [('Kewpie Fuzz', {'1979': 0}, g, full) for g in GUITARS]+[(n, {}, 'Humbucker', full) for n in ('Silicon Bender', 'Percolator R1', 'Arkaim R1', 'Argus R1')]
+    jobs = [('Kewpie Fuzz', {'1979': 0}, g, full) for g in GUITARS]+[(n, {}, 'Humbucker', full) for n in ('Silicon Bender', 'Percolator R1', 'Arkaim R1', 'Argus R1', 'Fuzz Face', 'Fuzz Factory')]
     jobs += [(n, k, 'Humbucker', at) for n, k in (('Kewpie Fuzz', {'1979': 0}), ('Silicon Bender', {})) for at in ((.8, 1), (.5, 1), (1, 0), DOWN)]
     with ProcessPoolExecutor(7) as ex: refs = list(ex.map(pickup_truth, jobs))
     for (n, k, g, at), (y0, _) in zip(jobs, refs):

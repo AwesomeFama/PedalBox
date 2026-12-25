@@ -21,7 +21,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Compressors and filters | 4 | compressors, wahs, EQs, and later envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
 | Distortions | 3 | hard clipping |
-| Fuzzes | 15 | fuzzes, octave fuzzes and the Big Muff family |
+| Fuzzes | 20 | fuzzes, octave fuzzes and the Big Muff family |
 | Modulation | 5 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
 | Testing circuits | 1 | breadboards and experiments |
 
@@ -603,6 +603,79 @@ ngspice read the same `pedal.txt`, so that does not check the typing. In both fu
 - **The transistors are typical models** of the types Boss used, not measured parts. The document gives the gain of one FZ-2's octave pair, 289 and 231, but not which is which.
 - **Left out:** the buffered bypass, and in each fuzz mode the op-amp that only the other mode uses. That changes nothing that can be measured in the mode that is playing.
 
+## Fuzz Face
+
+[The Fuzz Face of the sixties](pedals/Fuzzes/Fuzz%20Face/pedal.txt), with two germanium transistors, from [Fuzz Central's schematic](https://fuzzcentral.ssguitar.com/fuzzface.php).
+
+| | |
+|---|---|
+| Worst error against ngspice, three knob settings | 0.0005 % |
+| Worst 1/3-octave band | 0.02 dB |
+| Load, mono / stereo | about 5 / 6 %, measured in turns with Muff-TS R4 and Percolator R1 and scaled to their figures |
+
+| Knob | What it does |
+|---|---|
+| Volume | as loud as the guitar at about 0.75, and 9 dB louder fully up |
+| Fuzz | made to be played fully up. Fully down a chord is 7 dB quieter and still distorted |
+
+- **Choose your pickup under Pickup, or play it through a buffer on purpose.** The pedal loads the guitar so much that without the setting a third of an octave can be 8 dB off.
+- **The transistors are estimates.** The schematic names NKT275, AC128 or SFT363E but not how much they amplify or leak, and that differs from one to the next. These amplify 70 and 120 times and leak 60 and 100 µA, a pair a builder would pick.
+- ngspice read the same `pedal.txt`, so a slip in typing it would not have shown. The same goes for the Big Muffs, the Fuzz Factory and the Boss BF-2.
+- It has not been compared with a built pedal.
+
+## Big Muffs
+
+Three versions, each from Kit Rae's drawings: the [Triangle](pedals/Fuzzes/Big%20Muff%20Triangle/pedal.txt) of about 1971 ([drawing](https://www.bigmuffpage.com/images/schematics/Kits_V1_Big_Muff_67_No_1_schematic.jpg)), the violet [Ram's Head](pedals/Fuzzes/Big%20Muff%20Ram's%20Head/pedal.txt) of 1973 ([drawing](https://www.bigmuffpage.com/images/schematics/KR_1973_V2_Violet_Schematic_1st_version.jpg)) and the [Green Russian](pedals/Fuzzes/Big%20Muff%20Green%20Russian/pedal.txt) of the nineties ([drawing](https://www.bigmuffpage.com/images/schematics/V7BMP_Schematic_GreenCivilWar_TallFontRussian.jpg)).
+
+| Pedal | Worst error against ngspice, three knob settings | Worst 1/3-octave band | Load, mono / stereo |
+|---|---|---|---|
+| Triangle | 0.0001 % | 0.05 dB | about 7 / 10 % |
+| Ram's Head | 0.0001 % | 0.05 dB | about 7 / 11 % |
+| Green Russian | 0.0001 % | 0.05 dB | about 6 / 10 % |
+
+- **The Triangle and the Ram's Head sound nearly alike with these parts:** within 0.5 dB in level and treble on a chord at every knob position tried except Sustain fully down. Big Muffs varied from one to the next, so two real ones can differ more.
+- **The Green Russian is darker**, with 2.5 dB less above 2 kHz at the starting positions, and has less gain.
+- **Sustain** at 0.25 is already close to full distortion. **Tone** fully down is 5 dB louder than in the middle. **Volume** is as loud as the guitar at about 0.2.
+- **The transistors are partly estimates.** Those of the Ram's Head amplify as the four in a Big Muff of 1973 measured, 161 to 204 times, and the Triangle's 180 times. The Russian's carry no name; 500 times is typical of the 2N5089 that Kit Rae gives as an equivalent.
+- None has been compared with a built pedal.
+
+## Fuzz Factory
+
+[ZVEX's Fuzz Factory](pedals/Fuzzes/Fuzz%20Factory/pedal.txt) from [M. Chittum's drawing](http://solgrind.files.wordpress.com/2008/02/zvex-fuzzfactory-rev1-1.gif), squeals included.
+
+| | |
+|---|---|
+| Worst error against ngspice, four knob settings, two of them squealing | 0.05 % |
+| Worst 1/3-octave band | 0.7 dB, on hard picking at the starting positions; 0.15 dB at the others |
+| Squealing with nothing played, 12 settings | pitch within 3 Hz, level within 1.2 %, octave bands within 0.2 dB |
+| Load, mono / stereo | about 7 / 13 %, squealing 7 / 15 %, measured in turns with Muff-TS R4 and Percolator R1 and scaled to their figures |
+
+| Knob | What it does |
+|---|---|
+| Volume | already 18 dB louder than the guitar at 0.3, where it starts |
+| Gate | right stops squeals and cuts notes off |
+| Comp | right takes the attack away. Fully right the sound gets thin and 9 dB quieter |
+| Drive | the amount of fuzz. It also sets whether a squeal is a growl or a whistle |
+| Stab | right is stable. Turning it down makes it squeal, and moves the pitch |
+
+It squeals by itself at these pitches with Drive fully up, Comp at 0.2 and nothing played:
+
+| Gate | Stab 1 | Stab 0.9 | Stab 0.7 | Stab 0.4 | Stab 0 |
+|---|---|---|---|---|---|
+| 0 | silent | 75 Hz | 49 Hz | 43 Hz | 42 Hz |
+| 0.3 | silent | 103 Hz | 66 Hz | 58 Hz | 57 Hz |
+| 0.6 | silent | 170 Hz | 114 Hz | 102 Hz | 104 Hz |
+| 0.8 | silent | 274 Hz | 207 Hz | 202 Hz | 223 Hz |
+| 1 | silent | silent | silent | silent | silent |
+
+With Drive at 0.5 and Gate at 0 it whistles instead, from 2 kHz at Stab 0.7 down to 630 Hz at 0.
+
+- **A real one squeals at other settings and pitches.** The drawing does not say how much the germanium transistors amplify and leak, or their capacitances, and all three decide it. Here they amplify 90 and 120 times and leak 100 µA. What the knobs do agrees with [ZVEX's manual](https://www.zvex.com/s/FuzzFactory2020Instructions.pdf).
+- **Two runs of a squeal drift apart**, as they would with two real pedals. So pitch, level and spectrum were compared there, not sample by sample over a long time.
+- **Not modelled:** noise, which in a real one can set off a squeal, drift with temperature, and a weak battery.
+- **Choose your pickup under Pickup.** Without it a third of an octave can be 7 dB off, and the guitar's Volume does not change the squeal.
+- It has not been compared with a built pedal.
+
 ## Delay, reverb, tremolo and optical pedals
 
 The first seven play robine-spice's circuit files unchanged. It has delay lines, but they are ideal ones, and it has no delay chip or optical part. Those are ours, made from data sheets, and so are the last three circuits.
@@ -855,13 +928,13 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender and the Boss FZ-2, the op-amp pedals with the Intersound IVP, the Protolith and the part of the Flock without logic, and the tube, MOSFET and coil ones |
+| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the Boss FZ-2, the Fuzz Face, the Big Muffs and the Fuzz Factory, the op-amp pedals with the Intersound IVP, the Protolith and the part of the Flock without logic, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell |
 | `check.py chips` | the delay chips, the photocell and the LM13700 against their data sheets |
 | `check.py logic` | the logic against its formulas, the CD4046's oscillator against its data sheet, a phase-locked loop against one solved from edge to edge, a Schmitt trigger against its own thresholds |
 | `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the three transformer pedals |
 | `check.py knobs`, `rates` | moving knobs, other sample rates |
-| `check.py pickup` | the pickup setting against the guitar wired into the pedal, fully up and turned down: in ngspice for five fuzzes, in the engine for every pedal |
+| `check.py pickup` | the pickup setting against the guitar wired into the pedal, fully up and turned down: in ngspice for seven fuzzes, in the engine for every pedal |
 | `check.py live` | the same for a guitar that is measured while its own knobs turn: in ngspice for four fuzzes, in the engine for every pedal |
 | `check.py loud` | every pedal at three levels: no sample may be left unsolved |
 | `host.py sound`, `state`, `hands` | the built plugin: sound, saved projects, mouse |

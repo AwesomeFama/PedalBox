@@ -1,0 +1,36 @@
+* The first Fuzz Face, with two PNP germanium transistors and a positive ground: https://fuzzcentral.ssguitar.com/fuzzface.php
+* Values as in that schematic. It names NKT275, AC128 or SFT363E for both transistors.
+* Not in the drawing: how much the transistors amplify and leak, which differs from one to the next. Here Q1 amplifies about 70 times and Q2 about 120,
+* and they leak 60 and 100 uA with the base open: a pair a builder would pick. The model's other numbers are typical for germanium of this kind.
+.pedal "Fuzz Face"
+.version 1
+.about "Germanium Fuzz Face from the sixties"
+.led 0 -27.3
+.foot 0 -45.1
+*      name     x mm   y mm  start
+.knob  Volume  -15.24  38.1  0.7
+.knob  Fuzz     15.24  38.1  1
+.in SRC
+.out OUT
+
+.model GEQ1 PNP BF=65 IS=2u ISC=.6902u BR=20 NF=1.03 NR=1.03 NC=1.5 VAF=80 IKF=30m RB=10 RE=.5 RC=2 CJE=200p CJC=50p TF=150n TR=500n
+.model GEQ2 PNP BF=110 IS=2u ISC=.6957u BR=20 NF=1.03 NR=1.03 NC=1.5 VAF=80 IKF=30m RB=10 RE=.5 RC=2 CJE=200p CJC=50p TF=150n TR=500n
+
+* Supply: the battery's plus side is ground
+V9 RAIL 0 -9
+
+RSOURCE SRC IN 1k
+C1 IN B1 2.2u
+Q1 C1 B1 0 GEQ1
+R1 RAIL C1 33k
+R4 B1 E2 100k
+
+Q2 C2 C1 E2 GEQ2
+R2 RAIL TAP 470
+R3 TAP C2 8.2k
+PFUZZ 0 FUZZ_W E2 1k B Fuzz
+C2 FUZZ_W 0 20u
+
+C3 TAP VOL_H .01u
+PVOLUME 0 OUT VOL_H 500k A Volume
+RLOAD OUT 0 1Meg

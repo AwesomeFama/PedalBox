@@ -1,0 +1,79 @@
+* The violet Ram's Head Big Muff, 1973. Kit Rae's drawing of its first version, traced from 18 pedals with the same parts: https://www.bigmuffpage.com/images/schematics/KR_1973_V2_Violet_Schematic_1st_version.jpg
+* Not in the drawing: how much the FS36999 transistors amplify. The four in a Big Muff of 1973 measured 164, 204, 183 and 161, and so do these.
+.pedal "Big Muff Ram's Head"
+.version 1
+.about "Violet Ram's Head Big Muff, 1973"
+.led 0 -27.3
+.foot 0 -45.1
+*      name      x mm   y mm  start
+.knob  Volume   -20.32  38.1  0.5
+.knob  Tone       0     38.1  0.5
+.knob  Sustain   20.32  38.1  0.7
+.in SRC
+.out OUT
+
+.model FS36999_1 NPN IS=5.9e-15 BF=178 VAF=62 IKF=15m ISE=5.9e-15 NE=1.39 RB=10 RC=1.6 CJE=5p CJC=4p TF=.82n TR=5n
+.model FS36999_2 NPN IS=5.9e-15 BF=221 VAF=62 IKF=15m ISE=5.9e-15 NE=1.39 RB=10 RC=1.6 CJE=5p CJC=4p TF=.82n TR=5n
+.model FS36999_3 NPN IS=5.9e-15 BF=198 VAF=62 IKF=15m ISE=5.9e-15 NE=1.39 RB=10 RC=1.6 CJE=5p CJC=4p TF=.82n TR=5n
+.model FS36999_4 NPN IS=5.9e-15 BF=174 VAF=62 IKF=15m ISE=5.9e-15 NE=1.39 RB=10 RC=1.6 CJE=5p CJC=4p TF=.82n TR=5n
+.model 1N914 D IS=2.52n N=1.752 RS=.568 CJO=4p M=.4 TT=20n
+
+V9 VCC 0 9
+
+* Input stage
+RSOURCE SRC IN 1k
+R1 IN IN_C 33k
+C1 IN_C B1 .1u
+R2 B1 0 100k
+R3 B1 C1 470k
+C2 B1 C1 470p
+R4 VCC C1 12k
+R5 E1 0 100
+Q1 C1 B1 E1 FS36999_1
+C3 C1 SUS_H .1u
+PSUSTAIN SUS_L SUS_W SUS_H 100k B Sustain
+R6 SUS_L 0 560
+
+* First clipping stage
+C4 SUS_W CPL2 .1u
+R7 CPL2 B2 8.2k
+R8 B2 0 100k
+R9 B2 C2 470k
+C5 B2 C2 470p
+C6 B2 X2 .1u
+D1 X2 C2 1N914
+D2 C2 X2 1N914
+R10 VCC C2 12k
+R11 E2 0 100
+Q2 C2 B2 E2 FS36999_2
+
+* Second clipping stage
+C7 C2 CPL3 .1u
+R12 CPL3 B3 8.2k
+R13 B3 0 100k
+R14 B3 C3 470k
+C8 B3 C3 470p
+C9 B3 X3 .1u
+D3 X3 C3 1N914
+D4 C3 X3 1N914
+R15 VCC C3 12k
+R16 E3 0 100
+Q3 C3 B3 E3 FS36999_3
+
+* Tone: a treble path and a bass path with a dip between them
+C10 C3 TONE_H 4n
+R17 TONE_H 0 33k
+R18 C3 TONE_L 33k
+C11 TONE_L 0 10n
+PTONE TONE_L TONE_W TONE_H 100k B Tone
+
+* Output stage
+C12 TONE_W B4 .1u
+R19 VCC B4 470k
+R20 B4 0 100k
+R21 VCC C4 12k
+R22 E4 0 2.7k
+Q4 C4 B4 E4 FS36999_4
+C13 C4 VOL_H .1u
+PVOLUME 0 OUT VOL_H 100k B Volume
+RLOAD OUT 0 1Meg

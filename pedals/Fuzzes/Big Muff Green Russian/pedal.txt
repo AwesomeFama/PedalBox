@@ -1,0 +1,78 @@
+* The green Russian Big Muff of the nineties. Kit Rae's drawing of the green Civil War (V7B) and the tall font Russian (V7C): https://www.bigmuffpage.com/images/schematics/V7BMP_Schematic_GreenCivilWar_TallFontRussian.jpg
+* Where the drawing allows two values for the input resistor, 39k or 43k, this has 39k. The 500p capacitors are two of 1n in series.
+* Not in the drawing: the transistors, which carry no name. Kit Rae gives the 2N5089 as a modern equivalent; these amplify about 500 times.
+.pedal "Big Muff Green Russian"
+.version 1
+.about "Green Russian Big Muff from the nineties"
+.led 0 -27.3
+.foot 0 -45.1
+*      name      x mm   y mm  start
+.knob  Volume   -20.32  38.1  0.5
+.knob  Tone       0     38.1  0.5
+.knob  Sustain   20.32  38.1  0.7
+.in SRC
+.out OUT
+
+.model QRU NPN IS=5.9e-15 BF=560 VAF=62 IKF=15m ISE=5.9e-15 NE=1.39 RB=10 RC=1.6 CJE=5p CJC=4p TF=.82n TR=5n
+.model 1N914 D IS=2.52n N=1.752 RS=.568 CJO=4p M=.4 TT=20n
+
+V9 VCC 0 9
+CS VCC 0 20u
+
+* Input stage
+RSOURCE SRC IN 1k
+R1 IN IN_C 39k
+C1 IN_C B1 .1u
+R2 B1 0 100k
+R3 B1 C1 470k
+C2 B1 C1 500p
+R4 VCC C1 12k
+R5 E1 0 390
+Q1 C1 B1 E1 QRU
+C3 C1 SUS_H .1u
+PSUSTAIN SUS_L SUS_W SUS_H 100k B Sustain
+R6 SUS_L 0 1k
+
+* First clipping stage
+C4 SUS_W CPL2 .1u
+R7 CPL2 B2 10k
+R8 B2 0 100k
+R9 B2 C2 470k
+C5 B2 C2 500p
+C6 B2 X2 47n
+D1 X2 C2 1N914
+D2 C2 X2 1N914
+R10 VCC C2 12k
+R11 E2 0 390
+Q2 C2 B2 E2 QRU
+
+* Second clipping stage
+C7 C2 CPL3 .1u
+R12 CPL3 B3 10k
+R13 B3 0 100k
+R14 B3 C3 470k
+C8 B3 C3 500p
+C9 B3 X3 47n
+D3 X3 C3 1N914
+D4 C3 X3 1N914
+R15 VCC C3 12k
+R16 E3 0 390
+Q3 C3 B3 E3 QRU
+
+* Tone: a treble path and a bass path with a dip between them
+C10 C3 TONE_H 3.9n
+R17 TONE_H 0 22k
+R18 C3 TONE_L 20k
+C11 TONE_L 0 10n
+PTONE TONE_L TONE_W TONE_H 100k B Tone
+
+* Output stage
+C12 TONE_W B4 .1u
+R19 VCC B4 470k
+R20 B4 0 100k
+R21 VCC C4 10k
+R22 E4 0 2.7k
+Q4 C4 B4 E4 QRU
+C13 C4 VOL_H .1u
+PVOLUME 0 OUT VOL_H 100k B Volume
+RLOAD OUT 0 1Meg
