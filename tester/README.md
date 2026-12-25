@@ -12,6 +12,8 @@ Measures a transistor, JFET or diode and writes the `.model` line for it, fitted
 
 A part gets at most about 9 mA and 20 mW, and rests between points so that it stays at room temperature. The tester does not measure capacitances, tubes, op-amps or CD chips. An op-amp or CD part needs a board of its own.
 
+This guide builds it by hand on stripboard. [The tester board](board/README.md) is the same circuit for assembly at JLCPCB, with sockets for such add-ons, and is still being designed.
+
 ## Try it without the board
 
 From the repository's folder, with the Python of the checks (`../PCBstuff/tmp/nam/venv/Scripts/python`):
