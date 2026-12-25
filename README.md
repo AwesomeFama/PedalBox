@@ -16,7 +16,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 
 | Category | Pedals | What goes in |
 |---|---|---|
-| Amps and preamps | 16 | anything that needs a cabinet after it |
+| Amps and preamps | 17 | anything that needs a cabinet after it |
 | Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 4 | compressors, wahs, EQs, and later envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
@@ -33,7 +33,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 - The sides never mix. Each one is what the pedal gives in mono with that side's signal.
 - Chorus, phaser and tremolo swing in step on both sides, so they do not widen a mono signal.
-- It takes about 1.4 times the processor load of mono, 1.9 times at most, and twice for the Desolate Fuzz with Crush on and Gain open. The heaviest are the Orange Rockerverb 50 (about 55 % of one core with its springs on, 30 % without), the Friedman BE-100 (about 45 % in HBE with Gain full, 20 % as it starts), the Desolate Fuzz (about 44 % at its heaviest, 27 % as it starts), the Muffin Factory (about 39 % at its heaviest, 36 % as it starts, 12 % all silicon), the Sunn Model T (about 30 %), the JCM800 (28 %), the AC30 (25 %) and Muff-TS R4 (22 %).
+- It takes about 1.4 times the processor load of mono, 1.9 times at most, and twice for the Desolate Fuzz with Crush on and Gain open. The heaviest are the Orange Rockerverb 50 (about 55 % of one core with its springs on, 30 % without), the Friedman BE-100 (about 45 % in HBE with Gain full, 20 % as it starts), the Desolate Fuzz (about 44 % at its heaviest, 27 % as it starts), the Muffin Factory (about 39 % at its heaviest, 36 % as it starts, 12 % all silicon), the Sunn Model T (about 30 %), the Trainwreck Express (about 31 % at its heaviest, 24 % as it starts), the JCM800 (28 %), the AC30 (25 %) and Muff-TS R4 (22 %).
 - **Muff-TS R4 and a whole amp fit on one track in stereo**, though REAPER runs a track's effects on one core. At 48 kHz with blocks of 128 samples, one after the other:
 
   | Muff-TS R4 into | Average, one core | Slowest block |
@@ -295,6 +295,35 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 - **Voice at 500p changes nothing you can hear.** The drawing puts that capacitor on a cathode follower, which hardly notices it.
 - Sat is a clipper, so it only acts on loud signals.
 - The effects loop is bypassed and the line output is left out. In HBE the clean controls load the first tube, as in the amp, but the clean tube's grid and Bright do not.
+- It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
+
+## Trainwreck Express
+
+[This whole amp](pedals/Amps%20and%20preamps/Trainwreck%20Express/pedal.txt) is version A1a, page 3 of [a collection of Express schematics](https://www.scribd.com/document/597539829/Trainwreck-express), dated 29 September 2000. It was drawn from what someone reported seeing in an amp by Ken Fischer. It is not his own drawing, and nobody is known to have confirmed it. 12AX7s and two output tubes into 8 ohm.
+
+**Tubes** picks EL34 or 6V6. The bias stays the same, because the amp is made to take either without adjusting.
+
+**There is one channel.** Turn Volume down for clean, or leave it up and turn the guitar's volume down. With a 20 mV tone, Volume at 0.5 and a humbucker chosen under Pickup, going from full to 0.3 on the guitar's Volume takes the distortion from 46 to 0.9 % (EL34) and from 48 to 0.5 % (6V6).
+
+| | EL34 | 6V6 |
+|---|---|---|
+| Power at 1 kHz up to 5 % distortion | 39 W | 27 W |
+| Fully squared | 70 W | 42 W |
+| Idle current in each tube | 39 mA | 26 mA |
+
+| Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
+|---|---|---|---|
+| EL34 (as it starts) | 0.04 % | 0.26 dB | about 21 / 24 % |
+| 6V6 | 0.01 % | 0.05 dB | about 22 / 25 % |
+| EL34, Volume 0.15 | 0.002 % | 0.02 dB | about 15 / 17 % |
+| EL34, Volume and Presence full, Treble 0.8 | 0.12 % | 0.55 dB | about 26 / 31 % |
+| 6V6, Volume full, Bright 500p | 0.03 % | 0.07 dB | about 25 / 29 % |
+
+- The error is that of the solver. It says nothing about how well the drawing or the tube models match a real Express.
+- The stereo loads were measured next to the JCM800 and scaled to its figure.
+- [Builders report](https://ampgarage.com/forum/viewtopic.php?p=383972) about 36 W with EL34 and 22 W with 6V6 before it distorts.
+- **The 6V6 is fitted to [Tung-Sol's data sheet](https://tubedata.jp/sheets/127/6/6V6GTA.pdf).** The one in the 5E3 and the Orange Rockerverb 50 passes nearly twice the current of the data sheet, and here made almost as much power as an EL34.
+- **Estimated, because the drawing does not say:** the bias (-36 V; the two published figures are -30 and -40 V), the output transformer beyond its 6.6k, how much the supply sags, the taper of Treble, which way Presence turns, and the Off position of Bright.
 - It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
 
 ## TTTSNB Preamp and TTTSNB EQ
