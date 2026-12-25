@@ -21,7 +21,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Compressors and filters | 4 | compressors, wahs, EQs, and later envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
 | Distortions | 3 | hard clipping |
-| Fuzzes | 14 | fuzzes, octave fuzzes and the Big Muff family |
+| Fuzzes | 15 | fuzzes, octave fuzzes and the Big Muff family |
 | Modulation | 5 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
 | Testing circuits | 1 | breadboards and experiments |
 
@@ -529,6 +529,41 @@ ngspice read the same `pedal.txt`, so that does not check the typing. The part v
 - **The transistors and diodes are typical models**, not measured parts. The 2N5088 is the one in Argus R1, and the germanium 1N34A the one in Percolator R1. Real 1N34As vary a lot, and both the octave and the clipping depend on them.
 - It has not been compared with a built pedal.
 
+## Boss FZ-2
+
+[The Hyper Fuzz of 1993](pedals/Fuzzes/Boss%20FZ-2/pedal.txt) as Boss built it, read from [Aion FX's Hypercube document](https://aionfx.com/app/files/docs/hypercube_documentation.pdf), version 1.0.0. People also use this circuit for the Behringer SF300, whose own schematic is not to be found.
+
+| | |
+|---|---|
+| Worst error against ngspice, all three modes, six knob settings | 0.003 % |
+| Worst 1/3-octave band | 0.16 dB |
+| Load, mono / stereo | about 18 / 26 % in the fuzz modes, 8 / 10 % in Boost, on a busy computer |
+
+ngspice read the same `pedal.txt`, so that does not check the typing. In both fuzz modes the parts and connections were compared by a script with a netlist typed separately for `Hyper-Fuzz-v1` in PCBstuff. That one has no Boost, so Boost's wiring was only read once.
+
+| Control | What it does |
+|---|---|
+| Mode | Fuzz I is flat, Fuzz II has scooped mids, Boost leaves the octave and the clipping out |
+| Gain | how hard the fuzz is driven. In Boost it is the only volume: 8 dB at the bottom, 16 at half, 30 at the top |
+| Bass, Treble | up to 10 dB either way at 100 Hz, and 11 dB from 6 kHz up |
+| Level | the volume in the fuzz modes. It does nothing in Boost, as on the original |
+| Balance | not on the pedal. It moves one resistor by 10 % either way, for the tolerance of the parts around the octave. It is heard on quiet notes and as notes die away: how much of the played note is left beside the octave |
+
+**Against a real SF300.** [heartfx.net measured one](https://heartfx.net/sf300.html) with a 640 Hz tone, read here from its tables:
+
+| | Difference |
+|---|---|
+| Boost, three Gain positions and four levels | 1.4 dB at most, distortion 32 % where 31 was measured, and 45 % for 44 |
+| Fuzz I / II, played note, Balance in the middle | 5.1 / 5.3 dB on average |
+| the same, Balance at 0.55, which is 1 % more on that resistor | 2.0 / 2.8 dB on average |
+| Fuzz I / II, tone at small signals | 1.2 dB on average |
+
+- **So the two are close, but this does not prove them the same.** It is one unit with its knobs set by eye, and the page does not say where Level stood. The fuzz figures leave out one overall level for each mode, 16 to 17 dB. That is about what Level takes off when it stands near the middle.
+- **[A checklist and a test file](recordings/SF300/README.md) for recording an SF300** are ready, for a comparison that can tell more.
+- **How Level is taken out in Boost is a guess.** The document says that it is, not how. Here the output is then taken from the top of the knob.
+- **The transistors are typical models** of the types Boss used, not measured parts. The document gives the gain of one FZ-2's octave pair, 289 and 231, but not which is which.
+- **Left out:** the buffered bypass, and in each fuzz mode the op-amp that only the other mode uses. That changes nothing that can be measured in the mode that is playing.
+
 ## Delay, reverb, tremolo and optical pedals
 
 The first seven play robine-spice's circuit files unchanged. It has delay lines, but they are ideal ones, and it has no delay chip or optical part. Those are ours, made from data sheets, and so are the last three circuits.
@@ -708,7 +743,7 @@ Against ngspice with the same parts. Error is the energy of the difference divid
 
 Loads are on a Ryzen 5 5600X. The Mk I's 0.2 dB is not explained yet.
 
-This only shows that the plugin solves the circuit correctly. Whether the circuit matches the real pedal has been measured for the Mk II alone: about 1.2 % error with schematic values, see `Realtime-Model-v1` in PCBstuff. **No real JFET or tube circuit has been compared.**
+This only shows that the plugin solves the circuit correctly. Whether the circuit matches the real pedal has been measured for the Mk II alone: about 1.2 % error with schematic values, see `Realtime-Model-v1` in PCBstuff. The Boss FZ-2 was compared with somebody else's published measurements of one Behringer SF300, not with a recording of ours, and not with a Boss: see [its section](#boss-fz-2). **No real JFET or tube circuit has been compared.**
 
 ## Compared with robine-spice
 
@@ -778,7 +813,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz and the Blender, the op-amp pedals with the Intersound IVP, the Protolith and the part of the Flock without logic, and the tube, MOSFET and coil ones |
+| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender and the Boss FZ-2, the op-amp pedals with the Intersound IVP, the Protolith and the part of the Flock without logic, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell |
 | `check.py chips` | the delay chips, the photocell and the LM13700 against their data sheets |
 | `check.py logic` | the logic against its formulas, the CD4046's oscillator against its data sheet, a phase-locked loop against one solved from edge to edge, a Schmitt trigger against its own thresholds |
@@ -808,3 +843,4 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `src/render.cpp` | the engine as a command-line program, for the checks |
 | [`tester/`](tester/README.md) | a component tester to build: measures transistors, JFETs and diodes and writes their `.model` lines. Tried on a simulated board only |
 | [`impedance/`](impedance/README.md) | measures a guitar's impedance live through a box with one resistor, and gives its values for the plugin. Tried on simulated guitars only |
+| [`recordings/SF300/`](recordings/SF300/README.md) | what to record from a Behringer SF300, the test file for it, and a check of the takes. Nothing is recorded yet |
