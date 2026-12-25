@@ -404,6 +404,19 @@
 <text x="1312" y="832" text-anchor="middle" font-size="14" fill="#555">JFET: D G S</text>
 <text x="1312" y="850" text-anchor="middle" font-size="14" fill="#555">diode: anode C,</text>
 <text x="1312" y="868" text-anchor="middle" font-size="14" fill="#555">cathode E</text>
+<rect x="1250" y="912" width="124" height="24" fill="#f4f1e8" stroke="#222" stroke-width="1.8" rx="2"/>
+<circle cx="1264" cy="924" r="5" fill="#fff" stroke="#222" stroke-width="1.8"/>
+<text x="1264" y="905" text-anchor="middle" font-size="14" fill="#222" font-weight="600">C</text>
+<circle cx="1288" cy="924" r="5" fill="#fff" stroke="#222" stroke-width="1.8"/>
+<text x="1288" y="905" text-anchor="middle" font-size="14" fill="#222" font-weight="600">B</text>
+<circle cx="1312" cy="924" r="5" fill="#fff" stroke="#222" stroke-width="1.8"/>
+<text x="1312" y="905" text-anchor="middle" font-size="14" fill="#222" font-weight="600">E</text>
+<circle cx="1336" cy="924" r="5" fill="#fff" stroke="#222" stroke-width="1.8"/>
+<text x="1336" y="905" text-anchor="middle" font-size="14" fill="#222" font-weight="600">C</text>
+<circle cx="1360" cy="924" r="5" fill="#fff" stroke="#222" stroke-width="1.8"/>
+<text x="1360" y="905" text-anchor="middle" font-size="14" fill="#222" font-weight="600">B</text>
+<text x="1312" y="954" text-anchor="middle" font-size="14" fill="#555">Any three neighbours,</text>
+<text x="1312" y="971" text-anchor="middle" font-size="14" fill="#555">either way round</text>
 <polyline points="30,988 1450,988" fill="none" stroke="#bbb" stroke-width="1" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="30" y="1020" text-anchor="start" font-size="17" fill="#222" font-weight="600">Temperature</text>
 <text x="30" y="1065" text-anchor="start" font-size="15" fill="#1b6ca8" font-weight="600">MCP4728 D</text>

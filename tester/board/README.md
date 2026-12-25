@@ -30,11 +30,11 @@ The part's three legs go to three lines, C, B and E. A program on the PC picks e
 | Read it all | Two 16-bit converters (IC3, IC4) read over whole cycles of 50 Hz, so mains hum averages out |
 | Know the temperature | A thermistor touches the part; the fit converts from that temperature to the plugin's 27 °C |
 
-All three lines can go up and down, so NPN and PNP, and N and P channel, use the same socket.
+All three lines can go up and down, so NPN and PNP, and N and P channel, use the same socket. Its five holes, C B E C B, take [every order of legs](../README.md#measure): any three neighbours, either way round.
 
 ## How each goal is met
 
-**Exactness comes from calibration.** The program measures an empty socket, then a wire link, then a 10k 0.1 % resistor. That takes out the errors of the amplifiers, the dividers and the 1 % resistors. The 10k is on the board: a wire from the hole marked CAL to C, then to B, connects it.
+**Exactness comes from calibration.** The program measures an empty socket, then a wire link, then a 10k 0.1 % resistor. That takes out the errors of the amplifiers, the dividers and the 1 % resistors. The 10k is on the board: a wire from the separate one-hole socket marked CAL (J5) to C, then to B, connects it. The empty socket also shows what leaks between the pins, and the program takes that off every reading.
 
 IC3 and IC4 each have their own divider from E. R38/R39/C18 feed the base ADC and R28/R29/C16 feed the collector ADC. Sharing a divider lets one ADC's gain-dependent input current shift the other reading. R30 in the thermometer is also 0.1 %. The program samples temperature at the start, every 20 recorded points and at the end.
 
@@ -52,13 +52,13 @@ For an unpowered part connected only to J2's C, B and E pins, with a regulated 1
 
 This assumes the resistors stay within 1 %. R7 can dissipate up to 107 mW under these conditions. The bound excludes switching transients, external connections to ground or power, a CAL link left installed and powered add-ons. E is actively driven through only 47 Ω. Never short E to a supply or ground.
 
-For each trial the PC bounds power in a passive part by summing the two terms `(drive − E)² / (4 × range resistance)`. It scales the drives if needed, checks measured current and power and allows cooling time for intermediate attempts too. The normal targets are 9 mA and 20 mW, or 4.5 mA and 7 mW with `--ge`. These power budgets depend on the program running. Fixed resistors alone allow up to about 28 mW at the worst supply voltage. Check the part's voltage ratings too, particularly for reverse sweeps.
+For each trial the PC bounds power in a passive part by summing the two terms `(drive − E)² / (4 × range resistance)`. It scales the drives if needed, checks measured current and power and allows cooling time for intermediate attempts too. The normal targets are 9 mA and 20 mW, or 4.5 mA and 7 mW for germanium. The program finds out which it is, with at most 1 mA and 1 mW, before the sweep. These power budgets depend on the program running. Fixed resistors alone allow up to about 28 mW at the worst supply voltage. Check the part's voltage ratings too, particularly for reverse sweeps.
 
 The Nano commands zero before moving relays, allows 15 ms each for release and operation, rejects conflicting selections and attempts to zero after three seconds of inactivity. A stalled processor or bus can defeat the timeout. The fixed resistance remains in circuit.
 
 **The board is protected from a wrong supply.** The 12 V input has a fuse that resets itself and a diode against reversed polarity. The jumper JP1 keeps 12 V from the op-amps until it is soldered, so the voltage can be measured first. They break above 16 V, so the supply must be a regulated 12 V one with plus in the centre.
 
-The R2 schematic contains 96 parts including 13 test points. The jack, Nano strips, test socket, keyed headers and thermistor are intended for hand assembly.
+The R2 schematic contains 97 parts including 13 test points. The jack, Nano strips, test and CAL sockets, keyed headers and thermistor are intended for hand assembly.
 
 ## First-board checks
 
@@ -102,7 +102,7 @@ No add-on is designed yet, and the measuring program knows only transistors, JFE
 |---|---|
 | Measuring and fitting program | works against a simulated board |
 | Nano's program | runs in the simulation. Native Nano compilation and real relay timing remain unverified |
-| [Schematic](Easily-readable.pdf) | R2, 96 parts and 54 nets. KiCad netlist matches and ERC has zero errors and warnings |
+| [Schematic](Easily-readable.pdf) | R2, 97 parts and 54 nets. KiCad netlist matches and ERC has zero errors and warnings |
 | Board layout | deferred. Earlier placement and routing trials predate R2 |
 | JLCPCB files | not made |
 | Real hardware | nothing ordered, built or measured |

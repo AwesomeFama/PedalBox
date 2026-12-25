@@ -8,7 +8,7 @@ Measures a transistor, JFET or diode and writes the `.model` line for it, fitted
 |---|---|
 | NPN and PNP | about 5 µA to 5–6 mA of collector current, 0.1 to 7 V, leakage, reverse gain |
 | N and P channel JFETs | cut-off up to about 5 V, up to about 6 mA at low drain voltage, 0.05 to 8 V |
-| Diodes | 10 nA to about 5.5 mA forward (4 mA with `--ge`), up to 8 V in reverse |
+| Diodes | 10 nA to about 5.5 mA forward (4 mA for germanium), up to 8 V in reverse |
 
 **Use R2 wiring, firmware and a fresh calibration together.** Fixed resistors limit current even if a relay sticks. Each milliamp on C uses 1.5 V of the available drive, so the top current and top voltage cannot be reached together. The software records the voltages and currents actually reached. See [limits and assumptions](board/README.md#current-and-power-limits).
 
@@ -23,7 +23,7 @@ From the repository's folder, with the Python of the checks (`../PCBstuff/tmp/na
 ```
 python build.py tester
 python tester/tester.py calibrate --sim
-python tester/tester.py pnp demo --ge --sim --like germanium
+python tester/tester.py pnp demo --sim --like germanium
 python tester/tester.py fit demo --sim --like germanium
 ```
 
@@ -46,7 +46,7 @@ Prices include VAT and were read on 2026-12-24. Look at stock before ordering: s
 | 1 % metal film, 1M ×2, 100k ×4, 33k ×1, 15k ×3, 10k ×7, 1.5k ¼ W ×1, 47 Ω ×1 | 19 | | |
 | Capacitors, 100p ×3, 10n ×7, 100n ×2, 100µ 25 V ×1 | 13 | | |
 | 1N4148 ×4, 1N5819 ×1 | 5 | | |
-| Three-hole socket, two DIP-14 sockets, stripboard, wire | | | |
+| Five-hole socket strip, two DIP-14 sockets, stripboard, wire | | | |
 | 12 V **regulated** supply, 100 mA or more | 1 | | |
 
 The parts with a price come to about 900 kr without shipping.
@@ -67,6 +67,7 @@ The parts with a price come to about 900 kr without shipping.
 | D6 | LDAC of the MCP4728 |
 
 - Keep the wires from the 1M resistors to C, B and the followers short and the board around them clean. A fingerprint of flux there is a leak.
+- The socket is a row of five holes, C B E C B, so that [any order of legs fits](#measure). Join the two C holes and the two B holes with short wires, and write the letters beside them.
 - The two 100p at the socket belong right at its pins.
 - The modules need pull-up resistors on SDA and SCL. Most have them; if a module does not answer, put 4.7k from each line to 5 V.
 - Let the NTC reach the part in the socket.
@@ -78,7 +79,7 @@ The parts with a price come to about 900 kr without shipping.
 3. Unplug both, put IC1 and IC2 in, and plug in USB first, then 12 V.
 4. `python -m pip install pyserial`, once.
 5. `python tester/tester.py check` with an empty socket. It names the part of the circuit to look at if something is off.
-6. `python tester/tester.py calibrate`. It asks for an empty socket, then a wire link across C, B and E, then the 10k 0.1 % resistor from C to E and from B to E. If you have measured that resistor yourself, add for example `--ref 10003`.
+6. `python tester/tester.py calibrate`. It asks for an empty socket, then a wire link across C, B and E, then the 10k 0.1 % resistor from C to E and from B to E. If you have measured that resistor yourself, add for example `--ref 10003`. With the socket empty it also measures what leaks from pin to pin, which is then taken off every reading. Below 100 MΩ it stops: clean the board. This leakage follows the humidity, so calibrate again on the day you measure leakage.
 7. Optionally add `--ref-c 23.2` to calibration, substituting a trusted thermometer reading after the NTC and thermometer have settled together. This stores a one-point offset.
 8. Verify the [first-board checks](board/README.md#first-board-checks) and measure a known part such as a 2N3904 before trying a scarce one.
 
@@ -92,20 +93,33 @@ Add `--port COM5` if the PC has more than one serial port.
 | JFET | drain | gate | source |
 | Diode | anode | empty | cathode, the end with the band |
 
+The socket has five holes in a row: **C B E C B**. Look up the order of the legs in the part's data sheet and use the three neighbouring holes that match, turning the part round if needed:
+
+| Order of the legs | Holes | JFET, in the first order |
+|---|---|---|
+| C B E or E B C | 1, 2, 3 | drain, gate, source |
+| B E C or C E B | 2, 3, 4 | gate, source, drain |
+| E C B or B C E | 3, 4, 5 | source, drain, gate |
+
+A diode goes from hole 1 or 4 to hole 3.
+
 ```
-python tester/tester.py pnp AC128-1 --ge
+python tester/tester.py pnp AC128-1
 python tester/tester.py fit AC128-1 --like germanium
 ```
 
-The first line measures and pauses between points to reduce heating. The second prints the `.model` line, the gain and leakage at 27 °C, how far the present model and the new one are from the measured points, and saves a picture of both.
+The first line finds out what is in the socket, then measures it and pauses between points to reduce heating. The second prints the `.model` line, the gain and the leakage apart from each other, how far the present model and the new one are from the measured points, and saves a picture of both.
 
-- `--ge` selects germanium temperature conversion and a 4.5 mA, 7 mW sweep budget. For germanium transistors and diodes the tester also repeats a 1 V leakage measurement outside the fit. A change exceeding both 5 % and 3 nA, or a temperature span over 0.5 °C, flags the file. Let the part cool and repeat if warned.
+**What it finds out first.** NPN or PNP, N or P channel, germanium or silicon, and which leg is where. The part gets at most 1 V, 1 mA and 1 mW for this, or 1.8 V if nothing conducts between base and emitter. The sweep does not start if the type is not the one you named, a leg is in the wrong hole or the part is shorted. For a transistor it compares the gain with collector and emitter exchanged and stops if they are clearly the wrong way round. If the two gains are close it says so and measures the part as it is. It cannot tell a JFET's drain from its source.
+
+**Two temperatures.** Gain and leakage are printed as measured, at the temperature of the part, and calculated for 27 °C with a usual temperature law. The law is a guess about your part and can put the leakage several per cent off, more the further from 27 °C you measure. The first `.model` line is for 27 °C. A second one, marked "NOT for 27 C", plays the part as it was when measured, without that guess. JFETs have only one line, for the temperature they were measured at.
+
+- Germanium gets a germanium temperature conversion and a 4.5 mA, 7 mW sweep budget. If the tester is not sure which it is, it asks for `--ge` or `--si`. If you give one of them and the part is clearly the other, it stops. For germanium transistors and diodes the tester also repeats a 1 V leakage measurement outside the fit. A change exceeding both 5 % and 3 nA, or a temperature span over 0.5 °C, flags the file. Let the part cool and repeat if warned.
 - `--like` names the model a pedal uses now. The capacitances and everything else the tester cannot see come from it.
 - `--from 5u --to 500u` fits only those collector currents, when a pedal works in a small range and one line cannot fit all of it.
 - Several names after `fit` also give the middle of them. One part does not speak for its type: measure five if you have them.
 - `R_…_leak` in the output is a resistor to put beside the part in the pedal, for leakage that grows with the voltage.
 - Do not hold germanium parts in your fingers just before measuring; wait a minute. Keep glass diodes in the dark, since light makes current in them.
-- A transistor with collector and emitter swapped measures without a complaint. If you are not sure of the pins, measure both ways: the higher gain is right.
 
 Measurements are kept in `measured/`, the calibration in `calibration.json`.
 
@@ -115,16 +129,16 @@ Known parts on 12 simulated boards, each with its own errors in resistors, ampli
 
 | Part | Worst fitted difference | Peak terminal current | Peak part power | Peak junction rise |
 |---|---|---:|---:|---:|
-| Germanium PNP | gain 1.35 %, base voltage 0.94 mV, open-base leakage 1.76 % | 4.25 mA | 6.65 mW | 0.69 °C |
-| Silicon NPN | gain 0.89 %, base voltage 1.65 mV | 6.01 mA | 13.89 mW | 1.37 °C |
-| J201 | current 1.04 %, cut-off 1.07 mV | 0.48 mA | 3.79 mW | 0.35 °C |
-| 2N5457 | current 0.91 %, cut-off 1.79 mV | 2.12 mA | 8.49 mW | 0.80 °C |
-| 2N5460 | current 0.92 %, cut-off 3.08 mV | 3.48 mA | 14.03 mW | 1.14 °C |
-| 1N34A | voltage 0.55 mV, reverse current 0.58 % | 3.94 mA | 1.68 mW | 0.13 °C |
+| Germanium PNP | gain 1.37 %, base voltage 0.94 mV, open-base leakage 1.79 %, or 0.36 % as measured | 4.25 mA | 6.65 mW | 0.69 °C |
+| Silicon NPN | gain 0.91 %, base voltage 1.68 mV | 6.01 mA | 13.89 mW | 1.37 °C |
+| J201 | current 0.94 %, cut-off 0.98 mV | 0.48 mA | 3.79 mW | 0.35 °C |
+| 2N5457 | current 0.87 %, cut-off 1.72 mV | 2.12 mA | 8.49 mW | 0.80 °C |
+| 2N5460 | current 0.90 %, cut-off 2.82 mV | 3.48 mA | 14.03 mW | 1.14 °C |
+| 1N34A | voltage 0.54 mV, reverse current 0.59 % | 3.94 mA | 1.68 mW | 0.13 °C |
 
-These are separate maxima over seeds 1–12. The thermometer was within 0.23 °C of simulated ambient without offset calibration. The silicon NPN leakage is below useful resolution. Its error reached 13.95 % of the check's 3 nA floor. The model checks retain the original comparison points, including extrapolation beyond the reduced sweep range (for example 5 mA for the germanium diode).
+These are separate maxima over seeds 1–12. The thermometer was within 0.24 °C of simulated ambient without offset calibration. The silicon NPN leakage is below useful resolution. Its error reached 14.67 % of the check's 3 nA floor. The model checks retain the original comparison points, including extrapolation beyond the reduced sweep range (for example 5 mA for the germanium diode).
 
-The simulator accounts for separate E dividers, fixed resistors, contact resistance and emitter output saturation. It tracks DC peaks during intermediate attempts, including discarded points. A short across C, B and E with ±10 V requested across all nine range combinations reached 6.92 mA on E in both directions on seed 1. The checks also exercise 680 kΩ, 47 kΩ and 3.3 kΩ loads on each channel in both polarities.
+The simulator accounts for separate E dividers, fixed resistors, contact resistance and emitter output saturation. It tracks DC peaks during intermediate attempts, including discarded points. A short across C, B and E with ±10 V requested across all nine range combinations reached 6.92 mA on E in both directions on seed 1. The checks also exercise 680 kΩ, 47 kΩ and 3.3 kΩ loads on each channel in both polarities, leaking films of 110 to 300 MΩ between the pins, and what the tester makes of parts of every type put in rightly and wrongly.
 
 The simulated parts follow the plugin's own formulas. The table therefore shows the tester's errors, not how well those formulas describe a real part; for that, look at "off by" and the picture after `fit`. How fast the board settles, voltages from warm relay contacts, and light are not simulated.
 

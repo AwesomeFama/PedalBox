@@ -16,6 +16,7 @@ def protection():
     from board.draw import parts as schematic
     circuit = schematic()
     # There must be no contact or driver on the socket side of either limiter.
+    row = ''.join(net[-1] for net in circuit['J2']['pins'].values()); assert {row[i:i+3][::d] for i in range(len(row)-2) for d in (1, -1)} >= {'CBE', 'CEB', 'BCE', 'BEC', 'ECB', 'EBC'}, 'an order of legs does not fit the socket'
     for pin, ref, expected in (('C', 'R7', {'R7','IC2','J2','J3','C11'}), ('B', 'R14', {'R14','IC2','J2','J3','C10'})):
         net = 'PIN_'+pin
         assert {k for k, item in circuit.items() if net in item['pins'].values()} == expected
