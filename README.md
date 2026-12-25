@@ -47,6 +47,14 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 - Switching starts the pedal afresh with a 20 ms fade, which cuts off echo and reverb tails. The setting cannot be automated.
 - The project remembers it, and it stays when you change pedal. Projects from before it open in mono.
 
+**Click 2x at the bottom right for cleaner highs.** A pedal then works at twice its internal rate: 384 kHz instead of 192 in a 48 kHz project. Hard distortion makes overtones too high for any rate, and what does not fit folds back as harsh tones that are not in tune with the note. It is off at first, and works with every pedal.
+
+- With 2x the folded tones are 3 to 7 dB lower in the Trainwreck Express played hard, 5 to 7 dB in the JCM800, and 7 to 21 dB in the Silicon Bender (notes of 662 and 1249 Hz). On a clean sound there is next to nothing to hear.
+- It takes about twice the processor load; the Trainwreck Express only about 1.3 times. **The Orange Rockerverb 50 takes about 80 % of a core with it in mono, and in stereo it cannot keep up.** In stereo the Muffin Factory takes about 80 % and the Sunn Model T about 70 %, so they may crackle with small blocks.
+- Switching starts the pedal afresh with a 20 ms fade. It cannot be automated.
+- The project remembers it, and it stays when you change pedal. Projects from before it open with it off.
+- The delay stays 31 samples. Only at 176.4 kHz and above it goes from none to 31, and the plugin asks the host to restart it for that.
+
 **Set In once for your interface.** A fuzz reacts to real volts, and the plugin takes digital full scale as 5 V peak. If your interface's instrument input clips at another peak voltage V at the gain you use, set In to 20 × log10(V / 5) dB. For example, an input that clips at 2.5 V peak needs −6 dB.
 
 **Show the guitar to load it as the real pedal would.** Open the menu at the top left and choose Advanced > Show the guitar. A line with Pickup, Volume and Tone appears at the bottom, in every Pedal Box window, until you hide it again. An interface input of 1 megohm hardly loads the pickups, but a fuzz with a low input impedance takes much of their treble. With Pickup off, the plugin sounds like the pedal with a buffer in front, which is also how the Quad Cortex capture and the breadboard recordings were made.
@@ -95,7 +103,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 **Or use a robine-spice circuit file as it is.** Put the `.cir` file in a folder of its own in a category: the plugin draws a plain face with its knobs. All 64 files in robine-spice load. For a face, a name or better knob names, add a `pedal.txt` with a `.circuit` line, as in [Orange Squeezer](pedals/Compressors%20and%20filters/Orange%20Squeezer/pedal.txt).
 
-A project saves the pedal's name, the knobs, mono or stereo, the guitar's pickup, volume and tone, the gate, and a copy of `pedal.txt`. If you later edit the file, old projects keep the old sound until you click the notice at the bottom of the window. A window that is already open shows no notice and plays on with its copy: click the name at the top, then **Read this pedal's file again**. Both ways keep the knobs. Choosing the pedal from the list again also loads the new file, but puts the knobs back to their starting positions.
+A project saves the pedal's name, the knobs, mono or stereo, 2x, the guitar's pickup, volume and tone, the gate, and a copy of `pedal.txt`. If you later edit the file, old projects keep the old sound until you click the notice at the bottom of the window. A window that is already open shows no notice and plays on with its copy: click the name at the top, then **Read this pedal's file again**. Both ways keep the knobs. Choosing the pedal from the list again also loads the new file, but puts the knobs back to their starting positions.
 
 ## Our own pedals and their versions
 
@@ -323,6 +331,7 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 - The stereo loads were measured next to the JCM800 and scaled to its figure.
 - [Builders report](https://ampgarage.com/forum/viewtopic.php?p=383972) about 36 W with EL34 and 22 W with 6V6 before it distorts.
 - **The 6V6 is fitted to [Tung-Sol's data sheet](https://tubedata.jp/sheets/127/6/6V6GTA.pdf).** The 5E3 and the Orange Rockerverb 50 use the same one.
+- **Another bias would not make it less harsh.** From -44 to -30 V the highs of a hard chord change by 0.3 dB, and the tones folded back by the sample rate by 1 dB or less with EL34 (3.5 dB at most with 6V6, softly played). The clipping before the output tubes makes them. At -44 V a clean tone distorts 6 times as much with EL34 as at -36 V, and at -30 V both kinds of tube run hotter than their limit (28 W of 25, 18 W of 14).
 - **Estimated, because the drawing does not say:** the bias (-36 V; the two published figures are -30 and -40 V), the output transformer beyond its 6.6k, how much the supply sags, the taper of Treble, which way Presence turns, and the Off position of Bright.
 - It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
 
@@ -867,7 +876,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 - **Both sides of a stereo pedal are solved together.** The processor works on four numbers at once, so the second side mostly fills places that mono leaves empty. The sides agree with the mono pedal to a hundred-billionth of the energy or better, not to the bit.
 - **The first guess follows the last two changes**, which is close enough that most samples of an amp need one round of solving.
 - **When transistors that feed each other flip over within one sample, that sample is solved again in 32 short steps.** One step can land on an answer that no real circuit reaches, or on none. The Fuzz Factory does this at every edge of its squeal. Other pedals hardly ever need it.
-- **The plugin adds 31 samples of delay** (0.65 ms at 48 kHz), which the host makes up for. It runs at 4× the sample rate at 44.1 and 48 kHz, 2× at 88.2 and 96.
+- **The plugin adds 31 samples of delay** (0.65 ms at 48 kHz), which the host makes up for. It runs at 4× the sample rate at 44.1 and 48 kHz, 2× at 88.2 and 96. The 2x button doubles that.
 
 ## How accurate it is
 
@@ -966,6 +975,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `check.py loud` | every pedal at three levels: no sample may be left unsolved |
 | `host.py sound`, `state`, `hands` | the built plugin: sound, saved projects, mouse |
 | `host.py stereo` | each side against the same pedal in mono, and switching while it plays |
+| `host.py twice` | the 2x button: against the engine at that rate, switching while it plays, stereo, delay, saved projects |
 | `host.py switches` | a pedal with more switch combinations than can be worked out at once: sound, switching while it plays, offline render |
 | `host.py pickup` | the pickup setting: sound, switching while it plays, saved projects |
 | `host.py guitar` | the guitar's volume and tone: sound, turning while it plays, saved projects |

@@ -24,11 +24,11 @@ inline int guitar(double x) { return (int)std::lround(std::clamp(x, 0., PICKUPS-
 // Every combination of switch positions is its own circuit, all worked out when the pedal is loaded, so nothing is built while audio runs.
 // Combinations that connect the same parts share one, like the other channel's switches in an amp.
 // A pedal with more than COMBOS of them, such as one with a row of DIP switches, has a rig for one combination at a time: when fits() says no, another() makes the next.
-// In stereo a circuit has two sides that share the knobs and whatever swings by itself.
+// In stereo a circuit has two sides that share the knobs and whatever swings by itself. twice: they work at double the internal rate.
 class Rig {
 public:
     // front: the guitar, number `pickup` of the list; or one that is measured live, the one with this serial number.
-    Rig(const pedal::Pedal& p, const vector<double>& x, double sampleRate, bool two, int pickup, const pedal::Pickup& front, uint32_t serial = 0) : pedal(p), front(front), hz(sampleRate), sides(1+two), pickup(pickup), serial(serial) {
+    Rig(const pedal::Pedal& p, const vector<double>& x, double sampleRate, bool two, bool twice, int pickup, const pedal::Pickup& front, uint32_t serial = 0) : pedal(p), front(front), hz(sampleRate), sides(1+two), twice(twice), pickup(pickup), serial(serial) {
         if (p.controls.size() > SLOTS) throw pedal::Error("too many knobs and switches (limit "+std::to_string(SLOTS)+")");
         constexpr size_t MANY = 65536; size_t n = 1; for (auto& c : p.controls) if (c.isSwitch()) n = std::min(n*c.positions.size(), MANY+1);
         std::map<string, size_t> known; vector<vector<double>> kinds; one = n > MANY;
@@ -41,11 +41,11 @@ public:
         }
         at[SLOTS] = front.volume; at[SLOTS+1] = front.tone;
         if (one) { vector<double> v(at, at+p.controls.size()); for (size_t k = 0; k < v.size(); k++) if (p.controls[k].isSwitch()) v[k] = seat[k]; kinds = {v}; }
-        for (const auto& v : kinds) all.push_back(std::make_unique<pedal::Circuit>(p, v, hz, sides, front));
+        for (const auto& v : kinds) all.push_back(std::make_unique<pedal::Circuit>(p, v, hz, sides, front, twice));
         now = chosen(); length = (int)(.02*hz); glide = 1-std::exp(-STEP/(.02*hz));
     }
-    static int64_t form(bool two, int pickup, uint32_t serial) { return two+2*(serial && pickup ? PICKUPS+int64_t(serial) : pickup); }
-    int64_t form() const { return form(sides > 1, pickup, serial); } uint32_t live() const { return serial; }   // form: what the settings beside the knobs made of it
+    static int64_t form(bool two, bool twice, int pickup, uint32_t serial) { return two+2*twice+4*(serial && pickup ? PICKUPS+int64_t(serial) : pickup); }
+    int64_t form() const { return form(sides > 1, twice, pickup, serial); } uint32_t live() const { return serial; }   // form: what the settings beside the knobs made of it
     bool stereo() const { return sides > 1; } double rate() const { return hz; } double volts() const { return pedal.volts; } double voltsOut() const { return pedal.voltsOut; } int latency() const { return all[0]->latency(); }
     bool fits(const double* target) const { if (one) for (size_t k = 0; k < pedal.controls.size(); k++) if (pedal.controls[k].isSwitch() && position(pedal.controls[k], target[k]) != seat[k]) return false; return true; }
     std::unique_ptr<Rig> another(const double* target) const { return with(target, front, serial); }
@@ -71,9 +71,9 @@ public:
     }
 
 private:
-    pedal::Pedal pedal; pedal::Pickup front; double hz; int sides, pickup; uint32_t serial; vector<std::unique_ptr<pedal::Circuit>> all; vector<size_t> circuit; pedal::Circuit *now, *old = nullptr; double at[KNOBS] = {}, glide; int fade = 0, length, seat[SLOTS] = {}; bool one = false;   // one: a single circuit, for the switch positions in seat
+    pedal::Pedal pedal; pedal::Pickup front; double hz; int sides; bool twice; int pickup; uint32_t serial; vector<std::unique_ptr<pedal::Circuit>> all; vector<size_t> circuit; pedal::Circuit *now, *old = nullptr; double at[KNOBS] = {}, glide; int fade = 0, length, seat[SLOTS] = {}; bool one = false;   // one: a single circuit, for the switch positions in seat
     pedal::Circuit* chosen() const { if (one) return all[0].get(); size_t s = 0, m = 1; for (size_t k = 0; k < pedal.controls.size(); k++) if (pedal.controls[k].isSwitch()) { s += m*position(pedal.controls[k], at[k]); m *= pedal.controls[k].positions.size(); } return all[circuit[s]].get(); }
-    std::unique_ptr<Rig> with(const double* target, pedal::Pickup guitar, uint32_t number) const { guitar.volume = target[SLOTS]; guitar.tone = target[SLOTS+1]; return std::make_unique<Rig>(pedal, vector<double>(target, target+pedal.controls.size()), hz, sides > 1, pickup, guitar, number); }
+    std::unique_ptr<Rig> with(const double* target, pedal::Pickup guitar, uint32_t number) const { guitar.volume = target[SLOTS]; guitar.tone = target[SLOTS+1]; return std::make_unique<Rig>(pedal, vector<double>(target, target+pedal.controls.size()), hz, sides > 1, twice, pickup, guitar, number); }
     string wiring(const vector<double>& v) const {                         // what the switches connect: the parts in use, the closed contacts, and the position where a part turns with a switch, but for a counter, which follows it while it runs
         auto on = [&](const string& c, const vector<int>& at) { return std::find(at.begin(), at.end(), (int)v[pedal.control(c)]) != at.end(); };
         string r; for (const pedal::Part& q : pedal.parts) {

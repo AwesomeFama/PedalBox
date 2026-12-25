@@ -1,4 +1,4 @@
-"""A tiny plugin host for checking the built plugin. Usage: python host.py sound|stereo|pickup|guitar|live|gate|state|hands|processor|reaper|window [pedal]   (python build.py first)"""
+"""A tiny plugin host for checking the built plugin. Usage: python host.py sound|stereo|twice|pickup|guitar|live|gate|state|hands|processor|reaper|window [pedal]   (python build.py first)"""
 import ctypes as C, os, sys, time, re
 from ctypes import wintypes as W
 from pathlib import Path
@@ -27,6 +27,7 @@ class Params(C.Structure): _fields_ = [('count', F(u32, vp)), ('info', F(C.c_boo
 class Stream(C.Structure): _fields_ = [('ctx', vp), ('move', F(C.c_int64, vp, vp, C.c_uint64))]
 class State(C.Structure): _fields_ = [('save', F(C.c_bool, vp, C.POINTER(Stream))), ('load', F(C.c_bool, vp, C.POINTER(Stream)))]
 class Latency(C.Structure): _fields_ = [('get', F(u32, vp))]
+class HostLatency(C.Structure): _fields_ = [('changed', F(None, vp))]
 class Render(C.Structure): _fields_ = [('hard', F(C.c_bool, vp)), ('set', F(C.c_bool, vp, C.c_int32))]
 class Window(C.Structure): _fields_ = [('api', cp), ('handle', vp)]
 class Gui(C.Structure): _fields_ = [('supported', F(C.c_bool, vp, cp, C.c_bool)), ('preferred', vp), ('create', F(C.c_bool, vp, cp, C.c_bool)), ('destroy', F(None, vp)), ('set_scale', F(C.c_bool, vp, dbl)), ('get_size', F(C.c_bool, vp, C.POINTER(u32), C.POINTER(u32))), ('can_resize', F(C.c_bool, vp)), ('hints', vp), ('adjust', F(C.c_bool, vp, C.POINTER(u32), C.POINTER(u32))), ('set_size', F(C.c_bool, vp, u32, u32)), ('set_parent', F(C.c_bool, vp, C.POINTER(Window))), ('transient', vp), ('title', vp), ('show', F(C.c_bool, vp)), ('hide', F(C.c_bool, vp))]
@@ -38,14 +39,15 @@ LIB = C.CDLL(str(CLAP)); ENTRY = Entry.in_dll(LIB, 'clap_entry'); assert ENTRY.i
 class Box:
     """One plugin the way a host sees it."""
     def __init__(self):
-        self.log, self.callback, self.told, self.resized = [], False, [], None
+        self.log, self.callback, self.told, self.resized, self.again = [], False, [], None, 0
         self.hp = HostParams(F(None, vp, u32)(lambda h, f: self.log.append(f'rescan {f}')), F(None, vp, u32, u32)(lambda h, a, b: None), F(None, vp)(lambda h: self.log.append('flush')))
         self.hs = HostState(F(None, vp)(lambda h: self.log.append('dirty')))
         def resize(h, w, q): self.resized = (w, q); return True
         self.hg = HostGui(F(None, vp)(lambda h: None), F(C.c_bool, vp, u32, u32)(resize), F(C.c_bool, vp)(lambda h: True), F(C.c_bool, vp)(lambda h: True), F(None, vp, C.c_bool)(lambda h, b: None))
-        ext = {b'clap.params': self.hp, b'clap.state': self.hs, b'clap.gui': self.hg}
+        self.hl = HostLatency(F(None, vp)(lambda h: self.log.append('latency'))); ext = {b'clap.params': self.hp, b'clap.state': self.hs, b'clap.gui': self.hg, b'clap.latency': self.hl}
         def again(h): self.callback = True
-        nothing = F(None, vp)(lambda h: None); self.host = Host((1, 2, 0), None, b'check', b'', b'', b'1', F(vp, vp, cp)(lambda h, n: C.addressof(ext[n]) if n in ext else None), nothing, nothing, F(None, vp)(again))
+        def restart(h): self.again += 1
+        nothing = F(None, vp)(lambda h: None); self.host = Host((1, 2, 0), None, b'check', b'', b'', b'1', F(vp, vp, cp)(lambda h, n: C.addressof(ext[n]) if n in ext else None), F(None, vp)(restart), nothing, F(None, vp)(again))
         f = C.cast(ENTRY.get_factory(b'clap.plugin-factory'), C.POINTER(Factory)); assert f.contents.count(f) == 1
         self.p = f.contents.create(f, C.byref(self.host), b'pcbstuff.pedal-box'); self.v = Plugin.from_address(self.p); assert self.v.init(self.p)
         e = lambda n, t: C.cast(self.v.get_extension(self.p, n), C.POINTER(t)).contents
@@ -127,7 +129,7 @@ def sound():
     jump = np.abs(np.diff(a)); print(fine(jump[49990:50600].max() < 1.2*jump.max()), 'no click at bypass')
     b = Box(); b.load(pedal('Silicon Bender')); b.start(); b.run(x[:20000]); b.put(Mode=0); s = b.run(x[20000:])[0]; q = Box(); q.load(pedal('Silicon Bender')); q.start(); q.put(Mode=0); q.v.reset(q.p); q.run(x[:20000]); r = q.run(x[20000:])[0]
     print(fine(diff(s[-40000:], r[-40000:]) < 1e-3), f'switched to Mk I while playing against Mk I all along, last part: {diff(s[-40000:], r[-40000:]):.1e}')
-    b.load(pedal('Silicon Bender breadboard')); s = b.run(x)[0]; r = Box(); r.load(pedal('Silicon Bender breadboard')); r.start(); r = r.run(x)[0]; print(fine(diff(s[-40000:], r[-40000:]) < 1e-3 and sorted(b.names()) == sorted(['Bypass', 'Input trim', 'Output trim', 'Attack', 'Bias', 'Level', 'Stereo', 'Pickup loading', 'Input gate', 'Guitar volume', 'Guitar tone'])), f'another pedal put on while playing: {diff(s[-40000:], r[-40000:]):.1e}, knobs {list(b.names())}')
+    b.load(pedal('Silicon Bender breadboard')); s = b.run(x)[0]; r = Box(); r.load(pedal('Silicon Bender breadboard')); r.start(); r = r.run(x)[0]; print(fine(diff(s[-40000:], r[-40000:]) < 1e-3 and sorted(b.names()) == sorted(['Bypass', 'Input trim', 'Output trim', 'Attack', 'Bias', 'Level', 'Stereo', 'Pickup loading', 'Input gate', 'Guitar volume', 'Guitar tone', 'Double rate'])), f'another pedal put on while playing: {diff(s[-40000:], r[-40000:]):.1e}, knobs {list(b.names())}')
     def flock(moves=(), **k): b = Box(); b.load(pedal('Flock')); b.put(Base=0, Oct1=1, Oct2=0, Track=.1, **k); b.start(); y = b.run((.02*np.sin(2*np.pi*200*np.arange(432000)/48000)).astype(np.float32), 512, moves)[0]; b.close(); return y
     level = lambda y: y-np.convolve(y, np.ones(960)/960, 'same'); pitch = lambda y: (lambda k: 48000*(len(k)-1)/(k[-1]-k[0]))(np.flatnonzero((y[:-1] < 0) & (y[1:] >= 0))); y = flock([(144000, 'Harmony', 6/8), (288000, 'Harmony', 1/8)], Harmony=2/8); hz = [pitch(level(y)[q-19200:q-960]) for q in (144000, 288000, 432000)]
     print(fine(np.allclose(hz, [300, 700, 200], rtol=1e-3)), f'Flock at 200 Hz, Harmony turned from 3 to 7 to 2 while playing: Oct1 at {hz[0]:.1f}, {hz[1]:.1f}, {hz[2]:.1f} Hz')
@@ -160,6 +162,21 @@ def stereo():
         def play(o, left, right=None, two=0, moves=()): b = Box(); assert b.load(out(o)); b.put(Stereo=two); b.start(); y = b.run(left, 512, moves, right); b.close(); return y
         m = [(20000, 'Output trim', -6), (50000, 'Bypass', 1), (60000, 'Bypass', 0)]; y, l, r = play(both, x, z, moves=m), play(node, x, moves=m), play(b'SECOND', x, moves=m); ok(near((y[0], l[0]), (y[1], r[0])) and not same(y[0], y[1]), f'{n} with two outputs, mono: left the first, right the second, {far((y[0], l[0]), (y[1], r[0])):.1e}')
         y, r = play(both, x, z, 1), play(b'SECOND', z); l = play(node, x); ok(near((y[0], l[0]), (y[1], r[0])), f"in stereo: the left side's first and the right side's second, {far((y[0], l[0]), (y[1], r[0])):.1e}")
+
+def twice():
+    """The 2x button: the plugin against the engine at double the internal rate, switched while it plays, in stereo, at every sample rate, saved."""
+    sys.path.insert(0, str(HERE)); from check import feed, play, SPANS
+    ok = lambda y, t: print('ok ' if y else 'BAD', t); x = (feed(SPANS['second chord'])[:96000]/5).astype(np.float32); z = (.6*x[::-1]).astype(np.float32); same = np.array_equal
+    def one(n, left=x, right=None, two=0, rate=48000, moves=(), **k): b = Box(); assert b.load(pedal(n)); b.put(Stereo=two, **k); b.start(rate); y = b.run(left, 512, moves, right); t = 100*b.took*rate/len(left); late = b.latency.get(b.p); b.close(); return y, t, late
+    for n, full in (('Silicon Bender', 5), ('Trainwreck Express', 55), ('PT2399 Echo', 5), ('Flock', 5)):
+        (a, t1, _), (b, t2, late), (c, t3, _), (l, _, _), (d, _, _) = one(n), one(n, Double_rate=1), one(n, x, z, 1, Double_rate=1), one(n, z, Double_rate=1), one(n, x, z, 1)
+        y, s = play(where(n)/'pedal.txt', 5*x.astype(float), f'twice {n}', extra=['twice']); m = len(x)-31; e = diff(b[0][31:], y[:m]/full)
+        ok(e < 1e-9 and s['over'] == 8 and late == 31 and not same(a[0], b[0]), f'{n}: with 2x the plugin plays what the engine does at 384 kHz, {e:.1e}; it differs from normal by {diff(b[0], a[0]):.1e}'); e = max(diff(c[0], b[0]), diff(c[1], l[0])); ok(e < 1e-6, f'    each side in stereo is that pedal in mono: {e:.1e}; load {t1:.1f} % normal, {t2:.1f} % with 2x, {t3:.1f} % in stereo')
+    n = 'Silicon Bender'; a, b = one(n)[0][0], one(n, Double_rate=1)[0][0]; ok(same(one(n, Double_rate=0)[0][0], a), 'off is the default'); y = one(n, moves=[(20000, 'Double rate', 1), (60000, 'Double rate', 0)])[0][0]
+    ok(same(y[:20000], a[:20000]) and diff(y[40000:60000], b[40000:60000]) < 1e-3 and diff(y[80000:], a[80000:]) < 1e-3, f'switched while it plays: {diff(y[40000:60000], b[40000:60000]):.1e} from the start with 2x, {diff(y[80000:], a[80000:]):.1e} back at normal'); jump = lambda q: np.abs(np.diff(q)).max(); ok(max(jump(y[19990:23000]), jump(y[59990:63000])) < 1.2*jump(a), 'without a click')
+    for rate, late in ((44100, 31), (96000, 31), (192000, 31)): y, _, got = one(n, rate=rate, Double_rate=1); ok(got == late and np.isfinite(y).all() and np.abs(y).max() > .001, f'at {rate} Hz it plays, {got} samples late')
+    b = Box(); b.load(pedal(n)); b.start(192000); ok(b.latency.get(b.p) == 0, 'at 192 kHz without 2x nothing is late'); b.put(Double_rate=1); b.run(x[:20000]); ok(b.again == 1 and 'latency' not in b.log, 'turning it on asks the host for a restart, since the delay changes'); b.stop(); b.start(192000); ok(b.latency.get(b.p) == 31 and b.log.count('latency') == 1, 'which then hears of the new delay'); b.stop(); b.start(192000); ok(b.log.count('latency') == 1, 'once'); b.put(Bypass=1); b.run(x[:20000]); y = b.run(x[20000:30000]); ok(same(y[0][31:], x[20000:29969]), 'the bypassed signal is as late'); b.close()
+    b = Box(); b.load(pedal(n)); b.start(); b.put(Double_rate=1); b.run(x[:20000]); ok(b.again == 0, 'at 48 kHz it needs no restart'); s = b.save(); b.close(); b = Box(); ok(b.load(s) and b.get('Double rate') == 1 and b.text('Double rate') == 'On' and b.save() == s, 'it is saved with the project'); b.load(b'broken'); ok(b.get('Double rate') == 1, 'refused data leaves it'); b.load(re.sub(rb'\ndouble \S+', b'', s)); ok(b.get('Double rate') == 0, 'a project from before it opens with it off'); b.close()
 
 def switches():
     """A pedal with too many switches to work out every combination at once: against the same pedal without the extra ones."""
@@ -276,7 +293,7 @@ def gate():
 
 def state():
     ok = lambda y, t: print('ok ' if y else 'BAD', t); file = lambda s: re.search(rb'\nfile (.*)\n', s)[1].decode()
-    b = Box(); q = Info(); ids = [b.params.info(b.p, i, C.byref(q)) and q.id for i in range(b.params.count(b.p))]; ok(ids == [0, 1, 2, *range(10, 26), 3, 4, 5, 6, 7, *range(26, 42)], 'every parameter is in its old place, the newer slots last')
+    b = Box(); q = Info(); ids = [b.params.info(b.p, i, C.byref(q)) and q.id for i in range(b.params.count(b.p))]; ok(ids == [0, 1, 2, *range(10, 26), 3, 4, 5, 6, 7, *range(26, 42), 8], 'every parameter is in its old place, the newest last')
     ok(len(b.names()) > 3, f'opens with the first pedal in the folder: {list(b.names())}, delay {b.latency.get(b.p)}')
     b.load(pedal('Silicon Bender')); ok(b.names().keys() >= {'Bypass', 'Input', 'Attack', 'Bias', 'Tone', 'Level', 'Mode'}, f'Silicon Bender put on: {list(b.names())}')
     print('   ', {q: b.text(q) for q in b.names()}); b.put(Attack=.33, Mode=.5, Bypass=1, Input_trim=-3.5); s = b.save(); c = Box(); ok(c.load(s) and c.save() == s, f'saved and loaded: the same {len(s)} bytes'); ok(c.text('Mode') == 'Mk 1.5' and abs(c.get('Attack')-.33) < 1e-12 and c.get('Bypass') == 1, 'knobs come back')
@@ -306,7 +323,7 @@ def window(folder='Silicon Bender', size=None, off=False, hover=None):
 def hands():
     """A hand in the window: drag, wheel, double click, toggle, footswitch, and what the host hears of it."""
     ok = lambda y, t: print('ok ' if y else 'BAD', t); DOWN, UP, DOUBLE, MOVE = 0x201, 0x202, 0x203, 0x200
-    CHOICES.unlink(missing_ok=True); b, send, shot, (w, h), end = window(); s = h/700; W, X = w/s, w/s/2; at = {'Input': (X-106, 155), 'Attack': (X, 155), 'Bias': (X+106, 155), 'Tone': (X-106, 288), 'Level': (X+106, 288), 'Mode': (X, 288), 'Bypass': (X, 589), 'Stereo': (W-33, 687), 'Gate': (W-90, 687)}; at = {k: (x*s, y*s) for k, (x, y) in at.items()}
+    CHOICES.unlink(missing_ok=True); b, send, shot, (w, h), end = window(); s = h/700; W, X = w/s, w/s/2; at = {'Input': (X-106, 155), 'Attack': (X, 155), 'Bias': (X+106, 155), 'Tone': (X-106, 288), 'Level': (X+106, 288), 'Mode': (X, 288), 'Bypass': (X, 589), 'Stereo': (W-33, 687), 'Gate': (W-90, 687), 'Double rate': (W-136, 687)}; at = {k: (x*s, y*s) for k, (x, y) in at.items()}
     def heard(): b.told.clear(); b.params.flush(b.p, None, C.byref(b.out)); return [t for t, _, _ in b.told]
     x, y = at['Attack']; send(DOWN, x, y, 1); send(MOVE, x, y-55*s, 1); send(UP, x, y-55*s); ok(abs(b.get('Attack')-.75) < .01, f"dragged Attack up: {b.text('Attack')}"); t = heard(); ok(t[0] == 7 and t[-1] == 8 and 5 in t, 'the host hears touch, value, release')
     send(DOUBLE, x, y, 1); ok(b.get('Attack') == .5, 'double click puts it back'); send(DOWN, x, y, 1); send(MOVE, x, y-55*s, 5); send(UP, x, y); ok(.52 < b.get('Attack') < .55, f"with Shift it moves finely: {b.text('Attack')}")
@@ -314,6 +331,7 @@ def hands():
     for _ in range(3): send(DOWN, *at['Mode'], 1); send(UP, *at['Mode']); m.append(b.text('Mode'))
     ok(m == ['Mk I', 'Mk 1.5', 'Mk II'], f'clicks on the toggle: {m}'); send(DOWN, *at['Bypass'], 1); send(UP, *at['Bypass']); ok(b.get('Bypass') == 1, 'footswitch bypasses'); b.put(Input=.2, Bias=.8, Tone=.35, Mode=.5); shot('window-off'); send(DOWN, *at['Bypass'], 1); send(UP, *at['Bypass']); shot('window'); heard()
     send(MOVE, *at['Stereo']); shot('window-mono'); send(DOWN, *at['Stereo'], 1); send(UP, *at['Stereo']); ok(b.get('Stereo') == 1 and heard() == [7, 5, 8], 'the button in the corner turns stereo on, and the host hears of it'); shot('window-stereo'); b.start(); z = np.sin(np.arange(4000)/20)/9; y = b.run(z, right=.5*z); ok(not np.array_equal(y[0], y[1]), 'the sides differ'); send(DOWN, *at['Stereo'], 1); send(UP, *at['Stereo']); y = b.run(np.tile(z, 3), right=.5*np.tile(z, 3))[:, 4000:]; ok(b.get('Stereo') == 0 and np.array_equal(y[0], y[1]), 'another click while it plays: mono'); send(MOVE, *at['Gate']); b.put(Input_gate=3); shot('window-gate'); send(MOVE, X, 60*s); b.put(Pickup_loading=2); shot('window-hidden'); end()
+    b, send, shot, (w, h), end = window(); b.put(Pickup_loading=0); heard(); two = at['Double rate']; send(MOVE, *two); shot('window-2x-off'); send(DOWN, *two, 1); send(UP, *two); ok(b.get('Double rate') == 1 and heard() == [7, 5, 8] and b.get('Stereo') == b.get('Input gate') == 0, 'the 2x button turns the double rate on and nothing else, and the host hears of it'); shot('window-2x-on'); send(DOWN, *two, 1); send(UP, *two); ok(b.get('Double rate') == 0, 'another click turns it off'); end()
     b, send, shot, (w, h), end = window('Muffin Factory'); s = h/700; m = 612/(111.7+6.7); place = lambda x, y: ((w/s/2+x*m)*s, (354-y*m)*s); dips = [k for k in re.findall(r'\.dip +"(.*?)"', pedal('Muffin Factory').decode())]; on = lambda: [k for k in dips if b.text(k) == 'On']; x, y = place(10.17, -6.8); seen = [on()]
     for _ in range(2): send(DOWN, x, y, 1); send(UP, x, y); seen.append(on())
     for turn in (120, 120, -120): send(0x20a, x-4000, y, (turn & 0xffff)<<16); seen.append(on())     # the wheel tells the place on the screen, and the window is at -4000

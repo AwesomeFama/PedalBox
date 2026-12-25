@@ -1,5 +1,5 @@
 // Plays raw 64-bit samples (volts) through a pedal file. For checks and offline renders.
-// render pedal.txt|circuit.cir in.f64 out.f64 rate [knob=value ...] [move=knob:from:to] [pickup=henry:ohms:farads:ohms of the pots[:volume:tone]] [live=siemens:iron:edge:ohms:farads] [right=file.f64]     prints one line of JSON
+// render pedal.txt|circuit.cir in.f64 out.f64 rate [knob=value ...] [move=knob:from:to] [pickup=henry:ohms:farads:ohms of the pots[:volume:tone]] [live=siemens:iron:edge:ohms:farads] [right=file.f64] [twice]     prints one line of JSON
 #include "engine.h"
 #include <chrono>
 #include <cstdio>
@@ -12,9 +12,9 @@ int main(int n, char** a) try {
     _mm_setcsr(_mm_getcsr()|0x8040);                                       // very small numbers count as zero
     const pedal::Pedal p = pedal::parse(pedal::load(a[1])); const double rate = atof(a[4]);
     std::vector<double> knobs; for (auto& c : p.controls) knobs.push_back(c.start);
-    int moving = -1; double from = 0, to = 0; bool rest = false; pedal::Pickup guitar; std::string right;   // right: where the second output goes
+    int moving = -1; double from = 0, to = 0; bool rest = false, twice = false; pedal::Pickup guitar; std::string right;   // right: where the second output goes
     for (int k = 5; k < n; k++) {
-        std::string s = a[k]; const size_t e = s.find('='); if (s == "rest") { rest = true; continue; }
+        std::string s = a[k]; const size_t e = s.find('='); if (s == "rest") { rest = true; continue; } if (s == "twice") { twice = true; continue; }   // twice: at double the internal rate
         if (e == std::string::npos) throw pedal::Error("write knob=value: "+s);
         std::string key = s.substr(0, e), v = s.substr(e+1);
         if (key == "right") right = v;
@@ -26,7 +26,7 @@ int main(int n, char** a) try {
         else knobs[p.control(key)] = atof(v.c_str());
     }
     std::ifstream g(a[2], std::ios::binary|std::ios::ate); if (!g) throw pedal::Error("cannot open the input"); std::vector<double> u(size_t(g.tellg())/8); g.seekg(0); g.read((char*)u.data(), u.size()*8);
-    auto t = clk::now(); pedal::Circuit c(p, knobs, rate, 1, guitar); const double start = secs(t);
+    auto t = clk::now(); pedal::Circuit c(p, knobs, rate, 1, guitar, twice); const double start = secs(t);
     t = clk::now(); for (int k = 0; k < 200; k++) c.fold(); const double fold = secs(t)/200;
     std::vector<double> y(u.size()), other(u.size()), blocks; const size_t B = 64; t = clk::now();
     for (size_t i = 0; i < u.size(); i += B) {

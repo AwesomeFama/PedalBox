@@ -22,7 +22,7 @@
 namespace pedal {
 using std::string; using std::vector;
 constexpr double VT = 8.617333262e-5*300.15, GMIN = 1e-12;
-constexpr int MAXP = 48, MAXX = 96, MAXF = 48, MAXITER = 60, TAPS = 32;   // junctions; capacitors and coils; delay lines, oscillators and logic
+constexpr int MAXP = 48, MAXX = 96, MAXF = 48, MAXITER = 60, TAPS = 32, OVER = 8;   // junctions; capacitors and coils; delay lines, oscillators and logic
 constexpr double TOL = 1e-3;                                               // Newton stops below 1 mV at a junction (more where volts matter less); the error left is far smaller
 struct Error : std::runtime_error { using std::runtime_error::runtime_error; };
 
@@ -636,7 +636,7 @@ private:
 };
 
 // --- One circuit at one position of its switches ---------------------------------------------------
-struct alignas(32) Filter { double up[4][TAPS], down[4*TAPS]; };
+struct alignas(32) Filter { double up[OVER][TAPS], down[OVER*TAPS]; };
 
 // The guitar in front of a pedal: its pickup, the capacitance of its winding and cable, and its volume and tone pots, two alike, given by what they come to side by side.
 // volume and tone say where they start; turn() moves them as the two controls after the pedal's own.
@@ -655,10 +655,10 @@ public:
     vector<string> nodeNames;                                              // for reading the operating point
     vector<double> operating;                                              // node voltages at rest
 
-    // knobs: 0..1 per control, for switches the position number
-    Circuit(const Pedal& p, const vector<double>& knobs, double sampleRate, int sides = 1, const Pickup& guitar = {}) : sides(sides) {
+    // knobs: 0..1 per control, for switches the position number. twice: at double the internal rate
+    Circuit(const Pedal& p, const vector<double>& knobs, double sampleRate, int sides = 1, const Pickup& guitar = {}, bool twice = false) : sides(sides) {
         if (knobs.size() != p.controls.size()) throw Error("wrong number of knobs");
-        over = std::clamp((int)std::lround(192000/sampleRate), 1, 4); rate = sampleRate*over;
+        over = std::clamp((int)std::lround(192000/sampleRate), 1, OVER/2)*(1+twice); rate = sampleRate*over;
         auto on = [&](const string& c, const vector<int>& at) { return std::find(at.begin(), at.end(), (int)std::lround(knobs[p.control(c)])) != at.end(); };
         vector<const Part*> parts; for (const Part& q : p.parts) if (q.onlyControl.empty() || on(q.onlyControl, q.only)) parts.push_back(&q);
         std::map<string, string> alias;                                    // closed switch contacts join their nodes
@@ -821,7 +821,7 @@ private:
     // reach: the most a junction's current moves any junction. sharp: one over what is good enough. lead: how far the first guess may go, and farther below `idle`, or between -both and both; sink: how far down then.
     // steady: it always follows the bend. top: where a volt more starts to matter more than the circuit around it, then in steps of `tight`; mirror: the same on the other side; far: the most in one step.
     V reach[MAXP], sharp[MAXP], lead[MAXP], steady[MAXP], idle[MAXP], both[MAXP], sink[MAXP], top[MAXP], tight[MAXP], far[MAXP], mirror[MAXP];
-    alignas(32) double KU[MAXP*(4*MAXP)], J[(MAXP+1)*(2*MAXP+4)+4], hist[2][2*TAPS+4] = {}, lowbuf[2][8*TAPS+4] = {}; Filter filter; int hp = 0, lp = 0;
+    alignas(32) double KU[MAXP*(4*MAXP)], J[(MAXP+1)*(2*MAXP+4)+4], hist[2][2*TAPS+4] = {}, lowbuf[2][2*OVER*TAPS+4] = {}; Filter filter; int hp = 0, lp = 0;
     void (Circuit::*run)(const double*, double*) = nullptr;
 
     void settle(int s) {                                                   // one side to the resting point

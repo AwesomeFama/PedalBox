@@ -53,6 +53,7 @@ struct clap_plugin_state { bool (*save)(const clap_plugin*, const clap_ostream*)
 struct clap_host_state { void (*mark_dirty)(const clap_host*); };
 struct clap_plugin_render { bool (*has_hard_realtime_requirement)(const clap_plugin*); bool (*set)(const clap_plugin*, int32_t); };   // 0: as it plays, 1: offline
 struct clap_plugin_latency { uint32_t (*get)(const clap_plugin*); };
+struct clap_host_latency { void (*changed)(const clap_host*); };
 
 struct clap_window { const char* api; void* handle; };
 struct clap_gui_resize_hints { bool can_resize_horizontally, can_resize_vertically, preserve_aspect_ratio; uint32_t aspect_ratio_width, aspect_ratio_height; };
