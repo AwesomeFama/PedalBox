@@ -1,4 +1,4 @@
-"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|tubes|delays|coils|chips|logic|knobs|rates|pickup|loud"""
+"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|tubes|delays|coils|chips|logic|knobs|rates|pickup|live|loud"""
 import json, re, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
@@ -411,9 +411,9 @@ WINDING, TREBLE = 130e-12, 22e-9                                           # tho
 DOWN = (.6, .3)                                                            # a guitar's volume and tone, both turned down a good way
 
 def parts(guitar, n, volume=1, tone=1):
-    """A guitar's own parts from its pickup's voltage, EMF, to node n: the winding, a volume pot, a tone pot with its capacitor, and the cable."""
-    L, R, C, P = guitar; w = taper(volume); some = lambda r: repr(float(max(2*P*r, .02)))
-    return f'LGUITAR EMF COIL {L!r}\nRGUITAR COIL PICKUP {R!r}\nCWINDING PICKUP 0 {WINDING!r}\nRTONE PICKUP TREBLE {some(taper(tone))}\nCTONE TREBLE 0 {TREBLE!r}\nRVOLUME1 PICKUP {n} {some(1-w)}\nRVOLUME2 {n} 0 {some(w)}\nCCABLE {n} 0 {C-WINDING!r}\n'
+    """A guitar's own parts from its pickup's voltage, EMF, to node n: the winding, a volume pot, a tone pot with its capacitor, and the cable. A measured one also has a leak across the winding, in siemens, and metal in the pickup: its share of the inductance and the frequency above which currents in it take that away."""
+    (L, R, C, P), (loss, iron, edge) = guitar[:4], guitar[4:] or (0, 0, 1e4); w = taper(volume); some = lambda r: repr(float(max(2*P*r, .02))); m = L*iron
+    return (f'LMETAL EMF WOUND {m!r}\nRMETAL EMF WOUND {2*np.pi*edge*m!r}\nRLOSS PICKUP EMF {1/loss!r}\n' if iron else '')+f'LGUITAR {"WOUND" if iron else "EMF"} COIL {L-m!r}\nRGUITAR COIL PICKUP {R!r}\nCWINDING PICKUP {"EMF" if iron else 0} {WINDING!r}\nRTONE PICKUP TREBLE {some(taper(tone))}\nCTONE TREBLE 0 {TREBLE!r}\nRVOLUME1 PICKUP {n} {some(1-w)}\nRVOLUME2 {n} 0 {some(w)}\nCCABLE {n} 0 {C-WINDING!r}\n'
 
 def wired(file, guitar, volume=1, tone=1):
     """The same pedal with the guitar's own parts in front of it, and nothing else: no interface, no loading setting."""
@@ -454,9 +454,27 @@ def pickup():
     for n, g, e, stuck in sorted(rows, key=lambda r: -r[2])[:8]: print(f'{n:22s} {g:35s} against the same engine with the guitar wired in: ESR {e:.1e}, stuck {stuck}')
     out['every pedal, worst'] = max(r[2] for r in rows); print(f'{len(files)} pedals, {len(GUITARS)} guitars'); save('pickup', out)
 
-def wired_alone(guitar):
-    """The guitar into an interface of 1 megohm."""
-    return '.pedal "Guitar"\n.in EMF\n.out IN\n'+parts(guitar, 'IN')+'RINTERFACE IN 0 1Meg\n'
+def wired_alone(guitar, volume=1, tone=1, load=(1e6, 0)):
+    """The guitar into an interface of 1 megohm, or of other ohms and farads."""
+    return '.pedal "Guitar"\n.in EMF\n.out IN\n'+parts(guitar, 'IN', volume, tone)+f'RINTERFACE IN 0 {load[0]!r}\n'+(f'CINTERFACE IN 0 {load[1]!r}\n' if load[1] else '')
+
+MEASURED = (4.1, 7.6e3, 610e-12, 2.6e5, 1e-6, .3, 5e3); LOAD = (8.2e5, 2.3e-10)   # a guitar as the measuring program tells it, with the leak and the metal; what its box and the interface load it with
+
+def live():
+    """The guitar measured live: what an interface heard with the guitar's knobs where they are, played as that guitar, against the guitar wired straight into the pedal."""
+    from scipy.signal import resample_poly
+    OUT.mkdir(parents=True, exist_ok=True); q = resample_poly(feed(SPANS[SPAN])[int(1.1*SR):int(1.6*SR)], 4, 1); out = {}
+    def one(job):
+        f, name, g, at = job; n = f.parent.name; tag = f'{n} {name} {at}'; w, guitar = OUT/f'wired live {tag}.txt', OUT/f'guitar live {tag}.txt'; w.write_text(wired(f, g, *at), encoding='utf-8'); guitar.write_text(wired_alone(g, *at, LOAD)); rich = g[4:] or (0, 0, 1e4)
+        extra = ['pickup='+':'.join(map(repr, [*g[:4], *at])), 'live='+':'.join(map(repr, [*rich, *LOAD]))]
+        x, _ = play(guitar, q, f'heard live {tag}', 4*SR); a, _ = play(w, q, f'wired live {tag}', 4*SR); b, s = play(f, x, f'live {tag}', 4*SR, extra=extra); c, _ = play(f, x, f'plain {tag}', 4*SR); w.unlink(); guitar.unlink()
+        return n, f'{name}, volume {at[0]}, tone {at[1]}', esr(a, b), s['stuck'], esr(a, c), bool(np.isfinite(b).all())
+    files = sorted((HERE/'pedals').glob('*/*/pedal.txt'))
+    with ThreadPoolExecutor(6) as pool: rows = list(pool.map(one, [(f, name, g, at) for f in files for name, g in (('Humbucker', GUITARS['Humbucker']), ('Measured', MEASURED)) for at in ((1, 1), DOWN, (.1, 1), (0, 1))]))
+    heard_ = [r for r in rows if 'volume 0,' not in r[1]]; rows.sort(key=lambda r: -r[2]); heard_.sort(key=lambda r: -r[2])
+    for n, g, e, stuck, plain, fine in heard_[:8]: print(f'{n:22s} {g:35s} against the same engine with the guitar wired in: ESR {e:.1e}, without the guitar {plain:.1e}, stuck {stuck}')
+    print(f"{len(files)} pedals. Stuck: {sum(r[3] for r in rows)}. Not a number: {sum(not r[5] for r in rows)}. Volume at 0, worst ESR {max(r[2] for r in rows if 'volume 0,' in r[1]):.1e}")
+    out['every pedal, worst'] = heard_[0][2]; out['stuck'] = sum(r[3] for r in rows); save('live', out)
 
 def loud():
     """Every pedal with a guitar at its normal level, three times that and a fifth: no sample may be left without a solution."""

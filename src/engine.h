@@ -641,7 +641,12 @@ struct alignas(32) Filter { double up[4][TAPS], down[4*TAPS]; };
 // volume and tone say where they start; turn() moves them as the two controls after the pedal's own.
 // An audio interface has heard this guitar with both full up, through 1 megohm. So that signal goes through the pickup once more, and a copy of all that loaded the pickup then sends its
 // current after it (Norton). That gives what the pickup would do with nothing on it; the pots where they stand now, the cable and the pedal load it anew.
-struct Pickup { double henry = 0, ohms = 0, farads = 0, pots = 0, volume = 1, tone = 1; static constexpr double INTERFACE = 1e6, WINDING = 130e-12, TREBLE = 22e-9; };   // TREBLE: the capacitor at the tone pot
+// live: the interface hears the guitar with its knobs where they stand, and volume and tone follow them. So the level is right already and only the impedance is missing: the whole guitar
+// stands between that signal and the pedal, and the pedal also gets back the current that the interface took. A measured guitar has a few more numbers than one from the list.
+struct Pickup {
+    double henry = 0, ohms = 0, farads = 0, pots = 0, volume = 1, tone = 1; static constexpr double INTERFACE = 1e6, WINDING = 130e-12, TREBLE = 22e-9;   // TREBLE: the capacitor at the tone pot
+    bool live = false; double loss = 0, iron = 0, edge = 1e4, heardOhms = INTERFACE, heardFarads = 0;   // siemens across the coil; the share of the inductance that currents in the metal take away above `edge` hertz; what the interface loads the guitar with
+};
 
 class Circuit {
 public:
@@ -692,12 +697,15 @@ public:
         }
         int source = node(p.in);
         if (guitar.henry > 0 && source >= 0) {
-            const int in = source, coilEnd = inner("the coil"), pickup = inner("the pickup"), treble = inner("the tone capacitor"), load = inner("the load heard"), trebleHeard = inner("the tone capacitor heard"), n = (int)knobs.size(); source = inner("the guitar heard");
-            const double pot = 2*guitar.pots, cable = guitar.farads-Pickup::WINDING;
-            caps.push_back({source, coilEnd, guitar.henry}); coil.push_back(coils++); fixed.push_back({coilEnd, pickup, 1/guitar.ohms}); cap(source, pickup, Pickup::WINDING);
-            named["the load heard"] = (int)sources.size(); sources.push_back({source, load, 0, false}); controlled.push_back({'F', -1, pickup, 0, 0, 1, "the load heard"});
-            fixed.push_back({load, -1, 1/pot+1/Pickup::INTERFACE}); fixed.push_back({load, trebleHeard, 1/pot}); cap(trebleHeard, -1, Pickup::TREBLE); cap(load, -1, cable);
-            pots.push_back({-1, in, pickup, pot, 'A', n, 1}); pots.push_back({pickup, treble, treble, pot, 'A', n+1, 1}); cap(treble, -1, Pickup::TREBLE); cap(in, -1, cable);
+            const int in = source, coilEnd = inner("the coil"), pickup = inner("the pickup"), treble = inner("the tone capacitor"), load = inner("the load heard"), n = (int)knobs.size(); source = inner("the guitar heard");
+            const double pot = 2*guitar.pots, cable = guitar.farads-Pickup::WINDING, metal = guitar.henry*guitar.iron; const int sleeve = guitar.live ? source : -1; int from = source;
+            auto wind = [&](int a, int b, double henry) { caps.push_back({a, b, henry}); coil.push_back(coils++); };
+            if (metal > 0) { from = inner("the metal in the pickup"); wind(source, from, metal); fixed.push_back({source, from, 1/(6.283185307179586*guitar.edge*metal)}); }
+            wind(from, coilEnd, guitar.henry-metal); fixed.push_back({coilEnd, pickup, 1/guitar.ohms}); cap(source, pickup, Pickup::WINDING); if (guitar.loss > 0) fixed.push_back({source, pickup, guitar.loss});
+            named["the load heard"] = (int)sources.size(); sources.push_back({source, load, 0, false}); controlled.push_back({'F', -1, guitar.live ? in : pickup, 0, 0, 1, "the load heard"});
+            if (guitar.live) { fixed.push_back({load, -1, 1/guitar.heardOhms}); cap(load, -1, guitar.heardFarads); }
+            else { const int trebleHeard = inner("the tone capacitor heard"); fixed.push_back({load, -1, 1/pot+1/Pickup::INTERFACE}); fixed.push_back({load, trebleHeard, 1/pot}); cap(trebleHeard, -1, Pickup::TREBLE); cap(load, -1, cable); }
+            pots.push_back({sleeve, in, pickup, pot, 'A', n, 1}); pots.push_back({pickup, treble, treble, pot, 'A', n+1, 1}); cap(treble, sleeve, Pickup::TREBLE); cap(in, sleeve, cable);
         }
         couple(p, parts, wound, inner); sources.push_back({source, -1, 0, true}); const int o = node(p.out);
         nodes = (int)index.size(); N = nodes+(int)sources.size()+coils; NX = (int)caps.size(); NP = (int)ports.size(); NT = (int)taps.size();
