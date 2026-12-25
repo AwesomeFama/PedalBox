@@ -748,7 +748,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 
 `tests/` has a small working circuit for JFETs, tubes, a PNP transistor, diodes, delay chips, the photocell, the LM13700, logic, a Schmitt trigger, coupled coils, cores and hysteresis.
 
-**Limits:** 32 knobs and switches, 32 junctions (a transistor or triode has two, a pentode three, a diode one, an op-amp with supply limits two, a core one, half an LM13700 four, or six with its linearizing diodes, and its buffer one) and 64 capacitors and coils at a time (a core counts as one more). Delay lines, oscillators and logic outputs share 48 places; the oscillator of a CD4046 takes two.
+**Limits:** 32 knobs and switches, 48 junctions (a transistor or triode has two, a pentode three, a diode one, an op-amp with supply limits two, a core one, half an LM13700 four, or six with its linearizing diodes, and its buffer one) and 96 capacitors and coils at a time (a core counts as one more). Delay lines, oscillators and logic outputs share 48 places; the oscillator of a CD4046 takes two.
 
 **Logic is ideal:** no resistance at its outputs, inputs that switch at half the supply, and an edge comes out 2 steps (10 µs at 48 kHz) after the one that caused it. Edges fall between the steps, so pitch is exact.
 

@@ -22,7 +22,7 @@
 namespace pedal {
 using std::string; using std::vector;
 constexpr double VT = 8.617333262e-5*300.15, GMIN = 1e-12;
-constexpr int MAXP = 32, MAXX = 64, MAXF = 48, MAXITER = 60, TAPS = 32;   // junctions; capacitors and coils; delay lines, oscillators and logic
+constexpr int MAXP = 48, MAXX = 96, MAXF = 48, MAXITER = 60, TAPS = 32;   // junctions; capacitors and coils; delay lines, oscillators and logic
 constexpr double TOL = 1e-3;                                               // Newton stops below 1 mV at a junction (more where volts matter less); the error left is far smaller
 struct Error : std::runtime_error { using std::runtime_error::runtime_error; };
 
@@ -1024,7 +1024,7 @@ private:
         weave(a, b, y); if constexpr (R > 1) weave(c, d, y+8); if constexpr (R > 2) weave(e, f, y+16); if constexpr (R > 3) weave(g, h, y+24); if constexpr (R > 4) weave(i, j, y+32); if constexpr (R > 5) weave(k, l, y+40);
     }
     template<int C> static void all(const double* M, int stride, int cols, const double* x, double* y) {   // y = M*x; stride: the rows, a multiple of four
-        alignas(32) static const double none[256] = {}; const int groups = stride/4; if constexpr (C == 1) { mul<1>([=](int c) { return M+c*stride; }, cols, groups, x, none, y); return; }
+        alignas(32) static const double none[4*MAXP+MAXX+2*MAXF+8] = {}; const int groups = stride/4; if constexpr (C == 1) { mul<1>([=](int c) { return M+c*stride; }, cols, groups, x, none, y); return; }
         for (int g = 0, left = (groups+5)/6; left; left--) {
             const int r = (groups-g+left-1)/left; const double* m = M+4*g; double* to = y+8*g; g += r;
             switch (r) { case 1: strip2<1>(m, stride, cols, x, to); break; case 2: strip2<2>(m, stride, cols, x, to); break; case 3: strip2<3>(m, stride, cols, x, to); break; case 4: strip2<4>(m, stride, cols, x, to); break; case 5: strip2<5>(m, stride, cols, x, to); break; default: strip2<6>(m, stride, cols, x, to); }
