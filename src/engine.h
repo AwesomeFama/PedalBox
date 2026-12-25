@@ -4,6 +4,7 @@
 // sample is one voltage per semiconductor junction, solved with Newton's method. The device equations are ngspice's own.
 #pragma once
 #include "vec.h"
+#include <array>
 #include <algorithm>
 #include <bit>
 #include <cctype>
@@ -742,7 +743,7 @@ public:
         for (const Device& d : devices) if (d.kind == 'Q') place(bipolars, d); else if (d.kind == 'J') place(jfets, d); else if (d.kind == 'Z') place(triodes, d); else if (d.kind == 'N') place(pentodes, d); else if (d.kind == 'A') place(amplifiers, d); else if (d.kind == 'C') place(lone, d); else if (d.kind != 'D') place(pairs, d);
         for (bool plain : {true, false}) for (const Device& d : devices) if (d.kind == 'D' && d.plain() == plain) { if (d.twin) place(twins, d); else place(diodes, d); }
         rowsA = nv*W+NX+1+NT+two; strideA = (rowsA+3)&~3; colsA = NX+2+NF; strideB = ((NX+1+NT+two)*C+3)&~3;
-        A.size(strideA*colsA); B.size(strideB*NP); K.size(4*nv*NP); state.size((NX+2+NF)*C); work.resize(N*N); rhs.resize(N*(NX+NP+2+NF)); run = C == 1 ? &Circuit::step<1> : &Circuit::step<2>;
+        A.size(strideA*colsA); B.size(strideB*NP); K.size(4*nv*NP); a4.size(strideA/4, colsA); b4.size(strideB/4, NP); k4.size(nv, NP); state.size((NX+2+NF)*C); work.resize(N*N); rhs.resize(N*(NX+NP+2+NF)); run = C == 1 ? &Circuit::step<1> : &Circuit::step<2>;
         auto set = [&](V* x, int r, double a) { for (int s = 0; s < C; s++) ((double*)x)[slot[r]*C+s] = a; };
         for (const Device& d : devices) for (int r = d.port; r < d.port+d.size(); r++) {
             const bool tube = d.tube(), pn = !tube && (d.kind != 'M' || (r > d.port && d.is != 0)) && (d.kind != 'A' || r == d.port), diode = d.kind == 'D' || (d.kind == 'O' && r == d.port), cell = d.kind == 'O' && !diode, core = d.kind == 'C', off = (diode && !d.twin) || d.kind == 'Q';
@@ -759,7 +760,7 @@ public:
         if (C == 2) { lines[1] = lines[0]; logic[1] = logic[0]; }
         flips = bipolars.size() && std::count_if(devices.begin(), devices.end(), [](const Device& d) { return d.kind == 'Q'; }) > 1 && !NF && !NT && cells.empty() && cores.empty() && triodes.empty() && pentodes.empty() && amplifiers.empty() && lone.empty() && pairs.empty() && std::all_of(windings.begin(), windings.end(), [](const Winding& w) { return w.z.empty(); });
         if (flips) {
-            fine.A = A; fine.B = B; fine.K = K; fine.gc = gc; for (int k = 0; k < NX; k++) fine.gc[k] *= coil[k] < 0 ? SLOW : 1./SLOW;
+            fine.A = A; fine.B = B; fine.K = K; fine.a4 = a4; fine.b4 = b4; fine.k4 = k4; fine.gc = gc; for (int k = 0; k < NX; k++) fine.gc[k] *= coil[k] < 0 ? SLOW : 1./SLOW;
             auto places = [&](auto& list, auto& to) { to = list; for (auto& p : to) p.n = 0; };
             places(bipolars, fine.bipolars); places(jfets, fine.jfets); places(twins, fine.twins); places(diodes, fine.diodes);
             auto again = [&](auto& list, const Device& d) { for (auto& p : list) if (const int l = slot[d.port]-p.at*W; l >= 0 && l < W) { p.n = std::max(p.n, l+1); p.add(d, l, C, 2*rate*SLOW); } };
@@ -808,13 +809,42 @@ private:
     vector<Link> fixed, caps, ports; vector<Flow> flows; vector<int> coil; int coils = 0;   // coil: its row, -1 for a capacitor
     vector<Pot> pots; vector<Device> devices; std::map<std::tuple<string, int, int>, int> back; vector<double> S0, b0, bu, gc, work, rhs, values;   // back: diodes that another could join the other way round
     struct Matrix { vector<V> x; void size(size_t n) { x.assign(n/4+2, 0.); } double* data() { return (double*)x.data(); } double& operator[](size_t k) { return data()[k]; } };
-    Matrix A, B, K, state; int sides, nodes = 0, outs[2] = {}, rowsA, strideA, colsA, strideB; bool two = false;   // outs: the nodes heard, the second only if there are two
+    // A matrix as step() reads it. Much of it is zero, or so small that nobody would ever measure it: what a spring does to the power amplifier. So it is cut into strips
+    // of one to six vectors of rows, and each keeps only the columns that do something in it, one after another.
+    struct Packed {
+        static constexpr int MOST = 6; struct Strip { int from, rows, count; size_t at, to; };
+        vector<V> x; vector<int> column; vector<Strip> strips; vector<std::array<uint64_t, 4>> used; vector<double> cost; vector<int> cut; int count = 0, groups = 0, cols = 0; bool full = false;   // full: hardly anything is left out, and the matrix as it is reads faster
+        void size(int rows, int columns) { groups = rows; cols = columns; x.assign((size_t)groups*cols+1, 0.); column.assign((size_t)groups*cols+1, 0); strips.resize(groups+1); used.resize(groups+1); cost.resize(groups+1); cut.resize(groups+1); }
+        // row, col: how large a number in that row and column may be before it matters is limit*row/col. once: a row serves both sides
+        template<class Row, class Col> void pack(const double* m, bool once, double limit, Row row, Col col) {
+            const int stride = 4*groups;
+            for (int g = 0; g < groups; g++) {
+                used[g] = {}; double least[4]; for (int l = 0; l < 4; l++) { const int r = 4*g+l; double most = 0; for (int c = 0; c < cols; c++) most = std::max(most, std::abs(m[c*stride+r])*col(c)); least[l] = limit*std::min(row(r), most); }
+                for (int c = 0; c < cols; c++) for (int l = 0; l < 4; l++) if (std::abs(m[c*stride+4*g+l])*col(c) > least[l]) used[g][c>>6] |= 1ull << (c&63);
+            }
+            cost[0] = 0;                                                   // the cheapest way to cut: a column takes as long as its rows, but never less than the wait for a sum
+            for (int e = 1; e <= groups; e++) {
+                std::array<uint64_t, 4> all = {}; cost[e] = 1e300;
+                for (int r = 1; r <= std::min(MOST, e); r++) {
+                    int n = 0; for (int w = 0; w < 4; w++) n += std::popcount(all[w] |= used[e-r][w]);
+                    const double t = cost[e-r]+12+n*(once ? std::max(2*r+1, 8) : std::max(r+1, 4)); if (t < cost[e]) { cost[e] = t; cut[e] = r; }
+                }
+            }
+            count = 0; for (int e = groups; e; e -= cut[e]) strips[count++] = {e-cut[e], cut[e]}; size_t at = 0, to = 0;
+            for (int k = 0; k < count; k++) {
+                Strip& p = strips[k]; std::array<uint64_t, 4> all = {}; for (int g = 0; g < p.rows; g++) for (int w = 0; w < 4; w++) all[w] |= used[p.from+g][w]; p.at = at; p.to = to; p.count = 0;
+                for (int c = 0; c < cols; c++) if (all[c>>6]>>(c&63)&1) { column[to++] = c; p.count++; for (int g = 0; g < p.rows; g++) x[at++] = V::any(m+c*stride+4*(p.from+g)); }
+            }
+            full = !once && at > .85*groups*cols;
+        }
+    };
+    Matrix A, B, K, state; Packed a4, b4, k4; int sides, nodes = 0, outs[2] = {}, rowsA, strideA, colsA, strideB; bool two = false;   // outs: the nodes heard, the second only if there are two
     // What moves by itself on every side: photocells, and the friction in cores
     struct Glow { Cell cell; Device* device; int lane; }; struct Drag { int port, lane; std::unique_ptr<Friction> friction; }; vector<Glow> glows; vector<Drag> drags;
     vector<Bipolars> bipolars; vector<Jfets> jfets; vector<Twins> twins; vector<Diodes> diodes; vector<Triodes> triodes; vector<Pentodes> pentodes; vector<Amplifiers> amplifiers; vector<Others> lone, pairs;
     // flips: transistors that may feed each other, and nothing here that flip() could not follow; last: the state one step ago, or its change within a short step
     static constexpr int HARD = 30, SLOW = 16; bool flips = false, slow = false; double last[2*(MAXX+2*MAXF+12)] = {}; V flow[MAXP];
-    struct Fine { Matrix A, B, K; vector<double> gc; vector<Bipolars> bipolars; vector<Jfets> jfets; vector<Twins> twins; vector<Diodes> diodes; V reach[MAXP]; bool floating = false, stale = true; } fine;
+    struct Fine { Matrix A, B, K; Packed a4, b4, k4; vector<double> gc; vector<Bipolars> bipolars; vector<Jfets> jfets; vector<Twins> twins; vector<Diodes> diodes; V reach[MAXP]; bool floating = false, stale = true; } fine;
     bool floating = false;                                                 // a node that only devices reach, like the middle of two diodes in a row
     int nv = 0, slot[MAXP] = {}, portAt[4*MAXP] = {}; vector<int> plates, inputs;   // vectors of junctions; the place of every port among them, counted in numbers of one side, and back; the vectors with plates of pentodes and with inputs of transconductance amplifiers
     V v[MAXP], vold[MAXP], dold[MAXP], i[MAXP], q[MAXP], past[MAXP];       // voltages, those of the last step and their change; currents; charges as currents
@@ -997,6 +1027,9 @@ private:
             for (int r = 0; r < NX; r++) put(b, r, sign(r)*2*gc[r]*volt(r, 2+NX+c)); put(b, NX, rhs[outs[0]*m+2+NX+c]); for (int r = 0; r < NT; r++) put(b, NX+1+r, pick(taps[r], 2+NX+c)); if (two) put(b, NX+1+NT, rhs[outs[1]*m+2+NX+c]);
             for (int r = 0; r < NP; r++) { const double x = pick(ports[r], 2+NX+c); put(k, slot[r], x); most = std::max(most, std::abs(x)); } put((double*)reach, slot[c], most); floating |= most > 1e9;
         }
+        auto one = [](int) { return 1.; }; auto size = [&](int r) { return r >= 0 && r < NX ? gc[r] : 1.; };   // the state of a capacitor is a current: what it takes to move it by a volt
+        a4.pack(A.data(), C == 2, 1e-12, [&](int r) { return size(r-first); }, [&](int c) { return size(c-2); });
+        b4.pack(B.data(), false, 1e-10, [&](int r) { return size(r/C); }, one); k4.pack(K.data(), false, 1e-10, one, one);
     }
 
     static bool finite(double x) { return (std::bit_cast<unsigned long long>(x)>>52&2047) != 2047; }   // std::isfinite may be left out under /fp:fast
@@ -1028,20 +1061,35 @@ private:
             }
         }
     }
-    // The same for two sides with every row stored once: one look at the matrix serves both.
-    template<int R> static __forceinline void strip2(const double* m, int stride, int cols, const double* x, double* y) {
-        V a, b, c, d, e, f, g, h, i, j, k, l;
-        for (int n = 0; n < cols; n++, m += stride) {
-            const V u = x[2*n], v = x[2*n+1]; { const V t = V::any(m); a = fma(t, u, a); b = fma(t, v, b); } if constexpr (R > 1) { const V t = V::any(m+4); c = fma(t, u, c); d = fma(t, v, d); } if constexpr (R > 2) { const V t = V::any(m+8); e = fma(t, u, e); f = fma(t, v, f); }
-            if constexpr (R > 3) { const V t = V::any(m+12); g = fma(t, u, g); h = fma(t, v, h); } if constexpr (R > 4) { const V t = V::any(m+16); i = fma(t, u, i); j = fma(t, v, j); } if constexpr (R > 5) { const V t = V::any(m+20); k = fma(t, u, k); l = fma(t, v, l); }
+    // The same with a packed matrix, two columns at a time. TWICE: two sides, with every row stored once, so one look at the matrix serves both.
+    template<int C, bool TWICE, int R> static __forceinline void strip(const Packed::Strip& p, const V* m, const int* column, const double* x, const double* base, double* y) {
+        V a, b, c, d, e, f, g, h, i, j, k, l; const int n = p.count; const int* to = column+n;
+        if constexpr (TWICE) {
+            for (; column < to; column++, m += R) {
+                const V u = x[2**column], v = x[2**column+1]; a = fma(m[0], u, a); b = fma(m[0], v, b); if constexpr (R > 1) { c = fma(m[1], u, c); d = fma(m[1], v, d); } if constexpr (R > 2) { e = fma(m[2], u, e); f = fma(m[2], v, f); }
+                if constexpr (R > 3) { g = fma(m[3], u, g); h = fma(m[3], v, h); } if constexpr (R > 4) { i = fma(m[4], u, i); j = fma(m[4], v, j); } if constexpr (R > 5) { k = fma(m[5], u, k); l = fma(m[5], v, l); }
+            }
+            y += 8*p.from; weave(a, b, y); if constexpr (R > 1) weave(c, d, y+8); if constexpr (R > 2) weave(e, f, y+16); if constexpr (R > 3) weave(g, h, y+24); if constexpr (R > 4) weave(i, j, y+32); if constexpr (R > 5) weave(k, l, y+40);
+        } else {
+            for (; column+1 < to; column += 2, m += 2*R) {
+                const V u = wide<C>(x+column[0]*C), v = wide<C>(x+column[1]*C); a = fma(m[0], u, a); g = fma(m[R], v, g); if constexpr (R > 1) { b = fma(m[1], u, b); h = fma(m[R+1], v, h); } if constexpr (R > 2) { c = fma(m[2], u, c); i = fma(m[R+2], v, i); }
+                if constexpr (R > 3) { d = fma(m[3], u, d); j = fma(m[R+3], v, j); } if constexpr (R > 4) { e = fma(m[4], u, e); k = fma(m[R+4], v, k); } if constexpr (R > 5) { f = fma(m[5], u, f); l = fma(m[R+5], v, l); }
+            }
+            if (n&1) {
+                const V u = wide<C>(x+*column*C); a = fma(m[0], u, a); if constexpr (R > 1) b = fma(m[1], u, b); if constexpr (R > 2) c = fma(m[2], u, c); if constexpr (R > 3) d = fma(m[3], u, d); if constexpr (R > 4) e = fma(m[4], u, e); if constexpr (R > 5) f = fma(m[5], u, f);
+            }
+            y += 4*p.from; base += 4*p.from; (a+g+V::any(base)).put(y); if constexpr (R > 1) (b+h+V::any(base+4)).put(y+4); if constexpr (R > 2) (c+i+V::any(base+8)).put(y+8);
+            if constexpr (R > 3) (d+j+V::any(base+12)).put(y+12); if constexpr (R > 4) (e+k+V::any(base+16)).put(y+16); if constexpr (R > 5) (f+l+V::any(base+20)).put(y+20);
         }
-        weave(a, b, y); if constexpr (R > 1) weave(c, d, y+8); if constexpr (R > 2) weave(e, f, y+16); if constexpr (R > 3) weave(g, h, y+24); if constexpr (R > 4) weave(i, j, y+32); if constexpr (R > 5) weave(k, l, y+40);
     }
-    template<int C> static void all(const double* M, int stride, int cols, const double* x, double* y) {   // y = M*x; stride: the rows, a multiple of four
-        alignas(32) static const double none[4*MAXP+MAXX+2*MAXF+8] = {}; const int groups = stride/4; if constexpr (C == 1) { mul<1>([=](int c) { return M+c*stride; }, cols, groups, x, none, y); return; }
-        for (int g = 0, left = (groups+5)/6; left; left--) {
-            const int r = (groups-g+left-1)/left; const double* m = M+4*g; double* to = y+8*g; g += r;
-            switch (r) { case 1: strip2<1>(m, stride, cols, x, to); break; case 2: strip2<2>(m, stride, cols, x, to); break; case 3: strip2<3>(m, stride, cols, x, to); break; case 4: strip2<4>(m, stride, cols, x, to); break; case 5: strip2<5>(m, stride, cols, x, to); break; default: strip2<6>(m, stride, cols, x, to); }
+    template<int C, bool TWICE = false> static void mul(const Packed& M, const double* m, const double* x, const double* base, double* y) {   // y = base+M*x; TWICE: y = M*x; m: the matrix as it is
+        if constexpr (!TWICE) if (M.full) { const int stride = 4*M.groups; mul<C>([=](int k) { return m+k*stride; }, M.cols, M.groups, x, base, y); return; }
+        for (int k = 0; k < M.count; k++) {
+            const Packed::Strip& p = M.strips[k]; const V* w = M.x.data()+p.at; const int* c = M.column.data()+p.to;
+            switch (p.rows) {
+                case 1: strip<C, TWICE, 1>(p, w, c, x, base, y); break; case 2: strip<C, TWICE, 2>(p, w, c, x, base, y); break; case 3: strip<C, TWICE, 3>(p, w, c, x, base, y); break;
+                case 4: strip<C, TWICE, 4>(p, w, c, x, base, y); break; case 5: strip<C, TWICE, 5>(p, w, c, x, base, y); break; default: strip<C, TWICE, 6>(p, w, c, x, base, y);
+            }
         }
     }
 
@@ -1056,7 +1104,7 @@ private:
         alignas(32) double c[MAXP*C+4], f[4*MAXP+4], base[4*MAXP]; const double* now = (const double*)i;
         for (int k = 0; k < NP; k++) for (int s = 0; s < C; s++) c[k*C+s] = now[slot[k]*C+s];
         for (int g = 0; g < nv; g++) (p[g]-v[g]).store(base+4*g);
-        mul<C>([=](int k) { return k0+k*wide4; }, NP, nv, c, base, f);
+        mul<C>(k4, k0, c, base, f);
         auto take = [&](const V* w, auto count, int from, int drive, const V* h) {
             V m = vabs(w[0]); for (int k = 1; k < count; k++) m = m+vabs(w[k]); V r = reach[drive]; if (h) r = vmax(r, reach[drive+1]*vabs(*h));
             int on = bits(less(small, m*r)); if (C == 2) on |= (on>>1&5)|(on<<1&10); if (!on) return;
@@ -1120,20 +1168,24 @@ private:
     }
 
     // Gaussian elimination on J, stored column by column with the right-hand side last, two columns and unknowns at a time and without looking for better pivots.
-    // It says no when that would cost accuracy, which is rare.
+    // It says no when that would cost accuracy, which is rare: when what it takes away from a row is far larger than what the row held. A conducting clamp has a row a million times
+    // larger than the others, and that alone costs nothing.
     using Quick = bool (*)(double*, double*); static inline Quick quick1[MAXP+1] = {}, quick2[MAXP+1] = {};
     template<int... N> static void sizes(std::integer_sequence<int, N...>) { ((quick1[N+1] = &Circuit::quick<1, N+1>, quick2[N+1] = &Circuit::quick<2, N+1>), ...); }
     template<int C, int N> static bool quick(double* J, double* x) {
-        constexpr int st = (N*C+3)&~3; alignas(32) double l[2][st+4]; __m256d turn[MAXP/2+1][4]; V size = 0.; const V half = mask(12);
+        constexpr int st = (N*C+3)&~3; alignas(32) double l[2][st+4]; __m256d turn[MAXP/2+1][4]; V size[st/4]; const V half = mask(12);
+        alignas(32) double own[st+4]; for (int r = 0; r < st; r++) own[r] = 1; for (int c = 0; c < N; c++) for (int k = 0; k < C; k++) own[c*C+k] += std::abs(J[c*st+c*C+k]);
         for (int c = 0; c+1 < N; c += 2) {
             const double *s = J+c*st, *t = s+st; const V a = wide<C>(s+c*C), b = wide<C>(t+c*C), d = wide<C>(s+(c+1)*C), e = wide<C>(t+(c+1)*C), m = V(1.)/(a*e-b*d);
             const V z[4] = {e*m, -b*m, -d*m, a*m}; for (int k = 0; k < 4; k++) turn[c/2][k] = z[k].x;   // the inverse of the two by two block
             const int from = (c+2)*C&~3; for (int r = from; r < st; r += 4) { const V u = V::load(s+r), v = V::load(t+r); fma(u, z[0], v*z[2]).store(l[0]+r); fma(u, z[1], v*z[3]).store(l[1]+r); }
             if constexpr (C == 1) if (!(c&3)) for (int k = 0; k < 2; k++) (V::load(l[k]+from)&half).store(l[k]+from);
-            for (int r = from; r < st; r += 4) size = size+vabs(V::load(l[0]+r))+vabs(V::load(l[1]+r));
-            for (int k = c+2; k <= N; k++) { double* q = J+k*st; const V g = wide<C>(q+c*C), h = wide<C>(q+(c+1)*C); for (int r = from; r < st; r += 4) fnma(h, V::load(l[1]+r), fnma(g, V::load(l[0]+r), V::load(q+r))).store(q+r); }
+            V most = vmax(vabs(a), vabs(b)), more = vmax(vabs(d), vabs(e));
+            for (int k = c+2; k <= N; k++) { double* q = J+k*st; const V g = wide<C>(q+c*C), h = wide<C>(q+(c+1)*C); if (k < N) { most = vmax(most, vabs(g)); more = vmax(more, vabs(h)); } for (int r = from; r < st; r += 4) fnma(h, V::load(l[1]+r), fnma(g, V::load(l[0]+r), V::load(q+r))).store(q+r); }
+            for (int r = from; r < st; r += 4) size[r/4] = fma(vabs(V::load(l[0]+r)), most, fma(vabs(V::load(l[1]+r)), more, size[r/4]));
         }
-        if (bits(less(size, 1e6)) != 15) return false;                     // also when it is no number at all
+        V fine = less(0., 1.); for (int r = 0; r < st; r += 4) fine = fine&less(size[r/4], V(1e6)*V::load(own+r));
+        if (bits(fine) != 15) return false;                     // also when it is no number at all
         double* b = J+N*st; int c = N;
         auto put = [&](int k, V t) { if constexpr (C == 1) _mm_store_sd(x+k, _mm256_castpd256_pd128(t.x)); else _mm_store_pd(x+2*k, _mm256_castpd256_pd128(t.x)); };
         if (N&1) { c--; const V t = wide<C>(b+c*C)/wide<C>(J+c*st+c*C); put(c, t); for (int r = 0; r < c*C; r += 4) fnma(t, V::load(J+c*st+r), V::load(b+r)).store(b+r); }
@@ -1160,7 +1212,7 @@ private:
             for (Wave& w : waves) { const double t = w.next(); for (int s = 0; s < C; s++) *to++ = t; }
             for (size_t k = 0; k < logic[0].size(); k++) for (int j = 0; j < logic[0][k].outs(); j++) for (int s = 0; s < C; s++) *to++ = logic[s][k].give[j];
         }
-        double before[2] = {}; for (int s = 0; s < C; s++) { before[s] = x[C+s]; x[C+s] = u[s]; } all<C>(A.data(), strideA, colsA, x, room);
+        double before[2] = {}; for (int s = 0; s < C; s++) { before[s] = x[C+s]; x[C+s] = u[s]; } alignas(32) static const double none[4*MAXP+MAXX+2*MAXF+8] = {}; mul<C, C == 2>(a4, A.data(), x, none, room);
         for (int g = 0; g < nv; g++) {                                     // start from the trend, bent like the last change where the trend is steady; a part that does nothing may go far
             const V t = v[g], d = t-vold[g], bend = d-dold[g], e = pick(steady[g]|less(vabs(bend), V(.5)*vabs(d)), d+bend, d), half = .5; vold[g] = t; dold[g] = d;
             const V hi = vmax(lead[g], half*(idle[g]-t)), lo = vmin(-lead[g], vmin(pick(less(t, 0.), sink[g], 0.), -(half*(both[g]+t)))); v[g] = t+vmin(vmax(e, lo), hi);
@@ -1197,7 +1249,7 @@ private:
         steps++; iterations += n; worst = std::max(worst, n); stuck += !done;
         each([&](auto& p) { p.carry(dv, i, q); });                         // the last step was tiny: carry currents and charges along their slopes
         const double* now = (const double*)i; alignas(32) double c[MAXP*C+4]; for (int k = 0; k < NP; k++) for (int s = 0; s < C; s++) c[k*C+s] = now[slot[k]*C+s];
-        const double *b = B.data(), *rest = room+4*nv; const int stride = strideB; mul<C>([=](int k) { return b+k*stride; }, NP, stride/4, c, rest, next);
+        mul<C>(b4, B.data(), c, room+4*nv, next);
         if (slow) for (int k = 0; k < NX*C; k++) { last[k] = (next[k]-x[2*C+k])/2; x[2*C+k] = (next[k]+x[2*C+k])/2; }   // backward Euler, with matrices for twice the time
         else { if (flips) memcpy(last, x+2*C, NX*C*sizeof(double)); memcpy(x+2*C, next, NX*C*sizeof(double)); } for (int s = 0; s < C; s++) out[s] = next[NX*C+s]; if (two) out[1] = next[(NX+1+NT)*C+C-1];
         if (slow) for (int g = 0; g < nv; g++) { const V t = q[g]; flow[g] = t-past[g]; past[g] = t; }
@@ -1211,7 +1263,7 @@ private:
     // Transistors that feed each other can flip over within one sample, and then there is no path from one state to the other in one step: the sample has several solutions, or Newton's method finds none.
     // The charges in the transistors decide how it goes. So such a sample is followed from its start in SLOW times two short steps, and the next one starts from where that ends.
     void zoom() {
-        std::swap(A.x, fine.A.x); std::swap(B.x, fine.B.x); std::swap(K.x, fine.K.x); std::swap(gc, fine.gc); std::swap(bipolars, fine.bipolars); std::swap(jfets, fine.jfets); std::swap(twins, fine.twins); std::swap(diodes, fine.diodes);
+        std::swap(A.x, fine.A.x); std::swap(B.x, fine.B.x); std::swap(K.x, fine.K.x); std::swap(a4, fine.a4); std::swap(b4, fine.b4); std::swap(k4, fine.k4); std::swap(gc, fine.gc); std::swap(bipolars, fine.bipolars); std::swap(jfets, fine.jfets); std::swap(twins, fine.twins); std::swap(diodes, fine.diodes);
         for (int g = 0; g < nv; g++) std::swap(reach[g], fine.reach[g]); std::swap(floating, fine.floating);
     }
     template<int C> void flip(const double* from, const double* u, double* out) {

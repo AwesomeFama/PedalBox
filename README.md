@@ -33,7 +33,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 - The sides never mix. Each one is what the pedal gives in mono with that side's signal.
 - Chorus, phaser and tremolo swing in step on both sides, so they do not widen a mono signal.
-- It takes about 1.4 times the processor load of mono, 1.9 times at most, and twice for the Desolate Fuzz with Crush on and Gain open. The heaviest are the Roland JC-120 (about 42 % of one core as it starts, 55 % with distortion, 84 % with everything full; stereo is in its own section), the Orange Rockerverb 50 (about 55 % of one core with its springs on, 30 % without), the Friedman BE-100 (about 45 % in HBE with Gain full, 20 % as it starts), the Desolate Fuzz (about 44 % at its heaviest, 27 % as it starts), the Muffin Factory (about 39 % at its heaviest, 36 % as it starts, 12 % all silicon), the Sunn Model T (about 30 %), the Trainwreck Express (about 31 % at its heaviest, 24 % as it starts), the JCM800 (28 %), the AC30 (25 %) and Muff-TS R4 (22 %).
+- It takes about 1.4 times the processor load of mono, 1.9 times at most, and twice for the Desolate Fuzz with Crush on and Gain open. The heaviest are the Roland JC-120 (about 42 % of one core as it starts, 62 % with everything full), the Orange Rockerverb 50 (about 52 % with its springs on, 30 % without), the Friedman BE-100 (about 45 % in HBE with Gain full, 20 % as it starts), the Desolate Fuzz (about 44 % at its heaviest, 27 % as it starts), the Muffin Factory (about 39 % at its heaviest, 36 % as it starts, 12 % all silicon), the Sunn Model T (about 30 %), the Trainwreck Express (about 31 % at its heaviest, 24 % as it starts), the JCM800 (28 %), the AC30 (25 %) and Muff-TS R4 (22 %).
 - **Muff-TS R4 and a whole amp fit on one track in stereo**, though REAPER runs a track's effects on one core. At 48 kHz with blocks of 128 samples, one after the other:
 
   | Muff-TS R4 into | Average, one core | Slowest block |
@@ -50,7 +50,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 **Click 2x at the bottom right for cleaner highs.** A pedal then works at twice its internal rate: 384 kHz instead of 192 in a 48 kHz project. Hard distortion makes overtones too high for any rate, and what does not fit folds back as harsh tones that are not in tune with the note. It is off at first, and works with every pedal.
 
 - With 2x the folded tones are 3 to 7 dB lower in the Trainwreck Express played hard, 5 to 7 dB in the JCM800, and 7 to 21 dB in the Silicon Bender (notes of 662 and 1249 Hz). On a clean sound there is next to nothing to hear.
-- It takes about twice the processor load; the Trainwreck Express only about 1.3 times. **The Orange Rockerverb 50 takes about 85 % of a core with it in mono, and in stereo it cannot keep up.** In stereo the Muffin Factory takes about 80 % and the Sunn Model T about 70 %, so they may crackle with small blocks.
+- It takes about twice the processor load; the Trainwreck Express only about 1.3 times. **The Orange Rockerverb 50 takes about 74 % of a core with it in mono, and in stereo it cannot keep up.** In stereo the Muffin Factory takes about 80 % and the Sunn Model T about 70 %, so they may crackle with small blocks.
 - Switching starts the pedal afresh with a 20 ms fade. It cannot be automated.
 - The project remembers it, and it stays when you change pedal. Projects from before it open with it off.
 - The delay stays 31 samples. Only at 176.4 kHz and above it goes from none to 31, and the plugin asks the host to restart it for that.
@@ -266,14 +266,14 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|
-| Dirty, springs on (as it starts) | 0.0005 % | 0.06 dB | about 38 / 55 % |
+| Dirty, springs on (as it starts) | 0.0005 % | 0.06 dB | about 33 / 52 % |
 | Clean, springs on | 0.0002 % | 0.05 dB | about 30 / 50 % |
 | Dirty, springs off | 0.0005 % | 0.08 dB | about 24 / 30 % |
 | Clean, springs off (compared with Clean volume at 0.9 and less feedback) | 0.0003 % | 0.02 dB | about 16 / 25 % |
 | Dirty, springs off, Gain and Volume full (compared with Treble at 0.8) | 0.02 % | 0.08 dB | about 30 / 50 % |
 
 - **In stereo with the springs on, single blocks can take nearly all of a core.** Turn the springs off, or use a larger block, if it crackles.
-- The loads were measured in turns with the other whole amps on a busy computer and scaled to their figures.
+- The loads were measured in turns with the other whole amps on a busy computer and scaled to their figures. The first row is newer: the others are from before the engine learned to skip what does nothing, and may be a little lower now.
 - **Estimated, because the drawings do not say:** the supply voltage (400 V), the bias, the output transformer, the reverb transformer and the tank. All the test voltages on the drawings are printed "???V", so there is nothing to check the idle voltages against.
 - **The output tubes' supply does not sag.** A fully squared tone gives 77 W, more than the real amp could. At 45 W a 1 kHz tone has 10 % distortion. The 6V6s are fitted to [Tung-Sol's data sheet](https://tubedata.jp/sheets/127/6/6V6GTA.pdf).
 - **The springs are a model of a tank, not a measured one:** two springs, 33 and 41 ms long, with about 2.2 s of decay.
@@ -352,13 +352,13 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 
 | Setting | Load, mono / stereo |
 |---|---|
-| Effect off | about 25 / 35 % |
-| Chorus (as it starts) | about 42 / 63 % |
-| Chorus and distortion | about 55 / 80 % |
-| Chorus, with Distortion, Volume and Reverb full | about 84 / 170 % |
+| Effect off | about 20 / 28 % |
+| Chorus (as it starts) | about 31 / 42 % |
+| Chorus and distortion | about 41 / 59 % |
+| Chorus, with Distortion, Volume and Reverb full | about 45 / 62 % |
 
-- **The last of these does not run in stereo**, and in mono it needs most of a core. A larger block or Effect at Off helps in mono.
-- The loads were measured in the plugin in turns with the Orange Rockerverb 50 and scaled to its figures.
+- With 2x it takes about 58 % in mono as it starts, and about 77 % in stereo, which may crackle with small blocks.
+- The loads were measured in the plugin in turns with an earlier version of it, whose loads had been scaled to those of the Orange Rockerverb 50.
 - For the comparison with ngspice, a fixed delay of 4 ms stood in for the bucket brigade. `check.py chips` checks that part against its data sheet.
 - **The slow oscillator agrees with ngspice** to 0.02 %. Against the waveforms on Roland's sheet: Vibrato takes 112 ms at full Speed (Roland 120) and 490 ms at the lowest (500), Chorus 1.5 s (1.2).
 - **Most of the levels on Roland's sheet are met within about half a decibel.** The delayed sound is 2.4 dB weaker (1.66 V, Roland 2.2 V). That is within the spread of the MN3007's data sheet.
