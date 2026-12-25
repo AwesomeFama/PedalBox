@@ -1,6 +1,7 @@
 """Measures live what a guitar looks like to a pedal, and reads its volume and tone knobs from that. README.md shows the box it needs.
   python impedance.py                         the window, with the UMC404HD or the Quad Cortex, whichever is connected
   python impedance.py --sim                   the same with a simulated guitar, box and interface
+  python impedance.py --sim --link            and tell the plugin about that guitar, as it is told about a real one
   python impedance.py --list                  the ASIO devices
 --device "Quad Cortex" picks one. --rate 48000. --level -3: how loud the tones are, in dB below the most the output gives.
 --input 1 --copy-input 2 --tone 3 --copy 4: the channels. --copy-input 0: without the second cable; then calibrate at every start."""
@@ -100,6 +101,9 @@ class Meter:
         self.check(x); r = np.array([self.sweep.ratio(x[i:i+n])[0] for i in range(0, len(x)-n+1, n//2)]); return np.median(r.real, 0)+1j*np.median(r.imag, 0), 1.25*np.std(r, axis=0)/np.sqrt(len(r)/2)
     def admittance(self, r, sigma, at=slice(None)):
         o, l, s = (self.raw[k][at] for k in ('open', 'load', 'short')); u, uo, ul = 1/(r-s), 1/(o-s), 1/(l-s); a = 1/self.resistor/(ul-uo); return a*(u-uo), abs(a)*abs(u)**2*sigma
+    def input(self):
+        """What the box and the interface load the guitar with: ohms and farads."""
+        o, l, s = (self.raw[k] for k in ('open', 'load', 'short')); y0 = 1/self.resistor*(l-s)/(o-l); f = self.sweep.f; return 1/float(np.median(y0.real[f < 400])), float(np.median((y0.imag/(2*np.pi*f))[(f > 2000) & (f < 12000)]))
     def finish(self, step, x):
         """Works out one step from its sound. Returns what to tell."""
         if step == 'turn': return self.turned(x)
@@ -112,13 +116,13 @@ class Meter:
             part = size(r)/size(self.raw['open'])
             if part > .6: raise Trouble('No resistor found between tip and sleeve of the guitar jack.')
             if part < 1e-4: raise Trouble('That looks like a short, not a resistor.')
-            self.raw['load'] = r; self.raw.pop('short', None); return f'Found: about {self.resistor/1e3:g} k.'
+            self.raw['load'] = r; self.raw.pop('short', None); self.guitar = self.pot = None; return f'Found: about {self.resistor/1e3:g} k.'
         if 'load' not in self.raw: raise Trouble('Measure the known resistor first.')
         if step == 'short':
             ohms = self.resistor*size(r)/size(self.raw['load'])
             if ohms > max(300, self.resistor/20): raise Trouble(f'Still about {ohms:,.0f} ohms there. Turn the volume to zero, all the way.')
-            self.raw['short'] = r; self.save(); y0 = 1/self.resistor*(self.raw['load']-r)/(self.raw['open']-self.raw['load']); f = self.sweep.f; low = f < 400; self.input = 1/np.median(y0.real[low]), float(np.median((y0.imag/(2*np.pi*f))[(f > 2000) & (f < 12000)]))
-            return f'Input and box: {self.input[0]/1e6:.2f} M, {self.input[1]*1e12:.0f} pF.'
+            self.raw['short'] = r; self.save(); ohms, farads = self.input()
+            return f'Input and box: {ohms/1e6:.2f} M, {farads*1e12:.0f} pF.'
         if not self.calibrated(): raise Trouble('Calibrate first: steps 1 to 3.')
         y, sy = self.admittance(r, sigma); keep = sy < .1*abs(y)
         if keep.sum() < 20: raise Trouble('Too much noise. Mute the strings, and turn away from the computer.')
@@ -155,7 +159,11 @@ class Meter:
         self.now = dict(volume=v, tone=t, volume_off=dv, tone_off=dt, tone_heard=heard, miss=float(d.min()/(2*len(y)-2)), y=y, sigma=s); return self.now
     def impedance(self, f, volume=1., tone=1.):
         """Ohms by the fitted guitar with its knobs anywhere."""
-        h, r, c, pots, *metal = self.guitar['rich']; pot, cable = self.track; loss = 1/pots-2/pot; return 1/guitar(f, coil(f, h, r, *metal)+max(loss, 0), cable, pot, volume, tone)
+        h, r, c, pots, *metal = self.guitar['rich']; pot, cable = self.track; return 1/guitar(f, coil(f, h, r, *metal)+self.loss(), cable, pot, volume, tone)
+    def loss(self): return max(1/self.guitar['rich'][3]-2/self.track[0], 0)   # siemens across the coil, beside the two pots
+    def numbers(self):
+        """The guitar as the plugin takes it, link.NUMBERS but for the knobs."""
+        h, r, c, _, iron, edge = self.guitar['rich']; ohms, farads = self.input(); return dict(henry=h, ohms=r, farads=c, pots=self.track[0]/2, loss=self.loss(), iron=iron, edge=edge, heardOhms=ohms if 1e4 < ohms < 1e8 else 1e8, heardFarads=max(farads, 0.))
 
 # --- The interface --------------------------------------------------------------------------------
 class Interface:
@@ -223,7 +231,7 @@ def plucks(rate, seconds=20):
     return y
 
 if __name__ == '__main__':
-    q = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); q.add_argument('--sim', action='store_true'); q.add_argument('--list', action='store_true'); q.add_argument('--device'); q.add_argument('--rate', type=int); q.add_argument('--level', type=float, default=-3.)
+    q = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); q.add_argument('--sim', action='store_true'); q.add_argument('--link', action='store_true'); q.add_argument('--list', action='store_true'); q.add_argument('--device'); q.add_argument('--rate', type=int); q.add_argument('--level', type=float, default=-3.)
     for k, d in (('input', 1), ('copy-input', 2), ('tone', 3), ('copy', 4)): q.add_argument('--'+k, type=int, default=d)
     a = q.parse_args()
     if a.list:

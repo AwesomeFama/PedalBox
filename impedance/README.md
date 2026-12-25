@@ -67,5 +67,16 @@ After that the window follows the guitar, also while it is played. Steps 1 to 3 
 - **The tone knob is hidden while the volume is down.** The pot then separates it from the tones. The window says so and keeps the last place it heard, which can be far off.
 - **Knob places are on the plugin's scale.** They fit its Volume and Tone, not the numbers on the guitar, as real pots have other tapers.
 - **The guitar is assumed to be wired like the plugin's:** one volume, one tone with 22 nF, no treble bleed, not active. Another wiring still gets a correct step 4. Live it shows wrong knobs, or "Not the guitar that was measured".
-- **Tones and a fuzz do not mix well.** With the volume halfway, the tones reach up to 30 mV with the UMC404HD and 0.1 V with the Quad Cortex mini. `--level -20` makes them 7 times quieter; the live readings then become unsteady while playing.
-- The program does not set the plugin's knobs yet.
+- **Tones and a real fuzz do not mix.** With the volume halfway, the tones reach up to 30 mV with the UMC404HD and 0.1 V with the Quad Cortex mini. Pedal Box filters them out; a real pedal or a capture cannot. `--level -20` makes them 7 times quieter; the live readings then become unsteady while playing.
+
+## With Pedal Box
+
+```
+python impedance/impedance.py --link
+```
+
+Every open Pedal Box on the same computer then takes the guitar from here, if its Pickup is not Off. It uses the pickup's values, the volume and the tone, and it leaves out what the box and the interface already load the guitar with. It removes the tones and is silent during steps 1 to 4. When the program closes or stops answering, Pedal Box goes back to its own settings. The [main README](../README.md) says what to expect.
+
+- **Interface:** Pedal Box and this program need the signal at the same time. Two programs often cannot share one ASIO device, so test that first. With two interfaces, measure with one and play through the other; the guitar's signal then has to reach both, and each input loads it.
+- **Trying it without the box:** `--sim --link` sends a simulated guitar with its own knobs. Turn them and watch Volume and Tone in Pedal Box.
+- [`link.py`](link.py) is the sending side: 112 bytes of shared memory called `Local\PedalBoxGuitar`.

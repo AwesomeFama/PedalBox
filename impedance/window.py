@@ -2,7 +2,7 @@
 import time, tkinter as tk
 from tkinter import ttk
 import numpy as np
-import impedance as im
+import impedance as im, link
 
 BACK, PANEL, TEXT, DIM, LINE, LIVE, BAD, GOOD = '#1b1c1f', '#25272b', '#e8e6e1', '#9a9890', '#5f9bd6', '#e8a33d', '#e06c5a', '#7dbb74'
 WHAT = {'open': ('Nothing plugged in', 'Pull the guitar cable out of the GUITAR jack.'),
@@ -14,7 +14,7 @@ HERTZ = np.geomspace(20, 20000, 220)
 
 class Window:
     def __init__(self, a):
-        self.a, self.meter, self.audio, self.busy, self.done = a, None, None, None, set()
+        self.a, self.meter, self.audio, self.busy, self.done = a, None, None, None, set(); self.link = None if a.sim and not a.link else link.Link()
         r = self.root = tk.Tk(); r.title('Guitar impedance'); r.configure(bg=BACK); k = r.winfo_fpixels('1i')/96; r.minsize(round(980*k), round(700*k)); r.option_add('*Font', ('Segoe UI', 10)); r.protocol('WM_DELETE_WINDOW', self.close)
         style = ttk.Style(r); style.theme_use('clam'); style.configure('TButton', background='#3a3d43', foreground=TEXT, borderwidth=0, padding=5); style.map('TButton', background=[('disabled', '#2b2d31'), ('active', '#4a4e56')], foreground=[('disabled', '#6b6a66')])
         left = tk.Frame(r, bg=BACK); left.pack(side='left', fill='y', padx=(12, 6), pady=12); right = tk.Frame(r, bg=BACK); right.pack(side='left', fill='both', expand=True, padx=(6, 12), pady=12); self.steps = {}
@@ -52,7 +52,9 @@ class Window:
         if k == 'load':
             try: self.meter.resistor = float(self.ohms.get().replace(',', '.').replace(' ', '')); assert 1e3 <= self.meter.resistor <= 2e5
             except (ValueError, AssertionError): self.say(self.steps[k][1], 'Type a number of ohms from 1000 to 200000.', BAD); return
-        m = self.meter; m.start(m.live if k == 'turn' else m.sweep); self.busy = k, time.monotonic(), []; [b.state(['disabled']) for b, _ in self.steps.values()]
+        m = self.meter
+        if k != 'turn' and self.link: self.link.tell(link.SWEEPING); time.sleep(.05)   # the plugin falls silent before the first loud tone
+        m.start(m.live if k == 'turn' else m.sweep); self.busy = k, time.monotonic(), []; [b.state(['disabled']) for b, _ in self.steps.values()]
     def finish(self, k, x):
         self.busy = None; [b.state(['!disabled']) for b, _ in self.steps.values()]
         try: told = self.meter.finish(k, x); self.done.add(k); self.say(self.steps[k][1], told, GOOD)
@@ -60,8 +62,10 @@ class Window:
         later = {'open': im.STEPS[1:], 'load': ('short', 'full', 'turn'), 'short': ('full', 'turn'), 'full': ('turn',), 'turn': ()}[k]   # what rests on this step
         if k in self.done:
             for q in later: self.done.discard(q); self.say(self.steps[q][1], '')
-        if self.meter.guitar is not None: self.report(); self.meter.start(self.meter.live)
-        else: self.audio.play(np.zeros(1, np.float32))
+        if self.meter.guitar is not None: self.report(); self.meter.start(self.meter.live); self.tell(link.PLAYING, **self.meter.numbers(), **(dict(volume=1., tone=1.) if k == 'full' else {}))
+        else: self.audio.play(np.zeros(1, np.float32)); self.tell(link.NOTHING)
+    def tell(self, mode, **numbers):
+        if self.link: self.link.tell(mode, **numbers)
     def report(self):
         g = self.meter.guitar; name = im.nearest(g); h, r, c, p = im.GUITARS[name]; pot = f"{self.meter.pot/1e3:.0f} k" if self.meter.pot else 'step 5 tells'
         t = f"This guitar: {g['henry']:.2f} H, {g['ohms']/1e3:.1f} k, {g['farads']*1e12:.0f} pF with its cable, pots side by side {g['pots']/1e3:.0f} k. Volume pot: {pot}.\nNearest in the plugin: {name} ({h:g} H, {r/1e3:g} k, {c*1e12:.0f} pF, {p/1e3:.0f} k).\nFor render.exe: pickup={g['henry']:.3g}:{g['ohms']:.0f}:{g['farads']:.3g}:{g['pots']:.0f}"
@@ -86,6 +90,7 @@ class Window:
         if strange:
             for v, n in self.read.values(): v.configure(text='–'); self.say(n, '')
             self.say(self.read['Volume'][1], 'Not the guitar that was measured', BAD); return
+        self.tell(link.PLAYING, volume=min(max(now['volume'], 0.), 1.), tone=min(max(now['tone'], 0.), 1.))
         z = abs(m.impedance(np.array([1000.]), now['volume'], now['tone'])[0])
         for k, q in (('Volume', now['volume']), ('Tone', now['tone'])): self.read[k][0].configure(text=f'{10*q:.1f}')
         scale = 'on the plugin\'s scale' if m.pot else 'roughly, until step 5'; self.say(self.read['Volume'][1], scale); self.say(self.read['Tone'][1], scale if now['tone_heard'] else 'last heard, hidden now'); self.read['At 1 kHz'][0].configure(text=f'{z/1e3:.1f} kΩ' if z >= 1e3 else f'{z:.0f} Ω')
@@ -102,8 +107,11 @@ class Window:
         c.create_text(l+8, t-12, text='full up: dots measured, line fitted', fill=LINE, anchor='w')
         if now: c.create_line(*curve(HERTZ, m.impedance(HERTZ, now['volume'], now['tone'])), fill=LIVE, width=3); c.create_text(r, t-12, text='now', fill=LIVE, anchor='e')
     def close(self):
-        if self.audio: self.audio.close()
-        self.root.destroy()
+        try:
+            if self.audio: self.audio.close()
+        finally:
+            if self.link: self.link.close()
+            self.root.destroy()
 
 def show(a):
     try: import ctypes; ctypes.windll.shcore.SetProcessDpiAwareness(1)    # sharp on a scaled screen

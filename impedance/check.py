@@ -37,6 +37,8 @@ def one(job):
     g = m.guitar; note = lambda k, x, most: (worst.__setitem__(k, max(worst.get(k, 0), x)), x > most and bad.append(f'{k} {x:.3g}, at most {most:g}'))
     note('full up, measured %', 100*float(np.max(abs(m.full/s.truth(m.sweep.f, 1, 1)-1))), 4); note('inductance %', 100*abs(g['henry']/s.henry-1), 15); note('resistance %', 100*abs(g['ohms']/s.ohms-1), 4); note('capacitance %', 100*abs(g['farads']/(s.cable+im.WINDING)-1), 5); note('volume pot %', 100*abs(m.pot/s.pot-1), 6)
     f = np.geomspace(80, 8000, 80); note('the four values for the plugin, dB', float(np.max(abs(20*np.log10(abs(im.guitar(f, im.coil(f, g['henry'], g['ohms']), g['farads']-im.WINDING, 2*g['pots'])/s.truth(f, 1, 1)))))), 1.5)
+    n = m.numbers(); note('input, ohms %', 100*abs(n['heardOhms']*(1/s.input+1/s.inject)-1), 5); note('input, farads %', 100*abs(n['heardFarads']/(s.lead+s.stray)-1), 5)
+    for v, t in PLACES: note('what the plugin is told, dB', float(np.max(abs(20*np.log10(abs(im.guitar(f, im.coil(f, n['henry'], n['ohms'], n['iron'], n['edge'])+n['loss'], n['farads']-im.WINDING, 2*n['pots'], v, t)/s.truth(f, v, t)))))), 1.5)
     s.plugged = 'guitar'; m.start(m.live)
     for loud in (False, True):
         s.play_now = loud; tag = 'playing' if loud else 'silent'; wrong = []
