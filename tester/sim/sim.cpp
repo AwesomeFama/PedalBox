@@ -1,5 +1,5 @@
 // The tester's firmware on a simulated board: two ADS1115, an MCP4728, amplifiers, dividers and relays with the errors real ones have, and a part in the socket
-// that follows the engine's own formulas and warms up. Usage: sim [seed] [degrees]. It talks like the board; lines with ! are for the board itself:
+// that follows the engine's own formulas and warms up. Usage: sim [seed] [degrees]; seed 0 is a board without any errors. It talks like the board; lines with ! are for the board itself:
 //   !part empty | link | resistor ohms c|b | NPN IS=.. BF=.. LEAK=.. pins=ecb     pins: which leg is in the holes C, B and E, when not cbe
 //   !leak cb be ce                ohms of dirt between the holes, 0 for none, instead of what the board has
 //   !fault none | open N | stuck N | dirty N ohms | supply volts | wire c|b     relay N (1-4) never closes, is welded, or has that much more resistance in its contact; what the outputs reach without 12 V; the wire of CAL left in
@@ -16,7 +16,7 @@ using namespace pedal;
 namespace {
 constexpr double KB = 8.617333262e-5, T0 = 300.15;
 double now = 0;                                                            // microseconds
-std::mt19937 dice; double spread(double s) { return std::uniform_real_distribution<>(-s, s)(dice); } double normal(double s) { return std::normal_distribution<>(0, s)(dice); }
+std::mt19937 dice; bool perfect = false; double spread(double s) { return perfect ? 0 : std::uniform_real_distribution<>(-s, s)(dice); } double normal(double s) { return perfect ? 0 : std::normal_distribution<>(0, s)(dice); }
 
 struct Divider { double top, low; double volts(double v) const { return v*low/(top+low); } double source() const { return top*low/(top+low); } };
 struct Amp { double offset; };
@@ -32,6 +32,7 @@ struct Board {
         emit[0] = divider(.001); ntc = 1e4*(1+spread(.01)); series = 1e4*(1+spread(.001)); phase = spread(3.1);
         emit[1] = divider(.001);
         for (double& g : film) g = std::pow(10., -10.25+spread(.75));      // C-B, B-E, C-E: 3 to 100 Gohm, a clean board
+        if (perfect) for (int k = 0; k < 3; k++) film[k] = leak[k] = hum[k%2] = 0;
     }
     bool shut(int j) const { return fault[j] ? fault[j] > 0 : relay[j]; }
     double sense(int k) const {
@@ -190,5 +191,5 @@ uint8_t Bus::requestFrom(uint8_t a, uint8_t n) { if (a != 0x48 && a != 0x49) ret
 uint8_t Bus::read() { return (uint8_t)got[taken++]; }
 
 int main(int argc, char** argv) {
-    dice.seed(argc > 1 ? std::atoi(argv[1]) : 1); Board b; if (argc > 2) b.room = std::atof(argv[2]); board = &b; setup(); while (!ended) loop();
+    const int seed = argc > 1 ? std::atoi(argv[1]) : 1; perfect = !seed; dice.seed(seed); Board b; if (argc > 2) b.room = std::atof(argv[2]); board = &b; setup(); while (!ended) loop();
 }

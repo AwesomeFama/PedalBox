@@ -3,7 +3,7 @@ import contextlib, io, json, shutil, sys, tempfile, time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import numpy as np
-import parts, tester
+import circuit, parts, tester
 
 PARTS = {                                                                 # kind, germanium, the part in the socket. The first is the Percolator's transistor with what its notes suspect: gain that falls at low current, leakage that grows with voltage
     'germanium PNP': ('pnp', True, dict(BF=62, IS=1.4e-6, ISE=2e-8, NE=1.6, ISC=1.1e-7, BR=9, NF=1.03, NR=1.03, NC=1.5, VAF=45, IKF=.03, RB=30, RE=.6, RC=3, LEAK=9e6, EG=.67)),
@@ -13,18 +13,17 @@ PARTS = {                                                                 # kind
 
 def protection():
     """Short the socket and drive both ways, bypassing the PC sweep limits."""
-    from board.draw import parts as schematic
-    circuit = schematic()
+    board = circuit.schematic()
     # There must be no contact or driver on the socket side of either limiter.
-    row = ''.join(net[-1] for net in circuit['J2']['pins'].values()); assert {row[i:i+3][::d] for i in range(len(row)-2) for d in (1, -1)} >= {'CBE', 'CEB', 'BCE', 'BEC', 'ECB', 'EBC'}, 'an order of legs does not fit the socket'
+    row = ''.join(net[-1] for net in board['J2']['pins'].values()); assert {row[i:i+3][::d] for i in range(len(row)-2) for d in (1, -1)} >= {'CBE', 'CEB', 'BCE', 'BEC', 'ECB', 'EBC'}, 'an order of legs does not fit the socket'
     for pin, ref, expected in (('C', 'R7', {'R7','IC2','J2','J3','C11'}), ('B', 'R14', {'R14','IC2','J2','J3','C10'})):
         net = 'PIN_'+pin
-        assert {k for k, item in circuit.items() if net in item['pins'].values()} == expected
-        assert set(circuit[ref]['pins'].values()) == {pin+'L', net}
-    fixed = [parts.number(circuit[ref]['value']) for ref in ('R14','R7')]
+        assert {k for k, item in board.items() if net in item['pins'].values()} == expected
+        assert set(board[ref]['pins'].values()) == {pin+'L', net}
+    fixed = [parts.number(board[ref]['value']) for ref in ('R14','R7')]
     assert fixed == [r[-1] for r in tester.OHMS]
     assert sum(12.6/(.99*r) for r in fixed) < .009
-    assert circuit['IC3']['pins']['7'] != circuit['IC4']['pins']['7']
+    assert board['IC3']['pins']['7'] != board['IC4']['pins']['7']
     w = tester.Wire(sim=(1, 23))
     try:
         b = tester.Bench(w)
@@ -65,6 +64,13 @@ def protection():
         assert float(w.ask('!stats').split()[0]) < 1e-6
     finally:
         w.sim.stdin.close(); w.sim.wait()
+
+def schematic():
+    """The simulated board has to be the one in the schematic, and every mistake in the schematic has to show."""
+    seen = circuit.simulated(); wrong = circuit.differs(circuit.schematic(), seen); assert wrong is None, wrong
+    with ProcessPoolExecutor(8) as ex: rows = list(ex.map(circuit.mistakes, [seen]*8, range(8), [8]*8))
+    missed = [m for _, x in rows for m in x]; assert not missed, missed
+    print(f'The simulated board is the one in board/draw.py; all {sum(n for n, _ in rows)} changed schematics were noticed', flush=True)
 
 def board(seed, room, films=''):
     """A calibrated board. films: ohms between C-B, B-E and C-E on the board, dirt or a damp day."""
@@ -198,7 +204,7 @@ def checks():
         for r in [ex.submit(films, s) for s in (1, 4)]+[ex.submit(recognition, (s, c)) for c in range(len(MISTAKES)) for s in (2, 5, 9)]+[ex.submit(broken, (1+(5*i+s)%11, x)) for i, x in enumerate(FAULTS) for s in (0, 4, 8)]+[ex.submit(lines_printed, s) for s in (3, 7)]: print(r.result(), flush=True)
 
 if __name__ == '__main__':
-    protection(); checks()
+    schematic(); protection(); checks()
     rows = chain(int(next((x for x in sys.argv[1:] if x.isdigit()), 6)))
     if '-v' in sys.argv:
         for s, n, o, v in rows:

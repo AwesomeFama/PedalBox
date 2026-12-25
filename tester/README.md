@@ -146,7 +146,9 @@ The simulator accounts for separate E dividers, fixed resistors, contact resista
 
 The simulated parts follow the plugin's own formulas. The table therefore shows the tester's errors, not how well those formulas describe a real part; for that, look at "off by" and the picture after `fit`. How fast the board settles, voltages from warm relay contacts, and light are not simulated.
 
-Rebuild with `python build.py tester`, then run `python tester/check.py 12`. The checks use the project Python environment. The protection check imports the circuit definition from `board/draw.py` and needs no KiCad installation.
+Rebuild with `python build.py tester`, then run `python tester/check.py 12`. The checks use the project Python environment and need no KiCad installation.
+
+The simulator knows nothing of the schematic, so the check compares them first: `circuit.py` solves the parts of `board/draw.py` as a circuit, with the sketch's pin numbers, and every converter input has to agree with a simulated board without errors (`tester-sim.exe 0`) in 65 combinations of voltages, relays and loads. What direct current does not show, such as supplies, capacitors and diodes, has rules. It then alters the schematic in more than 800 ways, one value or wire at a time, and every one has to be noticed. It does not read `wiring.svg` or a board layout.
 
 ## Which parts to measure first
 
@@ -165,4 +167,5 @@ Rebuild with `python build.py tester`, then run `python tester/check.py 12`. The
 | `tester.py` | check, calibrate, measure, fit |
 | `parts.py` | the plugin's formulas and the fit |
 | `check.py`, `sim/` | the simulated board and the accuracy check |
+| `circuit.py` | compares the simulated board with the schematic |
 | `wiring.svg` | the drawing |
