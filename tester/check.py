@@ -1,5 +1,5 @@
 """Checks the tester without one: the real firmware on a simulated board whose errors are drawn at random, measuring parts whose model is known. Usage: python check.py [boards] [-v]"""
-import contextlib, io, json, sys, time
+import contextlib, io, json, shutil, sys, tempfile, time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import numpy as np
@@ -106,6 +106,38 @@ def recognition(job):
     finally: close(b)
     return f'board {seed}: {len(MISTAKES[cases])} parts, right and wrong, told apart below a milliwatt'
 
+FAULTS = [*[(f'{how} {k}', [n for n in PARTS if k < 3 or n != '1N34A'], [f'K{k} {says}']) for k in (1, 2, 3, 4) for how, says in (('open', 'does not close'), ('stuck', 'is stuck closed'))],   # what breaks, the parts that show it, and what the tester has to say
+    ('dirty 2 300', list(PARTS), ['Two ranges of C', 'K2']), ('dirty 4 5000', ['germanium PNP', 'silicon NPN', '2N5457'], ['Two ranges of B', 'K4']), ('supply .02', list(PARTS), ['12 V supply']), ('wire c', list(PARTS), ['Between C and E', 'CAL']), ('wire b', list(PARTS), ['Between B and E', 'CAL'])]
+
+def broken(job):
+    """A board that breaks after it was calibrated: the next part is refused, with the right cause, below a milliampere and a milliwatt. Only a JFET hides the wire from CAL until its gate has turned it off."""
+    seed, (how, names, words) = job; b = board(seed, 17+seed*7%16)
+    try:
+        for name in names:
+            kind, _, m = PARTS[name]; b.w.ask('!fault none'); b.w.ask(f'!part {parts.TYPES[kind]} '+' '.join(f'{k}={v}' for k, v in m.items())); b.w.ask('!fault '+how)
+            try:
+                with contextlib.redirect_stdout(io.StringIO()): refused(lambda: tester.measure(b, kind), *words)
+            except AssertionError as x: raise AssertionError(f'board {seed}, {how}, {name}: {x}')
+            most, watts = (tester.MOST, tester.WATTS) if how == 'wire c' and kind[1:] == 'jf' else (.001, .001); c, base, e, power, _, failed = map(float, b.w.ask('!stats').split()); assert not failed and max(c, base, e) < 1.05*most and power < 1.05*watts, (seed, how, name, c, base, e, power)
+    finally: close(b)
+    return f'board {seed}, {how}: noticed with {len(names)} parts'
+
+def lines_printed(seed):
+    """The line that is printed follows the part, also with the numbers it takes from the present model; one that does not is withheld."""
+    like = next(m for n, _, m in parts.models('npn') if m.get('VAR') and m.get('IKR')); b = board(seed, 22); said = io.StringIO(); tester.MEASURED = Path(tempfile.mkdtemp())
+    try:
+        with contextlib.redirect_stdout(said):
+            b.w.ask('!part NPN '+' '.join(f'{k}={v}' for k, v in {**like, 'BF': 1.3*like['BF']}.items())); d = json.loads(json.dumps(tester.measure(b, 'npn'))); m = tester.report('x', d, like, 'like')
+            assert m, said.getvalue()
+            text = said.getvalue(); line = next(x for x in text.splitlines() if x.startswith('.model x ')); back = parts.printed('npn', line, None, 1.11); off, volts = tester.off_by('npn', back, d['points'], d['celsius']+273.15, 1.11, 0, 1)
+            assert back['VAR'] == like['VAR'] and back['IKR'] == like['IKR'] and off < 1 and volts < 1 and f'the new line: off by {off:.1f} %' in text and f'NR={parts.text(m["NF"])}' in line, (off, volts, text)
+            bent = {**d, 'points': [[p[0]*(1.25 if i%2 else 1), *p[1:]] for i, p in enumerate(d['points'])]}
+            for anyway in (False, True):
+                said.truncate(0); said.seek(0); m = tester.report('x', bent, None, anyway=anyway); text = said.getvalue(); assert bool(m) == anyway == ('.model' in text) and ('NO LINE' in text) != anyway, text
+            m = {**parts.complete('pnp', GE, .67)}; said.truncate(0); said.seek(0); tester.middle('pnp', [m, m, m]); assert 'R_typical_leak collector base 9Meg' in said.getvalue(), said.getvalue()
+    finally: close(b); shutil.rmtree(tester.MEASURED)
+    return f'board {seed}: the printed line, with VAR and IKR of the present model, is off by {off:.2f} % and {volts:.2f} mV; a bad fit is withheld'
+
 def films(seed):
     """Dirt between the pins: it is taken off, or the calibration stops."""
     ohms = 110e6, 300e6, 200e6; b = board(seed, 23, ' '.join(map(str, ohms)))
@@ -163,7 +195,7 @@ def checks():
     """What the tester has to notice, on several boards at once."""
     print(printout(), flush=True)
     with ProcessPoolExecutor(8) as ex:
-        for r in [ex.submit(films, s) for s in (1, 4)]+[ex.submit(recognition, (s, c)) for c in range(len(MISTAKES)) for s in (2, 5, 9)]: print(r.result(), flush=True)
+        for r in [ex.submit(films, s) for s in (1, 4)]+[ex.submit(recognition, (s, c)) for c in range(len(MISTAKES)) for s in (2, 5, 9)]+[ex.submit(broken, (1+(5*i+s)%11, x)) for i, x in enumerate(FAULTS) for s in (0, 4, 8)]+[ex.submit(lines_printed, s) for s in (3, 7)]: print(r.result(), flush=True)
 
 if __name__ == '__main__':
     protection(); checks()

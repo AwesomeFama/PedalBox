@@ -2,6 +2,7 @@
 // that follows the engine's own formulas and warms up. Usage: sim [seed] [degrees]. It talks like the board; lines with ! are for the board itself:
 //   !part empty | link | resistor ohms c|b | NPN IS=.. BF=.. LEAK=.. pins=ecb     pins: which leg is in the holes C, B and E, when not cbe
 //   !leak cb be ce                ohms of dirt between the holes, 0 for none, instead of what the board has
+//   !fault none | open N | stuck N | dirty N ohms | supply volts | wire c|b     relay N (1-4) never closes, is welded, or has that much more resistance in its contact; what the outputs reach without 12 V; the wire of CAL left in
 #include <cstdio>
 #include <iostream>
 #include <map>
@@ -13,7 +14,7 @@
 
 using namespace pedal;
 namespace {
-constexpr double KB = 8.617333262e-5, T0 = 300.15, HIGHEST = 11.9;
+constexpr double KB = 8.617333262e-5, T0 = 300.15;
 double now = 0;                                                            // microseconds
 std::mt19937 dice; double spread(double s) { return std::uniform_real_distribution<>(-s, s)(dice); } double normal(double s) { return std::normal_distribution<>(0, s)(dice); }
 
@@ -21,7 +22,7 @@ struct Divider { double top, low; double volts(double v) const { return v*low/(t
 struct Amp { double offset; };
 struct Board {
     double dac[4] = {}, next[4] = {}, gain[4], shift[4]; bool relay[4] = {}; double big[2], mid[2], limit[2], contact[4], leak[3], film[3], hum[2], phase; Amp drive[3], buffer[2]; Divider force[2], term[2], emit[2]; double ntc, series;
-    double adcGain[2], adcShift[2], tick[2], room = 23;
+    double adcGain[2], adcShift[2], tick[2], room = 23, highest = 11.9, wire[2] = {}; int fault[4] = {}; double dirt[4] = {};   // fault: -1 never closes, 1 never opens
     Board() {
         for (int k = 0; k < 4; k++) gain[k] = 1+spread(.025), shift[k] = spread(.01), contact[k] = .1+spread(.05);
         auto divider = [&](double tol) { return Divider{15e3*(1+spread(tol)), 10e3*(1+spread(tol))}; };
@@ -32,13 +33,14 @@ struct Board {
         emit[1] = divider(.001);
         for (double& g : film) g = std::pow(10., -10.25+spread(.75));      // C-B, B-E, C-E: 3 to 100 Gohm, a clean board
     }
+    bool shut(int j) const { return fault[j] ? fault[j] > 0 : relay[j]; }
     double sense(int k) const {
         double g = 1/big[k];
-        if (relay[2*k]) g += 1/(mid[k]+contact[2*k]);
-        if (relay[2*k+1]) g += 1/contact[2*k+1];
+        if (shut(2*k)) g += 1/(mid[k]+contact[2*k]+dirt[2*k]);
+        if (shut(2*k+1)) g += 1/(contact[2*k+1]+dirt[2*k+1]);
         return 1/(limit[k]+1/g);
     }
-    double out(int k) const { return std::clamp((dac[k]*gain[k]+(dac[k] > 0 ? shift[k] : 0))*2.5+drive[k].offset*2.5, .01, HIGHEST); }
+    double out(int k) const { return std::clamp((dac[k]*gain[k]+(dac[k] > 0 ? shift[k] : 0))*2.5+drive[k].offset*2.5, .01, highest); }
 } *board;
 
 struct Part {
@@ -80,11 +82,12 @@ bool solve(double T, double hum) {
         source(0, Vc, Gc); source(1, Vb, Gb);
         // E servo senses after R19. At either rail it becomes a 47 ohm source.
         const double eo = at[2]+470*(Ve-at[2]);
-        if (eo < .01 || eo > HIGHEST) source(2, std::clamp(eo, .01, HIGHEST), 1./47);
+        const double highest = board->highest; if (eo < .01 || eo > highest) source(2, std::clamp(eo, .01, highest), 1./47);
         else source(2, Ve, 10);
         source(2, 0, 1./25000);
         for (auto& div : board->emit) source(2, 0, 1/(div.top+div.low));
         link(0, 1, board->film[0]); link(1, 2, board->film[1]); link(0, 2, board->film[2]);
+        for (int k = 0; k < 2; k++) link(k, 2, board->wire[k]);
         for (int k = 0; k < 3; k++) source(k, 0, board->leak[k]); for (int k = 0; k < 2; k++) A[k][6] += board->hum[k]*hum+5e-12;
         if (part.type == "link") { link(0, 2, 50); link(1, 2, 50); } if (part.type == "resistor") link(part.at == 'c' ? 0 : 1, 2, 1/part.ohms);
         const bool real = part.type != "empty" && part.type != "link" && part.type != "resistor"; double i[3] = {}, G[9] = {};
@@ -95,7 +98,7 @@ bool solve(double T, double hum) {
         double big = 0, d[6]; for (int k = 0; k < 6; k++) { d[k] = A[k][6]/A[k][k]; if (k > 2) big = std::max(big, std::abs(d[k])); }
         double f = big > .05 ? .05/big : 1;
         // A Newton step from a saturated output must visit the linear segment.
-        if ((eo < .01 || eo > HIGHEST) && (at[2]-Ve)*(at[2]+f*d[2]-Ve) < 0) f = (Ve-at[2])/d[2];
+        if ((eo < .01 || eo > highest) && (at[2]-Ve)*(at[2]+f*d[2]-Ve) < 0) f = (Ve-at[2])/d[2];
         double worst = 0; for (int k = 0; k < 6; k++) { at[k] += f*d[k]; worst = std::max(worst, std::abs(d[k])); }
         if (worst < 2e-8) { answer = {at[0], at[1], at[2], 0}; if (real) for (int k = 0; k < 3; k++) answer.watts += i[k]*at[3+k]; return true; }
     }
@@ -141,6 +144,13 @@ void order(const std::string& s) {
         std::fflush(stdout); return;
     }
     if (word == "!leak") { double x; for (double& g : board->film) { in >> x; g = x > 0 ? 1/x : 0; } std::printf("ok\n"); std::fflush(stdout); return; }
+    if (word == "!fault") {
+        Board& b = *board; int n = 0; char at; in >> word;
+        if (word == "none") { b.highest = 11.9; for (int k = 0; k < 4; k++) b.fault[k] = 0, b.dirt[k] = 0; b.wire[0] = b.wire[1] = 0; }
+        else if (word == "supply") in >> b.highest; else if (word == "wire") { in >> at; b.wire[at == 'b'] = 1e-4; }
+        else { in >> n; if (word == "dirty") in >> b.dirt[n-1]; else b.fault[n-1] = word == "stuck" ? 1 : -1; }
+        std::printf("ok\n"); std::fflush(stdout); return;
+    }
     if (word != "!part") return;
     peak = {}; part = Part{}; for (double& x : at) x = 0; in >> part.type;
     if (part.type == "resistor") in >> part.ohms >> part.at; else while (in >> word) { if (word.starts_with("pins=")) { for (int k = 0; k < 3; k++) part.hole[std::string("cbe").find(word[5+k])] = k; continue; } const auto k = word.find('='); part.m[word.substr(0, k)] = std::stod(word.substr(k+1)); }

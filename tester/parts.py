@@ -17,19 +17,22 @@ def text(x):
         if abs(x) >= f*.9995: return f'{x/f:.4g}{s}' if abs(x) < 1e4 else f'{x:.4g}'
     return f'{x:.4g}'
 
+def numbers(s): return {k.upper(): number(v) for k, v in re.findall(r'(\w+)\s*=\s*(\S+)', s)}
+
 def models(kind):
     """Every model of a type in the pedals: name, the pedal it is in, its numbers."""
     for f in sorted((Path(__file__).resolve().parent.parent/'pedals').rglob('*')):
         if f.suffix not in ('.txt', '.cir'): continue
         for name, t, rest in re.findall(r'(?im)^\.model\s+(\S+)\s+([a-z]+)\s*\(?([^)\n;*#]*)', f.read_text(encoding='utf-8', errors='replace')):
-            if t.upper() == TYPES[kind]: yield name, f.parent.name, {k.upper(): number(v) for k, v in re.findall(r'(\w+)\s*=\s*(\S+)', rest)}
+            if t.upper() == TYPES[kind]: yield name, f.parent.name, numbers(rest)
 
 # name: where the search starts and stays if the measurement says nothing about it, how freely it moves (natural logarithm), its lowest and highest value
-BIPOLAR = {'IS': (1e-14, 9, 1e-20, 1e-3), 'BF': (100, 1.5, 1, 5000), 'NF': (1.0, .05, .8, 1.6), 'ISE': (1e-12, 9, 1e-20, 1e-3), 'NE': (1.7, .3, 1.1, 4), 'IKF': (.1, 1.5, 1e-4, 10), 'VAF': (80, 1.2, 3, 2000),
+BIPOLAR = {'IS': (1e-14, 9, 1e-20, 1e-3), 'BF': (100, 1.5, 1, 1e5), 'NF': (1.0, .05, .8, 2.5), 'ISE': (1e-12, 9, 1e-20, 1e-3), 'NE': (1.7, .3, 1.1, 4), 'IKF': (.1, 1.5, 1e-4, 10), 'VAF': (80, 1.2, 3, 2000),
            'BR': (4, 1.5, .05, 1000), 'ISC': (1e-12, 9, 1e-20, 1e-3), 'NC': (1.7, .3, 1, 4), 'RB': (50, 1, .1, 3000), 'RE': (.5, .7, .01, 30), 'RC': (2, .7, .01, 100), 'LEAK': (1e9, 4, 1e4, 1e13)}
 GERMANIUM = {'IS': 1e-6, 'ISE': 1e-8, 'ISC': 1e-7, 'BF': 60, 'BR': 10, 'RB': 20, 'IKF': .05}
 JFET = {'VTO': (1.5, 1.5, .05, 12), 'BETA': (1e-3, 2, 1e-6, .1), 'LAMBDA': (5e-3, 1, 1e-5, .3), 'RS': (10, 1, .1, 500), 'RD': (10, 1, .1, 500), 'IS': (1e-14, 9, 1e-20, 1e-6), 'N': (1, .08, .8, 2.5)}
-DIODE = {'IS': (1e-8, 12, 1e-20, 1e-3), 'N': (1.4, .4, .8, 4), 'RS': (5, 1.5, .01, 1000), 'LEAK': (1e8, 5, 1e3, 1e13)}
+FIXED = 'VAR', 'IKR'                                                      # taken from the present model, with the rest fitted round them
+DIODE = {'IS': (1e-8, 12, 1e-32, 1e-3), 'N': (1.4, .4, .8, 4), 'RS': (5, 1.5, .01, 1000), 'LEAK': (1e8, 5, 1e3, 1e13)}
 TABLE = {'npn': BIPOLAR, 'pnp': BIPOLAR, 'njf': JFET, 'pjf': JFET, 'diode': DIODE}
 
 def grown(i, n, kelvin, gap):
@@ -45,7 +48,7 @@ def bare(kind, m, v, kelvin, gap):
         i, n = grown(m['IS'], m['N'], kelvin, gap), m['N']*vt; e = i*expo(a/n); return np.stack([e-i, 0*a]), np.array([[e/n, 0*a], [0*a, 0*a]])
     if kind in ('npn', 'pnp'):
         i, nf, nr = grown(m['IS'], 1, kelvin, gap), m['NF']*vt, m.get('NR', m['NF'])*vt; ef, er = i*expo(a/nf), i*expo(b/nr); f, r, gf, gr = ef-i, er-i, ef/nf, er/nr
-        va = 1/m['VAF']; q1 = 1/(1-b*va); kf = 1/m['IKF']; w = np.sqrt(np.maximum(1+4*f*kf, 1e-12)); h = (1+w)/2; qb = q1*h; da, db = q1*gf*kf/w, q1*q1*va*h
+        va, vr, kf, kr = [1/m[k] if m.get(k) else 0 for k in ('VAF', 'VAR', 'IKF', 'IKR')]; q1 = 1/(1-b*va-a*vr); w = np.sqrt(np.maximum(1+4*(f*kf+r*kr), 1e-12)); h = (1+w)/2; qb = q1*h; da, db = q1*(gf*kf/w+q1*vr*h), q1*(gr*kr/w+q1*va*h)
         t = (f-r)/qb; ta, tb = (gf-t*da)/qb, (-gr-t*db)/qb; ne, nc = m['NE']*vt, m['NC']*vt; ie, ic = grown(m['ISE'], m['NE'], kelvin, gap), grown(m['ISC'], m['NC'], kelvin, gap); xe, xc = ie*expo(a/ne), ic*expo(b/nc)
         be, bc = f/m['BF']+xe-ie, r/m['BR']+xc-ic; ge, gc = gf/m['BF']+xe/ne, gr/m['BR']+xc/nc; return np.stack([t-bc, be+bc]), np.array([[ta, tb-gc], [ge, gc]])
     i, n = grown(m['IS'], m['N'], kelvin, gap), m['N']*vt; es, ed = i*expo(a/n), i*expo(b/n); fwd = a >= b; u = abs(a-b); g = np.maximum((np.where(fwd, a, b))+m['VTO'], 0)   # VTO is kept as a positive number here
@@ -101,7 +104,8 @@ def fit(kind, points, kelvin, germanium, start=None, low=0, high=1):
     names = list(table); centre = np.log([table[k][0] for k in names]); free = np.array([table[k][1] for k in names]); bottom, top = np.log([table[k][2] for k in names]), np.log([table[k][3] for k in names])
     wide = np.clip((np.where((abs(ic) >= low) & (abs(ic) <= high), 1, 6)), 1, 6) if low > 0 or high < 1 else np.ones_like(ic)
     if kind == 'diode': ib = 0*ic; sb = np.ones_like(ic)
-    def values(q): return dict(zip(names, np.exp(q)))
+    fixed = {k: start[k] for k in FIXED if start and kind in ('npn', 'pnp') and start.get(k, 0) > 0}
+    def values(q): return {**dict(zip(names, np.exp(q))), **fixed}
     def whiten(m):                                                         # a wrong voltage moves both currents together: the two errors of a point are untangled with the model's slopes
         _, S = currents(kind, m, vce, vbe, kelvin, gap); C = np.einsum('abk,cbk->ack', S*sv, S*sv); C[0, 0] += (si**2+(.01*ic)**2)*wide**2; C[1, 1] += (sb**2+(.01*ib)**2)*wide**2
         return np.moveaxis(np.linalg.inv(np.linalg.cholesky(np.moveaxis(C, 2, 0))), 0, 2)
@@ -113,6 +117,14 @@ def fit(kind, points, kelvin, germanium, start=None, low=0, high=1):
     q = np.clip(least_squares(coarse, np.clip(centre, bottom+1e-6, top-1e-6), bounds=(bottom, top), x_scale=np.minimum(free, 1), max_nfev=150).x, bottom+1e-6, top-1e-6)
     for _ in range(4): W = whiten(values(q)); r = least_squares(miss, q, args=(W,), bounds=(bottom, top), x_scale=np.minimum(free, 1), max_nfev=80); q = np.clip(r.x, bottom+1e-9, top-1e-9)
     sure = np.sqrt(np.diag(np.linalg.pinv(r.jac.T@r.jac))); return values(q), dict(zip(names, sure)), {k: s < min(.5*f, .15) for k, s, f in zip(names, sure, free)}
+
+def at_limit(kind, m, told):
+    """What the measurement pushed as far as the search lets it go: then it is no measured value."""
+    return [k for k, (_, _, low, high) in TABLE[kind].items() if told[k] and not low*1.02 < m[k] < high/1.02 and k != 'LEAK']
+
+def printed(kind, line, leak, gap):
+    """The part that a printed line and its resistor describe, read back from the text."""
+    return {**complete(kind, numbers(line), gap), **({'LEAK': number(leak)} if leak else {})}
 
 def as_measured(kind, m, kelvin, gap):
     """The numbers with which the engine, at its 27 degrees, gives the currents the part had at the temperature it was measured at. They are no longer those of 27 degrees."""
