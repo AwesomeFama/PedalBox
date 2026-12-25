@@ -6,11 +6,13 @@ Measures a transistor, JFET or diode and writes the `.model` line for it, fitted
 
 | It measures | Range |
 |---|---|
-| NPN and PNP | about 5 µA to 8 mA of collector current, 0.1 to 7 V, leakage, reverse gain |
-| N and P channel JFETs | cut-off up to about 5 V, up to 9 mA, 0.05 to 8 V |
-| Diodes | 10 nA to 8 mA forward, up to 8 V in reverse |
+| NPN and PNP | about 5 µA to 5–6 mA of collector current, 0.1 to 7 V, leakage, reverse gain |
+| N and P channel JFETs | cut-off up to about 5 V, up to about 6 mA at low drain voltage, 0.05 to 8 V |
+| Diodes | 10 nA to about 5.5 mA forward (4 mA with `--ge`), up to 8 V in reverse |
 
-A part gets at most about 9 mA and 20 mW, and rests between points so that it stays at room temperature. The tester does not measure capacitances, tubes, op-amps or CD chips. An op-amp or CD part needs a board of its own.
+**Use R2 wiring, firmware and a fresh calibration together.** Fixed resistors limit current even if a relay sticks. Each milliamp on C uses 1.5 V of the available drive, so the top current and top voltage cannot be reached together. The software records the voltages and currents actually reached. See [limits and assumptions](board/README.md#current-and-power-limits).
+
+The tester does not measure capacitances, tubes, op-amps or CD chips. An op-amp or CD part needs a board of its own.
 
 This guide builds it by hand on stripboard. [The tester board](board/README.md) is the same circuit for assembly at JLCPCB, with sockets for such add-ons, and is still being designed.
 
@@ -38,11 +40,11 @@ Prices include VAT and were read on 2026-12-24. Look at stock before ordering: s
 | MCP4728 module | 1 | 129 kr | [Electrokit](https://www.electrokit.com/da-omvandlare-4-kan-12-bit-i2c-qwiic) |
 | LMC6484IN, DIP-14 | 2 | 139.50 kr | [DigiKey](https://www.digikey.se/en/products/detail/texas-instruments/LMC6484IN-NOPB/164521) |
 | Reed relay, 5 V, 500 Ω coil, one contact | 4 | 152 kr | [Electrokit](https://www.electrokit.com/reedrela-sip-4-5v-0.5a) |
-| 10k 0.1 % resistor: 5 for the board, 1 to calibrate with | 6 | 53 kr | [Electrokit](https://www.electrokit.com/motstand-mf-0.5w-10k-0.1) had one left; DigiKey has YAGEO MFP-25BRD52-10K |
-| 15k 0.1 % resistor | 5 | about €0.55 each | DigiKey, YAGEO MFP-25BRD52-15K |
+| 10k 0.1 % resistor, 7 for the board and 1 to calibrate with | 8 | | DigiKey, YAGEO MFP-25BRD52-10K |
+| 15k 0.1 % resistor | 6 | about €0.55 each | DigiKey, YAGEO MFP-25BRD52-15K |
 | NTC thermistor, 10k at 25 °C, B 3950, 1 % | 1 | 3.50 kr | [Electrokit](https://www.electrokit.com/ntc-termistor-10kohm-3950k) |
-| 1 % metal film: 1M ×2, 100k ×3, 15k ×3, 10k ×6, 100 Ω ×2, 47 Ω ×1 | 17 | | |
-| Capacitors: 100p ×3, 10n ×6, 100n ×2, 100µ 25 V ×1 | 12 | | |
+| 1 % metal film, 1M ×2, 100k ×4, 33k ×1, 15k ×3, 10k ×7, 1.5k ¼ W ×1, 47 Ω ×1 | 19 | | |
+| Capacitors, 100p ×3, 10n ×7, 100n ×2, 100µ 25 V ×1 | 13 | | |
 | 1N4148 ×4, 1N5819 ×1 | 5 | | |
 | Three-hole socket, two DIP-14 sockets, stripboard, wire | | | |
 | 12 V **regulated** supply, 100 mA or more | 1 | | |
@@ -50,7 +52,7 @@ Prices include VAT and were read on 2026-12-24. Look at stock before ordering: s
 The parts with a price come to about 900 kr without shipping.
 
 - **The supply must be regulated.** The LMC6484 breaks above 16 V, and an unregulated 12 V adapter can give more than that when it has little to do.
-- Only the 0.1 % resistors decide how exact the tester is. The calibration takes care of the others.
+- Use a regulated 12 V supply within ±5 % for the current limits below. Keep the two emitter dividers separate all the way from E to their respective ADC inputs.
 
 ## Wiring
 
@@ -60,8 +62,8 @@ The parts with a price come to about 900 kr without shipping.
 |---|---|
 | 5V, GND | all three modules; GND also to the 12 V supply's minus |
 | A4, A5 | SDA, SCL of all three modules |
-| D2, D3 | relays K1 and K2: collector 10k and 100 Ω |
-| D4, D5 | relays K3 and K4: base 10k and 100 Ω |
+| D2, D3 | K1 selects 10k, K2 bypasses the parallel network. Always leave 1.5k in series with C |
+| D4, D5 | K3 selects 100k, K4 bypasses the parallel network. Always leave 33k in series with B |
 | D6 | LDAC of the MCP4728 |
 
 - Keep the wires from the 1M resistors to C, B and the followers short and the board around them clean. A fingerprint of flux there is a leak.
@@ -77,7 +79,8 @@ The parts with a price come to about 900 kr without shipping.
 4. `python -m pip install pyserial`, once.
 5. `python tester/tester.py check` with an empty socket. It names the part of the circuit to look at if something is off.
 6. `python tester/tester.py calibrate`. It asks for an empty socket, then a wire link across C, B and E, then the 10k 0.1 % resistor from C to E and from B to E. If you have measured that resistor yourself, add for example `--ref 10003`.
-7. Measure a part you know, such as a 2N3904, before trusting it with an odd one.
+7. Optionally add `--ref-c 23.2` to calibration, substituting a trusted thermometer reading after the NTC and thermometer have settled together. This stores a one-point offset.
+8. Verify the [first-board checks](board/README.md#first-board-checks) and measure a known part such as a 2N3904 before trying a scarce one.
 
 Add `--port COM5` if the PC has more than one serial port.
 
@@ -94,9 +97,9 @@ python tester/tester.py pnp AC128-1 --ge
 python tester/tester.py fit AC128-1 --like germanium
 ```
 
-The first line measures: about a minute for a transistor, a quarter for a diode. The second prints the `.model` line, the gain and leakage at 27 °C, how far the present model and the new one are from the measured points, and saves a picture of both.
+The first line measures and pauses between points to reduce heating. The second prints the `.model` line, the gain and leakage at 27 °C, how far the present model and the new one are from the measured points, and saves a picture of both.
 
-- `--ge` says the part is germanium. The temperature conversion needs to know.
+- `--ge` selects germanium temperature conversion and a 4.5 mA, 7 mW sweep budget. For germanium transistors and diodes the tester also repeats a 1 V leakage measurement outside the fit. A change exceeding both 5 % and 3 nA, or a temperature span over 0.5 °C, flags the file. Let the part cool and repeat if warned.
 - `--like` names the model a pedal uses now. The capacitances and everything else the tester cannot see come from it.
 - `--from 5u --to 500u` fits only those collector currents, when a pedal works in a small range and one line cannot fit all of it.
 - Several names after `fit` also give the middle of them. One part does not speak for its type: measure five if you have them.
@@ -110,16 +113,22 @@ Measurements are kept in `measured/`, the calibration in `calibration.json`.
 
 Known parts on 12 simulated boards, each with its own errors in resistors, amplifiers and converters, plus leakage, noise, hum and self-heating. Worst board, fitted model against the true one at 27 °C:
 
-| Part | Worst difference |
-|---|---|
-| Germanium PNP | gain 2.5 %, base voltage 0.9 mV, open-base leakage 3.2 % |
-| Silicon NPN | gain 0.5 %, base voltage 1.8 mV; its leakage is too small to see |
-| J201, 2N5457, 2N5460 | current 1.1 %, cut-off 3 mV |
-| 1N34A | voltage 0.8 mV, reverse current 0.8 % |
+| Part | Worst fitted difference | Peak terminal current | Peak part power | Peak junction rise |
+|---|---|---:|---:|---:|
+| Germanium PNP | gain 1.35 %, base voltage 0.94 mV, open-base leakage 1.76 % | 4.25 mA | 6.65 mW | 0.69 °C |
+| Silicon NPN | gain 0.89 %, base voltage 1.65 mV | 6.01 mA | 13.89 mW | 1.37 °C |
+| J201 | current 1.04 %, cut-off 1.07 mV | 0.48 mA | 3.79 mW | 0.35 °C |
+| 2N5457 | current 0.91 %, cut-off 1.79 mV | 2.12 mA | 8.49 mW | 0.80 °C |
+| 2N5460 | current 0.92 %, cut-off 3.08 mV | 3.48 mA | 14.03 mW | 1.14 °C |
+| 1N34A | voltage 0.55 mV, reverse current 0.58 % | 3.94 mA | 1.68 mW | 0.13 °C |
+
+These are separate maxima over seeds 1–12. The thermometer was within 0.23 °C of simulated ambient without offset calibration. The silicon NPN leakage is below useful resolution. Its error reached 13.95 % of the check's 3 nA floor. The model checks retain the original comparison points, including extrapolation beyond the reduced sweep range (for example 5 mA for the germanium diode).
+
+The simulator accounts for separate E dividers, fixed resistors, contact resistance and emitter output saturation. It tracks DC peaks during intermediate attempts, including discarded points. A short across C, B and E with ±10 V requested across all nine range combinations reached 6.92 mA on E in both directions on seed 1. The checks also exercise 680 kΩ, 47 kΩ and 3.3 kΩ loads on each channel in both polarities.
 
 The simulated parts follow the plugin's own formulas. The table therefore shows the tester's errors, not how well those formulas describe a real part; for that, look at "off by" and the picture after `fit`. How fast the board settles, voltages from warm relay contacts, and light are not simulated.
 
-`python tester/check.py 12` makes the table again.
+Rebuild with `python build.py tester`, then run `python tester/check.py 12`. The checks use the project Python environment. The protection check imports the circuit definition from `board/draw.py` and needs no KiCad installation.
 
 ## Which parts to measure first
 

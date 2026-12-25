@@ -25,7 +25,7 @@ The part's three legs go to three lines, C, B and E. A program on the PC picks e
 |---|---|
 | Set the voltages | A 12-bit converter (IC5) and three amplifiers (IC1) put 0 to 10.1 V on each line |
 | Measure the current | C and B are each fed through a known resistor; the voltage across it gives the current |
-| Fit the current's size | Relays switch that resistor between 1M, 10k and 100 Ω, so the same circuit reads from nanoamperes to milliamperes |
+| Pick the range | C uses 1.0015 MΩ, 11.40 kΩ or 1.5 kΩ. B uses 1.033 MΩ, 123.91 kΩ or 33 kΩ |
 | Measure the voltages | Followers (IC2) read C and B at the part itself, so the drop in the resistors does not count. They take almost no current of their own |
 | Read it all | Two 16-bit converters (IC3, IC4) read over whole cycles of 50 Hz, so mains hum averages out |
 | Know the temperature | A thermistor touches the part; the fit converts from that temperature to the plugin's 27 °C |
@@ -36,38 +36,52 @@ All three lines can go up and down, so NPN and PNP, and N and P channel, use the
 
 **Exactness comes from calibration.** The program measures an empty socket, then a wire link, then a 10k 0.1 % resistor. That takes out the errors of the amplifiers, the dividers and the 1 % resistors. The 10k is on the board: a wire from the hole marked CAL to C, then to B, connects it.
 
-On 12 simulated boards, each with its own errors, the worst results were:
+IC3 and IC4 each have their own divider from E. R38/R39/C18 feed the base ADC and R28/R29/C16 feed the collector ADC. Sharing a divider lets one ADC's gain-dependent input current shift the other reading. R30 in the thermometer is also 0.1 %. The program samples temperature at the start, every 20 recorded points and at the end.
 
-| Part | Worst difference from the true part |
-|---|---|
-| Germanium PNP | gain 2.5 %, base voltage 0.9 mV, leakage 3.2 % |
-| Silicon NPN | gain 0.5 %, base voltage 1.8 mV |
-| JFETs | current 1.1 %, cut-off 3 mV |
-| 1N34A | voltage 0.8 mV, reverse current 0.8 % |
+The [12-board results](../README.md#how-exact-it-should-be) include the worst fitted errors, current, power and simulated temperature rise for each part.
 
-**Small currents are protected on the board.** The lines from the 1M resistors to the part are kept short, with 0.5 mm to everything else. Leakage across the board there would look like leakage in the part.
+## Current and power limits
 
-**The part is protected in three ways.** The program keeps it to about 9 mA and 20 mW, and lets it rest between points so that it stays at room temperature. The relays move only while nothing is driven. If the program stops, the Nano sets everything to zero after three seconds.
+R7 (1.5 kΩ, 1 %, 250 mW) and R14 (33 kΩ, 1 %) are always in series with C and B respectively. Only the resistance upstream of them can be bypassed. With the relays open the extra resistance is 1 MΩ. K1 or K3 parallels it with 10 kΩ or 100 kΩ respectively. K2 or K4 shorts the extra resistance. This still leaves R7 or R14 in circuit even with both contacts welded closed.
+
+For an unpowered part connected only to J2's C, B and E pins, with a regulated 12 V ±5 % supply and drivers within the rails, the worst DC return through E is bounded by
+
+```
+12.6 V / (1.5 kΩ × 0.99) + 12.6 V / (33 kΩ × 0.99) = 8.87 mA
+```
+
+This assumes the resistors stay within 1 %. R7 can dissipate up to 107 mW under these conditions. The bound excludes switching transients, external connections to ground or power, a CAL link left installed and powered add-ons. E is actively driven through only 47 Ω. Never short E to a supply or ground.
+
+For each trial the PC bounds power in a passive part by summing the two terms `(drive − E)² / (4 × range resistance)`. It scales the drives if needed, checks measured current and power and allows cooling time for intermediate attempts too. The normal targets are 9 mA and 20 mW, or 4.5 mA and 7 mW with `--ge`. These power budgets depend on the program running. Fixed resistors alone allow up to about 28 mW at the worst supply voltage. Check the part's voltage ratings too, particularly for reverse sweeps.
+
+The Nano commands zero before moving relays, allows 15 ms each for release and operation, rejects conflicting selections and attempts to zero after three seconds of inactivity. A stalled processor or bus can defeat the timeout. The fixed resistance remains in circuit.
 
 **The board is protected from a wrong supply.** The 12 V input has a fuse that resets itself and a diode against reversed polarity. The jumper JP1 keeps 12 V from the op-amps until it is soldered, so the voltage can be measured first. They break above 16 V, so the supply must be a regulated 12 V one with plus in the centre.
 
-**JLCPCB fits 73 of the 93 parts in the schematic**, all on the top side. By hand you solder the 12 V socket, two strips for the Nano, the test socket, the two add-on sockets and the thermistor. JP1 comes last. Thirteen test points help to find a fault.
+The R2 schematic contains 96 parts including 13 test points. The jack, Nano strips, test socket, keyed headers and thermistor are intended for hand assembly.
+
+## First-board checks
+
+1. With power off and no part fitted, check R7 and R14, and verify that neither socket pin has a direct path around its fixed resistor. Confirm both ADC A3 inputs go to separate divider taps.
+2. Leave J3 disconnected. Check supply polarity and voltage before bridging JP1 with power off. Run `check`, then `calibrate` with a wire from CAL to the requested pin for each resistor step. Remove that wire afterwards.
+3. Use a scope and sacrificial resistive loads to verify zero drive through relay travel and bounce, the 47 Ω emitter servo's settling, peak current on range changes and the timeout. Verify both drive polarities. Check that B–E still reads zero with B linked to E as C changes.
+4. Compare measured currents with an independent meter before trying a known transistor. Verify thermal drift on inexpensive parts first.
 
 ## Add-on boards
 
 An op-amp or a CD chip does not fit three lines, and each kind needs its own surroundings. An add-on board provides those, and the main board does the measuring.
 
-The two sockets have 2.54 mm between pins and sit 15 holes apart with pin 1 in the same row, so a piece of stripboard fits both.
+Use matching polarised IDC ribbon plugs on the two shrouded 2.54 mm headers. Separate cables let the add-on use power and the bus with its signal cable removed. Disconnect power before changing cables.
 
 | Socket | Pins, from 1 |
 |---|---|
-| J3, lines | C, GND, B, GND, E |
-| J4, power and bus | 12 V, GND, 5 V, GND, SDA, SCL, D7, D8 |
+| J3, 2 × 3 | C, GND, B, GND, E, GND |
+| J4, 2 × 5 | 12 V, GND, 5 V, GND, SDA, SCL, D7, D8, A6, A7 |
 
 - C, B and E are the measuring lines, the same as at the test socket.
 - The 12 V comes after the fuse and the diode, but before JP1.
 - SDA and SCL let an add-on carry converters of its own. D7 and D8 are free Nano pins, for a relay or a signal.
-- **An add-on can be plugged in the wrong way round.** Ground then still meets ground, but the chip on the add-on could be damaged. The board prints each pin's name beside the sockets; mark the add-on the same way.
+- A6 and A7 are analogue inputs on the classic Nano. Keep them within the Nano's input range. Remove the J3 cable at the tester for all discrete measurements to avoid leakage.
 
 Likely first uses:
 
@@ -87,9 +101,9 @@ No add-on is designed yet, and the measuring program knows only transistors, JFE
 | Piece | State on 2026-12-25 |
 |---|---|
 | Measuring and fitting program | works against a simulated board |
-| Nano's program | runs in the simulation, not yet compiled for a Nano; needs a longer wait for this board's relays |
-| [Schematic](Easily-readable.pdf) | done, passes KiCad's electrical check |
-| Board layout | not finished: trial layouts connect everything but still break spacing rules |
+| Nano's program | runs in the simulation. Native Nano compilation and real relay timing remain unverified |
+| [Schematic](Easily-readable.pdf) | R2, 96 parts and 54 nets. KiCad netlist matches and ERC has zero errors and warnings |
+| Board layout | deferred. Earlier placement and routing trials predate R2 |
 | JLCPCB files | not made |
 | Real hardware | nothing ordered, built or measured |
 
