@@ -50,7 +50,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 **Click 2x at the bottom right for cleaner highs.** A pedal then works at twice its internal rate: 384 kHz instead of 192 in a 48 kHz project. Hard distortion makes overtones too high for any rate, and what does not fit folds back as harsh tones that are not in tune with the note. It is off at first, and works with every pedal.
 
 - With 2x the folded tones are 3 to 7 dB lower in the Trainwreck Express played hard, 5 to 7 dB in the JCM800, and 7 to 21 dB in the Silicon Bender (notes of 662 and 1249 Hz). On a clean sound there is next to nothing to hear.
-- It takes about twice the processor load; the Trainwreck Express only about 1.3 times. **The Orange Rockerverb 50 takes about 80 % of a core with it in mono, and in stereo it cannot keep up.** In stereo the Muffin Factory takes about 80 % and the Sunn Model T about 70 %, so they may crackle with small blocks.
+- It takes about twice the processor load; the Trainwreck Express only about 1.3 times. **The Orange Rockerverb 50 takes about 85 % of a core with it in mono, and in stereo it cannot keep up.** In stereo the Muffin Factory takes about 80 % and the Sunn Model T about 70 %, so they may crackle with small blocks.
 - Switching starts the pedal afresh with a 20 ms fade. It cannot be automated.
 - The project remembers it, and it stays when you change pedal. Projects from before it open with it off.
 - The delay stays 31 samples. Only at 176.4 kHz and above it goes from none to 31, and the plugin asks the host to restart it for that.
@@ -331,7 +331,7 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 - The stereo loads were measured next to the JCM800 and scaled to its figure.
 - [Builders report](https://ampgarage.com/forum/viewtopic.php?p=383972) about 36 W with EL34 and 22 W with 6V6 before it distorts.
 - **The 6V6 is fitted to [Tung-Sol's data sheet](https://tubedata.jp/sheets/127/6/6V6GTA.pdf).** The 5E3 and the Orange Rockerverb 50 use the same one.
-- **Another bias would not make it less harsh.** From -44 to -30 V the highs of a hard chord change by 0.3 dB, and the tones folded back by the sample rate by 1 dB or less with EL34 (3.5 dB at most with 6V6, softly played). The clipping before the output tubes makes them. At -44 V a clean tone distorts 6 times as much with EL34 as at -36 V, and at -30 V both kinds of tube run hotter than their limit (28 W of 25, 18 W of 14).
+- **Another bias would not make it less harsh.** From -44 to -30 V the highs of a hard chord change by 0.3 dB, and the tones folded back by the sample rate by at most 1.5 dB with EL34 and 3.5 dB with 6V6 (2x off). At -44 V a clean tone distorts over 5 times as much with EL34 as at -36 V, and at -30 V both kinds of tube run hotter than their limit (28 W of 25, 18 W of 14).
 - **Estimated, because the drawing does not say:** the bias (-36 V; the two published figures are -30 and -40 V), the output transformer beyond its 6.6k, how much the supply sags, the taper of Treble, which way Presence turns, and the Off position of Bright.
 - It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
 
