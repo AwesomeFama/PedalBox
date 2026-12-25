@@ -7,7 +7,8 @@
 // Three seconds without a command also puts everything to zero, so a program that stops leaves no current in the part.
 #include <Wire.h>
 
-const uint8_t DRIVES = 0x60, BASE_SIDE = 0x48, COLLECTOR_SIDE = 0x49, RELAY[4] = {2, 3, 4, 5}, TOGETHER = 6;   // relays: collector 10k, collector 100R, base 10k, base 100R. TOGETHER: the MCP4728's LDAC
+const uint8_t DRIVES = 0x60, BASE_SIDE = 0x48, COLLECTOR_SIDE = 0x49, RELAY[4] = {2, 3, 4, 5}, TOGETHER = 6;   // C mid, C bypass, B mid, B bypass. TOGETHER: MCP4728 LDAC
+const uint8_t RELAY_MS = 15; // allow for release with flyback diodes, travel and bounce
 const uint32_t QUIET = 3000;
 uint32_t last = 0; bool live = false; uint8_t closed = 0; char text[48]; uint8_t used = 0;
 
@@ -20,7 +21,14 @@ bool outputs(const uint16_t* v) {                                         // MCP
 
 void relays(uint8_t bits) { for (uint8_t k = 0; k < 4; k++) digitalWrite(RELAY[k], bits >> k & 1 ? HIGH : LOW); closed = bits; }
 
-bool zero() { const uint16_t none[4] = {0, 0, 0, 0}; const bool ok = outputs(none); delay(1); relays(0); live = false; return ok; }
+bool zero() {
+  const uint16_t none[4] = {0, 0, 0, 0};
+  const bool ok = outputs(none);
+  delay(2);
+  if (closed) { relays(0); delay(RELAY_MS); }
+  live = !ok;
+  return ok;
+}
 
 bool converter(uint8_t chip, uint8_t high) {                              // continuous, 860 readings a second, no comparator
   Wire.beginTransmission(chip); Wire.write((uint8_t)1); Wire.write((uint8_t)(high & 0xFE)); Wire.write((uint8_t)0xE3); if (Wire.endTransmission()) return false;
@@ -46,11 +54,17 @@ void measure(uint8_t x, uint8_t y, uint16_t cycles) {                     // who
 void obey(char* s) {
   long v[6]; uint8_t n = 0; char* t = s+1;
   while (n < 6) { char* end; const long x = strtol(t, &end, 10); if (end == t) break; v[n++] = x; t = end; }
-  if (s[0] == '?') Serial.println(F("pedal-box-tester 1"));
+  if (s[0] == '?') Serial.println(F("pedal-box-tester 2"));
   else if (s[0] == 'p' && n == 6) {
     uint16_t out[4]; for (uint8_t k = 0; k < 4; k++) out[k] = (uint16_t)constrain(v[k], 0L, 4095L);
-    if ((uint8_t)v[4] != closed) { zero(); relays((uint8_t)v[4]); delay(3); }   // a relay moves only while nothing is driven
-    live = true; const bool ok = outputs(out); delay((uint32_t)constrain(v[5], 0L, 2000L)); Serial.println(ok ? F("ok") : F("error outputs"));
+    if (v[4] < 0 || v[4] > 15 || (v[4]&3)==3 || (v[4]&12)==12) { zero(); Serial.println(F("error range")); return; }
+    if ((uint8_t)v[4] != closed) {
+      if (!zero()) { Serial.println(F("error outputs")); return; }
+      if (v[4]) { relays((uint8_t)v[4]); delay(RELAY_MS); }
+    }
+    live = true;
+    if (!outputs(out)) { zero(); Serial.println(F("error outputs")); return; }
+    delay((uint32_t)constrain(v[5], 0L, 2000L)); Serial.println(F("ok"));
   }
   else if (s[0] == 'm' && n == 3) measure((uint8_t)v[0], (uint8_t)v[1], (uint16_t)constrain(v[2], 1L, 50L));
   else if (s[0] == 'w' && n == 1) { const bool ok = zero(); delay((uint32_t)constrain(v[0], 0L, 20000L)); Serial.println(ok ? F("ok") : F("error outputs")); }

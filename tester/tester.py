@@ -1,6 +1,6 @@
 """Measures transistors, JFETs and diodes with the tester and turns them into .model lines.
   python tester.py check                        is the board wired right?
-  python tester.py calibrate [--ref 10000]      three steps: empty socket, wire link, a known resistor
+  python tester.py calibrate [--ref 10000] [--ref-c 23]    empty socket, wire link, a known resistor, optional reference temperature
   python tester.py pnp AC128-1 [--ge]           measure a part: npn, pnp, njf, pjf or diode, and a name for it. --ge: germanium
   python tester.py fit AC128-1 [AC128-2 ...] [--like germanium] [--from 5u --to 500u]
                                                 the .model line. --like: the present model, to compare with and to take the rest from
@@ -12,7 +12,10 @@ import numpy as np
 import parts
 
 HERE = Path(__file__).resolve().parent; MEASURED = HERE/'measured'; CAL = HERE/'calibration.json'; EXE = HERE.parent/'out/tester-sim.exe'
-GAIN = 2.5; TOP = 10.1; FULL = {0: 6.144, 1: 4.096, 2: 2.048, 3: 1.024, 4: .512, 5: .256}; OHMS = (1e6, 1e4, 100)   # sense resistors by range
+GAIN = 2.5; TOP = 10.1; FULL = {0: 6.144, 1: 4.096, 2: 2.048, 3: 1.024, 4: .512, 5: .256}
+# ADC order is B then C. The last resistor is always in series with the relay network.
+OHMS = ((1033000, 33000+1e6/11, 33000), (1001500, 1500+1e6/101, 1500))
+REVISION = 2
 ACROSS = {0: 22e6, 1: 15e6, 2: 4.9e6, 3: 2.4e6, 4: 710e3, 5: 710e3}; COMMON = {0: 10e6, 1: 6e6, 2: 6e6, 3: 3e6, 4: 100e6, 5: 100e6}  # the ADS1115's own load, by its data sheet
 MOST, WATTS = .009, .02                                                   # amperes and watts a part is given at most
 
@@ -39,11 +42,16 @@ class Wire:
         return a
 
 class Bench:
+    power_limit, current_limit = WATTS, MOST
     def __init__(self, wire, cal=None):
-        self.w, self.cal, self.last = wire, cal, {}; self.range = [2, 2]; self.near = [.1, .1]; self.force = np.zeros(3); self.watts = 0; self.since = 0.
-        if not wire.ask('?').startswith('pedal-box-tester 1'): sys.exit('That is not the tester, or its sketch is another version.')
+        self.w, self.cal, self.last = wire, cal, {}; self.range = [0, 0]; self.near = [.1, .1]; self.force = np.zeros(3)
+        if wire.ask('?') != f'pedal-box-tester {REVISION}': sys.exit('R2 hardware and the matching tester sketch are required.')
+        if cal is not None: self.load_calibration(cal)
+    def load_calibration(self, cal):
+        if cal.get('revision') != REVISION: sys.exit('Recalibrate the R2 hardware before measuring.')
+        self.cal = cal
     def set(self, c, b, e, ranges=None, ms=12):
-        """Volts for the three drivers, ranges for the sense resistors of the collector and the base: 0 is 1M, 1 is 10k, 2 is 100 ohm."""
+        """Volts for the three drivers, then C and B ranges (0 high resistance, 2 low)."""
         if ranges is not None: self.range = list(ranges)
         self.force = np.clip([c, b, e], 0, TOP); d = self.cal['drive'] if self.cal else [[0, 1]]*3; codes = [int(np.clip(round((v-o)/g/GAIN*1e3), 0, 4095)) for v, (o, g) in zip(self.force, d)]
         bits = sum({0: 0, 1: 1, 2: 2}[r] << 2*k for k, r in enumerate(self.range)); self.w.ask(f'p {codes[0]} {codes[1]} {codes[2]} 2000 {bits} {ms+8*(0 in self.range)}')
@@ -70,30 +78,56 @@ class Bench:
     def temperature(self):
         self.set(*self.force); (a, _), _ = self.raw((6, 6), 2, 1); (_, b), _ = self.raw((6, 6), 2, 1); q = b/a
         if not .02 < q < .98: return None
-        return 1/(1/298.15+np.log(q/(1-q))/3950)-273.15
+        return 1/(1/298.15+np.log(q/(1-q))/3950)-273.15+(self.cal or {}).get('temperature_offset', 0.)
     def bias(self, e, c, b, sign, cycles=2):
         """Takes the part to a point. c, b: ('v', volts from the emitter) or ('i', amperes), or None for a pin that is left alone. Everything as for an NPN; sign turns it round."""
-        want = [c, b]; pick = lambda i: 0 if abs(i) < 9e-7 else 1 if abs(i) < 9e-5 else 2; push = lambda i: 0 if abs(i) < 4.5e-6 else 1 if abs(i) < 4.5e-4 else 2      # a current is pushed through as much resistance as the 12 V allow
+        want = [c, b]
+        def pick(k, current, headroom):
+            return next((r for r in (0, 1) if abs(current)*self.cal['ohms'][1-k][r] < headroom), 2)
         i = np.zeros(2); v = np.array([w[1] if w and w[0] == 'v' else self.near[k] for k, w in enumerate(want)])
-        r = [push(w[1]) if w and w[0] == 'i' else 0 if w is None else 2 for w in want]; old = None; start = time.perf_counter()
+        r = [pick(k, w[1], 4.5) if w and w[0] == 'i' else 0 if w is None else 1 for k, w in enumerate(want)]
+        old = None
+        energy = 0.
+        def sample(n):
+            nonlocal energy
+            start = time.perf_counter()
+            m = self.read(n)
+            ic, ib, vc, vb = m
+            power = abs(ic*vc)+abs(ib*vb)
+            energy += power*(time.perf_counter()-start+.025 if not self.w.sim else .025+.05*n)
+            if power > self.power_limit or max(abs(ic), abs(ib), abs(ic+ib)) > self.current_limit:
+                self.off(min(8000, max(100, energy*1e6)))
+                return None
+            return m
         for turn in range(9):
             f = np.zeros(2)
             for k, w in enumerate(want): R = self.cal['ohms'][1-k][r[k]]; f[k] = 0 if w is None else (w[1]+i[k]*R if w[0] == 'v' else v[k]+w[1]*R)
             if old is not None:                                           # a straight line through the last two tries, where one of them alone creeps
                 for k, w in enumerate(want):
                     if w and w[0] == 'v' and r[k] == old[2][k] and abs(v[k]-old[1][k]) > 1e-4: slope = np.clip((old[3][k]-old[0][k])/(v[k]-old[1][k]), 1, 40); f[k] = old[3][k]+(w[1]-v[k])*slope
-            self.set(e+sign*f[0], e+sign*f[1], e, r); m = self.read(); i1, v1 = sign*m[:2], sign*m[2:]
-            if abs(i1[0]*v1[0]) > 4*WATTS or max(abs(i1)) > 1.6*MOST: self.off(50); return None
-            r1 = [push(w[1]) if w and w[0] == 'i' else r[k] if w is None else pick(i1[k]) for k, w in enumerate(want)]
+            # For a passive DUT, pin power = i*(drive-i*R) <= drive^2/(4R).
+            # Limit even intermediate guesses, before applying them. Reserve margin for calibration.
+            f = sign*(np.clip(e+sign*f, 0, TOP)-e)
+            resistances = [self.cal['ohms'][1-k][r[k]] for k in (0, 1)]
+            bound = sum(x*x/(4*R) for x, R in zip(f, resistances))
+            short = sum(abs(x)/R for x, R in zip(f, resistances))
+            scale = max(1., np.sqrt(bound/(.95*self.power_limit)), short/(.98*self.current_limit))
+            f /= scale
+            self.set(e+sign*f[0], e+sign*f[1], e, r)
+            m = sample(1)
+            if m is None: return None
+            i1, v1 = sign*m[:2], sign*m[2:]
+            r1 = [r[k] if not w or w[0] == 'i' else pick(k, i1[k], .9) for k, w in enumerate(want)]
             near = all(w is None or (abs(v1[k]-w[1]) < max(3e-3, .02*abs(w[1])) if w[0] == 'v' else abs(i1[k]-w[1]) < max(5e-3/self.cal['ohms'][1-k][r[k]], .03*abs(w[1]))) for k, w in enumerate(want))
-            old = (f if old is None else old[3], v, list(r), f) if r1 == r else None; i, v = i1, v1; stuck = r1 == r and any(abs(e+sign*x-np.clip(e+sign*x, 0, TOP)) > 1e-9 for x in f)
-            if r1 == r and (near or stuck): break
+            old = (f if old is None else old[3], v, list(r), f) if r1 == r else None; i, v = i1, v1
+            if r1 == r and (near or scale > 1): break
             if turn > 5: r1 = [max(a, b) for a, b in zip(r1, r)]          # a point between two ranges stays on the safer one
             r = r1
-        watts = abs(i[0]*v[0])+abs(i[1]*v[1]); m = self.read(1 if watts > .003 else cycles+2*(0 in r)); i, v = sign*m[:2], sign*m[2:]
+        watts = abs(i[0]*v[0])+abs(i[1]*v[1]); m = sample(1 if watts > .003 else cycles+2*(0 in r))
+        if m is None: return None
+        i, v = sign*m[:2], sign*m[2:]
         self.near = [x if w and w[0] == 'i' else y for w, x, y in zip(want, v, self.near)]
-        spent = (time.perf_counter()-start if not self.w.sim else .3)*watts
-        if spent > 2e-5: self.off(min(spent/1e-3*1e3, 8000))              # rests until the average is a milliwatt, so the part stays at the room's temperature
+        if energy > 2e-5: self.off(min(energy*1e6, 8000))
         return [i[0], i[1], v[0], v[1], self.fuzz(i[0], self.range[0], 1), self.fuzz(i[1], self.range[1], 0), 2e-4]
 
 def check(b):
@@ -102,18 +136,25 @@ def check(b):
         nonlocal ok; good = abs(v-want) < tol; ok &= good; print(f'{"ok   " if good else "WRONG"} {name}: {v:.3f}, expected {want:.3f}'+('' if good else f'\n      {hint}'))
     for level in (1, 5, 9):
         b.set(level, level, level, (0, 0), 50); v = {p: b.raw((p, p))[0] for p in (4, 5, 7)}
-        say(f'E driver at {level} V, on both converters', v[7].mean(), level, .25+.02*level, 'Both 12 V on? Look at the E driver (IC1C), its 47 ohm and its divider to A3 of both converters.')
+        for k, divider in enumerate(('R38/R39', 'R28/R29')):
+            say(f'E driver at {level} V, ADC {k}', v[7][k], level, .25+.02*level, f'Check IC1C, R19 and {divider} to A3.')
         say(f'C driver at {level} V', v[4][1], level, .25+.02*level, 'The C driver (IC1A) and its divider to A0 of the converter at 0x49.'); say(f'C pin at {level} V', v[5][1], level, .25+.02*level, 'The C follower (IC2A), 1M between driver and pin, the divider to A1 at 0x49. The socket must be empty.')
         say(f'B driver at {level} V', v[4][0], level, .25+.02*level, 'The B driver (IC1B) and its divider to A0 of the converter at 0x48.'); say(f'B pin at {level} V', v[5][0], level, .25+.02*level, 'The B follower (IC2B), 1M between driver and pin, the divider to A1 at 0x48. The socket must be empty.')
     t = b.temperature(); print(f'{"ok   " if t is not None and 5 < t < 45 else "WRONG"} temperature: {"no sensor" if t is None else f"{t:.1f} C"}'); ok &= t is not None and 5 < t < 45; b.off()
     print('The board looks right. The relays are checked by calibrate.' if ok else 'Something is wired wrong; start with the first WRONG line.'); return ok
 
-def calibrate(b, ohms, ready):
+def calibrate(b, ohms, ready, reference_c=None):
     """Empty socket: what the dividers and leaks read as current. Wire link: what they read as voltage. The known resistor: the size of the sense resistors and of the converters' ranges."""
     levels = (1.2, 5, 8.8); b.cal = None; ready('Leave the socket empty.'); b.off(200); x = []
     for level in (1, 3, 5, 7, 9): b.set(level, level, level, (0, 0), 40); v = b.raw((4, 4), 2)[0]; x.append([v[1], v[0], b.raw((7, 7), 2)[0].mean()])
     cal = {'drive': [[float(o), float(g)] for g, o in (np.polyfit((1, 3, 5, 7, 9), np.array(x)[:, k], 1) for k in range(3))]}; b.cal = {**cal}
     table = lambda pair, ranges, n: [{str(g): [float(o), float(s)] for g in range(1, 6) for s, o in [np.polyfit(levels, y[:, g-1, k], 1)]} for y in [np.array([[b.raw((pair, pair), n, g)[0] for g in range(1, 6)] for l in levels if not b.set(l, l, l, ranges, 40)])] for k in (0, 1)]
+    cal['revision'] = REVISION
+    if reference_c is not None:
+        t = b.temperature()
+        if t is None or not np.isfinite(reference_c) or abs(reference_c-t) > 3:
+            b.off(); sys.exit('Check thermometer and reference temperature. Offset must be within 3 C.')
+        cal['temperature_offset'] = reference_c-t
     apart = [(4, 6), (6, 4)]                                                # collector and base a volt off the emitter, both ways: tells an empty socket from a full one
     for c, bb in apart:
         b.set(c, bb, 5, (0, 0), 60)
@@ -128,40 +169,71 @@ def calibrate(b, ohms, ready):
     for k, pin in ((1, 'C'), (0, 'B')):
         ready(f'Put the {ohms:g} ohm resistor between {pin} and E.'); e = 2.; own = lambda v, r: (v if k else 0, 0 if k else v, r if k else 0, 0 if k else r)
         def state(v, r): c, bb, rc, rb = own(v, r); b.set(e+c, e+bb, e, (rc, rb), 60)
-        state(1., 1); d = np.array([b.raw((0, 0), 8, g)[0][k]-np.dot(cal['empty'][k][1][str(g)], (1, e+.5)) for g in range(1, 6)]); v = np.array([b.raw((2, 2), 8, g)[0][k]-np.dot(cal['link'][k][str(g)], (1, e)) for g in range(1, 6)])
-        if abs(v[1]) < .1: b.off(); sys.exit(f'No voltage across the resistor. Is it between {pin} and E, and does the 10k relay of {pin} close?')
+        trim_range = 1 if k else 2  # choose drives that keep both drops inside the highest PGA range
+        state(1. if k else .75, trim_range); d = np.array([b.raw((0, 0), 8, g)[0][k]-np.dot(cal['empty'][k][trim_range][str(g)], (1, e+(.5 if k else .175))) for g in range(1, 6)]); v = np.array([b.raw((2, 2), 8, g)[0][k]-np.dot(cal['link'][k][str(g)], (1, e)) for g in range(1, 6)])
+        if abs(v[1]) < .1: b.off(); sys.exit(f'No voltage across the resistor. Check the link between {pin} and E and the range relays.')
         t = (d/d[1]+v/v[1])/2; cal['trim'][k] = {str(g): float(t[g-1]) for g in range(1, 6)}; found = []
-        for r, volts in ((0, 7.5), (1, 1.), (2, 6.)):
+        for r, volts in ((0, 7.5), (1, 1. if k else 6.), (2, 6.)):
             state(volts, r); dd, gd = b.raw((0, 0), 8); vv, gv = b.raw((2, 2), 8); vv = vv[k]/t[gv[k]-1]-np.dot(cal['link'][k][str(gv[k])], (1, e)); dd = dd[k]/t[gd[k]-1]-np.dot(cal['empty'][k][r][str(gd[k])], (1, e+vv)); found.append(float(dd/(vv/ohms)))
         cal['ohms'][k] = found; print(f'  {pin}: sense resistors {found[0]/1e6:.4f} M, {found[1]/1e3:.4f} k, {found[2]:.2f} ohm')
-        for got, want in zip(found, (1e6, 9.9e3, 100)):
+        for got, want in zip(found, OHMS[k]):
             if not .9 < got/want < 1.1: b.off(); sys.exit(f'{got:.4g} ohm where {want:.4g} should be: the relay of {pin} does not close, a resistor is another value, or the known one is not between {pin} and E.')
     b.off(); cal['when'] = time.strftime('%Y-%m-%d %H:%M'); return cal
 
-def measure(b, kind, say=lambda s: None):
+def measure(b, kind, say=lambda s: None, germanium=False):
     """Takes a part through its range. Points are as for an NPN or an N channel."""
-    b.near = [.1, .1]; sign = -1 if kind in ('pnp', 'pjf') else 1; low, high = 1.5, 8.7; e = low if sign > 0 else high; far = TOP-1.6; points = []; b.set(e, e, e, (0, 0), 100); warm = [b.temperature()]
+    b.power_limit, b.current_limit = (.007, .0045) if germanium else (WATTS, MOST)
+    b.near = [.1, .1]; sign = -1 if kind in ('pnp', 'pjf') else 1; low, high = 1., 9.2; e = low if sign > 0 else high; points = []
+    def temperature():
+        b.set(e, e, e, (0, 0), 100)
+        t = b.temperature()
+        b.off()
+        if t is None: sys.exit('No temperature: is the sensor connected?')
+        return t
+    warm = [temperature()]
+    # Test with only the megohm paths before closing any contacts.
+    b.set(e+sign*(-.25 if kind == 'diode' else .25), e, e, (0, 0))
+    probe = b.read()
+    b.off()
+    if abs(probe[0]) > 1e-6 or abs(probe[1]) > 1e-6: sys.exit('Unexpected current on the high resistance range. Check socket and relays.')
+    if kind == 'diode' and abs(probe[2]) < .0005: sys.exit('Diode looks shorted. Check C and E.')
+    leakage = []
+    def repeat_leakage():
+        if not germanium or kind not in ('diode', 'npn', 'pnp'): return
+        # Keep these independent of the fit and restore the last current-source estimate.
+        saved = b.near
+        p = b.bias(5., ('v', -1.), None, 1) if kind == 'diode' else b.bias(e, ('v', 1.), ('i', 0.), sign)
+        b.near = saved
+        b.off()
+        if p is None: sys.exit('Leakage check exceeded the germanium limits.')
+        leakage.append([float(x) for x in p[:4]])
     def go(c, bb, at=None):
+        if len(points) >= 20*len(warm): warm.append(temperature())
         p = b.bias(e if at is None else at, c, bb, sign)
         if p is not None: points.append(p); say(p)
         return p
     if kind == 'diode':
-        for i in np.geomspace(1e-8, .008, 25): go(('i', i), None)
+        repeat_leakage()
+        for j, i in enumerate(np.geomspace(1e-8, .004 if germanium else .0055, 25)):
+            if j == 16: repeat_leakage()
+            go(('i', i), None)
+        if not any(p[0] > 1e-3 and p[2] > .01 for p in points): b.off(); sys.exit('It does not conduct. Is the anode in C and the cathode in E?')
         for v in (.03, .1, .3, 1, 2, 4, 6, 8): go(('v', -v), None, 9.8)
-        if max(p[0] for p in points) < 1e-3: b.off(); sys.exit('It does not conduct. Is the anode in C and the cathode in E?')
     elif kind in ('npn', 'pnp'):
+        repeat_leakage()
         for v in (.3, 1, 3, 7): go(('v', v), ('v', 0.)); go(('v', v), ('v', -.3)); go(('v', v), ('i', 0.))
         p, q = b.bias(e, ('v', 1), ('i', 0.), sign), b.bias(e, ('v', 1), ('i', 4e-6), sign)
-        if q is not None and (p is None or q[1] < 2e-6 or q[0]-p[0] < 2*q[1]): b.off(); sys.exit(f'No gain. Is it {"an NPN" if sign > 0 else "a PNP"}, and are its pins in the right holes?')
+        if p is None or q is None or q[1] < 2e-6 or q[0]-p[0] < 2*q[1]: b.off(); sys.exit(f'No gain. Is it {"an NPN" if sign > 0 else "a PNP"}, and are its pins in the right holes?')
         ib = 2e-8; full = False
         while ib < 1e-3 and not full:
+            if len(leakage) == 1 and ib >= 1e-6: repeat_leakage()
             for v in (.1, .2, .35, .6, 1.2, 3, 7):
-                if v > 1 and points and points[-1][0]*v > WATTS: continue
-                p = go(('v', v), ('i', ib)); full |= p is None or p[0] > MOST*.7
+                if v > 1 and points and points[-1][0]*v > b.power_limit: continue
+                p = go(('v', v), ('i', ib)); full |= p is None or p[0] > min(.005, b.current_limit*.7)
                 if p is None: break
             ib *= 2.2
         for v in (.15, .5, 1):
-            for i in (1e-6, 1e-5, 1e-4): go(('v', -v), ('i', i))
+            for i in (1e-6, 1e-5, 1e-4): go(('v', -v), ('i', i), 5.)  # headroom in either direction
     else:
         p = b.bias(e, ('v', 3), ('v', 0.), sign)
         if p is None: sys.exit('Too much current with the gate at the source. Is the channel the right type, and are drain, gate and source in C, B and E?')
@@ -174,11 +246,17 @@ def measure(b, kind, say=lambda s: None):
         e = np.clip(off+.4, low, 5) if sign > 0 else np.clip(TOP-off-.4, 5, high); far = (TOP-e if sign > 0 else e)-.2
         for x in (0, .1, .2, .3, .4, .5, .6, .7, .8, .9, 1.02):
             for v in (.05, .15, .4, 1, 2, 4, 8):
-                if v < far and idss*(1-x)**2*v < WATTS: go(('v', v), ('v', -off*x))
+                if v < far and idss*(1-x)**2*v < b.power_limit: go(('v', v), ('v', -off*x))
         for i in (1e-7, 1e-6, 1e-5, 1e-4): go(('v', .02), ('i', i))
-    b.set(e, e, e, (0, 0), 100); warm.append(b.temperature()); b.off(); warm = [t for t in warm if t is not None]
-    if not warm: sys.exit('No temperature: is the sensor connected?')
-    return {'kind': kind, 'celsius': float(np.mean(warm)), 'points': [[float(x) for x in p] for p in points], 'when': time.strftime('%Y-%m-%d %H:%M')}
+    repeat_leakage()
+    warm.append(temperature())
+    drift = bool(max(warm)-min(warm) > .5)
+    if leakage:
+        amps = np.array(leakage)[:, 0]
+        drift |= bool(np.ptp(amps) > max(3e-9, .05*abs(np.median(amps))))
+    if drift: print('Warning: temperature or leakage drifted. Let the part cool and repeat before relying on the fit.')
+    return {'kind': kind, 'celsius': float(np.mean(warm)), 'temperatures': warm, 'leakage_checks': leakage, 'drift': drift,
+            'points': [[float(x) for x in p] for p in points], 'when': time.strftime('%Y-%m-%d %H:%M')}
 
 def summary(kind, m, gap, kelvin):
     if kind in ('npn', 'pnp'):
@@ -218,7 +296,7 @@ def picture(file, kind, points, kelvin, gap, lines):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument('what', choices=['check', 'calibrate', 'fit', *parts.TYPES]); p.add_argument('names', nargs='*'); p.add_argument('--port'); p.add_argument('--ge', action='store_true')
-    p.add_argument('--ref', type=parts.number, default=1e4); p.add_argument('--like'); p.add_argument('--from', dest='low', type=parts.number, default=0); p.add_argument('--to', dest='high', type=parts.number, default=1); p.add_argument('--sim', nargs='?', const='1'); a = p.parse_args()
+    p.add_argument('--ref', type=parts.number, default=1e4); p.add_argument('--like'); p.add_argument('--from', dest='low', type=parts.number, default=0); p.add_argument('--to', dest='high', type=parts.number, default=1); p.add_argument('--sim', nargs='?', const='1'); p.add_argument('--ref-c', type=float, help='thermometer reference in degrees C at calibration'); a = p.parse_args()
     if a.sim: globals().update(MEASURED=EXE.parent/'tester-sim', CAL=EXE.parent/'tester-sim/calibration.json'); MEASURED.mkdir(parents=True, exist_ok=True)
     if a.what == 'fit':
         if not a.names: p.error('which part?')
@@ -227,6 +305,7 @@ def main():
             f = MEASURED/f'{name}.json'
             if not f.exists(): sys.exit(f'{name} has not been measured. There are: {", ".join(x.stem for x in MEASURED.glob("*.json")) or "none"}')
             d = json.loads(f.read_text()); kind, kelvin, gap = d['kind'], d['celsius']+273.15, .67 if d['germanium'] else 1.11; like = None
+            if d.get('drift'): print(f'Warning: {name} drifted during measurement. Repeat at a steady temperature.')
             if a.like:
                 like = next((m for n, where, m in parts.models(kind) if n.lower() == a.like.lower()), None)
                 if like is None: sys.exit(f'No {parts.TYPES[kind]} model called {a.like} in the pedals. There are: {", ".join(sorted({n for n, _, _ in parts.models(kind)}))}')
@@ -248,7 +327,7 @@ def main():
         def ready(s):
             if a.sim: print(s); b.w.ask('!part '+next(steps))
             else: input(f'{s} Then press Enter. ')
-        CAL.write_text(json.dumps(calibrate(b, a.ref, ready), indent=1)); print(f'Saved: {CAL}')
+        CAL.write_text(json.dumps(calibrate(b, a.ref, ready, a.ref_c), indent=1)); print(f'Saved: {CAL}')
     else:
         if len(a.names) != 1: p.error('one name for the part')
         if not CAL.exists(): sys.exit('Calibrate first: python tester.py calibrate')
@@ -258,7 +337,8 @@ def main():
             like = next((m for n, _, m in parts.models(a.what) if n.lower() == (a.like or '').lower()), None)
             if like is None: sys.exit(f'--like NAME says which model the simulated part is: {", ".join(sorted({n for n, _, _ in parts.models(a.what)})) or "none of this type in the pedals"}')
             b.w.ask(f'!part {parts.TYPES[a.what]} '+' '.join(f'{k}={v!r}' for k, v in like.items())+(' EG=.67' if a.ge else ''))
-        b.cal = json.loads(CAL.read_text()); d = measure(b, a.what, lambda p: print(f'  {parts.text(p[0])+"A":>10} {parts.text(p[1])+"A":>10} {p[2]:7.3f} V {p[3]:7.3f} V')); d['germanium'] = a.ge
+        b.load_calibration(json.loads(CAL.read_text()))
+        d = measure(b, a.what, lambda p: print(f'  {parts.text(p[0])+"A":>10} {parts.text(p[1])+"A":>10} {p[2]:7.3f} V {p[3]:7.3f} V'), germanium=a.ge); d['germanium'] = a.ge
         MEASURED.mkdir(exist_ok=True); f.write_text(json.dumps(d)); print(f'Saved: {f}\nNext: python tester.py fit {a.names[0]}')
 
 if __name__ == '__main__': main()

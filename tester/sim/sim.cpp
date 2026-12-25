@@ -19,17 +19,23 @@ std::mt19937 dice; double spread(double s) { return std::uniform_real_distributi
 struct Divider { double top, low; double volts(double v) const { return v*low/(top+low); } double source() const { return top*low/(top+low); } };
 struct Amp { double offset; };
 struct Board {
-    double dac[4] = {}, next[4] = {}, gain[4], shift[4]; bool relay[4] = {}; double big[2], mid[2], small[2], contact[4], leak[3], hum[2], phase; Amp drive[3], buffer[2]; Divider force[2], term[2], emit; double ntc, series;
+    double dac[4] = {}, next[4] = {}, gain[4], shift[4]; bool relay[4] = {}; double big[2], mid[2], limit[2], contact[4], leak[3], hum[2], phase; Amp drive[3], buffer[2]; Divider force[2], term[2], emit[2]; double ntc, series;
     double adcGain[2], adcShift[2], tick[2], room = 23;
     Board() {
         for (int k = 0; k < 4; k++) gain[k] = 1+spread(.025), shift[k] = spread(.01), contact[k] = .1+spread(.05);
         auto divider = [&](double tol) { return Divider{15e3*(1+spread(tol)), 10e3*(1+spread(tol))}; };
-        for (int k = 0; k < 2; k++) { big[k] = 1e6*(1+spread(.01)); mid[k] = 1e4*(1+spread(.01)); small[k] = 100*(1+spread(.01)); hum[k] = 4e-9; buffer[k].offset = spread(3e-3); force[k] = divider(.001); term[k] = divider(.001);
+        for (int k = 0; k < 2; k++) { big[k] = 1e6*(1+spread(.01)); mid[k] = (k ? 1e5 : 1e4)*(1+spread(.01)); limit[k] = (k ? 33000 : 1500)*(1+spread(.01)); hum[k] = 4e-9; buffer[k].offset = spread(3e-3); force[k] = divider(.001); term[k] = divider(.001);
             adcGain[k] = 1+spread(.0007); adcShift[k] = spread(2); tick[k] = 860*(1+spread(.08)); }
         for (int k = 0; k < 3; k++) { drive[k].offset = spread(3e-3); leak[k] = 1/(2e10*(1+spread(.7))); }
-        emit = divider(.001); ntc = 1e4*(1+spread(.01)); series = 1e4*(1+spread(.01)); phase = spread(3.1);
+        emit[0] = divider(.001); ntc = 1e4*(1+spread(.01)); series = 1e4*(1+spread(.001)); phase = spread(3.1);
+        emit[1] = divider(.001);
     }
-    double sense(int k) const { double g = 1/big[k]; if (relay[2*k]) g += 1/(mid[k]+contact[2*k]); if (relay[2*k+1]) g += 1/(small[k]+contact[2*k+1]); return g; }
+    double sense(int k) const {
+        double g = 1/big[k];
+        if (relay[2*k]) g += 1/(mid[k]+contact[2*k]);
+        if (relay[2*k+1]) g += 1/contact[2*k+1];
+        return 1/(limit[k]+1/g);
+    }
     double out(int k) const { return std::clamp((dac[k]*gain[k]+(dac[k] > 0 ? shift[k] : 0))*2.5+drive[k].offset*2.5, .01, HIGHEST); }
 } *board;
 
@@ -69,7 +75,14 @@ bool solve(double T, double hum) {
         if (round == 400) for (double& v : at) v = Ve;                     // lost its way from the last point: from rest instead
         double A[6][7] = {}; auto link = [&](int a, int b, double g) { A[a][a] += g; A[b][b] += g; A[a][b] -= g; A[b][a] -= g; const double c = g*(at[a]-at[b]); A[a][6] -= c; A[b][6] += c; };
         auto source = [&](int a, double v, double g) { A[a][a] += g; A[a][6] += g*(v-at[a]); };
-        source(0, Vc, Gc); source(1, Vb, Gb); source(2, Ve, 10); for (int k = 0; k < 3; k++) source(k, 0, board->leak[k]); for (int k = 0; k < 2; k++) A[k][6] += board->hum[k]*hum+5e-12;
+        source(0, Vc, Gc); source(1, Vb, Gb);
+        // E servo senses after R19. At either rail it becomes a 47 ohm source.
+        const double eo = at[2]+470*(Ve-at[2]);
+        if (eo < .01 || eo > HIGHEST) source(2, std::clamp(eo, .01, HIGHEST), 1./47);
+        else source(2, Ve, 10);
+        source(2, 0, 1./25000);
+        for (auto& div : board->emit) source(2, 0, 1/(div.top+div.low));
+        for (int k = 0; k < 3; k++) source(k, 0, board->leak[k]); for (int k = 0; k < 2; k++) A[k][6] += board->hum[k]*hum+5e-12;
         if (part.type == "link") { link(0, 2, 50); link(1, 2, 50); } if (part.type == "resistor") link(part.at == 'c' ? 0 : 1, 2, 1/part.ohms);
         const bool real = part.type != "empty" && part.type != "link" && part.type != "resistor"; double i[3] = {}, G[9] = {};
         for (int k = 0; k < 3; k++) { if (real) link(k, 3+k, lead[k]); else source(3+k, at[k], 1); }
@@ -77,7 +90,10 @@ bool solve(double T, double hum) {
         for (int k = 0; k < 6; k++) A[k][k] += 1e-13;
         for (int k = 0; k < 6; k++) { int p = k; for (int r = k+1; r < 6; r++) if (std::abs(A[r][k]) > std::abs(A[p][k])) p = r; std::swap(A[k], A[p]); for (int r = 0; r < 6; r++) if (r != k) { const double f = A[r][k]/A[k][k]; for (int c = k; c < 7; c++) A[r][c] -= f*A[k][c]; } }
         double big = 0, d[6]; for (int k = 0; k < 6; k++) { d[k] = A[k][6]/A[k][k]; if (k > 2) big = std::max(big, std::abs(d[k])); }
-        const double f = big > .05 ? .05/big : 1; double worst = 0; for (int k = 0; k < 6; k++) { at[k] += f*d[k]; worst = std::max(worst, std::abs(d[k])); }
+        double f = big > .05 ? .05/big : 1;
+        // A Newton step from a saturated output must visit the linear segment.
+        if ((eo < .01 || eo > HIGHEST) && (at[2]-Ve)*(at[2]+f*d[2]-Ve) < 0) f = (Ve-at[2])/d[2];
+        double worst = 0; for (int k = 0; k < 6; k++) { at[k] += f*d[k]; worst = std::max(worst, std::abs(d[k])); }
         if (worst < 2e-8) { answer = {at[0], at[1], at[2], 0}; if (real) for (int k = 0; k < 3; k++) answer.watts += i[k]*at[3+k]; return true; }
     }
     return false;
@@ -88,15 +104,26 @@ void warm() {                                                              // 0.
     static double slow = 0, fast = 0; const double dt = (now-heated)*1e-6; heated = now; const double p = std::max(answer.watts, 0.)*1e3;
     slow += (p*.32-slow)*(1-std::exp(-dt/20)); fast += (p*.08-fast)*(1-std::exp(-dt/.02)); part.hot = slow+fast;
 }
-void look() { static bool told = false; warm(); if (!solve(273.15+board->room+part.hot, std::sin(2*3.141592653589793*50*now*1e-6+board->phase)) && !told) { told = true; std::fprintf(stderr, "the simulated part has no solution\n"); } }
+struct Peaks { double c, b, e, power, heat; int failures; } peak{};
+void look() {
+    warm();
+    if (!solve(273.15+board->room+part.hot, std::sin(2*3.141592653589793*50*now*1e-6+board->phase))) {
+        if (!peak.failures++) std::fprintf(stderr, "the simulated part has no solution\n");
+        return;
+    }
+    const double ic = (board->out(0)-answer.c)*board->sense(0), ib = (board->out(1)-answer.b)*board->sense(1);
+    peak.c = std::max(peak.c, std::abs(ic)); peak.b = std::max(peak.b, std::abs(ib)); peak.e = std::max(peak.e, std::abs(ic+ib));
+    peak.power = std::max(peak.power, ic*(answer.c-answer.e)+ib*(answer.b-answer.e));
+    peak.heat = std::max(peak.heat, part.hot);
+}
 
 struct Chip { uint8_t pointer = 0; uint16_t config = 0x8583; } chips[2];
 int16_t convert(int k) {
     look(); const Board& b = *board; const Chip& c = chips[k]; const int mux = c.config >> 12 & 7, pga = c.config >> 9 & 7;
     static const double full[8] = {6.144, 4.096, 2.048, 1.024, .512, .256, .256, .256}, common[8] = {10e6, 6e6, 6e6, 3e6, 100e6, 100e6, 100e6, 100e6}, across[8] = {22e6, 15e6, 4.9e6, 2.4e6, 710e3, 710e3, 710e3, 710e3};
     const int s = 1-k; const double T = 273.15+b.room+part.hot*.5, r = b.ntc*std::exp(3950*(1/T-1/298.15)), t = b.dac[3]*b.gain[3]+(b.dac[3] > 0 ? b.shift[3] : 0);   // chip 0 looks at the base, chip 1 at the collector
-    const double pin = s == 0 ? answer.c : answer.b, volts[4] = {b.force[s].volts(b.out(s)), b.term[s].volts(pin+b.buffer[s].offset), k == 0 ? t : t*r/(r+b.series), b.emit.volts(answer.e)};
-    const double source[4] = {b.force[s].source(), b.term[s].source(), k == 0 ? 1. : r*b.series/(r+b.series), b.emit.source()};
+    const double pin = s == 0 ? answer.c : answer.b, volts[4] = {b.force[s].volts(b.out(s)), b.term[s].volts(pin+b.buffer[s].offset), k == 0 ? t : t*r/(r+b.series), b.emit[s].volts(answer.e)};
+    const double source[4] = {b.force[s].source(), b.term[s].source(), k == 0 ? 1. : r*b.series/(r+b.series), b.emit[s].source()};
     static const int plus[8] = {0, 0, 1, 2, 0, 1, 2, 3}, minus[8] = {1, 3, 3, 3, -1, -1, -1, -1}; const int p = plus[mux], n = minus[mux]; double v;
     if (n < 0) v = volts[p]/(1+source[p]/common[pga]);
     else { const double gc = 1/common[pga], gd = 1/across[pga], g1 = 1/source[p], g2 = 1/source[n], a = g1+gc+gd, d = g2+gc+gd, det = a*d-gd*gd, i1 = g1*volts[p], i2 = g2*volts[n]; v = ((d-gd)*i1-(a-gd)*i2)/det; }
@@ -105,7 +132,13 @@ int16_t convert(int k) {
 
 std::string line; size_t place = 0; bool ended = false; uint8_t address = 0; std::string sent; std::string got; size_t taken = 0;
 void order(const std::string& s) {
-    std::istringstream in(s); std::string word; in >> word; if (word != "!part") return; part = Part{}; for (double& x : at) x = 0; in >> part.type;
+    std::istringstream in(s); std::string word; in >> word;
+    if (word == "!stats") {
+        std::printf("%.10g %.10g %.10g %.10g %.10g %d\n", peak.c, peak.b, peak.e, peak.power, peak.heat, peak.failures);
+        std::fflush(stdout); return;
+    }
+    if (word != "!part") return;
+    peak = {}; part = Part{}; for (double& x : at) x = 0; in >> part.type;
     if (part.type == "resistor") in >> part.ohms >> part.at; else while (in >> word) { const auto k = word.find('='); part.m[word.substr(0, k)] = std::stod(word.substr(k+1)); }
     now += 6e7; heated = now; std::printf("ok\n"); std::fflush(stdout);
 }
