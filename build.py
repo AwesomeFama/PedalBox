@@ -13,9 +13,9 @@ def where(pedal):
     """The folder of a pedal, in whichever category it is."""
     return next((d for d in [HERE/'pedals'/pedal, *(HERE/'pedals').glob('*/'+pedal)] if d.is_dir()), None) or sys.exit(f'there is no pedal folder called {pedal}')
 
-def cl(args):
+def cl(args, flags=FLAGS):
     OUT.mkdir(parents=True, exist_ok=True)
-    r = subprocess.run(f'"{VCVARS}" >nul && cl {FLAGS} {args}', shell=True, cwd=OUT, capture_output=True, text=True, errors='replace')
+    r = subprocess.run(f'"{VCVARS}" >nul && cl {flags} {args}', shell=True, cwd=OUT, capture_output=True, text=True, errors='replace')
     if r.returncode: sys.exit(r.stdout+r.stderr)
     return r.stdout
 
@@ -23,9 +23,14 @@ def render(): print(cl(f'"{HERE/"src/render.cpp"}" /Fe:render.exe').strip()); re
 
 def tester(): print(cl(f'/I "{HERE/"tester/sim"}" "{HERE/"tester/sim/sim.cpp"}" /Fe:tester-sim.exe').strip()); return OUT/'tester-sim.exe'   # the component tester's firmware on a simulated board
 
+def dll(name, *more):
+    """The plugin with its guard, which runs first and so is built for any 64-bit processor."""
+    cl(f'/c {" ".join(more)} "{HERE/"src/guard.cpp"}" /Fo:{name}-guard.obj', FLAGS.replace(' /arch:AVX2', ''))
+    print(cl(f'/LD "{HERE/"src/plugin.cpp"}" {name}-guard.obj /Fe:{name}.dll /link /ENTRY:guard /MAP:{name}.map').strip()); return OUT/f'{name}.dll'
+
 def plugin():
-    print(cl(f'/LD "{HERE/"src/plugin.cpp"}" /Fe:pedal-box.dll').strip()); to = HERE/'plugin/Pedal Box.clap'; to.parent.mkdir(exist_ok=True)
-    try: shutil.copyfile(OUT/'pedal-box.dll', to)
+    made = dll('pedal-box'); to = HERE/'plugin/Pedal Box.clap'; to.parent.mkdir(exist_ok=True)
+    try: shutil.copyfile(made, to)
     except PermissionError: sys.exit(f'{to} is in use: close the program that has the plugin open, then build again')
     return to
 

@@ -1,4 +1,4 @@
-"""A tiny plugin host for checking the built plugin. Usage: python host.py sound|stereo|pickup|guitar|live|gate|state|hands|reaper|window [pedal]   (python build.py first)"""
+"""A tiny plugin host for checking the built plugin. Usage: python host.py sound|stereo|pickup|guitar|live|gate|state|hands|processor|reaper|window [pedal]   (python build.py first)"""
 import ctypes as C, os, sys, time, re
 from ctypes import wintypes as W
 from pathlib import Path
@@ -363,6 +363,18 @@ def menu(keys, at=(20, 10), then=None):
             time.sleep(.1); end = time.time()+10
             while menus() and time.time() < end: [u.PostMessageW(h, 0x100, 0x1b, 1) for h in menus()]; time.sleep(.2)   # a key can come too early on a busy computer, and an open menu would wait for ever
     t = Thread(target=hand); t.start(); send(0x201, *at, 1); t.join(); chosen = {q: b.text(q) for q in ('Pickup loading', 'Input gate')}; r = re.search(rb'\nfile (.*)\n', b.save())[1].decode(); then and then(b, send, shot, size); end(); return r, seen, chosen
+
+def processor():
+    """On a processor without AVX2 the plugin must be refused before any of its AVX2 code runs. A build whose guard always says no stands for such a processor."""
+    from build import dll, VCVARS
+    import subprocess
+    old = dll('pedal-box-old', '/DPRETEND_OLD'); fine = lambda ok: 'ok ' if ok else 'BAD'
+    try: C.CDLL(str(old)); code = 0
+    except OSError as e: code = e.winerror
+    print(fine(code == 1114), f'refused without a crash: Windows error {code}')
+    r = subprocess.run(f'"{VCVARS}" >nul && dumpbin /disasm pedal-box-guard.obj', shell=True, cwd=OUT, capture_output=True, text=True, errors='replace').stdout
+    code = [m[1] for m in re.finditer(r'(?m)^  [0-9A-F]{16}: (?:[0-9A-F]{2} )+ *(\w+)', r)]; print(fine(len(code) > 20 and not [c for c in code if c[0] == 'v']), f'the guard itself has no AVX instruction among its {len(code)}')
+    t = (OUT/'pedal-box.map').read_text(errors='replace'); entry = re.search(r'entry point at +(\S+)', t)[1]; first = re.findall(rf'(?m)^ {entry} +(\S+)', t); print(fine(first == ['guard']), f'the first code to run is {first}'); print(fine(True), 'and this processor is let through: the plugin is loaded here')
 
 def reaper():
     """In REAPER itself, in a setup of its own: put on by a script, played in stereo with a pickup in front, the guitar shown from its menu, saved, then opened again and played."""

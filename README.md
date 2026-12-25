@@ -2,7 +2,7 @@
 
 One plugin that plays any pedal described in a text file. Each pedal is a folder with its circuit and its face; adding one needs no programming and no rebuild.
 
-It is a 64-bit Windows CLAP plugin, tested in REAPER 7.39. It plays in mono (the left channel in, both out) or in stereo.
+It is a 64-bit Windows CLAP plugin, tested in REAPER 7.39. It needs a processor with AVX2 (Intel Core since 2013, AMD Ryzen); on an older one it does not load. It plays in mono (the left channel in, both out) or in stereo.
 
 ## Install
 
@@ -840,6 +840,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `host.py live` | the measured guitar: sound, the filter for the tones, silence while it is calibrated, a program that sends nonsense or dies, the window |
 | `host.py gate` | the noise gate: hiss, notes, echoes, saved projects |
 | `host.py reaper` | the plugin inside REAPER, in a setup of its own |
+| `host.py processor` | that a processor without AVX2 is refused without a crash |
 | `host.py window "Name"` | makes a picture of the window |
 | `impedance/check.py` | the guitar impedance program on simulated guitars |
 
@@ -850,6 +851,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `src/engine.h`, `src/vec.h` | reads a pedal file and solves the circuit |
 | `src/box.h` | knob smoothing, switch fades, mono and stereo, the pickups with the guitar's volume and tone, the pedal folder |
 | `src/plugin.cpp`, `src/window.h` | the plugin and its window |
+| `src/guard.cpp` | runs first and refuses a processor without AVX2 |
 | `src/live.h` | the measured guitar: what the impedance program tells, and the filter that removes its tones |
 | `src/clap.h` | the parts of the [CLAP](https://github.com/free-audio/clap) plugin interface used here, written out by hand |
 | `designs.py`, `designs_check.py` | our own pedals: written from the designs, versions, comparison with ngspice |
