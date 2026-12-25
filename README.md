@@ -850,7 +850,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 - Only files that git knows go in, and of each pedal only `pedal.txt`, its `.cir` files and `face.png`.
 - `KEEP_BACK` in `build.py` lists the categories that stay out, now Testing circuits.
-- A `LICENSE` file goes in when there is one. Until then the command says that the package is not ready to give out.
+- [The licence](LICENSE) goes in as `Licence.txt`.
 - To check an unpacked package, put the path of its `Pedal Box.clap` in the environment variable `PEDALBOX_CLAP` and run `host.py`.
 
 ## Files
@@ -868,3 +868,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | [`tester/`](tester/README.md) | a component tester to build: measures transistors, JFETs and diodes and writes their `.model` lines. Tried on a simulated board only |
 | [`impedance/`](impedance/README.md) | measures a guitar's impedance live through a box with one resistor, and gives its values for the plugin, or tells the plugin while you play. Tried on simulated guitars only |
 | [`recordings/SF300/`](recordings/SF300/README.md) | what to record from a Behringer SF300, the test file for it, and a check of the takes. Nothing is recorded yet |
+
+## Licence
+
+Pedal Box is under the [MIT licence](LICENSE). Other people's work in it is listed in [Third-party notices.txt](Third-party%20notices.txt).

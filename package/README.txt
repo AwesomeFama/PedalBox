@@ -41,4 +41,5 @@ NAMES AND LICENCES
 Names of pedals, amps and their makers belong to their owners. They are used only to say which circuit is described.
 Pedal Box is not made, approved or supported by any of them.
 
+Pedal Box is free software under the MIT licence, in "Licence.txt".
 Other people's work in this package is listed in "Third-party notices.txt".
