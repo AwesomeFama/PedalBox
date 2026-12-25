@@ -1,4 +1,4 @@
-* The circuit is the file fender-5e3.cir from robine-spice, unchanged. See ../../robine-spice licence.txt.
+* The circuit is the file fender-5e3.cir from robine-spice with another 6V6 (see the end of it). See ../../robine-spice licence.txt.
 .pedal "Fender 5E3"
 .version 1
 .about "Whole tweed Deluxe into a 16 ohm load; needs a cabinet after it"

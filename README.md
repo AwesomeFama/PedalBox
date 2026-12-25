@@ -152,7 +152,7 @@ These play robine-spice's circuit files and op-amp models unchanged ([licence](p
 
 ## Tube, MOSFET and coil pedals and amps from robine-spice
 
-These also play robine-spice's files and models unchanged.
+These also play robine-spice's files and models unchanged, except the 6V6 of the Fender 5E3. robine-spice's passes nearly twice the current of the data sheet and gave the amp 23 W at 10 % distortion. Ours is fitted to [Tung-Sol's data sheet](https://tubedata.jp/sheets/127/6/6V6GTA.pdf) and gives 16 W; the real amp is rated at 15 W.
 
 | Pedal | Parts | Worst error against ngspice | Worst 1/3-octave band | Load, mono / stereo | Compared with a real one by robine-spice |
 |---|---|---|---|---|---|
@@ -163,7 +163,7 @@ These also play robine-spice's files and models unchanged.
 | JCM800 Preamp | 12AX7 | 0.001 % | 0.04 dB | 5 / 7 % | not compared |
 | JCM2000 Preamp | 12AX7 | 0.01 % | 0.05 dB | 5 / 7 % | not compared |
 | Rockerverb Preamp | 12AX7 | 0.01 % | 0.02 dB | 5 / 8 % | 0 of 12 settings close |
-| Fender 5E3 | whole amp, 6V6, 15 W | 0.002 % | 0.22 dB | 8 / 10 % | 0 of 9 settings close |
+| Fender 5E3 | whole amp, 6V6, 15 W | 0.0005 % | 0.15 dB | 8 / 10 % | 0 of 9 settings close, with the old 6V6 |
 | Dumble ODS | whole amp, EL34, 50 W | 0.02 % | 0.26 dB | 15 / 19 % | not compared |
 | Vox AC30 | whole amp, EL84, 30 W | 0.0002 % | 0.03 dB | 20 / 25 % | 0 of 11 settings close |
 | Marshall JCM800 | whole amp (2203), EL34, 100 W | 0.07 % | 0.18 dB | 18 / 28 % | 0 of 7 settings close |
@@ -258,16 +258,16 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|
-| Dirty, springs on (as it starts) | 0.0005 % | 0.05 dB | about 38 / 55 % |
+| Dirty, springs on (as it starts) | 0.0005 % | 0.06 dB | about 38 / 55 % |
 | Clean, springs on | 0.0002 % | 0.05 dB | about 30 / 50 % |
-| Dirty, springs off | 0.0006 % | 0.07 dB | about 24 / 30 % |
-| Clean, springs off (compared with Clean volume at 0.9 and less feedback) | 0.0004 % | 0.01 dB | about 16 / 25 % |
-| Dirty, springs off, Gain and Volume full (compared with Treble at 0.8) | 0.07 % | 0.54 dB, at 16 kHz | about 30 / 50 % |
+| Dirty, springs off | 0.0005 % | 0.08 dB | about 24 / 30 % |
+| Clean, springs off (compared with Clean volume at 0.9 and less feedback) | 0.0003 % | 0.02 dB | about 16 / 25 % |
+| Dirty, springs off, Gain and Volume full (compared with Treble at 0.8) | 0.02 % | 0.08 dB | about 30 / 50 % |
 
 - **In stereo with the springs on, single blocks can take nearly all of a core.** Turn the springs off, or use a larger block, if it crackles.
 - The loads were measured in turns with the other whole amps on a busy computer and scaled to their figures.
 - **Estimated, because the drawings do not say:** the supply voltage (400 V), the bias, the output transformer, the reverb transformer and the tank. All the test voltages on the drawings are printed "???V", so there is nothing to check the idle voltages against.
-- **The output tubes' supply does not sag.** A fully squared tone gives 120 W, more than the real amp could. At 49 W a 1 kHz tone has 9 % distortion.
+- **The output tubes' supply does not sag.** A fully squared tone gives 77 W, more than the real amp could. At 45 W a 1 kHz tone has 10 % distortion. The 6V6s are fitted to [Tung-Sol's data sheet](https://tubedata.jp/sheets/127/6/6V6GTA.pdf).
 - **The springs are a model of a tank, not a measured one:** two springs, 33 and 41 ms long, with about 2.2 s of decay.
 - The effects loop is wired straight through.
 - With the springs on and the clean channel's reverb high, ngspice stops after about half a second. The first 0.4 s of that agree to 0.004 %.
@@ -288,7 +288,7 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 | HBE, Gain full, Sat on, Voice 470u, Treble 0.8 | 0.02 % | 0.04 dB | about 29 / 44 % |
 | BE, Gain full, Fat and C45 on, Master 0.8 | 0.02 % | 0.68 dB | about 27 / 38 % |
 
-- **The 0.68 dB is not explained.** It sits in the steep edges of the squared wave. Finer time steps do not change it, and it builds up from stage to stage as a delay of under 1 µs. The Orange Rockerverb 50 does the same at full gain.
+- **The 0.68 dB is not explained.** It sits in the steep edges of the squared wave. Finer time steps do not change it, and it builds up from stage to stage as a delay of under 1 µs.
 - The loads were measured in turns with the JCM800 on a busy computer and scaled to its figures.
 - **Estimated, because the drawing does not say:** the output transformer (1.7k, as for four EL34s in a Marshall), the supply (468 V at idle, as measured in a JCM800), the bias (37 mA in each EL34), the clean volume pot (1M log), the taper of Gain, the voltage at which Sat clips (8 V), and which way Presence and C45 turn. There are no test voltages to check against.
 - With these estimates Clean gives 105 W at 1 kHz with 4 % distortion. A fully squared tone gives 220 W, and 175 W in the JCM800 here.
@@ -322,7 +322,7 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 - The error is that of the solver. It says nothing about how well the drawing or the tube models match a real Express.
 - The stereo loads were measured next to the JCM800 and scaled to its figure.
 - [Builders report](https://ampgarage.com/forum/viewtopic.php?p=383972) about 36 W with EL34 and 22 W with 6V6 before it distorts.
-- **The 6V6 is fitted to [Tung-Sol's data sheet](https://tubedata.jp/sheets/127/6/6V6GTA.pdf).** The one in the 5E3 and the Orange Rockerverb 50 passes nearly twice the current of the data sheet, and here made almost as much power as an EL34.
+- **The 6V6 is fitted to [Tung-Sol's data sheet](https://tubedata.jp/sheets/127/6/6V6GTA.pdf).** The 5E3 and the Orange Rockerverb 50 use the same one.
 - **Estimated, because the drawing does not say:** the bias (-36 V; the two published figures are -30 and -40 V), the output transformer beyond its 6.6k, how much the supply sags, the taper of Treble, which way Presence turns, and the Off position of Bright.
 - It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
 
@@ -667,15 +667,17 @@ robine-spice has no coupled coils and no core that saturates or has hysteresis: 
 |---|---|---|---|---|---|
 | Transformer Octave | the [Octavia schematic at Fuzz Central](http://fuzzcentral.ssguitar.com/octavia.php) | coupled coils with a centre tap | 0.01 % | 0.06 dB | 6 / 9 % |
 | Ring Modulator | our own, never built | two, with a ring of four diodes between them | 0.0006 % | 0.04 dB | 5 / 5 % |
-| Fender 5E3 Iron | robine-spice's 5E3 | output transformer that saturates and has hysteresis | 0.0006 % | 0.30 dB | 10 / 13 % |
+| Fender 5E3 Iron | robine-spice's 5E3 with our 6V6 | output transformer that saturates and has hysteresis | 0.0002 % | 0.05 dB | 10 / 13 % |
 
-The **Iron** switch on the 5E3 picks the transformer. The largest change in a 1/3-octave band against Perfect, with the same guitar; it is always a loss between 50 and 80 Hz:
+The **Iron** switch on the 5E3 picks the transformer. The largest change in a 1/3-octave band against Perfect, with a chord of the test guitar; it is always a loss between 50 and 80 Hz:
 
-| Iron | Knee at full power | Half volume: saturation alone | with hysteresis | Full volume: saturation alone | with hysteresis |
+| Iron | Knee at 15 W | Half volume: saturation alone | with hysteresis | Full volume: saturation alone | with hysteresis |
 |---|---|---|---|---|---|
-| Perfect | none; the same as robine-spice's file | | | | |
-| Large | 40 Hz | 0.0 dB | 1.1 dB | 0.0 dB | 0.8 dB |
-| Small | 80 Hz | 0.2 dB | 0.7 dB | 0.5 dB | 0.8 dB |
+| Perfect | none; the same as the Fender 5E3 | | | | |
+| Large | 40 Hz | 0.0 dB | 1.6 dB | 0.2 dB | 1.7 dB |
+| Small | 80 Hz | 0.9 dB | 1.6 dB | 1.7 dB | 2.6 dB |
+
+A riff's last notes change by up to 3 dB at 50 Hz with Small at full volume, and there some bands get louder.
 
 - **The transformer values are estimates.** No data sheet found gives the Octavia transformer's inductance and resistance, or the hertz at which a 5E3's core gives up. That real ones distort only at low frequencies, below roughly 100 Hz in a Fender one, was [measured in 2011](https://doi.org/10.1155/2011/347645); we read the abstract only.
 - **Hysteresis is 16 springs with dry friction** (the Prandtl-Ishlinskii model), driven by the flux. What it does to the sound: the core loses inductance at low levels, so quiet bass gets thinner, and it adds a little third harmonic at any level.

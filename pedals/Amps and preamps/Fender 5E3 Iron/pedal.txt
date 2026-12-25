@@ -1,4 +1,4 @@
-* The circuit is the file fender-5e3.cir from robine-spice with its output transformer written as coils. See ../../robine-spice licence.txt.
+* The circuit is the file fender-5e3.cir from robine-spice with its output transformer written as coils and another 6V6 (see the end of it). See ../../robine-spice licence.txt.
 .pedal "Fender 5E3 Iron"
 .version 1
 .about "The 5E3 with an output transformer that saturates and has hysteresis; needs a cabinet after it"

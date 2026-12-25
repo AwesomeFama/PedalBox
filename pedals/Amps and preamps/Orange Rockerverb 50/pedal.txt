@@ -5,11 +5,11 @@
 *
 * The drawings leave these out, so they are estimates:
 * - The supply voltage. 290-0-290 V a.c. through silicon diodes peaks at 408 V; 400 V under the idle load is taken.
-* - The bias. -40.6 V, set for 22 mA in each 6V6, 9 W of its 14 W; the drawing's circuit gives -24 to -45 V over its trimmer (simulated alone).
-* - The output transformer. 4k plate to plate, which gives 49 W at 9 % distortion (1 kHz, clean channel); 10 H and 30 ohm per half, 20 mH of leakage.
+* - The bias. -37 V, set for 22 mA in each 6V6, 9 W of its 14 W; the drawing's circuit gives -24 to -45 V over its trimmer (simulated alone).
+* - The output transformer. 4k plate to plate, which gives 45 W at 10 % distortion (1 kHz, clean channel); 10 H and 30 ohm per half, 20 mH of leakage.
 * - The reverb transformer, 23k to 8 ohm as in Fender's reverb, and the tank: see there.
 * Known differences from the real amp:
-* - The supply for the output transformer and the screens is ideal: no rectifier, no choke, no sag, so a fully squared tone gives 120 W, more than the real amp could. The preamp's droppers and capacitors are all there.
+* - The supply for the output transformer and the screens is ideal: no rectifier, no choke, no sag, so a fully squared tone gives 77 W, more than the real amp could. The preamp's droppers and capacitors are all there.
 * - The effects loop is wired straight through.
 * - The load is a resistor, not a speaker. It needs a cabinet after it.
 * - The interelectrode capacitances of the output tubes, V5-B and V7-A are left out: they act far above the audible.
@@ -40,8 +40,9 @@
 * ECC81: Koren's triode fitted to twelve points of Philips' 1951 curves, listed at ludd.ltu.se/~ragge/kurvmatch/tubedir/ECC81: within 7 % at each.
 * 10 mA, 5.5 mA/V and 11 kohm at 250 V, -2 V
 .model ecc81 TRIODE(MU=71.9 EX=1.1 KG1=344.4 KP=267.7 KVB=1684)
-* 6V6: as in fender-5e3.cir. Two in parallel, as one tube with KG1, KG2 and RGK halved
-.model 6v6pair PENTODE(MU=1.07e1 EX=1.5e0 KG1=8.36e2 KG2=2.25e3 KP=4.116e1 KVB=1.27e1 RGK=1e4 VG=1.3e1 KN=3e0)
+* 6V6: fitted to Tung-Sol's 6V6GTA data sheet of August 1955 (tubedata.jp), whose plate currents it meets within 3 mA; the grid is taken from the EL34.
+* Two in parallel, as one tube with KG1, KG2 and RGK halved
+.model 6v6pair PENTODE(MU=9.285 EX=1.395 KG1=1360 KG2=5500 KP=55.22 KVB=29.79 RGK=500 VG=1 KN=1)
 
 * ---- input ----
 C24 in i 220n
@@ -263,7 +264,7 @@ C9 a5b ps2 100n
 * ---- power board: 4 x 6V6, fixed bias. Each pair is one tube behind half the grid stopper and half the screen resistor ----
 R13P ps1 bias 220k
 R14P ps2 bias 220k
-VBIAS bias 0 -40.6
+VBIAS bias 0 -37
 RGS1 ps1 gp1 750
 RGS2 ps2 gp2 750
 RSC1 b sc1 500

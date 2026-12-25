@@ -1,18 +1,18 @@
 {
  "Dunlop Cry Baby, start": {
-  "esr": 3.666960397636909e-07,
-  "band": 0.007357415717596601,
+  "esr": 3.4055623198136217e-07,
+  "band": 0.007083865281664066,
   "load": 0.03855,
-  "ngspice_load": 3.3268368000008195,
+  "ngspice_load": 3.7015752000006614,
   "stuck": 0,
   "worst_iterations": 2,
   "iterations": 1.001
  },
  "Dunlop Cry Baby, {'Filter': 0}": {
-  "esr": 1.332916509079916e-06,
-  "band": 0.01795338669019487,
-  "load": 0.03956,
-  "ngspice_load": 4.215333800000735,
+  "esr": 1.1751125955587017e-06,
+  "band": 0.01751070920759507,
+  "load": 0.03948,
+  "ngspice_load": 3.741715199997998,
   "stuck": 0,
   "worst_iterations": 2,
   "iterations": 1.019
@@ -20,44 +20,44 @@
  "Dunlop Cry Baby, {'Filter': 1}": {
   "esr": 1.566801246526786e-07,
   "band": 0.002899391838556166,
-  "load": 0.03917,
-  "ngspice_load": 4.688921000000846,
+  "load": 0.03889,
+  "ngspice_load": 3.8462789000041084,
   "stuck": 0,
   "worst_iterations": 2,
   "iterations": 1.0
  },
  "Fulltone OCD, start": {
-  "esr": 2.475532599249721e-07,
-  "band": 0.11689053747634416,
-  "load": 0.03933,
-  "ngspice_load": 4.56793160000052,
+  "esr": 2.405443246085811e-07,
+  "band": 0.11788513127611588,
+  "load": 0.04083,
+  "ngspice_load": 4.560002500002156,
   "stuck": 0,
   "worst_iterations": 8,
   "iterations": 1.236
  },
  "Fulltone OCD, {'Drive': 1, 'Tone': 0.9}": {
-  "esr": 3.7800160188062745e-07,
-  "band": 0.11790238193062104,
-  "load": 0.04423,
-  "ngspice_load": 4.577280000001338,
+  "esr": 3.7418381710097274e-07,
+  "band": 0.11896369904033845,
+  "load": 0.04377,
+  "ngspice_load": 4.602148500001931,
   "stuck": 0,
   "worst_iterations": 8,
   "iterations": 1.283
  },
  "MOSFET Overdrive, start": {
-  "esr": 8.83394754666604e-08,
-  "band": 0.011926492365202775,
-  "load": 0.08099,
-  "ngspice_load": 3.306998100000783,
+  "esr": 8.88947914516274e-08,
+  "band": 0.011793418316025362,
+  "load": 0.08205,
+  "ngspice_load": 3.4516763999999966,
   "stuck": 0,
   "worst_iterations": 12,
   "iterations": 1.09
  },
  "MOSFET Overdrive, {'Gain': 1}": {
-  "esr": 2.5391519056331503e-07,
-  "band": 0.021701445087817416,
-  "load": 0.09045,
-  "ngspice_load": 3.267412700000932,
+  "esr": 2.548622476978401e-07,
+  "band": 0.021196700515918744,
+  "load": 0.09239,
+  "ngspice_load": 3.15260539999872,
   "stuck": 0,
   "worst_iterations": 14,
   "iterations": 1.24
@@ -65,17 +65,17 @@
  "Bassman Preamp, start": {
   "esr": 1.2237663889520653e-06,
   "band": 0.03495990453250684,
-  "load": 0.05678,
-  "ngspice_load": 16.84993729999951,
+  "load": 0.0555,
+  "ngspice_load": 14.666927199999918,
   "stuck": 0,
   "worst_iterations": 7,
   "iterations": 1.005
  },
  "Bassman Preamp, {'Volume': 1, 'Treble': 0.8, 'Bass': 0.2}": {
-  "esr": 6.812130096685176e-07,
-  "band": 0.034658430216947096,
-  "load": 0.05785,
-  "ngspice_load": 17.197272999999768,
+  "esr": 1.1647938530132225e-06,
+  "band": 0.039608654555614076,
+  "load": 0.05674,
+  "ngspice_load": 14.889474099996733,
   "stuck": 0,
   "worst_iterations": 8,
   "iterations": 1.028
@@ -83,26 +83,26 @@
  "JCM800 Preamp, start": {
   "esr": 5.873920083545467e-06,
   "band": 0.03686038495424512,
-  "load": 0.0588,
-  "ngspice_load": 32.5215117000007,
+  "load": 0.05815,
+  "ngspice_load": 24.511880400001246,
   "stuck": 0,
   "worst_iterations": 8,
   "iterations": 1.16
  },
  "JCM800 Preamp, {'Gain': 1, 'Treble': 0.8}": {
-  "esr": 1.031297961793985e-05,
-  "band": 0.028720180137900793,
-  "load": 0.05689,
-  "ngspice_load": 32.572600800000146,
+  "esr": 1.7664354394718977e-05,
+  "band": 0.032314577369660584,
+  "load": 0.05741,
+  "ngspice_load": 25.47156299999915,
   "stuck": 0,
   "worst_iterations": 8,
   "iterations": 1.178
  },
  "JCM800 Preamp, {'Gain': 0.2, 'Bass1': 0.9}": {
-  "esr": 5.270435520102866e-07,
-  "band": 0.03960512045191408,
-  "load": 0.0567,
-  "ngspice_load": 34.89249899999959,
+  "esr": 3.176293676151321e-06,
+  "band": 0.043962876995837334,
+  "load": 0.05627,
+  "ngspice_load": 28.267610399998375,
   "stuck": 0,
   "worst_iterations": 8,
   "iterations": 1.122
@@ -110,26 +110,26 @@
  "JCM2000 Preamp, start": {
   "esr": 4.454174271430342e-05,
   "band": 0.04208008738115249,
-  "load": 0.05568,
-  "ngspice_load": 37.60149940000156,
+  "load": 0.0568,
+  "ngspice_load": 34.07978230000299,
   "stuck": 0,
   "worst_iterations": 10,
   "iterations": 1.224
  },
  "JCM2000 Preamp, {'Gain': 1, 'Middle': 0.1}": {
-  "esr": 0.00010591592617996019,
-  "band": 0.05459912589275224,
-  "load": 0.05662,
-  "ngspice_load": 37.00574790000064,
+  "esr": 0.00010280244710033292,
+  "band": 0.05526883717830844,
+  "load": 0.05654,
+  "ngspice_load": 36.35863170000084,
   "stuck": 0,
   "worst_iterations": 14,
   "iterations": 1.228
  },
  "Rockerverb Preamp, start": {
-  "esr": 6.437652464846693e-06,
-  "band": 0.00922216902043487,
-  "load": 0.06321,
-  "ngspice_load": 35.53212549999989,
+  "esr": 8.431466221336949e-06,
+  "band": 0.008097883479728044,
+  "load": 0.06295,
+  "ngspice_load": 35.36754540000402,
   "stuck": 0,
   "worst_iterations": 9,
   "iterations": 1.224
@@ -137,44 +137,44 @@
  "Rockerverb Preamp, {'Gain': 1, 'Treble': 0.8}": {
   "esr": 0.00010639416261099883,
   "band": 0.0184097396861013,
-  "load": 0.06956,
-  "ngspice_load": 38.47190950000004,
+  "load": 0.07055,
+  "ngspice_load": 31.639016100001754,
   "stuck": 0,
   "worst_iterations": 10,
   "iterations": 1.374
  },
  "Fender 5E3, start": {
-  "esr": 3.965653489747298e-06,
-  "band": 0.0476894870215107,
-  "load": 0.09951,
-  "ngspice_load": 57.08766537499969,
+  "esr": 1.2123945577283122e-07,
+  "band": 0.01287986238366481,
+  "load": 0.09918,
+  "ngspice_load": 48.526546499997494,
   "stuck": 0,
-  "worst_iterations": 13,
-  "iterations": 1.435
+  "worst_iterations": 14,
+  "iterations": 1.386
  },
  "Fender 5E3, {'Volume': 1}": {
-  "esr": 2.3315906373120634e-05,
-  "band": 0.2204062218798239,
-  "load": 0.10901,
-  "ngspice_load": 139.61368225000115,
+  "esr": 4.905354625048852e-06,
+  "band": 0.1544092773066176,
+  "load": 0.10317,
+  "ngspice_load": 276.14594749999924,
   "stuck": 0,
-  "worst_iterations": 13,
-  "iterations": 1.548
+  "worst_iterations": 12,
+  "iterations": 1.432
  },
  "Fender 5E3, {'Volume': 0.2, 'Tone': 0.3}": {
-  "esr": 3.647929692034842e-08,
-  "band": 0.014868122217753445,
-  "load": 0.0889,
-  "ngspice_load": 73.15121037499921,
+  "esr": 3.2337586546892026e-08,
+  "band": 0.00301945854576767,
+  "load": 0.08707,
+  "ngspice_load": 104.52557675000207,
   "stuck": 0,
-  "worst_iterations": 5,
-  "iterations": 1.261
+  "worst_iterations": 7,
+  "iterations": 1.175
  },
  "Dumble ODS, start": {
-  "esr": 1.4538775495535792e-08,
-  "band": 0.010758763438758614,
-  "load": 0.15321,
-  "ngspice_load": 85.51894712500143,
+  "esr": 4.592837759386168e-07,
+  "band": 0.019408099231393472,
+  "load": 0.1551,
+  "ngspice_load": 83.00286562499423,
   "stuck": 0,
   "worst_iterations": 7,
   "iterations": 1.019
@@ -182,8 +182,8 @@
  "Dumble ODS, {'Channel': 1, 'Drive': 0.8, 'ODLevel': 0.4}": {
   "esr": 1.2972107025919523e-05,
   "band": 0.06110058661882099,
-  "load": 0.19416,
-  "ngspice_load": 85.14448324999876,
+  "load": 0.19806,
+  "ngspice_load": 103.4871910000038,
   "stuck": 0,
   "worst_iterations": 11,
   "iterations": 1.386
@@ -191,17 +191,17 @@
  "Dumble ODS, {'Volume': 0.9, 'CleanMaster': 0.8, 'Presence': 1}": {
   "esr": 0.00021573028793568544,
   "band": 0.2633705680904216,
-  "load": 0.20648,
-  "ngspice_load": 93.41190362500129,
+  "load": 0.20749,
+  "ngspice_load": 118.0849148750076,
   "stuck": 0,
   "worst_iterations": 12,
   "iterations": 1.477
  },
  "Vox AC30, start": {
-  "esr": 7.331109397906877e-08,
-  "band": 0.01670504320263189,
-  "load": 0.2155,
-  "ngspice_load": 99.92995574999895,
+  "esr": 3.944880121655301e-07,
+  "band": 0.02448463470483751,
+  "load": 0.21819,
+  "ngspice_load": 86.55179912499989,
   "stuck": 0,
   "worst_iterations": 7,
   "iterations": 1.168
@@ -209,17 +209,17 @@
  "Vox AC30, {'Volume': 1, 'Cut': 0.9}": {
   "esr": 2.4479994788421e-06,
   "band": 0.029353814003640497,
-  "load": 0.23233,
-  "ngspice_load": 81.11788687499939,
+  "load": 0.24684,
+  "ngspice_load": 104.82286937500248,
   "stuck": 0,
   "worst_iterations": 7,
   "iterations": 1.325
  },
  "Vox AC30, {'Volume': 0.2}": {
-  "esr": 3.578296126820841e-08,
-  "band": 0.02647184895567275,
-  "load": 0.24268,
-  "ngspice_load": 100.24695562500028,
+  "esr": 2.295301714140735e-07,
+  "band": 0.03516915235939054,
+  "load": 0.20876,
+  "ngspice_load": 113.04313262499818,
   "stuck": 0,
   "worst_iterations": 7,
   "iterations": 1.083
@@ -227,8 +227,8 @@
  "Marshall JCM800, start": {
   "esr": 5.229055173032383e-05,
   "band": 0.10935438082022701,
-  "load": 0.21728,
-  "ngspice_load": 183.07585049999943,
+  "load": 0.21805,
+  "ngspice_load": 171.86593374999575,
   "stuck": 0,
   "worst_iterations": 13,
   "iterations": 1.601
@@ -236,8 +236,8 @@
  "Marshall JCM800, {'Gain': 1, 'Presence': 1}": {
   "esr": 0.0006717194517590799,
   "band": 0.1761764366492139,
-  "load": 0.24451,
-  "ngspice_load": 209.43668912500016,
+  "load": 0.24898,
+  "ngspice_load": 196.57189062500038,
   "stuck": 0,
   "worst_iterations": 14,
   "iterations": 1.798
@@ -245,62 +245,62 @@
  "Marshall JCM800, {'Master': 0.2}": {
   "esr": 2.6150827487310117e-06,
   "band": 0.009424695486325784,
-  "load": 0.17513,
-  "ngspice_load": 153.39321987499943,
+  "load": 0.17685,
+  "ngspice_load": 138.3442337499946,
   "stuck": 0,
   "worst_iterations": 9,
   "iterations": 1.278
  },
  "Orange Rockerverb 50, {'Springs': 0}": {
-  "esr": 5.638133500526023e-06,
-  "band": 0.06798922169369168,
-  "load": 0.27153,
-  "ngspice_load": 85.62987949999297,
+  "esr": 5.443719369509057e-06,
+  "band": 0.07765974652674804,
+  "load": 0.28159,
+  "ngspice_load": 119.99588837500596,
   "stuck": 0,
   "worst_iterations": 9,
-  "iterations": 1.204
+  "iterations": 1.161
  },
  "Orange Rockerverb 50, start": {
-  "esr": 5.296813245892499e-06,
-  "band": 0.05031982207300174,
-  "load": 0.44376,
-  "ngspice_load": 232.917558500003,
+  "esr": 4.984017533613251e-06,
+  "band": 0.058490536712923404,
+  "load": 0.45643,
+  "ngspice_load": 270.499405999999,
   "stuck": 0,
   "worst_iterations": 9,
-  "iterations": 1.214
+  "iterations": 1.162
  },
  "Orange Rockerverb 50, {'Springs': 0, 'Gain': 1, 'Volume': 1, 'Treble': 0.8}": {
-  "esr": 0.0007068687426355803,
-  "band": 0.5345717410485834,
-  "load": 0.38967,
-  "ngspice_load": 163.14368975000434,
+  "esr": 0.00022427726369960934,
+  "band": 0.07451708806140514,
+  "load": 0.36696,
+  "ngspice_load": 169.86516224999832,
   "stuck": 0,
-  "worst_iterations": 14,
-  "iterations": 1.598
+  "worst_iterations": 13,
+  "iterations": 1.597
  },
  "Orange Rockerverb 50, {'Channel': 0, 'Springs': 0, 'Clean volume': 0.9, 'Feedback': 0}": {
-  "esr": 3.6721053594611633e-06,
-  "band": 0.01411338515157053,
-  "load": 0.20029,
-  "ngspice_load": 103.6264412499986,
+  "esr": 2.5713790524325262e-06,
+  "band": 0.018861281240370984,
+  "load": 0.21713,
+  "ngspice_load": 115.76658487500026,
   "stuck": 0,
   "worst_iterations": 7,
-  "iterations": 1.201
+  "iterations": 1.2
  },
  "Orange Rockerverb 50, {'Channel': 0}": {
-  "esr": 1.6778541698144657e-06,
-  "band": 0.04778307412419129,
-  "load": 0.33262,
-  "ngspice_load": 267.2976868749993,
+  "esr": 1.585808157915625e-06,
+  "band": 0.054472483142877906,
+  "load": 0.34533,
+  "ngspice_load": 252.98622587500176,
   "stuck": 0,
-  "worst_iterations": 5,
-  "iterations": 1.089
+  "worst_iterations": 7,
+  "iterations": 1.076
  },
  "Friedman BE-100, start": {
-  "esr": 1.8614452210918992e-06,
-  "band": 0.09955439714490394,
-  "load": 0.17732,
-  "ngspice_load": 120.44354362499689,
+  "esr": 1.4183257062278852e-06,
+  "band": 0.08222309381928689,
+  "load": 0.17898,
+  "ngspice_load": 84.13399512500291,
   "stuck": 0,
   "worst_iterations": 9,
   "iterations": 1.182
@@ -308,8 +308,8 @@
  "Friedman BE-100, {'Gain': 1, 'Fat': 1, 'C45': 1, 'Master': 0.8}": {
   "esr": 0.0002357941963975766,
   "band": 0.676493938079284,
-  "load": 0.28534,
-  "ngspice_load": 255.50563312500344,
+  "load": 0.29134,
+  "ngspice_load": 166.14111875000162,
   "stuck": 0,
   "worst_iterations": 13,
   "iterations": 2.077
@@ -317,26 +317,26 @@
  "Friedman BE-100, {'Channel': 2}": {
   "esr": 3.619602585290484e-06,
   "band": 0.10693565169296715,
-  "load": 0.20682,
-  "ngspice_load": 131.79467662500429,
+  "load": 0.21133,
+  "ngspice_load": 88.01582250000138,
   "stuck": 0,
   "worst_iterations": 9,
   "iterations": 1.232
  },
  "Friedman BE-100, {'Channel': 2, 'Gain': 1, 'Sat': 1, 'Voice': 2, 'Treble': 0.8}": {
-  "esr": 0.0001530170431063015,
-  "band": 0.0432123387076417,
-  "load": 0.30846,
-  "ngspice_load": 134.39945637500387,
+  "esr": 0.00016216380231429188,
+  "band": 0.03919531418540286,
+  "load": 0.31543,
+  "ngspice_load": 104.54143812499751,
   "stuck": 0,
   "worst_iterations": 13,
   "iterations": 1.998
  },
  "Friedman BE-100, {'Channel': 0}": {
-  "esr": 9.205584186511632e-09,
-  "band": 0.02350340826318738,
-  "load": 0.09363,
-  "ngspice_load": 91.539280625002,
+  "esr": 4.206429935615953e-07,
+  "band": 0.034100523497154075,
+  "load": 0.094,
+  "ngspice_load": 63.58680274999642,
   "stuck": 0,
   "worst_iterations": 7,
   "iterations": 1.034
@@ -344,8 +344,8 @@
  "Friedman BE-100, {'Channel': 0, 'Clean volume': 1, 'Clean treble': 0.9, 'Bright': 2, 'Presence': 1}": {
   "esr": 2.6468534804185557e-05,
   "band": 0.12668329452371352,
-  "load": 0.11693,
-  "ngspice_load": 93.82694912499574,
+  "load": 0.11692,
+  "ngspice_load": 59.50724724999418,
   "stuck": 0,
   "worst_iterations": 7,
   "iterations": 1.311
@@ -353,8 +353,8 @@
  "Trainwreck Express, start": {
   "esr": 0.0004094048188204785,
   "band": 0.2630447999423197,
-  "load": 0.22228,
-  "ngspice_load": 85.44107937499575,
+  "load": 0.2255,
+  "ngspice_load": 133.6391354999978,
   "stuck": 0,
   "worst_iterations": 12,
   "iterations": 2.076
@@ -362,8 +362,8 @@
  "Trainwreck Express, {'Tubes': 1}": {
   "esr": 0.00010140455522280699,
   "band": 0.05304512550821415,
-  "load": 0.23038,
-  "ngspice_load": 73.98334612499639,
+  "load": 0.2331,
+  "ngspice_load": 111.04781850000109,
   "stuck": 0,
   "worst_iterations": 12,
   "iterations": 2.077
@@ -371,8 +371,8 @@
  "Trainwreck Express, {'Volume': 1, 'Treble': 0.8, 'Presence': 1}": {
   "esr": 0.0011670126651584466,
   "band": 0.5527010506234565,
-  "load": 0.27905,
-  "ngspice_load": 133.3307088750007,
+  "load": 0.27937,
+  "ngspice_load": 216.49940575000073,
   "stuck": 0,
   "worst_iterations": 20,
   "iterations": 2.553
@@ -380,8 +380,8 @@
  "Trainwreck Express, {'Tubes': 1, 'Volume': 1, 'Bright': 2}": {
   "esr": 0.00026059989241204447,
   "band": 0.06759429179645052,
-  "load": 0.25591,
-  "ngspice_load": 83.19170175000181,
+  "load": 0.26382,
+  "ngspice_load": 124.9483542500002,
   "stuck": 0,
   "worst_iterations": 19,
   "iterations": 2.339
@@ -389,8 +389,8 @@
  "Trainwreck Express, {'Volume': 0.15}": {
   "esr": 1.569948053751437e-05,
   "band": 0.022729847533020826,
-  "load": 0.16507,
-  "ngspice_load": 76.3574834999963,
+  "load": 0.16509,
+  "ngspice_load": 109.76129362500615,
   "stuck": 0,
   "worst_iterations": 11,
   "iterations": 1.479
@@ -398,8 +398,8 @@
  "Sunn Model T, start": {
   "esr": 4.208881401834767e-07,
   "band": 0.012191546376971615,
-  "load": 0.20776,
-  "ngspice_load": 84.7379062500022,
+  "load": 0.21197,
+  "ngspice_load": 96.4677781249975,
   "stuck": 0,
   "worst_iterations": 13,
   "iterations": 1.22
@@ -407,8 +407,8 @@
  "Sunn Model T, {'Brite': 1, 'Normal': 1, 'Bass': 1, 'Mid': 1, 'Treble': 1, 'Volume': 1, 'Presence': 1}": {
   "esr": 1.2864391845728344e-05,
   "band": 0.027384239795813774,
-  "load": 0.28188,
-  "ngspice_load": 86.74902487499821,
+  "load": 0.29777,
+  "ngspice_load": 98.68561612499434,
   "stuck": 0,
   "worst_iterations": 16,
   "iterations": 1.809
@@ -416,8 +416,8 @@
  "Sunn Model T, {'Volume': 0.15, 'Presence': 0}": {
   "esr": 2.3806254871360128e-07,
   "band": 0.03328050513000828,
-  "load": 0.19131,
-  "ngspice_load": 83.34640324999782,
+  "load": 0.18609,
+  "ngspice_load": 94.20219999999972,
   "stuck": 0,
   "worst_iterations": 10,
   "iterations": 1.056

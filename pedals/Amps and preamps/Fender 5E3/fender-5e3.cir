@@ -66,7 +66,9 @@ V1 B_1 0 DC 3.7e2
 * simulations", DAFx-11, Table 1, RSD-1 (https://dafx.de/paper-archive/2011/Papers/76_e.pdf).
 * MU is the paper's 103.2; the 83.5 it was is LiveSPICE's Child-Langmuir mu.
 .model u_12ax7 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
-.model u_8 PENTODE(MU=1.07e1 EX=1.5e0 KG1=1.672e3 KG2=4.5e3 KP=4.116e1 KVB=1.27e1 RGK=2e4 VG=1.3e1 KN=3e0)
-.model u_9 PENTODE(MU=1.07e1 EX=1.5e0 KG1=1.672e3 KG2=4.5e3 KP=4.116e1 KVB=1.27e1 RGK=2e4 VG=1.3e1 KN=3e0)
+* Pedal Box: the 6V6 here is not robine-spice's, which passed nearly twice the current of the data sheet. This one is fitted to Tung-Sol's 6V6GTA data
+* sheet of August 1955 (tubedata.jp), whose plate currents it meets within 3 mA; its grid is taken from the EL34. The grade above is for the old one.
+.model u_8 PENTODE(MU=9.285 EX=1.395 KG1=2720 KG2=11000 KP=55.22 KVB=29.79 RGK=1e3 VG=1 KN=1)
+.model u_9 PENTODE(MU=9.285 EX=1.395 KG1=2720 KG2=11000 KP=55.22 KVB=29.79 RGK=1e3 VG=1 KN=1)
 .output out
 .input V3
