@@ -1,6 +1,7 @@
 // The tester's firmware on a simulated board: two ADS1115, an MCP4728, amplifiers, dividers and relays with the errors real ones have, and a part in the socket
 // that follows the engine's own formulas and warms up. Usage: sim [seed] [degrees]. It talks like the board; lines with ! are for the board itself:
-//   !part empty | link | resistor ohms c|b | NPN IS=.. BF=.. LEAK=..
+//   !part empty | link | resistor ohms c|b | NPN IS=.. BF=.. LEAK=.. pins=ecb     pins: which leg is in the holes C, B and E, when not cbe
+//   !leak cb be ce                ohms of dirt between the holes, 0 for none, instead of what the board has
 #include <cstdio>
 #include <iostream>
 #include <map>
@@ -19,7 +20,7 @@ std::mt19937 dice; double spread(double s) { return std::uniform_real_distributi
 struct Divider { double top, low; double volts(double v) const { return v*low/(top+low); } double source() const { return top*low/(top+low); } };
 struct Amp { double offset; };
 struct Board {
-    double dac[4] = {}, next[4] = {}, gain[4], shift[4]; bool relay[4] = {}; double big[2], mid[2], limit[2], contact[4], leak[3], hum[2], phase; Amp drive[3], buffer[2]; Divider force[2], term[2], emit[2]; double ntc, series;
+    double dac[4] = {}, next[4] = {}, gain[4], shift[4]; bool relay[4] = {}; double big[2], mid[2], limit[2], contact[4], leak[3], film[3], hum[2], phase; Amp drive[3], buffer[2]; Divider force[2], term[2], emit[2]; double ntc, series;
     double adcGain[2], adcShift[2], tick[2], room = 23;
     Board() {
         for (int k = 0; k < 4; k++) gain[k] = 1+spread(.025), shift[k] = spread(.01), contact[k] = .1+spread(.05);
@@ -29,6 +30,7 @@ struct Board {
         for (int k = 0; k < 3; k++) { drive[k].offset = spread(3e-3); leak[k] = 1/(2e10*(1+spread(.7))); }
         emit[0] = divider(.001); ntc = 1e4*(1+spread(.01)); series = 1e4*(1+spread(.001)); phase = spread(3.1);
         emit[1] = divider(.001);
+        for (double& g : film) g = std::pow(10., -10.25+spread(.75));      // C-B, B-E, C-E: 3 to 100 Gohm, a clean board
     }
     double sense(int k) const {
         double g = 1/big[k];
@@ -40,7 +42,7 @@ struct Board {
 } *board;
 
 struct Part {
-    std::string type = "empty"; std::map<std::string, double> m; double ohms = 0; char at = 'c', heat = 0; double hot = 0;                // hot: degrees above the room
+    std::string type = "empty"; std::map<std::string, double> m; double ohms = 0; char at = 'c', heat = 0; int hole[3] = {0, 1, 2}; double hot = 0;                // hot: degrees above the room
     double get(const char* k, double d) const { const auto i = m.find(k); return i == m.end() ? d : i->second; }
     // currents INTO the three pins of the bare junctions, and their slopes, at a junction temperature
     void flow(const double* v, double T, double* i, double* G) const {
@@ -82,10 +84,11 @@ bool solve(double T, double hum) {
         else source(2, Ve, 10);
         source(2, 0, 1./25000);
         for (auto& div : board->emit) source(2, 0, 1/(div.top+div.low));
+        link(0, 1, board->film[0]); link(1, 2, board->film[1]); link(0, 2, board->film[2]);
         for (int k = 0; k < 3; k++) source(k, 0, board->leak[k]); for (int k = 0; k < 2; k++) A[k][6] += board->hum[k]*hum+5e-12;
         if (part.type == "link") { link(0, 2, 50); link(1, 2, 50); } if (part.type == "resistor") link(part.at == 'c' ? 0 : 1, 2, 1/part.ohms);
         const bool real = part.type != "empty" && part.type != "link" && part.type != "resistor"; double i[3] = {}, G[9] = {};
-        for (int k = 0; k < 3; k++) { if (real) link(k, 3+k, lead[k]); else source(3+k, at[k], 1); }
+        for (int k = 0; k < 3; k++) { if (real) link(part.hole[k], 3+k, lead[k]); else source(3+k, at[k], 1); }
         if (real) { part.flow(at+3, T, i, G); for (int x = 0; x < 3; x++) { A[3+x][6] -= i[x]; for (int y = 0; y < 3; y++) A[3+x][3+y] += G[3*x+y]; } }
         for (int k = 0; k < 6; k++) A[k][k] += 1e-13;
         for (int k = 0; k < 6; k++) { int p = k; for (int r = k+1; r < 6; r++) if (std::abs(A[r][k]) > std::abs(A[p][k])) p = r; std::swap(A[k], A[p]); for (int r = 0; r < 6; r++) if (r != k) { const double f = A[r][k]/A[k][k]; for (int c = k; c < 7; c++) A[r][c] -= f*A[k][c]; } }
@@ -137,9 +140,10 @@ void order(const std::string& s) {
         std::printf("%.10g %.10g %.10g %.10g %.10g %d\n", peak.c, peak.b, peak.e, peak.power, peak.heat, peak.failures);
         std::fflush(stdout); return;
     }
+    if (word == "!leak") { double x; for (double& g : board->film) { in >> x; g = x > 0 ? 1/x : 0; } std::printf("ok\n"); std::fflush(stdout); return; }
     if (word != "!part") return;
     peak = {}; part = Part{}; for (double& x : at) x = 0; in >> part.type;
-    if (part.type == "resistor") in >> part.ohms >> part.at; else while (in >> word) { const auto k = word.find('='); part.m[word.substr(0, k)] = std::stod(word.substr(k+1)); }
+    if (part.type == "resistor") in >> part.ohms >> part.at; else while (in >> word) { if (word.starts_with("pins=")) { for (int k = 0; k < 3; k++) part.hole[std::string("cbe").find(word[5+k])] = k; continue; } const auto k = word.find('='); part.m[word.substr(0, k)] = std::stod(word.substr(k+1)); }
     now += 6e7; heated = now; std::printf("ok\n"); std::fflush(stdout);
 }
 }
