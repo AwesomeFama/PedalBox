@@ -284,6 +284,35 @@ def delays():
         print(f"{n:22s} {str(k or 'start'):28s} ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB  peak {abs(y).max():.2f} V (ngspice {abs(y0).max():.2f})  load {100*s['load']:.1f} %  (ngspice {100*r['ngspice_load']:.0f} %)  worst {s['worst']}, stuck {s['stuck']}")
     save('delays', out)
 
+def flanged(part):
+    """The Boss BF-2 in two halves that ngspice can solve: its sound path round an ideal delay, and its sweep with 1 V out for 10 uA into the clock."""
+    s = (where('Boss BF-2')/'pedal.txt').read_text(encoding='utf-8'); a, b = s.index('* Sweep'), s.index('.subckt NJM4558'); f = OUT/f'flanger {part}.txt'
+    if part == 'sound': s = (s[:a]+s[b:]).replace('MN3207 BY=VCLOCK', 'DELAY=3m')
+    else: s = s[:s.index('VCC VC 0')].replace('.out OUT', '.out CLOCK')+'VDD VD 0 5.6\nRIN SRC 0 1Meg\n'+s[a:]+'\nFCLOCK 0 CLOCK VCLOCK 1e5\nRCLOCK CLOCK 0 1\n'
+    f.write_text(s, encoding='utf-8'); return f
+
+def flanger_truth(a):
+    part, k, u = a; return old.cached(f'box_flanger_{part}_'+'_'.join(f'{q}{v}' for q, v in k.items()), u, {}, deck=deck(OUT/f'flanger {part}.txt', **k)+['.options minbreak=1e-8' if part == 'sound' else '.nodeset v(sqr)=5 v(tri)=2.6'], step=2e-6 if part == 'sound' else 1e-5, reltol=1e-4)
+
+def flanger():
+    """The Boss BF-2 against ngspice, sound path and sweep apart, then whole: how far its delay goes and that Res at full does not whistle."""
+    OUT.mkdir(parents=True, exist_ok=True); u = feed(SPANS[SPAN]); z = np.zeros(4*SR); out = {}; files = {p: flanged(p) for p in ('sound', 'sweep')}
+    jobs = [('sound', k, u) for k in (dict(Res=0), dict(Res=.6), dict(Res=1))]+[('sweep', k, z) for k in (dict(Manual=.5, Depth=.7, Rate=.6), dict(Manual=.2, Depth=1, Rate=.8), dict(Manual=.8, Depth=.5, Rate=.9))]
+    with ProcessPoolExecutor(6) as ex: refs = list(ex.map(flanger_truth, jobs))
+    for (part, k, x), (y0, _) in zip(jobs, refs):
+        y, s = play(files[part], x, 'flanger', **k); r = dict(stuck=s['stuck'])
+        if part == 'sound': r |= dict(esr=esr(y0, y), band=worst(y0, y)); more = f"ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB"
+        else:                                                             # the sweep may start up or down, so its ends and its time are compared
+            rise = lambda q: np.flatnonzero(np.diff(np.sign(q-(q.max()+q.min())/2)) > 0); r['microamps, seconds'] = [[float(10*q.min()), float(10*q.max()), float(np.diff(rise(q)).mean()/SR)] for q in (abs(y[SR:]), abs(y0[SR:]))]; more = '{:.2f} to {:.2f} uA in {:.4f} s (ngspice {:.2f} to {:.2f} in {:.4f})'.format(*sum(r['microamps, seconds'], []))
+        out[f'{part}, {k}'] = r; print(f"{part}  {str(k):42s} {more}  stuck {s['stuck']}")
+    chip = dict(q.split('=') for q in re.search(r'\.model MN3207 BBD (.*)', (where('Boss BF-2')/'pedal.txt').read_text(encoding='utf-8'))[1].split()); base, scale = (old.dk.num(chip[q]) for q in ('BASE', 'SCALE'))
+    for k in (dict(Manual=0, Depth=0), dict(Manual=.5, Depth=0), dict(Manual=1, Depth=0), dict(Depth=1, Rate=0), dict(Depth=1, Rate=.5), dict(Depth=1, Rate=1)):
+        y, _ = play(files['sweep'], np.zeros(45*SR if k.get('Rate') == 0 else 8*SR), 'flanger', **k); i = np.sort(abs(y[-(len(y)*5)//8:]))*1e-5; r = [1000*(base+scale/q) for q in (i[-1], i[0])]; out[f'delay in ms, {k}'] = r; print(f'delay {str(k):42s} {r[0]:.2f} to {r[1]:.2f} ms')
+    knock = np.zeros(4*SR); knock[SR//2:SR//2+20] = .05
+    for m in (0, .25, .5, .75, 1):
+        y, s = play(where('Boss BF-2')/'pedal.txt', knock, 'flanger', Res=1, Manual=m, Depth=0); r = float(np.sqrt((y[-SR//2:]**2).mean())); out[f'left ringing, Manual={m}'] = r; print(f'Res 1, Manual {m}: {r:.1e} V left 3 s after a knock, stuck {s["stuck"]}')
+    save('flanger', out)
+
 def chips():
     """The bucket brigade, the PT2399 and the photocell alone against numbers from their datasheets."""
     R = 4*SR; t = np.arange(R)/R; out = {}; tone = lambda f, v: v*2**.5*np.sin(2*np.pi*f*t); level = lambda y, f: abs(np.exp(-2j*np.pi*f*t[R//2:])@(y[R//2:]*np.hanning(R-R//2)))*4/(R-R//2)/2**.5
@@ -299,6 +328,8 @@ def chips():
     k = dict(Delay=float(np.log(12.8/5.12)/np.log(10)))              # clock at 40 kHz
     late('mn3007.txt', 'MN3007 at 40 kHz', 12.8, **k); tones('mn3007.txt', 'MN3007 at 40 kHz', [(500, None), (12000, -3)], .1, **k)
     for v, d in ((.78, .5), (1.5, 2.5)): thd('mn3007.txt', 'MN3007 at 40 kHz', v, d, **k)
+    late('mn3207.txt', 'MN3207 at 40 kHz', 12.8, **k); tones('mn3207.txt', 'MN3207 at 40 kHz', [(500, None), (12000, -3)], .1, **k)
+    for v, d in ((.25, .4), (.36, 2.5)): thd('mn3207.txt', 'MN3207 at 40 kHz', v, d, **k)
     for r, ms, d in ((.1, 31, .13), (10.6, 151, .41), (17.3, 228, .63), (27.25, 342, 1)): late('pt2399.txt', f'PT2399 with {r}k', ms, Time=r/50); thd('pt2399.txt', f'PT2399 with {r}k', 1, d, Time=r/50)
     tones('pt2399.txt', 'PT2399', [(300, None), (2500, -3), (4500, -10), (10000, -25)], .1, Time=.1)
     ohms = lambda y: 1e5*y/(1-y); mA = {1: 30e3, 5: 5e3, 10: 2.8e3, 35: 1e3}; y, _ = play(HERE/'tests/cell.txt', np.repeat(list(mA), R), 'chip', R); y = ohms(y)

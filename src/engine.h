@@ -224,7 +224,8 @@ inline Pedal parse(const string& text) {
         auto m = p.models.find(q.model); if (m == p.models.end()) throw Error(q.name+": no .model "+q.model);
         const string& t = m->second.type; const bool ok = q.kind == 'D' ? t == "d" : q.kind == 'Q' ? t == "npn" || t == "pnp" : q.kind == 'J' ? t == "njf" || t == "pjf" : q.kind == 'M' ? t == "nmos" || t == "pmos" : q.kind == 'O' ? t == "opto" : q.kind == 'Y' ? t == "ota" : q.kind == 'N' ? t == "counter" || t == "vco" || t == "phase" : q.kind == 'K' ? t == "core" : q.kind == 'A' ? t == "bbd" || t == "echo" : t == "triode" || t == "dztriode" || t == "cltriode" || (t == "pentode" && q.kind == 'U');
         if (!ok) throw Error(q.name+": wrong kind of .model "+q.model);
-        if (q.kind == 'A' && (t == "echo") != !q.by.empty()) throw Error(q.name+": by= goes with a .model of the kind echo");
+        if (q.kind == 'A' && t == "echo" && q.by.empty()) throw Error(q.name+": an echo needs by=");
+        if (q.kind == 'A' && !q.by.empty() && !(m->second.get("scale", 0) > 0)) throw Error(q.name+": by= needs SCALE= in .model "+q.model);
         if (q.kind == 'N' && !q.control.empty() && (t != "counter" || !p.controls[p.control(q.control)].isSwitch())) throw Error(q.name+": only a counter follows a control, and that must be a switch");
         if (q.kind == 'M' && m->second.get("level", 1) != 1) throw Error(q.name+": only LEVEL=1 is possible");
         if (q.kind == 'U' && q.nodes.size() != (t == "pentode" ? 4u : 3u)) throw Error(q.name+(t == "pentode" ? ": write plate grid screen cathode" : ": write plate grid cathode"));

@@ -22,7 +22,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Delays and reverbs | 6 | echoes and reverbs |
 | Distortions | 3 | hard clipping |
 | Fuzzes | 20 | fuzzes, octave fuzzes and the Big Muff family |
-| Modulation | 5 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
+| Modulation | 6 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
 | Testing circuits | 1 | breadboards and experiments |
 
 To add, rename or remove a category, do it to the folder. A pedal folder straight in `pedals` also works and is listed below the categories. A project remembers the category and the pedal. If the pedal has moved since, the plugin finds it by the name of its own folder, so keep those names different from each other.
@@ -676,6 +676,31 @@ With Drive at 0.5 and Gate at 0 it whistles instead, from 2 kHz at Stab 0.7 down
 - **Choose your pickup under Pickup.** Without it a third of an octave can be 7 dB off, and the guitar's Volume does not change the squeal.
 - It has not been compared with a built pedal.
 
+## Boss BF-2
+
+[The Boss BF-2 flanger of 1980](pedals/Modulation/Boss%20BF-2/pedal.txt), from the schematic of [madbean's Fraudhacker](https://www.madbeanpedals.com/projects/_folders/FilterMod/pdf/Fraudhacker24.pdf), a copy of it. That one switches with a relay, so the Boss's electronic switch and the buffer behind it are missing.
+
+| | |
+|---|---|
+| Sound path round a fixed delay, worst error against ngspice, three settings of Res | 0.0001 % |
+| Worst 1/3-octave band | 0.06 dB |
+| Sweep, the current that drives the clock, three settings | same lowest, highest and time per sweep within 0.1 % |
+| Load, mono / stereo | about 17 / 24 %, measured in turns with Muff-TS R4 and Percolator R1 and scaled to their figures |
+
+| Knob | What it does |
+|---|---|
+| Manual | the delay when Depth is down: 10.2 ms at 0, 2.1 ms in the middle, 1 ms fully up |
+| Depth | how far the sweep moves it. Fully up Manual does nothing, and a slow sweep goes from 0.9 to 10.3 ms |
+| Rate | one sweep in about 13 s fully down, 1.6 s in the middle, 0.09 s fully up. Fast sweeps move the delay less |
+| Res | feedback. Fully up it rings but does not whistle by itself |
+
+- **The clock is simplified.** The chip's delay follows the current that drives its MN3102 clock, without the oscillator itself. The longest delay is set as madbean's instructions set the trimmer, a 50 kHz clock with all knobs down.
+- **The shortest delay, 1 ms, is set to a [published figure](https://www.effectsdatabase.com/model/boss/compact/bf2)**, which gives 1 to 13 ms. The 13 ms is not reached: the trimmer's setting gives 10.2 ms.
+- **The trimmer for Res is set just short of whistling**, at 9k of its 22k.
+- **The MN3207's own distortion and treble loss** come from the data sheets of its copies, the [V3207](https://studylib.net/doc/18495714/v3207-1024-stage-low-noise-bbd-analog-delay-line) and V3208, because Panasonic's was not found. Below 2.6 ms it runs above the clock they allow.
+- **Not modelled:** the chip's noise and clock whine.
+- It has not been compared with a built pedal.
+
 ## Delay, reverb, tremolo and optical pedals
 
 The first seven play robine-spice's circuit files unchanged. It has delay lines, but they are ideal ones, and it has no delay chip or optical part. Those are ours, made from data sheets, and so are the last three circuits.
@@ -709,6 +734,7 @@ Second, that the parts behave as their data sheets say (`check.py chips`):
 | Part | Measured in the plugin's engine | Data sheet |
 |---|---|---|
 | MN3007 at 40 kHz | 12.8 ms; −3.2 dB at 12 kHz; 0.51 % distortion at 0.78 V, 2.4 % at 1.5 V | 12.8 ms; −3 dB; 0.5 %; 2.5 % |
+| MN3207 at 40 kHz | 12.8 ms; −3.2 dB at 12 kHz; 0.40 % distortion at 0.25 V, 2.5 % at 0.36 V | 12.8 ms; −3 dB; 0.4 %; 2.5 % |
 | PT2399, delay | 31, 151, 228 and 342 ms | 31, 151, 228 and 342 ms |
 | PT2399, distortion at those delays | 0.13, 0.45, 0.66 and 0.99 % | 0.13, 0.41, 0.63 and 1 % |
 | PT2399 with its usual filters | −3.9 dB at 2.5 kHz, −8 dB at 4.5 kHz, −26 dB at 10 kHz | −3, −10 and −25 dB |
@@ -796,7 +822,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `K1 L1 L2 .995 IRON` | the same on a core that saturates, which has a `.model`. `K1 L1 1 IRON` is one coil on a core |
 | `A1 out+ out- in+ in- DELAY=300m` | delay line; `MIN=30m MAX=600m GANG=Time` puts the time on a knob, `SWEEP=node` lets a voltage move it |
 | `A1 out+ out- in+ in- chip MIN=… MAX=… GANG=Time` | the same through a chip that has a `.model` |
-| `A1 out+ out- in+ in- chip BY=V1` | PT2399: the current through `V1` (pin 6) sets the time |
+| `A1 out+ out- in+ in- chip BY=V1` | the current through `V1` sets the time: `BASE + SCALE / current` seconds, both from the chip's `.model`. For a PT2399 that is the current out of pin 6, for a bucket brigade the one that drives its clock |
 | `.chip A1 chip` | puts a chip in place of an ideal line in a robine-spice file; goes above `.circuit` |
 | `O1 anode cathode cell cell model` | lamp (LED) and photocell |
 | `Y1 out in+ in- bias V+ V- model` | half an LM13700: an amplifier whose gain is set by the current into its bias pin. With its linearizing diodes, their pin goes before the model |
@@ -930,6 +956,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 |---|---|
 | `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the Boss FZ-2, the Fuzz Face, the Big Muffs and the Fuzz Factory, the op-amp pedals with the Intersound IVP, the Protolith and the part of the Flock without logic, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell |
+| `check.py flanger` | the Boss BF-2: sound path and sweep against ngspice, how far the delay goes, that Res does not whistle |
 | `check.py chips` | the delay chips, the photocell and the LM13700 against their data sheets |
 | `check.py logic` | the logic against its formulas, the CD4046's oscillator against its data sheet, a phase-locked loop against one solved from edge to edge, a Schmitt trigger against its own thresholds |
 | `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the three transformer pedals |
