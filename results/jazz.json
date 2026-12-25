@@ -1,0 +1,68 @@
+{
+ "SPK1, {'Effect': 1}": {
+  "esr": 1.4424029498888183e-06,
+  "band": 0.018762078572746407,
+  "stuck": 0,
+  "worst_iterations": 8
+ },
+ "SPK2, {'Effect': 1}": {
+  "esr": 1.4710060667767302e-06,
+  "band": 0.01423357678355574,
+  "stuck": 0,
+  "worst_iterations": 8
+ },
+ "SPK2, start": {
+  "esr": 1.9281943642131443e-06,
+  "band": 0.00994709522479888,
+  "stuck": 0,
+  "worst_iterations": 8
+ },
+ "SPK2, {'Effect': 1, 'Dist switch': 0, 'Distortion': 1, 'Volume': 0.5}": {
+  "esr": 2.9215172972257604e-06,
+  "band": 0.022384667240370297,
+  "stuck": 0,
+  "worst_iterations": 11
+ },
+ "SPK1, {'Effect': 1, 'Volume': 1, 'Bright': 0}": {
+  "esr": 1.360445268899105e-06,
+  "band": 0.005235495527733589,
+  "stuck": 0,
+  "worst_iterations": 9
+ },
+ "SPK2, {'Reverb': 1, 'Volume': 0.6, 'Treble': 0.8}": {
+  "esr": 5.488001349432469e-06,
+  "band": 0.011826939887680894,
+  "stuck": 0,
+  "worst_iterations": 9
+ },
+ "SPK2, {'Reverb': 0, 'Volume': 1, 'Input': 1}": {
+  "esr": 1.0214157284823592e-06,
+  "band": 0.02138169320352465,
+  "stuck": 0,
+  "worst_iterations": 8
+ },
+ "oscillator, Chorus": {
+  "engine": [
+   1503.0416666666665,
+   3.109795036652317,
+   11.8926548355179
+  ],
+  "ngspice": [
+   1503.0208333333333,
+   3.1098294019746286,
+   11.892598841544466
+  ]
+ },
+ "oscillator, {'Effect': 2, 'Speed': 1}": {
+  "engine": [
+   111.77083333333333,
+   0.9326977251692155,
+   14.052566277766164
+  ],
+  "ngspice": [
+   111.75,
+   0.9326853024963484,
+   14.052731159400091
+  ]
+ }
+}

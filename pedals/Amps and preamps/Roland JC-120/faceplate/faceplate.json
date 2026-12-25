@@ -1,0 +1,131 @@
+{
+ "name": "Roland-JC-120",
+ "enclosure": "1590DD",
+ "layout": {
+  "pots": [
+   [
+    -57.15,
+    36
+   ],
+   [
+    -34.29,
+    36
+   ],
+   [
+    -11.43,
+    36
+   ],
+   [
+    11.43,
+    36
+   ],
+   [
+    34.29,
+    36
+   ],
+   [
+    57.15,
+    36
+   ],
+   [
+    -11.43,
+    2
+   ],
+   [
+    11.43,
+    2
+   ]
+  ],
+  "toggles": [
+   [
+    -57.15,
+    2
+   ],
+   [
+    -34.29,
+    2
+   ],
+   [
+    34.29,
+    2
+   ],
+   [
+    57.15,
+    2
+   ]
+  ],
+  "led": [
+   -40.5,
+   -39
+  ]
+ },
+ "knob_d": 15.0,
+ "notes": "For the plugin. Positions as in ../pedal.txt.",
+ "labels": {
+  "K1": "VOLUME",
+  "K2": "TREBLE",
+  "K3": "MIDDLE",
+  "K4": "BASS",
+  "K5": "DISTORTION",
+  "K6": "REVERB",
+  "K7": "SPEED",
+  "K8": "DEPTH",
+  "T1": [
+   "HIGH",
+   "LOW"
+  ],
+  "T2": [
+   "BRIGHT",
+   "OFF"
+  ],
+  "T3": [
+   "DIST",
+   "OFF"
+  ],
+  "T4": [
+   "CHORUS",
+   "VIBRATO"
+  ]
+ },
+ "front": {
+  "background": {
+   "gradient": [
+    "#3a3f45",
+    "#15171a"
+   ],
+   "direction": "vertical"
+  },
+  "grain": 6,
+  "label_color": "#eceff1",
+  "items": [
+   {
+    "text": "OFF",
+    "at": [
+     68,
+     2
+    ],
+    "cap": 2.2,
+    "color": "#eceff1"
+   },
+   {
+    "text": "JAZZ CHORUS",
+    "at": [
+     0,
+     -23
+    ],
+    "cap": 7,
+    "color": "#eceff1"
+   },
+   {
+    "text": "JC-120  STEREO  60 W + 60 W",
+    "at": [
+     0,
+     -33.5
+    ],
+    "cap": 2.6,
+    "color": "#6fb7e6"
+   }
+  ],
+  "shadow": true
+ }
+}

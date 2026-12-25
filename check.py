@@ -1,4 +1,4 @@
-"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|tubes|delays|coils|chips|logic|knobs|rates|pickup|live|loud"""
+"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|tubes|delays|coils|chips|jazz|logic|knobs|rates|pickup|live|loud"""
 import hashlib, json, re, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
@@ -344,6 +344,38 @@ def chips():
     for i, v, r in zip((1e-4, 1e-3, .01, .1, 1), ota([1e-4, 1e-3, .01, .1, 1], Measure=2), (.98, 1.1, 1.24, 1.37, 1.49)): show(f'LM13700, bias pin at {i:g} mA, volts', v, r)
     for i, v, r in zip((.1, .5, 1), ota([.1, .5, 1], Measure=3), (.47, 2, 4)): show(f'LM13700, input current at {i:g} mA, uA', 1e6*v, r)
     save('chips', out)
+
+JAZZ = [('SPK1', dict(Effect=1)), ('SPK2', dict(Effect=1)), ('SPK2', dict()), ('SPK2', {'Effect': 1, 'Dist switch': 0, 'Distortion': 1, 'Volume': .5}), ('SPK1', dict(Effect=1, Volume=1, Bright=0)), ('SPK2', dict(Reverb=1, Volume=.6, Treble=.8)), ('SPK2', dict(Reverb=0, Volume=1, Input=1))]
+
+def jazz_file(k):
+    """The JC-120 with one speaker as its output and 4 ms in place of its bucket brigade, which check.py chips checks. 'lfo' is its slow oscillator alone."""
+    s = re.sub(r'(?m)^\.face .*$', '.size 180.3 112.2', (where('Roland JC-120')/'pedal.txt').read_text(encoding='utf-8')); a = s.index('* ---- slow oscillator'); b, e = s.index('.always', a), s.index('ESW sq', a); f = OUT/f'jazz {k}.txt'
+    if k == 'lfo': s = re.sub(r'(?m)^\.model (?!clamp).*$', '', s[:s.index('* ---- supplies')])+'RSRC SRC 0 1Meg\nV15 v15 0 15\n'+s[a:e]; out = 'lfo'
+    else: s = (s[:a]+s[b:]).replace('MN3007 BY=VCLOCK', 'DELAY=4m'); out = JAZZ[k][0]
+    OUT.mkdir(parents=True, exist_ok=True); f.write_text(re.sub(r'(?m)^\.out .*$', f'.out {out}', s), encoding='utf-8'); return f
+
+def jazz_truth(a):
+    j, k = a; d = deck(jazz_file(j), **k); run = lambda o: kept(f'box_jazz_{j}_{len(k)}', jazz_feed(j, k), [d[0], o, *d[2:]], step=2e-5 if j == 'lfo' else 2e-6, reltol=1e-4)
+    if j == 'lfo': return run('.options method=trap')
+    gear = '.options reltol=1e-4 abstol=1e-9 vntol=1e-6 itl4=200 method=gear cshunt=1e-13'
+    if k.get('Reverb') == 1: return run(gear)   # with trap it stops there
+    try: return run('.options reltol=1e-4 method=trap cshunt=1e-13')
+    except RuntimeError: return run(gear)
+
+def jazz_feed(j, k): return np.zeros(int(SR*(.5 if k else 3.2))) if j == 'lfo' else feed(SPANS[SPAN])[int(1.1*SR):int(1.9*SR)]
+
+def jazz():
+    """The Roland JC-120's two speakers and its oscillator against ngspice. About four minutes the first time."""
+    jobs = [*((j, k) for j, (_, k) in enumerate(JAZZ)), ('lfo', {}), ('lfo', dict(Effect=2, Speed=1))]; out = {}
+    with ProcessPoolExecutor(6) as ex: refs = list(ex.map(jazz_truth, jobs))
+    for (j, k), (y0, _) in zip(jobs, refs):
+        y, s = play(jazz_file(j), jazz_feed(j, k), 'jazz', **k)
+        if j == 'lfo':
+            def swing(z): z = z[len(z)//3:]; c = np.flatnonzero((z[:-1] < 7.5) & (z[1:] >= 7.5)); return [float(np.diff(c).mean()/SR*1e3), float(z.min()), float(z.max())]
+            r = dict(engine=swing(y), ngspice=swing(y0)); print(f'oscillator {str(k or "Chorus"):40s} ms, lowest and highest volts: '+', '.join(f'{q} '+' '.join(f'{x:.2f}' for x in v) for q, v in r.items())); out[f'oscillator, {k or "Chorus"}'] = r; continue
+        r = dict(esr=esr(y0, y), band=worst(y0, y), stuck=s['stuck'], worst_iterations=s['worst']); out[f'{JAZZ[j][0]}, {k or "start"}'] = r
+        print(f"{JAZZ[j][0]} {str(k or 'start'):76s} ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB  peak {abs(y).max():.2f} V (ngspice {abs(y0).max():.2f})  worst {s['worst']}, stuck {s['stuck']}")
+    save('jazz', out)
 
 def hertz(volts, ohms, supply=9., vto=1.37, kp=150e-6, swing=.31, farads=100e-9):
     """The oscillator of a 4046 from its formula, read backwards: from the current to the volts on its control pin that it takes."""

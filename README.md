@@ -16,7 +16,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 
 | Category | Pedals | What goes in |
 |---|---|---|
-| Amps and preamps | 17 | anything that needs a cabinet after it |
+| Amps and preamps | 18 | anything that needs a cabinet after it |
 | Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 4 | compressors, wahs, EQs, and later envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
@@ -33,7 +33,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 - The sides never mix. Each one is what the pedal gives in mono with that side's signal.
 - Chorus, phaser and tremolo swing in step on both sides, so they do not widen a mono signal.
-- It takes about 1.4 times the processor load of mono, 1.9 times at most, and twice for the Desolate Fuzz with Crush on and Gain open. The heaviest are the Orange Rockerverb 50 (about 55 % of one core with its springs on, 30 % without), the Friedman BE-100 (about 45 % in HBE with Gain full, 20 % as it starts), the Desolate Fuzz (about 44 % at its heaviest, 27 % as it starts), the Muffin Factory (about 39 % at its heaviest, 36 % as it starts, 12 % all silicon), the Sunn Model T (about 30 %), the Trainwreck Express (about 31 % at its heaviest, 24 % as it starts), the JCM800 (28 %), the AC30 (25 %) and Muff-TS R4 (22 %).
+- It takes about 1.4 times the processor load of mono, 1.9 times at most, and twice for the Desolate Fuzz with Crush on and Gain open. The heaviest are the Roland JC-120 (about 42 % of one core as it starts, 55 % with distortion, 84 % with everything full; stereo is in its own section), the Orange Rockerverb 50 (about 55 % of one core with its springs on, 30 % without), the Friedman BE-100 (about 45 % in HBE with Gain full, 20 % as it starts), the Desolate Fuzz (about 44 % at its heaviest, 27 % as it starts), the Muffin Factory (about 39 % at its heaviest, 36 % as it starts, 12 % all silicon), the Sunn Model T (about 30 %), the Trainwreck Express (about 31 % at its heaviest, 24 % as it starts), the JCM800 (28 %), the AC30 (25 %) and Muff-TS R4 (22 %).
 - **Muff-TS R4 and a whole amp fit on one track in stereo**, though REAPER runs a track's effects on one core. At 48 kHz with blocks of 128 samples, one after the other:
 
   | Muff-TS R4 into | Average, one core | Slowest block |
@@ -334,6 +334,39 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 - **Another bias would not make it less harsh.** From -44 to -30 V the highs of a hard chord change by 0.3 dB, and the tones folded back by the sample rate by at most 1.5 dB with EL34 and 3.5 dB with 6V6 (2x off). At -44 V a clean tone distorts over 5 times as much with EL34 as at -36 V, and at -30 V both kinds of tube run hotter than their limit (28 W of 25, 18 W of 14).
 - **Estimated, because the drawing does not say:** the bias (-36 V; the two published figures are -30 and -40 V), the output transformer beyond its 6.6k, how much the supply sags, the taper of Treble, which way Presence turns, and the Off position of Bright.
 - It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
+
+## Roland JC-120
+
+[This whole Jazz Chorus](pedals/Amps%20and%20preamps/Roland%20JC-120/pedal.txt) is channel 2 and both 60 W power amps of [Roland's service notes](https://archive.org/details/Roland_JC-120_Service_Notes_5_1983), 5th edition, 20 January 1983. It has the distortion, the spring reverb, and the chorus and vibrato with their MN3007 bucket brigade.
+
+**Put it on a stereo track and leave the plugin on Mono.** The amp's chorus happens in the air between its two speakers: speaker 1 (left) always plays dry, speaker 2 (right) only the delayed sound at Chorus and Vibrato. Mono already plays both speakers. A mono track may hear speaker 1 alone. The plugin's Stereo is only for a guitar track that differs left and right.
+
+| Setting | Error against ngspice | Worst 1/3-octave band |
+|---|---|---|
+| Effect off, speaker 1 / speaker 2 | 0.0001 / 0.0002 % | 0.02 / 0.01 dB |
+| Chorus (as it starts), speaker 2 | 0.0002 % | 0.01 dB |
+| Distortion full, Volume 0.5 | 0.0003 % | 0.02 dB |
+| Volume full, Bright on | 0.0001 % | 0.01 dB |
+| Reverb full, Volume 0.6, Treble 0.8 | 0.0006 % | 0.01 dB |
+| Reverb off, Volume full, Low input | 0.0001 % | 0.02 dB |
+
+| Setting | Load, mono / stereo |
+|---|---|
+| Effect off | about 25 / 35 % |
+| Chorus (as it starts) | about 42 / 63 % |
+| Chorus and distortion | about 55 / 80 % |
+| Chorus, with Distortion, Volume and Reverb full | about 84 / 170 % |
+
+- **The last of these does not run in stereo**, and in mono it needs most of a core. A larger block or Effect at Off helps in mono.
+- The loads were measured in the plugin in turns with the Orange Rockerverb 50 and scaled to its figures.
+- For the comparison with ngspice, a fixed delay of 4 ms stood in for the bucket brigade. `check.py chips` checks that part against its data sheet.
+- **The slow oscillator agrees with ngspice** to 0.02 %. Against the waveforms on Roland's sheet: Vibrato takes 112 ms at full Speed (Roland 120) and 490 ms at the lowest (500), Chorus 1.5 s (1.2).
+- **Most of the levels on Roland's sheet are met within about half a decibel.** The delayed sound is 2.4 dB weaker (1.66 V, Roland 2.2 V). That is within the spread of the MN3007's data sheet.
+- Each speaker gets 66 W with 0.2 % distortion from a 1 kHz tone.
+- **Simplified:** each power amp is an amplifier with the real parts around it, within 0.3 % of all its 12 transistors in ngspice. The clock of the bucket brigade is a formula, within 2 % of a calculation of the real one. `pedal.txt` lists the rest.
+- **Estimated:** the springs, because no data for Roland's Z-3F tank has been found, and the FETs' spread.
+- **Left out:** channel 1, the detector that stops the vibrato when nobody plays, and the sag of the supply.
+- It plays into fixed resistors, not speakers, needs a cabinet on each side after it, and has not been compared with a real one.
 
 ## TTTSNB Preamp and TTTSNB EQ
 
@@ -966,6 +999,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the Boss FZ-2, the Fuzz Face, the Big Muffs and the Fuzz Factory, the op-amp pedals with the Intersound IVP, the Protolith and the part of the Flock without logic, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell |
 | `check.py flanger` | the Boss BF-2: sound path and sweep against ngspice, how far the delay goes, that Res does not whistle |
+| `check.py jazz` | the Roland JC-120: both speakers and the slow oscillator against ngspice |
 | `check.py chips` | the delay chips, the photocell and the LM13700 against their data sheets |
 | `check.py logic` | the logic against its formulas, the CD4046's oscillator against its data sheet, a phase-locked loop against one solved from edge to edge, a Schmitt trigger against its own thresholds |
 | `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the three transformer pedals |
