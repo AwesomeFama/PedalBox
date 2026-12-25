@@ -53,7 +53,7 @@ public:
     void jump(const double* target) { std::copy(target, target+KNOBS, at); now = chosen(); wake(); }   // no gliding: nothing is playing
     void wake() { fade = 0; tune(*now); try { now->rest(true); } catch (...) {} }
 
-    // n is at most STEP. target: where the KNOBS should be, or null to leave them. In mono the pedal hears the left channel and plays on both.
+    // n is at most STEP. target: where the KNOBS should be, or null to leave them. In mono the pedal hears the left channel and plays on both, or its two outputs left and right.
     void run(const double (*in)[STEP], double (*out)[STEP], int n, const double* target) {
         if (target) {
             bool moved = false, flipped = false;
@@ -63,10 +63,10 @@ public:
             if (moved) now->fold();
             if (flipped) { pedal::Circuit* next = chosen(); if (next != now) { old = now; now = next; wake(); fade = length; } else if (!one) tune(*now); }
         }
-        for (int k = 0; k < n; k++) {
+        const int many = now->channels(); for (int k = 0; k < n; k++) {
             const double u[2] = {in[0][k], in[1][k]}; double y[2], z[2]; now->sample(u, y);
-            if (fade) { const double w = double(fade--)/length; old->sample(u, z); for (int s = 0; s < sides; s++) y[s] += w*(z[s]-y[s]); }
-            out[0][k] = y[0]; out[1][k] = y[sides-1];
+            if (fade) { const double w = double(fade--)/length; old->sample(u, z); for (int s = 0; s < many; s++) y[s] += w*(z[s]-y[s]); }
+            out[0][k] = y[0]; out[1][k] = y[many-1];
         }
     }
 

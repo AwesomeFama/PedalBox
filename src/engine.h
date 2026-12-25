@@ -44,8 +44,8 @@ struct Part { char kind; string name; vector<string> nodes; double value = 0; st
 struct Block { vector<string> ports; vector<Part> parts; };                // a .subckt
 struct Model { string type; std::map<string, double> p; double get(const char* k, double d) const { auto i = p.find(k); return i == p.end() ? d : i->second; } };
 
-struct Pedal {
-    string name = "Pedal", version = "1", about, face, in, out, text; double faceW = 56, faceH = 111, volts = 5, voltsOut = 5, ledX = 0, ledY = 0, footX = 0, footY = -45.1; bool led = false;
+struct Pedal {                                                             // right: the second output, if there is one
+    string name = "Pedal", version = "1", about, face, in, out, right, text; double faceW = 56, faceH = 111, volts = 5, voltsOut = 5, ledX = 0, ledY = 0, footX = 0, footY = -45.1; bool led = false;
     vector<Control> controls; vector<Part> parts; const Part* coil(const string& name) const { for (const Part& q : parts) if (q.kind == 'L' && low(q.name) == name) return &q; return nullptr; } std::map<string, Model> models;
     int control(const string& n) const { for (size_t i = 0; i < controls.size(); i++) if (low(controls[i].name) == low(n)) return (int)i; throw Error("no knob or switch called "+n); }
 };
@@ -131,7 +131,7 @@ inline Pedal parse(const string& text) {
                 else if (k == ".size") { need(3); p.faceW = number(w[1]); p.faceH = number(w[2]); }
                 else if (k == ".volts") { need(2); p.volts = number(w[1]); p.voltsOut = w.size() > 2 ? number(w[2]) : p.volts; if (p.volts <= 0 || p.voltsOut <= 0) throw Error("value must be above zero"); }
                 else if (k == ".in") { need(2); p.in = w[1]; }
-                else if (k == ".out") { need(2); p.out = w[1]; }
+                else if (k == ".out") { need(2); p.out = w[1]; if (w.size() > 2) p.right = w[2]; }
                 else if (k == ".led") { need(3); p.led = true; p.ledX = number(w[1]); p.ledY = number(w[2]); }
                 else if (k == ".foot") { need(3); p.footX = number(w[1]); p.footY = number(w[2]); }
                 else if (k == ".chip") { need(3); chips[low(w[1])] = low(w[2]); }  // .chip ATime MN3005: the ideal delay line of a netlist becomes this .model
@@ -707,12 +707,12 @@ public:
             else { const int trebleHeard = inner("the tone capacitor heard"); fixed.push_back({load, -1, 1/pot+1/Pickup::INTERFACE}); fixed.push_back({load, trebleHeard, 1/pot}); cap(trebleHeard, -1, Pickup::TREBLE); cap(load, -1, cable); }
             pots.push_back({sleeve, in, pickup, pot, 'A', n, 1}); pots.push_back({pickup, treble, treble, pot, 'A', n+1, 1}); cap(treble, sleeve, Pickup::TREBLE); cap(in, sleeve, cable);
         }
-        couple(p, parts, wound, inner); sources.push_back({source, -1, 0, true}); const int o = node(p.out);
+        couple(p, parts, wound, inner); sources.push_back({source, -1, 0, true}); const int o = node(p.out); if (!p.right.empty()) outs[1] = node(p.right);
         nodes = (int)index.size(); N = nodes+(int)sources.size()+coils; NX = (int)caps.size(); NP = (int)ports.size(); NT = (int)taps.size();
         for (const Line& l : lines[0]) known.push_back(l.source); for (const Wave& w : waves) known.push_back(w.source); for (const Logic& l : logic[0]) for (int k = 0; k < l.outs(); k++) known.push_back(l.source+k); NF = (int)known.size();
         if (NP > MAXP) throw Error("too many transistors, tubes and diodes at once ("+std::to_string(NP)+" junctions, limit "+std::to_string(MAXP)+")");
         if (NX > MAXX) throw Error("too many capacitors and coils at once"); if (NF > MAXF || NT > 2*MAXF) throw Error("too many delay lines, oscillators and logic chips at once"); if (N > 400) throw Error("too many nodes at once");
-        S0.assign(N*N, 0); b0.assign(N, 0); bu.assign(N, 0); outNode = o; if (o < 0) throw Error("the output is grounded");
+        S0.assign(N*N, 0); b0.assign(N, 0); bu.assign(N, 0); outs[0] = o; two = !p.right.empty(); if (o < 0 || (two && outs[1] < 0)) throw Error("the output is grounded");
         for (const Link& r : fixed) stamp(S0, r.a, r.b, r.v);
         for (size_t k = 0; k < sources.size(); k++) {
             const int r = nodes+(int)k; if (sources[k].a >= 0) { S0[r*N+sources[k].a] += 1; S0[sources[k].a*N+r] += 1; } if (sources[k].b >= 0) { S0[r*N+sources[k].b] -= 1; S0[sources[k].b*N+r] -= 1; }
@@ -740,7 +740,7 @@ public:
         };
         for (const Device& d : devices) if (d.kind == 'Q') place(bipolars, d); else if (d.kind == 'J') place(jfets, d); else if (d.kind == 'Z') place(triodes, d); else if (d.kind == 'N') place(pentodes, d); else if (d.kind == 'A') place(amplifiers, d); else if (d.kind == 'C') place(lone, d); else if (d.kind != 'D') place(pairs, d);
         for (bool plain : {true, false}) for (const Device& d : devices) if (d.kind == 'D' && d.plain() == plain) { if (d.twin) place(twins, d); else place(diodes, d); }
-        rowsA = nv*W+NX+1+NT; strideA = (rowsA+3)&~3; colsA = NX+2+NF; strideB = ((NX+1+NT)*C+3)&~3;
+        rowsA = nv*W+NX+1+NT+two; strideA = (rowsA+3)&~3; colsA = NX+2+NF; strideB = ((NX+1+NT+two)*C+3)&~3;
         A.size(strideA*colsA); B.size(strideB*NP); K.size(4*nv*NP); state.size((NX+2+NF)*C); work.resize(N*N); rhs.resize(N*(NX+NP+2+NF)); run = C == 1 ? &Circuit::step<1> : &Circuit::step<2>;
         auto set = [&](V* x, int r, double a) { for (int s = 0; s < C; s++) ((double*)x)[slot[r]*C+s] = a; };
         for (const Device& d : devices) for (int r = d.port; r < d.port+d.size(); r++) {
@@ -772,12 +772,13 @@ public:
         if (side < 0) for (Wave& w : waves) w.phase = 0;
     }
 
+    int channels() const { return two ? 2 : sides; }                       // how many numbers sample() gives. With two sides and two outputs, the left side plays its first and the right side its second
     void sample(const double* u, double* out) {                            // one sample in volts for every side, oversampled inside
-        double in[2], y[2]; const int L = TAPS*over;
-        if (over == 1) { (this->*run)(u, y); for (int s = 0; s < sides; s++) out[s] = guard(y[s], s); return; }
+        double in[2], y[2]; const int L = TAPS*over, many = channels();
+        if (over == 1) { (this->*run)(u, y); for (int s = 0; s < many; s++) out[s] = guard(y[s], s); return; }
         for (int s = 0; s < sides; s++) hist[s][hp] = hist[s][hp+TAPS] = u[s]; hp = (hp+1)%TAPS;
-        for (int k = 0; k < over; k++) { for (int s = 0; s < sides; s++) in[s] = dot(filter.up[k], hist[s]+hp, TAPS); (this->*run)(in, y); for (int s = 0; s < sides; s++) lowbuf[s][lp] = lowbuf[s][lp+L] = guard(y[s], s); lp = (lp+1)%L; }
-        for (int s = 0; s < sides; s++) out[s] = dot(filter.down, lowbuf[s]+lp, L);
+        for (int k = 0; k < over; k++) { for (int s = 0; s < sides; s++) in[s] = dot(filter.up[k], hist[s]+hp, TAPS); (this->*run)(in, y); for (int s = 0; s < many; s++) lowbuf[s][lp] = lowbuf[s][lp+L] = guard(y[s], s); lp = (lp+1)%L; }
+        for (int s = 0; s < many; s++) out[s] = dot(filter.down, lowbuf[s]+lp, L);
     }
     double sample(double u) { double in[2] = {u, u}, out[2]; sample(in, out); return out[0]; }
     int latency() const { return over == 1 ? 0 : TAPS-1; }
@@ -798,7 +799,7 @@ private:
     vector<Link> fixed, caps, ports; vector<Flow> flows; vector<int> coil; int coils = 0;   // coil: its row, -1 for a capacitor
     vector<Pot> pots; vector<Device> devices; std::map<std::tuple<string, int, int>, int> back; vector<double> S0, b0, bu, gc, work, rhs, values;   // back: diodes that another could join the other way round
     struct Matrix { vector<V> x; void size(size_t n) { x.assign(n/4+2, 0.); } double* data() { return (double*)x.data(); } double& operator[](size_t k) { return data()[k]; } };
-    Matrix A, B, K, state; int sides, nodes = 0, outNode = 0, rowsA, strideA, colsA, strideB;
+    Matrix A, B, K, state; int sides, nodes = 0, outs[2] = {}, rowsA, strideA, colsA, strideB; bool two = false;   // outs: the nodes heard, the second only if there are two
     // What moves by itself on every side: photocells, and the friction in cores
     struct Glow { Cell cell; Device* device; int lane; }; struct Drag { int port, lane; std::unique_ptr<Friction> friction; }; vector<Glow> glows; vector<Drag> drags;
     vector<Bipolars> bipolars; vector<Jfets> jfets; vector<Twins> twins; vector<Diodes> diodes; vector<Triodes> triodes; vector<Pentodes> pentodes; vector<Amplifiers> amplifiers; vector<Others> lone, pairs;
@@ -824,7 +825,7 @@ private:
         for (Drag& d : drags) if (d.lane%C == s) { d.friction->rest(); d.friction->follow(((double*)v)[d.lane]); }
         for (Line& l : lines[s]) { if (l.sweep >= 0) l.swept(across(operating, taps[l.sweep].a, taps[l.sweep].b)); l.fill(across(operating, taps[l.tap].a, taps[l.tap].b)); }
         for (Logic& l : logic[s]) l.rest([&](int k) { return across(operating, taps[k].a, taps[k].b); });
-        std::fill(std::begin(hist[s]), std::end(hist[s]), 0.); std::fill(std::begin(lowbuf[s]), std::end(lowbuf[s]), operating[outNode]);
+        std::fill(std::begin(hist[s]), std::end(hist[s]), 0.); for (int c = s; c < channels(); c += sides) std::fill(std::begin(lowbuf[c]), std::end(lowbuf[c]), heard(c));
     }
 
     static string ground(const string& n) { return n == "gnd" ? "0" : n; }
@@ -974,13 +975,13 @@ private:
         for (int col = 0; col < colsA; col++) {
             double* a = A.data()+col*strideA; const int c = col < NX+2 ? col : col+NP; for (int r = 0; r < NP; r++) a[slot[r]] = pick(ports[r], c); a += first;
             for (int r = 0; r < NX; r++) a[r] = sign(r)*(2*gc[r]*volt(r, c)-(c == 2+r ? 1 : 0));   // next state of capacitor r; a coil's runs the other way
-            a[NX] = rhs[outNode*m+c]; for (int r = 0; r < NT; r++) a[NX+1+r] = pick(taps[r], c);
+            a[NX] = rhs[outs[0]*m+c]; for (int r = 0; r < NT; r++) a[NX+1+r] = pick(taps[r], c); if (two) a[NX+1+NT] = rhs[outs[1]*m+c];
         }
         for (int k = 0; k < NF; k++) for (int s = 0; s < sides; s++) for (Logic& l : logic[s]) if (l.self >= 0 && l.source == known[k]) l.slope = A.data()[(2+NX+k)*strideA+first+NX+1+l.self];
         floating = false;
         for (int c = 0; c < NP; c++) {
             double *b = B.data()+c*strideB, *k = K.data()+c*4*nv, most = 0; auto put = [&](double* m, int r, double x) { for (int s = 0; s < C; s++) m[r*C+s] = x; };
-            for (int r = 0; r < NX; r++) put(b, r, sign(r)*2*gc[r]*volt(r, 2+NX+c)); put(b, NX, rhs[outNode*m+2+NX+c]); for (int r = 0; r < NT; r++) put(b, NX+1+r, pick(taps[r], 2+NX+c));
+            for (int r = 0; r < NX; r++) put(b, r, sign(r)*2*gc[r]*volt(r, 2+NX+c)); put(b, NX, rhs[outs[0]*m+2+NX+c]); for (int r = 0; r < NT; r++) put(b, NX+1+r, pick(taps[r], 2+NX+c)); if (two) put(b, NX+1+NT, rhs[outs[1]*m+2+NX+c]);
             for (int r = 0; r < NP; r++) { const double x = pick(ports[r], 2+NX+c); put(k, slot[r], x); most = std::max(most, std::abs(x)); } put((double*)reach, slot[c], most); floating |= most > 1e9;
         }
     }
@@ -1182,7 +1183,7 @@ private:
         each([&](auto& p) { p.carry(dv, i, q); });                         // the last step was tiny: carry currents and charges along their slopes
         const double* now = (const double*)i; alignas(32) double c[MAXP*C+4]; for (int k = 0; k < NP; k++) for (int s = 0; s < C; s++) c[k*C+s] = now[slot[k]*C+s];
         const double *b = B.data(), *rest = room+4*nv; const int stride = strideB; mul<C>([=](int k) { return b+k*stride; }, NP, stride/4, c, rest, next);
-        memcpy(x+2*C, next, NX*C*sizeof(double)); for (int s = 0; s < C; s++) out[s] = next[NX*C+s];
+        memcpy(x+2*C, next, NX*C*sizeof(double)); for (int s = 0; s < C; s++) out[s] = next[NX*C+s]; if (two) out[1] = next[(NX+1+NT)*C+C-1];
         for (int g = 0; g < nv; g++) past[g] = q[g]+q[g]-past[g];          // trapezoidal rule: the charging current is q-past, and the next one's past is q plus it
         for (Glow& w : glows) w.cell.follow(*w.device, now[w.lane]);
         for (Drag& d : drags) d.friction->follow(((const double*)v)[d.lane]);
@@ -1190,7 +1191,8 @@ private:
         for (int s = 0; s < C; s++) for (Logic& l : logic[s]) l.next([tap = next+(NX+1)*C+s](int k) { return tap[k*C]; });
     }
 
-    double guard(double y, int s) { if (finite(y) && std::abs(y) < 1e4) return y; stuck++; try { rest(true, s); } catch (...) {} return operating[outNode]; }
+    double guard(double y, int s) { if (finite(y) && std::abs(y) < 1e4) return y; stuck++; try { rest(true, std::min(s, sides-1)); } catch (...) {} return heard(s); }
+    double heard(int channel) const { return operating[outs[channel && two]]; }
 
     // A pentode's plate current has a corner where the plate meets the cathode. A step across it stops just behind, or Newton's method jumps to and fro.
     static double corner(double was, double x) { const double e = 1e-7; if ((was > 2*e && x <= 0) || (was <= 0 && x > e)) return e; return was > 0 && x <= 0 ? -e : x; }

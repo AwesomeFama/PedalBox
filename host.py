@@ -154,6 +154,13 @@ def stereo():
     b.start(); y = b.run(x, right=z); ok(near((y[0], one('Percolator R1', x)[0][0]), (y[1], one('Percolator R1', z)[0][0])), 'and plays in stereo when opened'); b.stop(); b.start(96000); y = b.run(x, right=z); ok(near((y[1], one('Percolator R1', z, rate=96000)[0][0])), 'also after the sample rate changes'); b.stop(); b.put(Stereo=0); b.start(96000); y = b.run(x, right=z); ok(same(y[0], y[1]), 'turned off while nothing plays'); b.close()
     b = Box(); b.load(pedal(n)); b.put(Stereo=1); b.start(); y = b.run(x, wires=1); ok(near((y[0], mono)) and not y[1].any(), 'a host with one channel gets the left side'); b.close()
 
+    # two outputs: the second is the first one's treble. Each against a pedal that has it as its only output
+    for n in ('Percolator R1', 'PT2399 Echo'):
+        text = pedal(n); node = re.search(rb'(?m)^\.out (\S+)', text)[1]; out = lambda o: re.sub(rb'(?m)^\.out .*$', b'.out '+o, text)+b'\nCSECOND '+node+b' SECOND 1n\nRSECOND SECOND 0 100k\n'; both = node+b' SECOND'
+        def play(o, left, right=None, two=0, moves=()): b = Box(); assert b.load(out(o)); b.put(Stereo=two); b.start(); y = b.run(left, 512, moves, right); b.close(); return y
+        m = [(20000, 'Output trim', -6), (50000, 'Bypass', 1), (60000, 'Bypass', 0)]; y, l, r = play(both, x, z, moves=m), play(node, x, moves=m), play(b'SECOND', x, moves=m); ok(near((y[0], l[0]), (y[1], r[0])) and not same(y[0], y[1]), f'{n} with two outputs, mono: left the first, right the second, {far((y[0], l[0]), (y[1], r[0])):.1e}')
+        y, r = play(both, x, z, 1), play(b'SECOND', z); l = play(node, x); ok(near((y[0], l[0]), (y[1], r[0])), f"in stereo: the left side's first and the right side's second, {far((y[0], l[0]), (y[1], r[0])):.1e}")
+
 def switches():
     """A pedal with too many switches to work out every combination at once: against the same pedal without the extra ones."""
     sys.path.insert(0, str(HERE)); from check import feed, SPANS

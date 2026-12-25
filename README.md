@@ -2,7 +2,7 @@
 
 One plugin that plays any pedal described in a text file. Each pedal is a folder with its circuit and its face; adding one needs no programming and no rebuild.
 
-It is a 64-bit Windows CLAP plugin, tested in REAPER 7.39. It needs a processor with AVX2 (Intel Core since 2013, AMD Ryzen); on an older one it does not load. It plays in mono (the left channel in, both out) or in stereo.
+It is a 64-bit Windows CLAP plugin, tested in REAPER 7.39. It needs a processor with AVX2 (Intel Core since 2013, AMD Ryzen); on an older one it does not load. It plays in mono (the left channel in, both out) or in stereo. A pedal with two outputs plays them left and right.
 
 ## Install
 
@@ -29,7 +29,7 @@ To add, rename or remove a category, do it to the folder. A pedal folder straigh
 
 Drag a knob up or down. Shift moves it finely, double click resets it, the wheel works too. Click a DIP lever to flip it. Drag **In** and **Out** at the top for level.
 
-**Click Mono at the bottom right for stereo.** Each side then goes through a pedal of its own, and one set of knobs, switches and trims moves both.
+**Click Mono at the bottom right for stereo.** Each side then goes through a pedal of its own, and one set of knobs, switches and trims moves both. With a pedal that has two outputs, the left side plays its first and the right side its second.
 
 - The sides never mix. Each one is what the pedal gives in mono with that side's signal.
 - Chorus, phaser and tremolo swing in step on both sides, so they do not widen a mono signal.
@@ -703,7 +703,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `.dip Name x y "Off"` | one lever of a DIP switch, with the positions `"Off"` and `"On"`. Levers 2.54 mm apart make a block |
 | `.led x y` `.foot x y` | light and footswitch |
 | `.volts 5 40` | volts at digital full scale, in and out; 5 if left out, and out is the same as in if only one is given |
-| `.in NODE` `.out NODE` | where the signal enters and leaves. Beside a `.circuit` line, `.in` puts your own parts in front of that file, as in the [TS9](pedals/Boosts%20and%20overdrives/Tube%20Screamer%20TS9/pedal.txt) |
+| `.in NODE` `.out NODE` | where the signal enters and leaves. A second node after `.out` is a second output, for the right channel. Beside a `.circuit` line, `.in` puts your own parts in front of that file, as in the [TS9](pedals/Boosts%20and%20overdrives/Tube%20Screamer%20TS9/pedal.txt) |
 | `.only Switch "pos"` … `.always` | the parts between exist only in that position |
 | `R1 a b 10k`, also `C`, `V`, `I` | resistor, capacitor, fixed voltage, fixed current |
 | `V1 a b SIN(middle height Hz)` | oscillator; also `PULSE(low high 0 rise fall width period)` |
