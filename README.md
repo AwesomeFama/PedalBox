@@ -844,6 +844,15 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `host.py window "Name"` | makes a picture of the window |
 | `impedance/check.py` | the guitar impedance program on simulated guitars |
 
+## Make a package to give out
+
+`python build.py package` builds the plugin and writes `out/Pedal Box <version> Windows.zip`: the plugin, the pedals, [the user's readme](package/README.txt) and [the notices for other people's work](Third-party%20notices.txt). The version is the one in `src/plugin.cpp`.
+
+- Only files that git knows go in, and of each pedal only `pedal.txt`, its `.cir` files and `face.png`.
+- `KEEP_BACK` in `build.py` lists the categories that stay out, now Testing circuits.
+- A `LICENSE` file goes in when there is one. Until then the command says that the package is not ready to give out.
+- To check an unpacked package, put the path of its `Pedal Box.clap` in the environment variable `PEDALBOX_CLAP` and run `host.py`.
+
 ## Files
 
 | File | What it is |

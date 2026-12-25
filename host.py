@@ -5,7 +5,7 @@ from pathlib import Path
 import numpy as np
 from build import HERE, OUT, where
 
-CLAP = HERE/'plugin/Pedal Box.clap'
+CLAP = Path(os.environ.get('PEDALBOX_CLAP', HERE/'plugin/Pedal Box.clap'))   # another one to check, such as that of an unpacked package
 u32, vp, cp, dbl = C.c_uint32, C.c_void_p, C.c_char_p, C.c_double
 F = C.CFUNCTYPE
 

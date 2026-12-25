@@ -1,6 +1,7 @@
 """Builds the plugin and the test program. Usage: python build.py [plugin] [render] [tester]
+Builds the plugin and packs it with its pedals into a zip to give out: python build.py package
 Makes a pedal's face picture from its FaceplateMaker spec: python build.py face "Silicon Bender" """
-import os, shutil, subprocess, sys
+import os, re, shutil, subprocess, sys, zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent; OUT = HERE/'out'
@@ -8,6 +9,7 @@ PCBSTUFF = Path(os.environ.get('PCBSTUFF', HERE.parent/'PCBstuff'))          # t
 VCVARS = r'E:\Ohjelmat\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat'
 FACEPLATES = HERE.parent/'FaceplateMaker/packages/cli/src/main.ts'
 FLAGS = '/nologo /O2 /Oi /fp:fast /arch:AVX2 /std:c++20 /EHsc /MT /W3 /utf-8'
+KEEP_BACK = ['Testing circuits']                                                # categories that are not given out
 
 def where(pedal):
     """The folder of a pedal, in whichever category it is."""
@@ -32,6 +34,21 @@ def plugin():
     made = dll('pedal-box'); to = HERE/'plugin/Pedal Box.clap'; to.parent.mkdir(exist_ok=True)
     try: shutil.copyfile(made, to)
     except PermissionError: sys.exit(f'{to} is in use: close the program that has the plugin open, then build again')
+    return to
+
+def package():
+    """Only files that git knows go in, and of a pedal only what the plugin reads."""
+    clap = plugin(); version = re.search(r'ABOUT = .*?"(\d+\.\d+\.\d+)"', (HERE/'src/plugin.cpp').read_text(encoding='utf-8'))[1]
+    known = subprocess.run(['git', 'ls-files', '-z', 'pedals'], cwd=HERE, capture_output=True, check=True).stdout.decode().split('\0')[:-1]
+    pedals = [f for f in known if f.split('/')[1] not in KEEP_BACK and (f.count('/') == 1 or f.count('/') == 3 and (f.endswith(('/pedal.txt', '/face.png', '.cir'))))]
+    licence = HERE/'LICENSE'; to = OUT/f'Pedal Box {version} Windows.zip'
+    with zipfile.ZipFile(to, 'w', zipfile.ZIP_DEFLATED) as z:
+        z.write(clap, 'Pedal Box/Pedal Box.clap'); z.write(HERE/'Third-party notices.txt', 'Pedal Box/Third-party notices.txt')
+        z.writestr('Pedal Box/README.txt', (HERE/'package/README.txt').read_text(encoding='utf-8').replace('@VERSION@', version))
+        if licence.exists(): z.write(licence, 'Pedal Box/Licence.txt')
+        for f in pedals: z.write(HERE/f, 'Pedal Box/'+f)
+    print(f'{to}: {sum(f.endswith("/pedal.txt") for f in pedals)} pedals, {to.stat().st_size/1e6:.1f} MB')
+    if not licence.exists(): print('NOT READY TO GIVE OUT: there is no LICENSE file yet')
     return to
 
 def face(pedal):
