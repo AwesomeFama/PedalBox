@@ -1,0 +1,17 @@
+{
+  "meta": {
+    "filename": "pedal-box-tester.kicad_pro",
+    "version": 3
+  },
+  "schematic": {
+    "legacy_lib_dir": "",
+    "legacy_lib_list": []
+  },
+  "sheets": [
+    [
+      "67f543b6-a2ba-51e3-90fe-ceec69ac082a",
+      "Root"
+    ]
+  ],
+  "text_variables": {}
+}
