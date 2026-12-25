@@ -650,7 +650,7 @@ struct Pickup {
 
 class Circuit {
 public:
-    int NP = 0, NX = 0, N = 0, over = 1; double rate = 48000; long long iterations = 0, stuck = 0, steps = 0; int worst = 0;
+    int NP = 0, NX = 0, N = 0, over = 1; double rate = 48000; long long iterations = 0, stuck = 0, steps = 0, flipped = 0; int worst = 0;
     vector<string> nodeNames;                                              // for reading the operating point
     vector<double> operating;                                              // node voltages at rest
 
@@ -756,11 +756,19 @@ public:
             for (const auto& [port, f] : frictions) { drags.push_back({port, slot[port]*C+s, std::make_unique<Friction>(*f)}); moving(port, s).friction = drags.back().friction.get(); }
         }
         if (C == 2) { lines[1] = lines[0]; logic[1] = logic[0]; }
+        flips = bipolars.size() && std::count_if(devices.begin(), devices.end(), [](const Device& d) { return d.kind == 'Q'; }) > 1 && !NF && !NT && cells.empty() && cores.empty() && triodes.empty() && pentodes.empty() && amplifiers.empty() && lone.empty() && pairs.empty() && std::all_of(windings.begin(), windings.end(), [](const Winding& w) { return w.z.empty(); });
+        if (flips) {
+            fine.A = A; fine.B = B; fine.K = K; fine.gc = gc; for (int k = 0; k < NX; k++) fine.gc[k] *= coil[k] < 0 ? SLOW : 1./SLOW;
+            auto places = [&](auto& list, auto& to) { to = list; for (auto& p : to) p.n = 0; };
+            places(bipolars, fine.bipolars); places(jfets, fine.jfets); places(twins, fine.twins); places(diodes, fine.diodes);
+            auto again = [&](auto& list, const Device& d) { for (auto& p : list) if (const int l = slot[d.port]-p.at*W; l >= 0 && l < W) { p.n = std::max(p.n, l+1); p.add(d, l, C, 2*rate*SLOW); } };
+            for (const Device& d : devices) if (d.kind == 'Q') again(fine.bipolars, d); else if (d.kind == 'J') again(fine.jfets, d); else if (d.twin) again(fine.twins, d); else again(fine.diodes, d);
+        }
         filters(); sizes(std::make_integer_sequence<int, MAXP>()); values = knobs; values.push_back(guitar.volume); values.push_back(guitar.tone); fold(values); rest();
     }
 
     void turn(int control, double value) { values[control] = value; }      // then fold()
-    void fold() { fold(values); }
+    void fold() { fold(values); fine.stale = true; }
 
     // Start from the resting voltages, as if the pedal had been on for a while.
     // warm: search from the last resting point. Allocates nothing after the first time, so the audio thread may call it. side: only one of them, when the other plays on.
@@ -803,6 +811,9 @@ private:
     // What moves by itself on every side: photocells, and the friction in cores
     struct Glow { Cell cell; Device* device; int lane; }; struct Drag { int port, lane; std::unique_ptr<Friction> friction; }; vector<Glow> glows; vector<Drag> drags;
     vector<Bipolars> bipolars; vector<Jfets> jfets; vector<Twins> twins; vector<Diodes> diodes; vector<Triodes> triodes; vector<Pentodes> pentodes; vector<Amplifiers> amplifiers; vector<Others> lone, pairs;
+    // flips: transistors that may feed each other, and nothing here that flip() could not follow; last: the state one step ago, or its change within a short step
+    static constexpr int HARD = 30, SLOW = 16; bool flips = false, slow = false; double last[2*(MAXX+2*MAXF+12)] = {}; V flow[MAXP];
+    struct Fine { Matrix A, B, K; vector<double> gc; vector<Bipolars> bipolars; vector<Jfets> jfets; vector<Twins> twins; vector<Diodes> diodes; V reach[MAXP]; bool floating = false, stale = true; } fine;
     bool floating = false;                                                 // a node that only devices reach, like the middle of two diodes in a row
     int nv = 0, slot[MAXP] = {}, portAt[4*MAXP] = {}; vector<int> plates, inputs;   // vectors of junctions; the place of every port among them, counted in numbers of one side, and back; the vectors with plates of pentodes and with inputs of transconductance amplifiers
     V v[MAXP], vold[MAXP], dold[MAXP], i[MAXP], q[MAXP], past[MAXP];       // voltages, those of the last step and their change; currents; charges as currents
@@ -821,6 +832,7 @@ private:
             double x = coil[k] < 0 ? gc[k]*across(operating, caps[k].a, caps[k].b) : -operating[coil[k]]; if (const auto& z = windings[k].z; !z.empty()) { x = 0; for (const auto& [j, h] : z) x -= h*operating[coil[j]]; }
             state[(2+k)*C+s] = x;
         }
+        for (int k = 0; k < NX; k++) last[k*C+s] = state[(2+k)*C+s];
         for (Glow& g : glows) if (g.lane%C == s) { double t; g.device->g = g.device->lit(((double*)i)[g.lane], t); g.cell.light = g.cell.loss(g.device->g); }
         for (Drag& d : drags) if (d.lane%C == s) { d.friction->rest(); d.friction->follow(((double*)v)[d.lane]); }
         for (Line& l : lines[s]) { if (l.sweep >= 0) l.swept(across(operating, taps[l.sweep].a, taps[l.sweep].b)); l.fill(across(operating, taps[l.tap].a, taps[l.tap].b)); }
@@ -1084,8 +1096,9 @@ private:
     }
 
     // An amplifier that feeds itself, as in a Schmitt trigger, has a stretch where Newton's method walks away from the solution. The determinant is negative there. Without its slope the amplifier walks the way the circuit would.
-    template<int C> void astray() {
-        constexpr int W = 4/C; const double* k0 = K.data(); const int wide4 = 4*nv; double m[MAXP*MAXP];
+    // Says whether it is negative on any side.
+    template<int C> bool astray() {
+        constexpr int W = 4/C; const double* k0 = K.data(); const int wide4 = 4*nv; double m[MAXP*MAXP]; bool any = false;
         for (int s = 0; s < C; s++) {
             memset(m, 0, NP*NP*sizeof(double)); for (int k = 0; k < NP; k++) m[k*NP+k] = 1;
             auto add = [&](const V* w, auto count, int from, int drive, const V* h) {
@@ -1100,8 +1113,9 @@ private:
                 int best = c; for (int r = c+1; r < NP; r++) if (std::abs(m[c*NP+r]) > std::abs(m[c*NP+best])) best = r; if (best != c) { minus = !minus; for (int k = c; k < NP; k++) std::swap(m[k*NP+c], m[k*NP+best]); }
                 const double d = m[c*NP+c]; if (d < 0) minus = !minus; if (d != 0) for (int r = c+1; r < NP; r++) if (const double f = m[c*NP+r]/d; f != 0) for (int k = c+1; k < NP; k++) m[k*NP+r] -= f*m[k*NP+c];
             }
-            if (minus) for (Amplifiers& a : amplifiers) for (int l = s; l < 4; l += C) ((double*)&a.G[2])[l] = 0;
+            any |= minus; if (minus) for (Amplifiers& a : amplifiers) for (int l = s; l < 4; l += C) ((double*)&a.G[2])[l] = 0;
         }
+        return any;
     }
 
     // Gaussian elimination on J, stored column by column with the right-hand side last, two columns and unknowns at a time and without looking for better pivots.
@@ -1145,13 +1159,13 @@ private:
             for (Wave& w : waves) { const double t = w.next(); for (int s = 0; s < C; s++) *to++ = t; }
             for (size_t k = 0; k < logic[0].size(); k++) for (int j = 0; j < logic[0][k].outs(); j++) for (int s = 0; s < C; s++) *to++ = logic[s][k].give[j];
         }
-        for (int s = 0; s < C; s++) x[C+s] = u[s]; all<C>(A.data(), strideA, colsA, x, room);
+        double before[2] = {}; for (int s = 0; s < C; s++) { before[s] = x[C+s]; x[C+s] = u[s]; } all<C>(A.data(), strideA, colsA, x, room);
         for (int g = 0; g < nv; g++) {                                     // start from the trend, bent like the last change where the trend is steady; a part that does nothing may go far
             const V t = v[g], d = t-vold[g], bend = d-dold[g], e = pick(steady[g]|less(vabs(bend), V(.5)*vabs(d)), d+bend, d), half = .5; vold[g] = t; dold[g] = d;
             const V hi = vmax(lead[g], half*(idle[g]-t)), lo = vmin(-lead[g], vmin(pick(less(t, 0.), sink[g], 0.), -(half*(both[g]+t)))); v[g] = t+vmin(vmax(e, lo), hi);
         }
         while (!done && n < MAXITER) {
-            n++; junctions(); if (n > 5 && !inputs.empty()) astray<C>(); newton<C>(p, dv, floating ? 0 : n > 5 ? 1e-6 : 1e-2); V big = 0., fine = less(0., 1.);
+            n++; junctions(); if (n > 5 && !inputs.empty()) astray<C>(); if (n > 5 && flips && !slow && (n > HARD || astray<C>())) return flip<C>(before, u, out); newton<C>(p, dv, floating ? 0 : n > 5 ? 1e-6 : 1e-2); V big = 0., fine = less(0., 1.);
             for (int g = 0; g < nv; g++) { const V a = vabs(dv[g]); fine = fine&less(a, 1e200); big = vmax(a*sharp[g], big); }
             if (bits(fine) != 15 || bits(stop)) {                          // no solution on one side: it stays where it was, and the other goes on
                 int bad = 15&~bits(fine); if (C == 1) bad = bad ? 15 : 0; else bad = (bad&5 ? 5 : 0)|(bad&10 ? 10 : 0); stop = stop|mask(bad); big = 0.;
@@ -1183,12 +1197,32 @@ private:
         each([&](auto& p) { p.carry(dv, i, q); });                         // the last step was tiny: carry currents and charges along their slopes
         const double* now = (const double*)i; alignas(32) double c[MAXP*C+4]; for (int k = 0; k < NP; k++) for (int s = 0; s < C; s++) c[k*C+s] = now[slot[k]*C+s];
         const double *b = B.data(), *rest = room+4*nv; const int stride = strideB; mul<C>([=](int k) { return b+k*stride; }, NP, stride/4, c, rest, next);
-        memcpy(x+2*C, next, NX*C*sizeof(double)); for (int s = 0; s < C; s++) out[s] = next[NX*C+s]; if (two) out[1] = next[(NX+1+NT)*C+C-1];
-        for (int g = 0; g < nv; g++) past[g] = q[g]+q[g]-past[g];          // trapezoidal rule: the charging current is q-past, and the next one's past is q plus it
+        if (slow) for (int k = 0; k < NX*C; k++) { last[k] = (next[k]-x[2*C+k])/2; x[2*C+k] = (next[k]+x[2*C+k])/2; }   // backward Euler, with matrices for twice the time
+        else { if (flips) memcpy(last, x+2*C, NX*C*sizeof(double)); memcpy(x+2*C, next, NX*C*sizeof(double)); } for (int s = 0; s < C; s++) out[s] = next[NX*C+s]; if (two) out[1] = next[(NX+1+NT)*C+C-1];
+        if (slow) for (int g = 0; g < nv; g++) { const V t = q[g]; flow[g] = t-past[g]; past[g] = t; }
+        else for (int g = 0; g < nv; g++) past[g] = q[g]+q[g]-past[g];          // trapezoidal rule: the charging current is q-past, and the next one's past is q plus it
         for (Glow& w : glows) w.cell.follow(*w.device, now[w.lane]);
         for (Drag& d : drags) d.friction->follow(((const double*)v)[d.lane]);
         if (NT) for (int s = 0; s < C; s++) for (Line& l : lines[s]) { const double* tap = next+(NX+1)*C+s; l.write(tap[l.tap*C]); if (l.sweep >= 0) l.swept(tap[l.sweep*C]); }
         for (int s = 0; s < C; s++) for (Logic& l : logic[s]) l.next([tap = next+(NX+1)*C+s](int k) { return tap[k*C]; });
+    }
+
+    // Transistors that feed each other can flip over within one sample, and then there is no path from one state to the other in one step: the sample has several solutions, or Newton's method finds none.
+    // The charges in the transistors decide how it goes. So such a sample is followed from its start in SLOW times two short steps, and the next one starts from where that ends.
+    void zoom() {
+        std::swap(A.x, fine.A.x); std::swap(B.x, fine.B.x); std::swap(K.x, fine.K.x); std::swap(gc, fine.gc); std::swap(bipolars, fine.bipolars); std::swap(jfets, fine.jfets); std::swap(twins, fine.twins); std::swap(diodes, fine.diodes);
+        for (int g = 0; g < nv; g++) std::swap(reach[g], fine.reach[g]); std::swap(floating, fine.floating);
+    }
+    template<int C> void flip(const double* from, const double* u, double* out) {
+        double* x = state.data()+2*C; for (int g = 0; g < nv; g++) { v[g] = vold[g]; dold[g] = 0.; } junctions();
+        for (int g = 0; g < nv; g++) past[g] = V(SLOW)*q[g];
+        for (int k = 0; k < NX; k++) for (int s = 0; s < C; s++) { double& a = x[k*C+s]; a = (a+last[k*C+s])/2*(coil[k] < 0 ? SLOW : 1); }
+        zoom(); if (fine.stale) { fold(values); fine.stale = false; } slow = true;
+        const int n = 2*SLOW; double in[2]; for (int k = 1; k <= n; k++) { for (int s = 0; s < C; s++) in[s] = from[s]+(u[s]-from[s])*k/n; step<C>(in, out); }
+        slow = false; zoom(); const V part = 1./SLOW;
+        for (int g = 0; g < nv; g++) { q[g] = q[g]*part; past[g] = q[g]+flow[g]; vold[g] = v[g]; dold[g] = 0.; }
+        for (int k = 0; k < NX; k++) for (int s = 0; s < C; s++) { double &a = x[k*C+s], &b = last[k*C+s]; const double e = coil[k] < 0 ? a/SLOW : a, d = coil[k] < 0 ? b : b*SLOW; a = e+d; b = e-d; }
+        flipped++;
     }
 
     double guard(double y, int s) { if (finite(y) && std::abs(y) < 1e4) return y; stuck++; try { rest(true, std::min(s, sides-1)); } catch (...) {} return heard(s); }

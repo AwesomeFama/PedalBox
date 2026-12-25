@@ -37,8 +37,8 @@ int main(int n, char** a) try {
     }
     const double load = secs(t)*rate/std::max<size_t>(u.size(), 1); std::sort(blocks.begin(), blocks.end());
     std::ofstream(a[3], std::ios::binary).write((char*)y.data(), y.size()*8); if (!right.empty()) std::ofstream(right, std::ios::binary).write((char*)other.data(), other.size()*8);
-    printf("{\"load\": %.5f, \"load_p999\": %.5f, \"iterations\": %.3f, \"worst\": %d, \"stuck\": %lld, \"start_ms\": %.3f, \"knob_us\": %.2f, \"latency\": %d, \"over\": %d, \"junctions\": %d, \"capacitors\": %d, \"nodes\": %d",
-           load, blocks.empty() ? 0 : blocks[size_t(blocks.size()*.999)], c.steps ? double(c.iterations)/c.steps : 0, c.worst, c.stuck, 1e3*start, 1e6*fold, c.latency(), c.over, c.NP, c.NX, c.N);
+    printf("{\"load\": %.5f, \"load_p999\": %.5f, \"iterations\": %.3f, \"worst\": %d, \"stuck\": %lld, \"flipped\": %lld, \"start_ms\": %.3f, \"knob_us\": %.2f, \"latency\": %d, \"over\": %d, \"junctions\": %d, \"capacitors\": %d, \"nodes\": %d",
+           load, blocks.empty() ? 0 : blocks[size_t(blocks.size()*.999)], c.steps ? double(c.iterations)/c.steps : 0, c.worst, c.stuck, c.flipped, 1e3*start, 1e6*fold, c.latency(), c.over, c.NP, c.NX, c.N);
     if (rest) { printf(", \"rest\": {"); for (size_t k = 0; k < c.nodeNames.size(); k++) printf("%s\"%s\": %.6f", k ? ", " : "", c.nodeNames[k].c_str(), c.operating[k]); printf("}"); }
     puts("}"); return 0;
 } catch (const std::exception& e) { fprintf(stderr, "%s\n", e.what()); return 1; }

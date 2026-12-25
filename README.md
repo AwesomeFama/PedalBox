@@ -767,6 +767,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 - **Every circuit is solved with as few unknowns as it has at that moment.** A tube without grid current has one current that answers to its voltages, not two, and a diode that blocks has none. A circuit with a node that only devices reach, such as two diodes in a row, is solved whole, because the smaller system loses its digits there.
 - **Both sides of a stereo pedal are solved together.** The processor works on four numbers at once, so the second side mostly fills places that mono leaves empty. The sides agree with the mono pedal to a hundred-billionth of the energy or better, not to the bit.
 - **The first guess follows the last two changes**, which is close enough that most samples of an amp need one round of solving.
+- **When transistors that feed each other flip over within one sample, that sample is solved again in 32 short steps.** One step can land on an answer that no real circuit reaches, or on none. The Fuzz Factory does this at every edge of its squeal. Other pedals hardly ever need it.
 - **The plugin adds 31 samples of delay** (0.65 ms at 48 kHz), which the host makes up for. It runs at 4× the sample rate at 44.1 and 48 kHz, 2× at 88.2 and 96.
 
 ## How accurate it is
