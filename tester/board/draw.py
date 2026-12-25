@@ -68,7 +68,8 @@ def parts():
     two('TH1', 'R', 'NTC 10k', 'S_T', 'GND', 'Capacitor_THT:C_Disc_D3.0mm_W1.6mm_P2.50mm', note='B 3950')
     c(10, '100p', 'PIN_B', 'PIN_E'); c(11, '100p', 'PIN_C', 'PIN_E')
     def socket(ref, value, nets, note=''): p[ref] = dict(kind=f'SOCKET{len(nets)}', value=value, note=note, pins={str(i+1): n for i, n in enumerate(nets)}, fp=f'Connector_PinSocket_2.54mm:PinSocket_1x{len(nets):02d}_P2.54mm_Vertical')
-    socket('J2', 'Part', ('PIN_C', 'PIN_B', 'PIN_E', 'CAL'))
+    # Three neighbouring holes take a part's legs in any of their six orders, if the part may be turned round. CAL is no part of the row.
+    socket('J2', 'Part', ('PIN_C', 'PIN_B', 'PIN_E', 'PIN_C', 'PIN_B'), 'C B E C B'); socket('J5', 'CAL', ('CAL',))
     # Separate keyed cables. Unplug J3 to disconnect all three sensitive lines.
     for ref, label, nets in (('J3', 'Signals', ('PIN_C', 'GND', 'PIN_B', 'GND', 'PIN_E', 'GND')),
                              ('J4', 'Power + I/O', ('V12', 'GND', '+5V', 'GND', 'SDA', 'SCL', 'D7', 'D8', 'A6', 'A7'))):
@@ -95,7 +96,7 @@ def symbols_here(S):
     box('MCP4728', 4, 5, [(2, 'SCL', -3), (3, 'SDA', -1), (4, 'LDAC', 1), (5, 'RDY', 3)], [(6, 'A', -3), (7, 'B', -1), (8, 'C', 1), (9, 'D', 3)], [(1, 'VDD', 0)], [(10, 'VSS', 0)])
     box('NANO', 5, 12, [(5, 'D2', -10), (6, 'D3', -8), (7, 'D4', -6), (8, 'D5', -4), (9, 'D6', -2), (10, 'D7', 0), (11, 'D8', 2), *((n, s, 4+i) for i, (n, s) in enumerate(((1, 'D1/TX'), (2, 'D0/RX'), (12, 'D9'), (13, 'D10'), (14, 'D11'), (15, 'D12'), (16, 'D13'))))],
         [(23, 'A4', -10), (24, 'A5', -8), (27, '5V', -6), (4, 'GND', -4), (29, 'GND', -2), *((n, s, 1+i) for i, (n, s) in enumerate(((19, 'A0'), (20, 'A1'), (21, 'A2'), (22, 'A3'), (25, 'A6'), (17, '3V3'), (26, 'A7'), (18, 'AREF'), (3, 'RESET'), (28, 'RESET'), (30, 'VIN'))))])
-    for n in (4, 6, 10):
+    for n in (1, 5, 6, 10):
         out[f'SOCKET{n}'] = dict(ref='J', show_pin_numbers=True, units=1, bbox=(-1.27, -2.2, 1.6, (2*n-2)*G+2.2),
             body=[('rect', (-1.27, -2.54), (1.6, (2*n-2)*G+2.54), W, None)]+[('circle', (.17, 2*i*G), .55, W, None) for i in range(n)], pins=[pin(str(i+1), '~', (-2*G, 2*i*G), (1, 0), 2*G-1.27) for i in range(n)])
     coil = [('rect', (-1.4, -2.0), (1.4, 2.0), W, None), ('poly', [(-1.4, 1.0), (1.4, -1.0)], W, None), ('poly', [(-1.0, -2.9), (-.4, -2.9)], W, None), ('poly', [(-.7, -3.2), (-.7, -2.6)], W, None)]
@@ -198,9 +199,11 @@ def build():
     # ---- sockets
     X, Y = 46, 76
     L.text('Part under test', X, 70, 1.1, 'head'); L.place('J2', X+14, Y, lab='r')
-    at('PIN_C', (X+12, Y), (X+9, Y)); at('PIN_B', (X+12, Y+2), (X+9, Y+2)); L.w((X+12, Y+4), (X+6, Y+4)); port('PIN_E', (X+6, Y+4)); L.v('R37', X+6, Y+4, lab='l'); L.w((X+6, Y+7), (X+10, Y+7), (X+10, Y+6), (X+12, Y+6))
+    for num, net in L.components['J2']['pins'].items(): px, py = L.pin('J2', num); at(net, (px, py), (px-3, py))
+    L.place('J5', X+24, Y+13, lab='r'); port('PIN_E', (X+13, Y+13)); L.w((X+13, Y+13), (X+14, Y+13)); L.h('R37', X+14, Y+13); L.w((X+17, Y+13), (X+22, Y+13))
+    for i, s in enumerate(('Any order of legs fits:', 'use three neighbouring holes,', 'turn the part round if needed')): L.text(s, X+17.5, Y+6.2+1.2*i, .74)
     for cap, net, y in (('C10', 'PIN_B', Y+13), ('C11', 'PIN_C', Y+18)): port(net, (X+3, y)); L.w((X+3, y), (X+4, y)); L.h(cap, X+4, y); L.w((X+7, y), (X+8, y)); port('PIN_E', (X+8, y))
-    L.text('To calibrate: one wire from CAL', X+10.5, Y+13, .74); L.text('to C, then one from CAL to B', X+10.5, Y+14.2, .74)
+    L.text('To calibrate: one wire from CAL', X+13, Y+16, .74); L.text('to C, then one from CAL to B', X+13, Y+17.2, .74)
     for ref, x in (('J3', 86), ('J4', 106)):
         L.text('Add-on: lines' if ref == 'J3' else 'Add-on: power, bus', x-8, 70, 1.1, 'head'); L.place(ref, x, Y, lab='r')
         for num, net in L.components[ref]['pins'].items(): px, py = L.pin(ref, num); at(net, (px, py), (px-(1.5 if net == 'GND' else 4), py))

@@ -17,6 +17,7 @@ GAIN = 2.5; TOP = 10.1; FULL = {0: 6.144, 1: 4.096, 2: 2.048, 3: 1.024, 4: .512,
 OHMS = ((1033000, 33000+1e6/11, 33000), (1001500, 1500+1e6/101, 1500))
 REVISION = 2
 ACROSS = {0: 22e6, 1: 15e6, 2: 4.9e6, 3: 2.4e6, 4: 710e3, 5: 710e3}; COMMON = {0: 10e6, 1: 6e6, 2: 6e6, 3: 3e6, 4: 100e6, 5: 100e6}  # the ADS1115's own load, by its data sheet
+DIRTY = 1e-8                                                              # amperes per volt from pin to pin: more is not worth taking off
 MOST, WATTS = .009, .02                                                   # amperes and watts a part is given at most
 
 class Wire:
@@ -48,7 +49,7 @@ class Bench:
         if wire.ask('?') != f'pedal-box-tester {REVISION}': sys.exit('R2 hardware and the matching tester sketch are required.')
         if cal is not None: self.load_calibration(cal)
     def load_calibration(self, cal):
-        if cal.get('revision') != REVISION: sys.exit('Recalibrate the R2 hardware before measuring.')
+        if cal.get('revision') != REVISION or 'between' not in cal: sys.exit('Recalibrate the R2 hardware before measuring.')
         self.cal = cal
     def set(self, c, b, e, ranges=None, ms=12):
         """Volts for the three drivers, then C and B ranges (0 high resistance, 2 low)."""
@@ -69,11 +70,15 @@ class Bench:
         return np.array([x*FULL[r]/32768*GAIN*(1+6e3/COMMON[r]+(12e3/ACROSS[r] if p < 4 else 0)) for x, r, p in zip(c, g, pairs)]), g
     def read(self, cycles=1):
         """Currents into the collector and the base, voltages collector-emitter and base-emitter, all with the calibration."""
-        d, gd = self.raw((0, 0), cycles); v, gv = self.raw((2, 2), cycles); c = self.cal; out = []
+        return self.exact(self.seen(cycles))
+    def seen(self, cycles=1): return *self.raw((0, 0), cycles), *self.raw((2, 2), cycles), self.force[2], tuple(self.range)
+    def exact(self, seen):
+        d, gd, v, gv, e, ranges = seen; v = v.copy(); c = self.cal; out = []
         for k in (0, 1):                                                  # 0: the converter of the base, 1: that of the collector
-            r = self.range[1-k]; o, s = c['link'][k][str(gv[k])]; v[k] = v[k]/c['trim'][k][str(gv[k])]-(o+s*self.force[2])
-            o, s = c['empty'][k][r][str(gd[k])]; out.append((d[k]/c['trim'][k][str(gd[k])]-(o+s*(self.force[2]+v[k])))/c['ohms'][k][r])
-        return np.array([out[1], out[0], v[1], v[0]])
+            r = ranges[1-k]; o, s = c['link'][k][str(gv[k])]; v[k] = v[k]/c['trim'][k][str(gv[k])]-(o+s*e)
+            o, s = c['empty'][k][r][str(gd[k])]; out.append((d[k]/c['trim'][k][str(gd[k])]-(o+s*(e+v[k])))/c['ohms'][k][r])
+        ce, cb, be = c['between']; across = (v[1]-v[0])*cb                # what flows between the pins beside the part
+        return np.array([out[1]-v[1]*ce-across, out[0]-v[0]*be+across, v[1], v[0]])
     def fuzz(self, i, r, k): return max(5e-5/self.cal['ohms'][k][r], 2e-11)       # what a current is worth at the bottom of a range
     def temperature(self):
         self.set(*self.force); (a, _), _ = self.raw((6, 6), 2, 1); (_, b), _ = self.raw((6, 6), 2, 1); q = b/a
@@ -101,7 +106,8 @@ class Bench:
             return m
         for turn in range(9):
             f = np.zeros(2)
-            for k, w in enumerate(want): R = self.cal['ohms'][1-k][r[k]]; f[k] = 0 if w is None else (w[1]+i[k]*R if w[0] == 'v' else v[k]+w[1]*R)
+            ce, cb, be = self.cal['between']; beside = v[0]*ce+(v[0]-v[1])*cb, v[1]*be-(v[0]-v[1])*cb   # the drivers feed the leaks between the pins too
+            for k, w in enumerate(want): R = self.cal['ohms'][1-k][r[k]]; f[k] = 0 if w is None else (w[1]+(i[k]+beside[k])*R if w[0] == 'v' else v[k]+(w[1]+beside[k])*R)
             if old is not None:                                           # a straight line through the last two tries, where one of them alone creeps
                 for k, w in enumerate(want):
                     if w and w[0] == 'v' and r[k] == old[2][k] and abs(v[k]-old[1][k]) > 1e-4: slope = np.clip((old[3][k]-old[0][k])/(v[k]-old[1][k]), 1, 40); f[k] = old[3][k]+(w[1]-v[k])*slope
@@ -159,6 +165,8 @@ def calibrate(b, ohms, ready, reference_c=None):
     for c, bb in apart:
         b.set(c, bb, 5, (0, 0), 60)
         if max(abs(b.raw((0, 0), 2)[0])) > .1: b.off(); sys.exit('The empty socket draws current. Is something in it, or is a pin wired wrong?')
+    beside = []                                                             # C and B one at a time 4 V to each side of E: what leaks from pin to pin
+    for c, bb in ((9, 5), (1, 5), (5, 9), (5, 1)): b.set(c, bb, 5, (0, 0), 60); beside.append(b.seen(8))
     empty = [table(0, (r, r), 4) for r in (0, 1, 2)]; cal['empty'] = [[empty[r][k] for r in (0, 1, 2)] for k in (0, 1)]
     ready('Put a wire link across all three pins, C, B and E.')
     for c, bb in apart:
@@ -178,12 +186,67 @@ def calibrate(b, ohms, ready, reference_c=None):
         cal['ohms'][k] = found; print(f'  {pin}: sense resistors {found[0]/1e6:.4f} M, {found[1]/1e3:.4f} k, {found[2]:.2f} ohm')
         for got, want in zip(found, OHMS[k]):
             if not .9 < got/want < 1.1: b.off(); sys.exit(f'{got:.4g} ohm where {want:.4g} should be: the relay of {pin} does not close, a resistor is another value, or the known one is not between {pin} and E.')
-    b.off(); cal['when'] = time.strftime('%Y-%m-%d %H:%M'); return cal
+    b.off(); cal['between'] = [0., 0., 0.]; b.cal = cal; rows, amps = [], []
+    for ic, ib, vce, vbe in map(b.exact, beside): rows += [[vce, vce-vbe, 0, 1, 0], [0, vbe-vce, vbe, 0, 1]]; amps += [ic, ib]
+    cal['between'] = [float(x) for x in np.linalg.lstsq(np.array(rows), np.array(amps), rcond=None)[0][:3]]; worst = max(cal['between'])
+    print('  between the pins: '+', '.join(f'{pins} '+(f'{1e-6/g:.0f} Mohm' if g > 1e-11 else 'over 100 Gohm') for pins, g in zip(('C-E', 'C-B', 'B-E'), cal['between']))+', taken off every reading')
+    if worst > DIRTY: sys.exit(f'{1e-6/worst:.0f} Mohm between two pins is too little. Clean the board round the socket and dry it, then calibrate again.')
+    if worst > DIRTY/10: print('  That is less than 1 Gohm. It changes with the humidity: clean the board, or calibrate again just before measuring.')
+    cal['when'] = time.strftime('%Y-%m-%d %H:%M'); return cal
 
-def measure(b, kind, say=lambda s: None, germanium=False):
-    """Takes a part through its range. Points are as for an NPN or an N channel."""
-    b.power_limit, b.current_limit = (.007, .0045) if germanium else (WATTS, MOST)
-    b.near = [.1, .1]; sign = -1 if kind in ('pnp', 'pjf') else 1; low, high = 1., 9.2; e = low if sign > 0 else high; points = []
+NAMES = {'npn': 'an NPN', 'pnp': 'a PNP', 'njf': 'an N channel JFET', 'pjf': 'a P channel JFET', 'diode': 'a diode'}
+def identify(b, kind, germanium=None):
+    """What is in the socket, before anything more than a volt and a milliampere: the type, germanium or silicon, and which leg is where. It stops where that is not what was asked for.
+    C and B are driven one at a time a volt to each side of E through 11 and 124 kilohms, and what is left on the pin tells which way it conducts."""
+    bipolar = kind in ('npn', 'pnp'); most, near = 1., b.near; limits = b.power_limit, b.current_limit
+    def stop(s): b.off(); sys.exit(f'{s} The sweep was not started: the part has had {most:g} V at most.')
+    def put(c, bb, hold=1): b.set(5+c, 5+bb, 5, (1, hold), 20); return b.read(2)
+    def ways(up, down):                                                    # 0: it does not conduct, 1 or -1: one way, 2: both ways
+        up, down = abs(up), abs(down); low, high = min(up, down), max(up, down)
+        return 0 if low > .85*most else (1 if up < down else -1) if high > .85*most or low < .4*high and high > .004 else 2
+    pair = [put(0, 1), put(0, -1)]; base = ways(pair[0][3], pair[1][3])
+    if base == 0 and bipolar: most = 1.8; pair = [put(0, most), put(0, -most)]; base = ways(pair[0][3], pair[1][3])   # a Darlington has two junctions in a row
+    held = 0 if base in (0, 2) else -base                                  # B is held where its junctions are off, and only another way through the part is left
+    ends = [put(s*most, held*most, 2 if held else 1) for s in (1, -1)]; c = ways(ends[0][2], ends[1][2]); found = kind
+    if kind == 'diode':
+        if base: stop('Something is connected to B. A diode has its anode in C and its cathode in E.')
+        if c == 2: stop('It conducts both ways alike: shorted, or not a diode.')
+        if c == -1: stop('The diode is the wrong way round: its anode goes in C and its cathode in E.')
+        volts, amps = (ends[0][2], ends[0][0]) if c else (None, 0.)
+    else:
+        if base == 0: stop('Nothing conducts between B and E. '+('The base looks to be in C.' if c in (1, -1) else 'Is the part in the socket, with all its legs?'))
+        if base == 2: stop('B and E conduct both ways. '+('It looks like a JFET with its gate in C or E.' if c in (1, -1) and min(abs(x[2]) for x in ends) > .38 else 'The part is shorted, its legs are in other holes, or it leaks too much to be measured.'))
+        on = pair[0 if base == 1 else 1]; volts, amps = abs(on[3]), abs(on[1]); idle = max(abs(put(s, 0)[2]) for s in (1, -1))
+        if volts > .38 and idle < 3e-4: stop('C and E are shorted.')
+        if volts > .38 and idle < .3: found = 'njf' if base == 1 else 'pjf'  # with the gate at the source a channel conducts, and no silicon transistor does
+        elif c: stop(('C and E conduct both ways: shorted' if c == 2 else f'The base looks to be in {"C" if c == -base else "E"}, not in B')+(', or the part leaks too much to be measured.' if volts < .38 else '.'))
+        else: found = 'npn' if base == 1 else 'pnp'
+    # A few microamperes take a germanium junction .05 to .22 V and a silicon one .45 to .65; a diode gets ten times that.
+    bottom = .3 if kind == 'diode' else .25; low = None if volts is not None and found[1:] != 'jf' and bottom <= volts <= .42 else volts is not None and volts < bottom
+    what = 'nothing conducts at 1 V' if volts is None else f'{"between germanium and silicon" if low is None else "silicon" if not low else "germanium" if bipolar else "germanium or a Schottky"}, {volts:.2f} V at {parts.text(amps)}A'
+    if found != kind: stop(f'This is {NAMES[found]}, not {NAMES[kind]} ({what}), or its legs are in other holes.')
+    if germanium is None:                                                  # a Schottky diode is measured and fitted as germanium: its current grows with the temperature almost the same
+        if low is None: stop(f'Not sure: {what}. Say which with --ge or --si.')
+        germanium = low
+    elif volts is not None and low is not None and germanium != low: stop(f'This is not {"germanium" if germanium else "silicon"}: {what}. Leave --{"ge" if germanium else "si"} out.')
+    gains = None
+    if bipolar:                                                            # the same base current with a volt on the collector, and with the collector as the emitter
+        b.power_limit, b.current_limit = .001, .001; gains = []
+        for v in (1., -1.):
+            b.near = [v, .1]; p, q = [b.bias(5., ('v', v), ('i', i), base) for i in (0., 2e-6)]
+            if p is None or q is None: stop('It takes more than a milliampere at 1 V with 2 uA into the base: it leaks too much.')
+            more = q[1]-p[1]; gains.append(max((q[0]-p[0])/more if v > 0 else (p[0]-q[0])/more-1, 0.) if more > 5e-7 else 0.)
+        b.power_limit, b.current_limit = limits; f, r = gains; text = f'gain {f:.0f}, and {r:.0f} with collector and emitter exchanged'; what += '; '+text
+        if max(f, r) < 2: stop(f'It does not amplify: {text}.')
+        if r > 1.5*f: stop(f'Collector and emitter are in each other\'s holes: {text}.')
+        if r > f/1.5: what += ' - not sure which end is the collector. Measured as it is; turn it round to compare'
+    elif kind == 'diode': what += '' if volts is not None else ' - not sure what it is. An LED does that, and so does a loose leg'
+    else: what += '; drain and source look alike to this test'
+    b.near = near; b.off(); print(f'Found {NAMES[found]}: {what}.'); return {'germanium': bool(germanium), 'volts': volts, 'amps': float(amps), 'gains': gains}
+
+def measure(b, kind, say=lambda s: None, germanium=None):
+    """Takes a part through its range. Points are as for an NPN or an N channel. germanium: None to find out."""
+    b.power_limit, b.current_limit = .001, .001; b.near = [.1, .1]; sign = -1 if kind in ('pnp', 'pjf') else 1; low, high = 1., 9.2; e = low if sign > 0 else high; points = []
     def temperature():
         b.set(e, e, e, (0, 0), 100)
         t = b.temperature()
@@ -197,11 +260,12 @@ def measure(b, kind, say=lambda s: None, germanium=False):
     b.off()
     if abs(probe[0]) > 1e-6 or abs(probe[1]) > 1e-6: sys.exit('Unexpected current on the high resistance range. Check socket and relays.')
     if kind == 'diode' and abs(probe[2]) < .0005: sys.exit('Diode looks shorted. Check C and E.')
+    found = identify(b, kind, germanium); germanium = found['germanium']; b.power_limit, b.current_limit = (.007, .0045) if germanium else (WATTS, MOST)
     leakage = []
     def repeat_leakage():
         if not germanium or kind not in ('diode', 'npn', 'pnp'): return
         # Keep these independent of the fit and restore the last current-source estimate.
-        saved = b.near
+        saved = b.near; b.near = [1., .05]                                 # an open base creeps to its voltage on the leakage alone: it starts close to it
         p = b.bias(5., ('v', -1.), None, 1) if kind == 'diode' else b.bias(e, ('v', 1.), ('i', 0.), sign)
         b.near = saved
         b.off()
@@ -221,9 +285,7 @@ def measure(b, kind, say=lambda s: None, germanium=False):
         for v in (.03, .1, .3, 1, 2, 4, 6, 8): go(('v', -v), None, 9.8)
     elif kind in ('npn', 'pnp'):
         repeat_leakage()
-        for v in (.3, 1, 3, 7): go(('v', v), ('v', 0.)); go(('v', v), ('v', -.3)); go(('v', v), ('i', 0.))
-        p, q = b.bias(e, ('v', 1), ('i', 0.), sign), b.bias(e, ('v', 1), ('i', 4e-6), sign)
-        if p is None or q is None or q[1] < 2e-6 or q[0]-p[0] < 2*q[1]: b.off(); sys.exit(f'No gain. Is it {"an NPN" if sign > 0 else "a PNP"}, and are its pins in the right holes?')
+        for v in (.3, 1, 3, 7): go(('v', v), ('v', 0.)); go(('v', v), ('i', 0.)); go(('v', v), ('v', -.3))
         ib = 2e-8; full = False
         while ib < 1e-3 and not full:
             if len(leakage) == 1 and ib >= 1e-6: repeat_leakage()
@@ -255,16 +317,23 @@ def measure(b, kind, say=lambda s: None, germanium=False):
         amps = np.array(leakage)[:, 0]
         drift |= bool(np.ptp(amps) > max(3e-9, .05*abs(np.median(amps))))
     if drift: print('Warning: temperature or leakage drifted. Let the part cool and repeat before relying on the fit.')
-    return {'kind': kind, 'celsius': float(np.mean(warm)), 'temperatures': warm, 'leakage_checks': leakage, 'drift': drift,
+    return {'kind': kind, 'germanium': germanium, 'found': found, 'celsius': float(np.mean(warm)), 'temperatures': warm, 'leakage_checks': leakage, 'drift': drift,
             'points': [[float(x) for x in p] for p in points], 'when': time.strftime('%Y-%m-%d %H:%M')}
 
-def summary(kind, m, gap, kelvin):
+def gains(kind, m, gap, kelvin, at=(1e-5, 5e-5, 1e-4, 1e-3, 5e-3), v=1.):
+    """The leakage at a volt, which is the collector current with the base open, and the gain without it at each collector current: what the base current adds to the leakage, over the base current. None where the leakage alone is more."""
+    ib = np.geomspace(1e-10, 1e-3, 240); more = lambda i: parts.driven(kind, m, np.full(len(i), v), i, kelvin, gap)[0]; leak = more(np.zeros(1))[0]; net = np.maximum.accumulate(np.maximum(more(ib)-leak, 1e-15))
+    return leak, [(i, None if i < 1.02*leak else (i-leak)/np.exp(np.interp(np.log(i-leak), np.log(net), np.log(ib)))) for i in at if i-leak < net[-1]]
+
+def summary(kind, m, gap, kelvin, points=None):
+    amps = lambda i: f'{parts.text(i)}A' if i > 3e-9 else 'too small for the tester'
     if kind in ('npn', 'pnp'):
-        at = np.array([1e-5, 5e-5, 1e-4, 1e-3, 5e-3]); ib = np.geomspace(1e-9, 1e-3, 200); ic = parts.driven(kind, m, np.full(200, 1.), ib, kelvin, gap)[0]; one = np.ones(1)
-        leak = parts.driven(kind, m, 5*one, 0*one, kelvin, gap)[0][0]; good = np.maximum.accumulate(ic); return f'gain at 1 V: '+', '.join(f'{i/np.exp(np.interp(np.log(i), np.log(np.maximum(good, 1e-12)), np.log(ib))):.0f} at {parts.text(i)}A' for i in at if i < good[-1])+f'; collector current with an open base at 5 V '+(f'{parts.text(leak)}A' if leak > 3e-9 else 'too small for the tester')
+        leak, g = gains(kind, m, gap, kelvin); one = np.ones(1)
+        return f'leakage (collector current, base open) {amps(leak)} at 1 V, {amps(parts.driven(kind, m, 5*one, 0*one, kelvin, gap)[0][0])} at 5 V; gain at 1 V without the leakage '+', '.join(f'{"below leakage" if x is None else f"{x:.0f}"} at {parts.text(i)}A' for i, x in g)
     one = np.ones(1)
     if kind == 'diode': i = np.geomspace(1e-7, 1e-2, 6); v = np.linspace(0, 3, 6001); y = parts.currents(kind, m, v, v, kelvin, gap)[0][0]; return 'forward voltage '+', '.join(f'{np.interp(x, y, v):.3f} V at {parts.text(x)}A' for x in i)+f'; {parts.text(-parts.currents(kind, m, -5*one, one, kelvin, gap)[0][0][0])}A at -5 V'
-    return f'IDSS {parts.text(parts.currents(kind, m, 5*one, 0*one, kelvin, gap)[0][0][0])}A, cut-off {-m["VTO"]:.3f} V'
+    far = max((p[2] for p in points if abs(p[3]) < .02), default=0) if points else 5
+    return f'IDSS {parts.text(parts.currents(kind, m, 5*one, 0*one, kelvin, gap)[0][0][0])}A at 5 V{"" if far > 3.9 else f" (extrapolated: measured up to {far:.1f} V)"}, cut-off {-m["VTO"]:.3f} V'
 
 def off_by(kind, m, points, kelvin, gap, low, high):
     """How far a model is from the measured points: the typical difference of the collector current in per cent (for a bipolar at the measured base current), and of the base voltage or the diode's in millivolts."""
@@ -281,11 +350,12 @@ def picture(file, kind, points, kelvin, gap, lines):
         for (n, m), (c, s) in zip(lines, looks): y = parts.currents(kind, m, v, v, kelvin, gap)[0][0]; a.semilogy(v[y > 1e-9], y[y > 1e-9]*1e3, s, color=c, label=n); b.plot(w, parts.currents(kind, m, w, w, kelvin, gap)[0][0]*1e6, s, color=c)
         a.set(xlabel='forward voltage, V', ylabel='mA', title='Forward'); b.set(xlabel='V', ylabel='µA', title='Reverse')
     elif kind in ('npn', 'pnp'):
-        u = (ib > 1e-8) & (abs(vce-.35) < .1) & (ic > 0); a.semilogx(ic[u]*1e3, ic[u]/ib[u], 'k.', label='measured'); g = np.geomspace(1.5e-8, max(ib[u]), 80)
-        for (n, m), (c, s) in zip(lines, looks): y = parts.driven(kind, m, np.full(80, .35), g, kelvin, gap)[0]; a.semilogx(y*1e3, y/g, s, color=c, label=n)
-        o = (abs(ib) < 8e-9) & (vbe > .001) & (vce > .2); b.plot(vce[o], ic[o]*1e6, 'k.'); w = np.linspace(.05, max(vce), 80)
+        o = (abs(ib) < 8e-9) & (vbe > .001) & (vce > .2); order = np.argsort(vce[o]); leak = np.interp(vce, vce[o][order], ic[o][order]) if o.any() else 0*ic
+        u = (ib > 1e-8) & (abs(vce-.35) < .1) & (ic-leak > .02*leak); a.semilogx(ic[u]*1e3, (ic-leak)[u]/ib[u], 'k.', label='measured'); g = np.geomspace(1.5e-8, max(ib[u]), 80)
+        for (n, m), (c, s) in zip(lines, looks): y = parts.driven(kind, m, np.full(81, .35), np.append(0, g), kelvin, gap)[0]; a.semilogx(y[1:]*1e3, (y[1:]-y[0])/g, s, color=c, label=n)
+        b.plot(vce[o], ic[o]*1e6, 'k.'); w = np.linspace(.05, max(vce), 80)
         for (n, m), (c, s) in zip(lines, looks): b.plot(w, parts.driven(kind, m, w, np.full(80, np.median(ib[o]) if o.any() else 0), kelvin, gap)[0]*1e6, s, color=c)
-        a.set(xlabel='collector current, mA', ylabel='collector current / base current', title='Gain at 0.35 V'); b.set(xlabel='collector-emitter voltage, V', ylabel='µA', title='Leakage, base open')
+        a.set(xlabel='collector current, mA', ylabel='what the base current adds / base current', title='Gain at 0.35 V, without the leakage'); b.set(xlabel='collector-emitter voltage, V', ylabel='µA', title='Leakage, base open')
     else:
         u = (abs(ib) < 1e-7); sat = u & (abs(vce-vce[u & (vce < 4.5)].max()) < .3); v = np.linspace(min(vbe[sat]), 0, 200); d = np.median(vce[sat]); a.plot(vbe[sat], ic[sat]*1e3, 'k.', label='measured'); b.plot(vce[u], ic[u]*1e3, 'k.'); w = np.linspace(0, max(vce), 100)
         for (n, m), (c, s) in zip(lines, looks):
@@ -295,7 +365,7 @@ def picture(file, kind, points, kelvin, gap, lines):
     a.legend(); [x.grid(alpha=.3) for x in (a, b)]; fig.tight_layout(); fig.savefig(file, dpi=110); plt.close(fig)
 
 def main():
-    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument('what', choices=['check', 'calibrate', 'fit', *parts.TYPES]); p.add_argument('names', nargs='*'); p.add_argument('--port'); p.add_argument('--ge', action='store_true')
+    p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument('what', choices=['check', 'calibrate', 'fit', *parts.TYPES]); p.add_argument('names', nargs='*'); p.add_argument('--port'); stuff = p.add_mutually_exclusive_group(); stuff.add_argument('--ge', action='store_true', help='germanium: only needed if the tester is not sure'); stuff.add_argument('--si', action='store_true', help='silicon: the same')
     p.add_argument('--ref', type=parts.number, default=1e4); p.add_argument('--like'); p.add_argument('--from', dest='low', type=parts.number, default=0); p.add_argument('--to', dest='high', type=parts.number, default=1); p.add_argument('--sim', nargs='?', const='1'); p.add_argument('--ref-c', type=float, help='thermometer reference in degrees C at calibration'); a = p.parse_args()
     if a.sim: globals().update(MEASURED=EXE.parent/'tester-sim', CAL=EXE.parent/'tester-sim/calibration.json'); MEASURED.mkdir(parents=True, exist_ok=True)
     if a.what == 'fit':
@@ -313,7 +383,14 @@ def main():
             if 'LEAK' in m and told['LEAK'] and m['LEAK'] < 5e8:
                 size, pins = f'{m["LEAK"]/1e6:.3g}Meg', 'anode cathode' if kind == 'diode' else 'collector base'
                 print(f'R_{name}_leak {pins} {size}      the leakage grows with the voltage; a pedal needs this resistor beside the part for that')
-            kept = [k for k, t in told.items() if not t and k != 'LEAK']; print(f'At 27 C: {summary(kind, m, gap, parts.WARM)}'); print(f'The measurement says little about {", ".join(kept)}: '+('as in the present model, or nearly.' if like else 'a usual value.') if kept else 'Every value was measured.')
+            warm = f'{d["celsius"]:.1f} C'
+            if kind in ('njf', 'pjf'): print(f'The channel is as it was at {warm}; the line has nothing for its temperature. {summary(kind, m, gap, kelvin, d["points"])}')
+            else:
+                odd = parts.line(f'{name}_at_{d["celsius"]:.0f}C', kind, parts.as_measured(kind, m, kelvin, gap), like)
+                print(f'At {warm}, as measured: {summary(kind, m, gap, kelvin)}\nAt 27 C, calculated with a usual temperature law for {"germanium" if d["germanium"] else "silicon"}: {summary(kind, m, gap, parts.WARM)}')
+                print(f'The next line is NOT for 27 C. In the plugin, which always works at 27 C, it plays the part as it was at {warm}, with no temperature law in between:\n{odd}')
+            if kind in ('npn', 'pnp') and m['BR'] > m['BF']: print('Warning: more gain backwards than forwards. Are collector and emitter in each other\'s holes?')
+            kept = [k for k, t in told.items() if not t and k != 'LEAK']; print(f'The measurement says little about {", ".join(kept)}: '+('as in the present model, or nearly.' if like else 'a usual value.') if kept else 'Every value was measured.')
             lines = [(f'now: {a.like}', parts.complete(kind, like, gap))] if like else []; lines.append(('fitted', m))
             for n, x in lines: i, v = off_by(kind, x, d['points'], kelvin, gap, a.low, a.high); print(f'{n}: off by '+' and '.join(s for s in (i is not None and f'{i:.1f} % in current', v is not None and f'{v:.1f} mV') if s))
             picture(MEASURED/f'{name}.png', kind, d['points'], kelvin, gap, lines); print(f'Picture: {MEASURED/f"{name}.png"}')
@@ -336,9 +413,10 @@ def main():
         if a.sim:
             like = next((m for n, _, m in parts.models(a.what) if n.lower() == (a.like or '').lower()), None)
             if like is None: sys.exit(f'--like NAME says which model the simulated part is: {", ".join(sorted({n for n, _, _ in parts.models(a.what)})) or "none of this type in the pedals"}')
-            b.w.ask(f'!part {parts.TYPES[a.what]} '+' '.join(f'{k}={v!r}' for k, v in like.items())+(' EG=.67' if a.ge else ''))
+            b.w.ask(f'!part {parts.TYPES[a.what]} '+' '.join(f'{k}={v!r}' for k, v in like.items())+(' EG=.67' if a.ge or not a.si and like['IS'] > 1e-7 else ''))
         b.load_calibration(json.loads(CAL.read_text()))
-        d = measure(b, a.what, lambda p: print(f'  {parts.text(p[0])+"A":>10} {parts.text(p[1])+"A":>10} {p[2]:7.3f} V {p[3]:7.3f} V'), germanium=a.ge); d['germanium'] = a.ge
+        if b.cal['when'][:10] != time.strftime('%Y-%m-%d'): print(f'The calibration is from {b.cal["when"]}. Leakage between the pins follows the humidity: calibrate on the day you measure leakage.')
+        d = measure(b, a.what, lambda p: print(f'  {parts.text(p[0])+"A":>10} {parts.text(p[1])+"A":>10} {p[2]:7.3f} V {p[3]:7.3f} V'), germanium=True if a.ge else False if a.si else None)
         MEASURED.mkdir(exist_ok=True); f.write_text(json.dumps(d)); print(f'Saved: {f}\nNext: python tester.py fit {a.names[0]}')
 
 if __name__ == '__main__': main()

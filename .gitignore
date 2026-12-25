@@ -7,3 +7,5 @@ __pycache__/
 /source/
 # Calibrations of one's own box
 impedance/measured/
+# Recordings of real pedals and the files to play for them; the script beside them writes those again
+recordings/*/*.wav

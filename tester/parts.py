@@ -114,6 +114,14 @@ def fit(kind, points, kelvin, germanium, start=None, low=0, high=1):
     for _ in range(4): W = whiten(values(q)); r = least_squares(miss, q, args=(W,), bounds=(bottom, top), x_scale=np.minimum(free, 1), max_nfev=80); q = np.clip(r.x, bottom+1e-9, top-1e-9)
     sure = np.sqrt(np.diag(np.linalg.pinv(r.jac.T@r.jac))); return values(q), dict(zip(names, sure)), {k: s < min(.5*f, .15) for k, s, f in zip(names, sure, free)}
 
+def as_measured(kind, m, kelvin, gap):
+    """The numbers with which the engine, at its 27 degrees, gives the currents the part had at the temperature it was measured at. They are no longer those of 27 degrees."""
+    pairs = {'IS': 'N'} if kind not in ('npn', 'pnp') else {'IS': None, 'ISE': 'NE', 'ISC': 'NC'}; hot = kelvin/WARM; out = dict(m)
+    for i, n in pairs.items(): out[i] = float(grown(m[i], m[n] if n else 1, kelvin, gap))
+    for n in ('N', 'NF', 'NR', 'NE', 'NC'):
+        if n in m: out[n] = m[n]*hot
+    return out
+
 def line(name, kind, m, keep=None):
     """The .model line for pedal.txt, with what was not measured (capacitances) from the present model; and a resistor where one is needed."""
     out = {k: v for k, v in m.items() if k != 'LEAK'}

@@ -1,0 +1,170 @@
+* The Boss FZ-2 Hyper Fuzz of 1993, read from Aion FX's Hypercube, version 1.0.0: https://aionfx.com/app/files/docs/hypercube_documentation.pdf
+* Aion calls it an exact replica in effect mode. Part names and values as in its drawing and parts list.
+* The transistors are the original's as its parts list names them, not Aion's substitutes. Its authors measured 289 and 231 hFE on the octave pair of one FZ-2, but not which is which.
+* From its text: the original takes Level out in Boost. How is not drawn. Here C24 then sits at the top of Level instead of its wiper.
+* Balance is not on the pedal. It moves R17 by 10 % either way. The octave pair rests on R16, R17, R19 and R20, and 1 or 2 % between its two halves changes how much of the played note is left beside the octave. 0.5 is the drawn value.
+* Not in the drawing: the models, all typical, and the supply, 9 V less what D1 and Q9 take.
+* Left out: the buffered bypass. The part of the fuzz that a mode does not use is also left out.
+.pedal "Boss FZ-2"
+.version 1
+.about "Hyper Fuzz, 1993: octave fuzz, flat or scooped, and a clean boost. Balance is not on the pedal: it stands for the tolerance of its parts"
+.face face.png 56 111
+.led 0 50.8
+.foot 0 -45.1
+*       name      x mm    y mm  start
+.knob   Level    -20.32   38.1   0.5
+.knob   Gain       0      38.1   0.5
+.knob   Bass     -20.32   12.7   0.5
+.knob   Treble     0      12.7   0.5
+.knob   Balance   20.32   12.7   0.5
+.switch Mode      20.32   38.1   "Fuzz I"  "Fuzz I" "Fuzz II" "Boost"
+.in SRC
+.out OUT
+
+.model 2SK184 NJF VTO=-.7 BETA=8m LAMBDA=5m IS=10f CGS=10p CGD=3p
+.model 2SA1335 PNP IS=1e-14 BF=250 VAF=100 CJE=8p CJC=4p TF=.5n RB=50
+.model 2SC3378 NPN IS=1e-14 BF=260 VAF=100 CJE=8p CJC=3p TF=.4n RB=100
+.model 2SC3378_Q6 NPN IS=1e-14 BF=289 VAF=100 CJE=8p CJC=3p TF=.4n RB=100
+.model 2SC3378_Q7 NPN IS=1e-14 BF=231 VAF=100 CJE=8p CJC=3p TF=.4n RB=100
+.model 1N914 D IS=2.52n RS=.568 N=1.752 CJO=4p TT=20n
+
+* Supply after D1 and Q9, and half of it from R43 and R44
+VA VA 0 8.1
+VB VB 0 4.05
+
+* The guitar side as a buffered pedal or an interface
+RSOURCE SRC IN 1k
+
+* Input follower
+R1 IN N1 10k
+C1 N1 G1 47n
+R2 G1 VB 1Meg
+J1 VA G1 S1 2SK184
+R3 S1 0 10k
+
+* Gain: an amplifier of two JFETs and a PNP transistor
+C2 S1 G2 1u
+R4 G2 VB 22k
+J2 D2 G2 TAIL 2SK184
+J3 VA G3 TAIL 2SK184
+R5 TAIL 0 4.7k
+R6 VA D2 2.2k
+Q4 BOOST D2 VA 2SA1335
+R9 BOOST 0 1k
+R7 G3 N3 1.5k
+C3 N3 0 2.2u
+C4 G3 BOOST 47p
+R8 G3 G_R 2.2k
+PGAIN G_R BOOST BOOST 50k A Gain
+R10 BOOST N5 10k
+C5 N5 0 33n
+
+.only Mode "Fuzz I" "Fuzz II"
+* Two copies of the sound, one upside down
+C6 N5 B5 1u
+R11 VA B5 220k
+R12 B5 0 100k
+Q5 C5Q B5 E5 2SC3378
+R13 VA C5Q 4.7k
+R14 E5 0 10k
+
+* Octave: both copies into one pair
+R15 C5Q N7 1k
+C7 N7 B6 1u
+R16 VA B6 100k
+R17 B6 R17_L 24.3k
+PBALANCE 0 R17_L R17_L 5.4k B Balance
+Q6 OCT B6 E67 2SC3378_Q6
+R18 E5 N8 1k
+C8 N8 B7 1u
+R19 VA B7 100k
+R20 B7 0 27k
+Q7 OCT B7 E67 2SC3378_Q7
+R21 E67 0 1.8k
+C9 E67 0 47u
+R22 VA OCT 10k
+
+* Clipping
+C10 OCT CLIP 1u
+D2 CLIP 0 1N914
+D3 0 CLIP 1N914
+
+* Fuzz II: a dip in the mids
+C11 CLIP M1 1n
+R23 M1 M3 10k
+R24 CLIP M2 47k
+C12 M2 0 47n
+R25 M2 M3 10k
+C13 M3 0 4.7n
+C14 M3 N14 1u
+
+* Fuzz I: flat, with less highs
+R29 CLIP F1 10k
+C16 F1 0 15n
+C17 F1 N17 1u
+
+* The amplifier of the mode in use. The other one only loads the clipping, with R26 or R30 to a point that stays at half the supply
+.only Mode "Fuzz I"
+R26 N14 VB 10k
+R30 N17 I1B 10k
+R31 I1B O1B 27k
+C18 I1B O1B 47p
+XIC1B VB I1B O1B VA 0 NJM4558
+R32 O1B TONE 1k
+.only Mode "Fuzz II"
+R30 N17 VB 10k
+R26 N14 I1A 10k
+R27 I1A O1A 120k
+C15 I1A O1A 47p
+XIC1A VB I1A O1A VA 0 NJM4558
+R28 O1A TONE 1k
+.always
+
+* Boost: from Gain straight to the tone controls
+SMODE BOOST TONE Mode "Boost"
+
+* Tone controls. IC2B with R36, R37 and C21 acts as a coil
+R33 VB TONE 100k
+R34 TONE EQ_P 10k
+XIC2A EQ_P EQ_N EQ_O VA 0 NJM4558
+R38 EQ_N EQ_O 10k
+C22 EQ_N EQ_O 47p
+PTREBLE EQ_P TR_W EQ_N 50k B Treble
+C19 TR_W N19 15n
+R35 N19 0 3.3k
+PBASS EQ_P BA_W EQ_N 50k B Bass
+C20 BA_W GY 150n
+C21 GY GYP 47n
+R37 GYP VB 100k
+XIC2B GYP GYO GYO VA 0 NJM4558
+R36 GYO GY 3.3k
+
+* Level and the output follower
+C23 EQ_O LV_H 1u
+PLEVEL 0 LV_W LV_H 50k A Level
+.only Mode "Fuzz I" "Fuzz II"
+C24 LV_W B8 1u
+.only Mode "Boost"
+C24 LV_H B8 1u
+.always
+R39 VB B8 100k
+Q8 VA B8 E8 2SC3378
+R40 E8 0 10k
+C25 E8 O8 10u
+R41 O8 0 100k
+R42 O8 OUT 1k
+RLOAD OUT 0 1Meg
+
+* 3 MHz, and the output stops 1.2 V from the supply
+.subckt NJM4558 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 5.305e-11
+Vhigh vcc top 1.8
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.8
+Dlow bottom stage opamp_limit
+Gout 0 out stage out .01
+.ends
+.model opamp_limit D IS=1e-14 N=1

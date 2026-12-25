@@ -1,0 +1,15 @@
+{
+  "name": "Boss FZ-2",
+  "enclosure": "125B",
+  "layout": {"pots": [[-20.32, 38.1], [0, 38.1], [-20.32, 12.7], [0, 12.7], [20.32, 12.7]], "toggles": [[20.32, 38.1]], "led": [0, 50.8]},
+  "knob_d": 15.0,
+  "notes": "For the plugin, with a layout of our own, positions as in ../pedal.txt. Mode is a rotary switch on the pedal, Treble and Bass share one place, and Balance is not on it.",
+  "labels": {"K1": "LEVEL", "K2": "GAIN", "K3": "BASS", "K4": "TREBLE", "K5": "BALANCE\n(ADDED)", "T1": ["FUZZ I", "BOOST"]},
+  "front": {
+    "background": {"gradient": ["#8a7a3c", "#3d3416"], "direction": "vertical"},
+    "grain": 6,
+    "label_color": "#f6efd6",
+    "items": [{"text": "FZ-2", "at": [0, -14], "cap": 10, "color": "#f6efd6"}],
+    "shadow": true
+  }
+}
