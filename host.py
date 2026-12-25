@@ -1,4 +1,4 @@
-"""A tiny plugin host for checking the built plugin. Usage: python host.py sound|stereo|pickup|guitar|gate|state|hands|reaper|window [pedal]   (python build.py first)"""
+"""A tiny plugin host for checking the built plugin. Usage: python host.py sound|stereo|pickup|guitar|live|gate|state|hands|reaper|window [pedal]   (python build.py first)"""
 import ctypes as C, os, sys, time, re
 from ctypes import wintypes as W
 from pathlib import Path
@@ -32,6 +32,7 @@ class Window(C.Structure): _fields_ = [('api', cp), ('handle', vp)]
 class Gui(C.Structure): _fields_ = [('supported', F(C.c_bool, vp, cp, C.c_bool)), ('preferred', vp), ('create', F(C.c_bool, vp, cp, C.c_bool)), ('destroy', F(None, vp)), ('set_scale', F(C.c_bool, vp, dbl)), ('get_size', F(C.c_bool, vp, C.POINTER(u32), C.POINTER(u32))), ('can_resize', F(C.c_bool, vp)), ('hints', vp), ('adjust', F(C.c_bool, vp, C.POINTER(u32), C.POINTER(u32))), ('set_size', F(C.c_bool, vp, u32, u32)), ('set_parent', F(C.c_bool, vp, C.POINTER(Window))), ('transient', vp), ('title', vp), ('show', F(C.c_bool, vp)), ('hide', F(C.c_bool, vp))]
 
 USER = OUT/'user'; os.environ['APPDATA'] = str(USER); CHOICES = USER/'Pedal Box/settings.txt'   # what is chosen under Advanced here stays away from the user's own choice
+os.environ['PEDALBOX_LINK'] = LINK = f'Local\\PedalBoxCheck{os.getpid()}'                  # and what is measured here away from a plugin that somebody plays
 LIB = C.CDLL(str(CLAP)); ENTRY = Entry.in_dll(LIB, 'clap_entry'); assert ENTRY.init(str(CLAP).encode())
 
 class Box:
@@ -206,6 +207,49 @@ def guitar():
     s = 'Silicon Bender'; y = one(s, x, moves=[(10000, V, .6), (10000, T, .3), (30000, 'Mode', 0)], Mode=1)[0]; r = one(s, x, at=(.6, .3), Mode=0)[0]; ok(diff(y[-40000:], r[-40000:]) < 1e-3, f'a switch flipped after that keeps them: {diff(y[-40000:], r[-40000:]):.1e}'); y = one(n, x, guitar=0, moves=[(10000, V, .6), (10000, T, .3), (20000, 'Pickup loading', 2)])[0]; ok(diff(y[40000:], down[40000:]) < 1e-3, f'and so does a pickup chosen after that: {diff(y[40000:], down[40000:]):.1e}')
     b = Box(); b.load(pedal(n)); b.put(Pickup_loading=2, Guitar_volume=.6, Guitar_tone=.3); s = b.save(); c = Box(); c.load(s); ok((c.get(V), c.get(T)) == (.6, .3) and c.save() == s, 'saved with the project'); c.start(); c.run(np.zeros(9600, np.float32)); ok(diff(c.run(x)[0], down) < 1e-9, 'and heard when it is opened again'); c.stop(); ok(not c.load(b'broken') and (c.get(V), c.get(T)) == (.6, .3), 'refused data leaves them')
     line = lambda a, t: re.sub(rb'\n'+a+rb' [^\n]*', b'\n'+a+b' '+t, s, count=1); c.load(line(b'volume', b'7')); ok(c.get(V) == 1, 'a number past the end becomes the end'); c.load(line(b'tone', b'nan')); ok(c.get(T) == 1, 'and no number means full up'); c.load(s); c.load(pedal(n)); ok(c.get(V) == c.get(T) == 1, 'older projects open with both full up'); c.close(); b.close()
+
+def live():
+    """The guitar that impedance/ measures: the line from that program, what the plugin makes of it, and the filter against the tones."""
+    sys.path.insert(0, str(HERE)); sys.path.append(str(HERE/'impedance')); from check import play, feed, SPANS, MEASURED, LOAD; import link
+    ok = lambda y, t: print('ok ' if y else 'BAD', t); same = np.array_equal; P = 'Pickup loading'; SR = 48000; x = (feed(SPANS['second chord'])[:96000]/5).astype(np.float32); z = (.6*x[::-1]).astype(np.float32); none = np.zeros(480, np.float32); db = lambda y: 20*np.log10(np.abs(y).max()+1e-12); jump = lambda q: np.abs(np.diff(q)).max()
+    rich = MEASURED[4:] or (0, 0, 1e4); numbers = dict(zip(link.NUMBERS, (*MEASURED[:4], *rich, *LOAD))); line = link.Link(LINK)
+    def rest(b, seconds=.35):                                             # the line lives by the clock on the wall, and nothing else here does
+        t = time.monotonic()
+        while time.monotonic()-t < seconds: b.run(none, right=none); time.sleep(.01)
+    def box(n, two=0, guitar=2, rate=SR, **k): b = Box(); assert b.load(pedal(n)); b.put(Stereo=two, Pickup_loading=guitar, **k); b.start(rate); rest(b); return b
+    def one(n, left, right=None, moves=(), block=512, **k): b = box(n, **k); y = b.run(left, block, moves, right); b.close(); return y
+    n = 'Kewpie Fuzz'; plain, bare = one(n, x)[0], one(n, x, guitar=0)[0]
+    line.tell(link.PLAYING, **numbers, volume=1, tone=1); ok(diff(one(n, x, guitar=0)[0], bare) < 1e-12, 'with Pickup loading off the measured guitar changes nothing')
+    dry = one(n, x, Bypass=1)[0][31:]; print(f'    the filter alone changes this chord by {diff(dry, x[:-31]):.1e}')
+    for q, top in ((n, 5), ('Silicon Bender', 5), ('Fender 5E3', 30), ('Tube Screamer TS9', 5)):   # top: volts that come out as full scale
+        for at in ((1, 1), (.6, .3)):
+            line.tell(link.PLAYING, volume=at[0], tone=at[1]); y = one(q, x)[0]; u = one(q, np.append(x, np.zeros(31, np.float32)), Bypass=1)[0][31:]
+            r, s = play(where(q)/'pedal.txt', np.concatenate([np.zeros(9600), u.astype(float)*5]), 'host live', extra=['pickup='+':'.join(map(repr, (*MEASURED[:4], *at))), 'live='+':'.join(map(repr, (*rich, *LOAD)))]); late = s['latency']; r = r[9600:][:len(x)-late]/top; e = diff(y[late:], r); ok(e < 1e-6 and not s['stuck'], f'{q}, volume {at[0]:.0%}, tone {at[1]:.0%}: differs from the test program by {e:.1e}')
+    down = one(n, x)[0]; line.tell(link.PLAYING, volume=1, tone=1); up = one(n, x)[0]; ok(diff(up, down) > .01, f'volume and tone matter: {diff(up, down):.1e}')
+    both = one(n, x, z, two=1); e = max(diff(both[0], up), diff(both[1], one(n, z)[0])); ok(e < 1e-9, f'in stereo both sides have the guitar: {e:.1e}')
+
+    b = box(n); y = [b.run(x[:20000])[0]]; line.tell(link.PLAYING, volume=.6, tone=.3); y = np.concatenate([*y, b.run(x[20000:60000])[0]]); line.tell(link.PLAYING, volume=1, tone=1); y = np.concatenate([y, b.run(x[60000:])[0]]); b.close(); e = diff(y[40000:60000], down[40000:60000]), diff(y[80000:], up[80000:]); ok(diff(y[:20000], up[:20000]) < 1e-12 and max(e) < 1e-2 and jump(y) < 1.2*max(jump(up), jump(down)), f'the real knobs turned while playing: {e[0]:.1e}, and back up: {e[1]:.1e}, without a click')
+    tones = sum(a*np.sin(2*np.pi*f*np.arange(SR+len(x))/SR+f) for f, a in ((21.875, .0065), (34.375, .0065), (17000, .01), (19500, .01), (21500, .01)))/5; left = one(n, tones, Bypass=1)[0][SR:]; ok(db(left) < -90, f'the tones, {db(tones):.0f} dB, come out at {db(left):.0f} dB'); lead = lambda q, more, **k: one(n, np.concatenate([np.zeros(SR), q])+more, **k)[0][SR:]   # the tones are there before the first note
+    e, bad = diff(lead(x, tones), lead(x, 0)), diff(lead(x, tones, guitar=0), lead(x, 0, guitar=0)); ok(e < 1e-3 < bad, f'tones under the chord change the fuzz by {e:.1e}, unfiltered by {bad:.1e}')
+    y = one(n, tones, Input_gate=2)[0]; ok(db(y[SR:]) < -100, f'a gate at -70 dB closes in spite of them: {db(y[SR:]):.0f} dB')
+    for rate in (44100, 96000): b = box(n, rate=rate); t = np.arange(2*rate)/rate; f = (17000, 19500, 21500) if rate < 88000 else (21000, 27000, 33000); b.put(Bypass=1); y = b.run(sum(.002*np.sin(2*np.pi*q*t) for q in (21.875, 34.375, *f)))[0][rate:]; b.close(); ok(db(y) < -90, f'at {rate} Hz they come out at {db(y):.0f} dB')
+
+    for off in (0, 1):
+        b = box(n, Bypass=off); a = b.run(x)[0]; line.tell(link.SWEEPING); y = b.run(x)[0]; line.tell(link.PLAYING); c = b.run(x)[0]; b.close(); first = np.flatnonzero(np.abs(c) > 1e-6)[0]/SR; ok(same(y[600:], 0*y[600:]) and .4 < first < .6 and jump(np.concatenate([a, y, c])) < 1.2*jump(a), f'silent during a sweep{" even when bypassed" if off else ""}, and again there {first:.2f} s after it, without a click')
+    b = box(n); line.tell(link.PLAYING, henry=2.5); rest(b); y = b.run(x)[0]; b.close(); r = one(n, x)[0]; ok(diff(y, r) < 1e-6 and diff(y, up) > 1e-3, f'another guitar measured: {diff(y, r):.1e}, from the first one {diff(y, up):.1e}'); line.tell(link.PLAYING, **numbers)
+    b = box(n); s = b.save(); c = box(n, guitar=0); c.put(Pickup_loading=2); ok(s == c.save(), 'nothing of it is saved with the project'); c.close()
+    b.stop(); b.render.set(b.p, 1); b.start(); rest(b); ok(diff(b.run(x)[0], plain) < 1e-9, 'an offline render leaves it out'); b.stop(); b.render.set(b.p, 0); b.start(); rest(b, 2.5); e = diff(b.run(x)[0], up); ok(e < 1e-6, f'and afterwards it is back: {e:.1e}')
+    b.render.set(b.p, 1); y = b.run(x)[0]; ok(diff(y[48000:], plain[48000:]) < 1e-3 and jump(y) < 1.2*max(jump(plain), jump(up)), f'the same when the host does not stop in between: {diff(y[48000:], plain[48000:]):.1e}'); b.close()
+    for what, v in (('henry', float('nan')), ('farads', -1.), ('pots', 0.), ('volume', 7.), ('version', 5), ('mode', 9), ('serial', 0)):
+        good = getattr(line.block, what); setattr(line.block, what, v); ok(diff(one(n, x)[0], plain) < 1e-9, f'{what} {v} is not believed'); setattr(line.block, what, good)
+    line.block.turn += 1; ok(diff(one(n, x)[0], plain) < 1e-9, 'numbers that are being written for ever are not used either'); line.block.turn += 1
+    b = box(n); line.over.set(); line.heart.join(); rest(b, 1.5); y = b.run(x)[0]; ok(diff(y, plain) < 1e-9, f'a program that died is noticed, then the chosen pickup is back: {diff(y, plain):.1e}'); b.close(); ok(diff(one(n, x)[0], plain) < 1e-9, 'and what it left behind is not taken for a guitar')
+    line = link.Link(LINK); b = box(n); line.tell(link.PLAYING); rest(b); y = [b.run(x[:48000])[0]]; line.close(); y = np.concatenate([*y, b.run(x[48000:])[0]]); ok(diff(y[:48000], up[:48000]) < 1e-9 and diff(y[80000:], plain[80000:]) < 1e-2 and jump(y) < 1.2*max(jump(up), jump(plain)), f'closed while playing: over to the chosen pickup without a click, {diff(y[80000:], plain[80000:]):.1e}')
+    b.run(x); a = b.took/2; line = link.Link(LINK); line.tell(link.PLAYING); rest(b); b.run(x); c = b.took/2; line.tell(link.PLAYING); b.run(x, 64); print(f'    share of one core: {a:.1%} with a pickup from the list, {c:.1%} with the measured guitar'); b.close()
+
+    CHOICES.parent.mkdir(parents=True, exist_ok=True); CHOICES.write_text('guitar 1\n'); b, send, shot, (w, h), end = window('Kewpie Fuzz'); CHOICES.unlink(); s = h/726; W_ = w/s; at = {'Volume': ((W_-150)*s, 687*s), 'Pickup': (108*s, 687*s)}; b.start(SR); say = lambda **k: (line.tell(k.pop('mode', link.PLAYING), **k), rest(b), send(0x113)); hover = lambda q: send(0x200, *at[q])
+    say(volume=.6, tone=.3); hover('Pickup'); shot('window-live-off'); b.put(Pickup_loading=2); rest(b); hover('Volume'); send(0x113); shot('window-live'); v = b.get('Guitar volume'); send(0x201, *at['Volume'], 1); send(0x200, at['Volume'][0], at['Volume'][1]+60*s, 1); send(0x202, at['Volume'][0], at['Volume'][1]+60*s); ok(b.get('Guitar volume') == v == 1, 'the window shows the real knobs, and a hand cannot turn them there')
+    send(0x200, 5*s, 300*s); say(mode=link.SWEEPING); shot('window-live-sweep'); say(mode=link.NOTHING); shot('window-live-over'); end(); CHOICES.write_text('guitar 0\n'); b, send, shot, _, end = window('Kewpie Fuzz'); CHOICES.unlink(); b.start(SR); b.put(Pickup_loading=2); say(); shot('window-live-plain'); end(); line.close()
 
 def gate():
     """The noise gate: what it lets through and what not, and what the project keeps."""

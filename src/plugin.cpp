@@ -2,6 +2,7 @@
 #define _CRT_SECURE_NO_WARNINGS
 #include "clap.h"
 #include "box.h"
+#include "live.h"
 #include <cstdio>
 
 using std::string; using std::vector; using box::SLOTS;
@@ -23,11 +24,12 @@ class View;
 struct Box {
     clap_plugin plugin; const clap_host* host; const clap_host_params* params = nullptr; const clap_host_state* state = nullptr; const clap_host_gui* gui = nullptr;
     // main thread
-    pedal::Pedal pedal; box::fs::path file, dir; string problem; bool changed = false; double rate = 48000; bool active = false; int built = 0; View* view = nullptr;   // built: the form of the newest rig
+    pedal::Pedal pedal; box::fs::path file, dir; string problem; bool changed = false; double rate = 48000; bool active = false; int64_t built = 0; View* view = nullptr;   // built: the form of the newest rig
     // shared
     std::atomic<double> value[SLOTS] = {}, in{0}, out{0}, off{0}, stereo{0}, pickup{0}, noise{0}, volume{1}, tone{1}; std::atomic<box::Rig*> pending{nullptr}; Ring<box::Rig*, 16> trash; Ring<Touch, 1024> touches; std::atomic<bool> wanted{false}, offline{false};   // wanted: the switches ask for a circuit that the rig does not have
+    std::atomic<uint32_t> line{live::NOTHING}, serial{0}; std::atomic<double> realVolume{1}, realTone{1};   // from the audio thread: what the measuring program says (live::Mode), the guitar it measures if it is to be used, and where its knobs are
     // audio thread
-    box::Rig *engine = nullptr, *leaving = nullptr; int swap = 0, swapLength = 1; double gate = 1, width = 0, gainIn = 1, gainOut = 1, dry[2][64] = {}, peak[2] = {}, door[2] = {1, 1}; bool heard[2] = {}; int dp = 0; bool asleep = false, asked = false;   // gate: the bypass fade; peak, heard, door: the noise gate of each side, its level, whether it is open and how far
+    box::Rig *engine = nullptr, *leaving = nullptr; int swap = 0, swapLength = 1; double gate = 1, width = 0, gainIn = 1, gainOut = 1, dry[2][64] = {}, peak[2] = {}, door[2] = {1, 1}; bool heard[2] = {}; int dp = 0; bool asleep = false, asked = false; live::Ear ear; live::Sieve sieve; double sifted = 0, still = 1; int silent = 0, missing = 0;   // gate: the bypass fade; peak, heard, door: the noise gate of each side, its level, whether it is open and how far; sifted: how much the filter against the measuring tones does; still, silent: the silence while a guitar is measured, and how many samples it still lasts; missing: samples since the main thread was asked for the measured guitar
 
     ~Box() { empty(); delete pending.exchange(nullptr); delete engine; delete leaving; }
     void empty() { box::Rig* e; while (trash.take(e)) delete e; }
@@ -66,8 +68,13 @@ struct Box {
     }
     vector<double> knobs() const { return vector<double>(value, value+pedal.controls.size()); }
     // Main thread: one pedal or two, the guitar in front and the circuit behind many switches, as the settings say. The new ones start afresh and fade in.
-    int form() const { return (stereo > .5)+2*box::guitar(pickup); }
-    std::unique_ptr<box::Rig> make(const pedal::Pedal& p, const vector<double>& x) const { const int f = form(); return std::make_unique<box::Rig>(p, x, rate, f%2, f/2, volume, tone); }
+    int64_t form() const { return box::Rig::form(stereo > .5, box::guitar(pickup), serial); }
+    std::unique_ptr<box::Rig> make(const pedal::Pedal& p, const vector<double>& x) const {
+        const int k = box::guitar(pickup); if (live::Block s; k && serial && measured(s)) return std::make_unique<box::Rig>(p, x, rate, stereo > .5, k, live::guitar(s), s.serial);
+        pedal::Pickup g = box::GUITARS[k].parts; g.volume = volume; g.tone = tone; return std::make_unique<box::Rig>(p, x, rate, stereo > .5, k, g);
+    }
+    bool real() const { return serial && pickup > .5; }                     // the guitar in front is the measured one
+    static bool measured(live::Block& s) { for (int k = 0; k < 100; k++) { if (live::read(s)) return live::sound(s); Sleep(0); } return false; }
     void reform() {
         if ((!wanted.exchange(false) && form() == built) || pedal.text.empty()) return;
         try { hand(make(pedal, knobs())); } catch (const std::exception& q) { problem = q.what(); }
@@ -98,13 +105,28 @@ struct Box {
         }
     }
 
-    // Audio thread: left and right in and out, n at most box::STEP.
-    void play(const double (*x)[box::STEP], double (*y)[box::STEP], int n) {
-        double at[box::KNOBS]; aim(at);
+    // Audio thread, once a block: what the program says that measures the guitar. It is used where Pickup loading is on, and never in an offline render: nobody plays then.
+    void listen(int n) {
+        live::Block s; const live::Mode m = offline ? live::NOTHING : ear.hear(s, GetTickCount64()); const bool use = m && box::guitar(pickup); const uint32_t was = serial; line = m;
+        auto follow = [](std::atomic<double>& a, double x) { if (std::abs(x-a) > .002 || x == 0 || x == 1) a = x; };   // the last digits tremble, and every move costs time
+        if (use && m == live::PLAYING) { serial = s.serial; follow(realVolume, s.volume); follow(realTone, s.tone); } else if (!use) serial = 0;
+        if (use && m == live::SWEEPING) silent = int(.5*rate)+n;           // the last tones have to ring out too
+        missing = engine && engine->live() != serial ? missing+n : 0; if (missing && (serial != was || missing > 2*rate)) { missing = 0; wanted = true; host->request_callback(host); }   // the main thread builds it; and once more if it could not
+    }
+    // Takes the measuring tones out of what comes in, for as long as they may be there.
+    void sift(double (*x)[box::STEP], int n) {
+        const bool on = line && box::guitar(pickup); if (!on && sifted == 0) return;
+        if (sifted == 0) sieve.clear(); const double step = 1/(.02*rate);
+        for (int k = 0; k < n; k++) { sifted = std::clamp(sifted+(on ? step : -step), 0., 1.); for (int s = 0; s < 2; s++) x[s][k] += sifted*(sieve(s, x[s][k])-x[s][k]); }
+    }
+    // Left and right in and out, n at most box::STEP.
+    void play(double (*x)[box::STEP], double (*y)[box::STEP], int n) {
+        sift(x, n); double at[box::KNOBS]; aim(at);
         if (!leaving) {
             box::Rig* e = pending.exchange(nullptr);
             if (!e && engine) { if (engine->fits(at)) asked = false; else if (!asked) { asked = true; if (offline) try { e = engine->another(at).release(); } catch (...) {} else { wanted = true; host->request_callback(host); } } }   // the main thread builds it; an offline render has the time to do it here, and then it changes at the right sample
-            if (e) { leaving = engine; engine = e; asked = false; swap = swapLength = (int)(.02*rate); }
+            if (!e && offline && engine && engine->live()) { double plain[box::KNOBS]; aim(plain, false); try { e = engine->listed(plain).release(); } catch (...) {} }
+            if (e) { leaving = engine; engine = e; asked = false; swap = swapLength = (int)(.02*rate); aim(at); }
         }
         if (leaving && asleep) drop();                                     // bypassed: nothing to fade
         const bool on = off < .5, two = engine && engine->stereo(); const double step = 1/(.01*rate); const int late = engine ? engine->latency() : 0; double wet[2][box::STEP] = {}, was[2][box::STEP] = {}, u[2][box::STEP];
@@ -120,7 +142,8 @@ struct Box {
         for (int k = 0; k < n; k++) {
             dry[0][dp] = x[0][k]; dry[1][dp] = x[1][k]; const double l = dry[0][(dp-late)&63], own = dry[1][(dp-late)&63]; dp = (dp+1)&63;
             gate = on ? std::min(gate+step, 1.) : std::max(gate-step, 0.); width = two ? std::min(width+step/2, 1.) : std::max(width-step/2, 0.);
-            const double r = width == 1 ? own : l+width*(own-l); y[0][k] = l+gate*(wet[0][k]-l); y[1][k] = r+gate*(wet[1][k]-r);   // bypassed, the right channel is the left one in mono
+            still = silent > 0 ? std::max(still-step, 0.) : std::min(still+step, 1.); if (silent > 0) silent--;
+            const double r = width == 1 ? own : l+width*(own-l); y[0][k] = still*(l+gate*(wet[0][k]-l)); y[1][k] = still*(r+gate*(wet[1][k]-r));   // bypassed, the right channel is the left one in mono
         }
         if (!on && gate == 0 && !leaving) asleep = true;                   // switched off and faded out: no need to work
     }
@@ -133,8 +156,9 @@ struct Box {
             door[s] = !g || heard[s] ? std::min(door[s]+up, 1.) : std::max(door[s]-down, 0.); u[s][k] *= door[s];
         }
     }
-    void aim(double* at) const { for (int k = 0; k < SLOTS; k++) at[k] = value[k].load(std::memory_order_relaxed); at[SLOTS] = volume; at[SLOTS+1] = tone; }   // where the knobs should be, the same for both channels
-    void settle() { double at[box::KNOBS]; aim(at); if (engine) { engine->jump(at); gainIn = std::pow(10, in/20)*engine->volts(); gainOut = std::pow(10, out/20)/engine->voltsOut(); } gate = off < .5; width = engine && engine->stereo(); asleep = off >= .5; memset(dry, 0, sizeof dry); for (int s = 0; s < 2; s++) { peak[s] = 0; heard[s] = false; door[s] = !gateAt(noise); } }
+    void aim(double* at) const { aim(at, engine && engine->live()); }
+    void aim(double* at, bool real) const { for (int k = 0; k < SLOTS; k++) at[k] = value[k].load(std::memory_order_relaxed); at[SLOTS] = real ? realVolume : volume; at[SLOTS+1] = real ? realTone : tone; }   // where the knobs should be, the same for both channels. real: the guitar's own, on the one that is measured
+    void settle() { double at[box::KNOBS]; aim(at); if (engine) { engine->jump(at); gainIn = std::pow(10, in/20)*engine->volts(); gainOut = std::pow(10, out/20)/engine->voltsOut(); } gate = off < .5; width = engine && engine->stereo(); asleep = off >= .5; memset(dry, 0, sizeof dry); sieve.open(rate); sifted = line && box::guitar(pickup); still = 1; silent = missing = 0; for (int s = 0; s < 2; s++) { peak[s] = 0; heard[s] = false; door[s] = !gateAt(noise); } }
 };
 static Box& self(const clap_plugin* p) { return *(Box*)p->plugin_data; }
 static box::fs::path here;                                                 // where the plugin file is
@@ -143,7 +167,7 @@ static box::fs::path here;                                                 // wh
 
 // --- Sound ----------------------------------------------------------------------------------------
 static bool activate(const clap_plugin* p, double rate, uint32_t, uint32_t) {
-    Box& b = self(p); b.rate = rate; b.empty();
+    Box& b = self(p); b.rate = rate; b.empty(); if (b.offline) { b.serial = 0; b.line = live::NOTHING; }
     if (box::Rig* e = b.pending.exchange(nullptr)) { delete b.engine; b.engine = e; }
     delete b.leaving; b.leaving = nullptr;
     b.asked = b.wanted = false; if (b.engine && (b.engine->rate() != rate || b.engine->form() != b.form() || !b.engine->fits(b.knobs().data()))) { try { auto e = b.make(b.pedal, b.knobs()); delete b.engine; b.engine = e.release(); b.built = b.engine->form(); } catch (const std::exception& q) { b.problem = q.what(); delete b.engine; b.engine = nullptr; } }
@@ -151,7 +175,7 @@ static bool activate(const clap_plugin* p, double rate, uint32_t, uint32_t) {
 }
 static int32_t process(const clap_plugin* p, const clap_process* c) {
     Box& b = self(p); const unsigned mode = _mm_getcsr(); _mm_setcsr(mode|0x8040);   // very small numbers count as zero
-    const clap_input_events* ev = c->in_events; const uint32_t events = ev ? ev->size(ev) : 0, frames = c->frames_count; uint32_t e = 0;
+    const clap_input_events* ev = c->in_events; const uint32_t events = ev ? ev->size(ev) : 0, frames = c->frames_count; uint32_t e = 0; b.listen((int)frames);
     const uint32_t channels = c->audio_inputs_count ? c->audio_inputs[0].channel_count : 0; const float* x[2] = {channels ? c->audio_inputs[0].data32[0] : nullptr, channels ? c->audio_inputs[0].data32[channels > 1] : nullptr};
     for (uint32_t at = 0; at < frames;) {
         uint32_t end = std::min(at+box::STEP, frames);
@@ -239,7 +263,7 @@ static const clap_plugin_descriptor ABOUT = {{1, 2, 0}, "pcbstuff.pedal-box", "P
 static const clap_plugin TABLE = {&ABOUT, nullptr,
     [](const clap_plugin* p) {
         Box& b = self(p); b.params = (const clap_host_params*)b.host->get_extension(b.host, "clap.params"); b.state = (const clap_host_state*)b.host->get_extension(b.host, "clap.state"); b.gui = (const clap_host_gui*)b.host->get_extension(b.host, "clap.gui");
-        b.dir = box::folder(here); const clap_host_params* q = b.params; b.params = nullptr;   // nothing to rescan yet
+        live::block(); b.dir = box::folder(here); const clap_host_params* q = b.params; b.params = nullptr;   // nothing to rescan yet
         for (auto& f : box::scan(b.dir)) if (f.problem.empty() && b.wear(pedal::load(f.file), f.file, nullptr, false)) break;
         if (!b.engine && b.problem.empty()) b.problem = "No pedals in "+box::utf8(b.dir);
         b.params = q; return true;

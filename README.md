@@ -67,6 +67,16 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 - All three are saved with the project and stay when you change pedal. Older projects open with Pickup off and the other two fully up.
 - Hiding the line changes nothing in the sound. If a project has Pickup on while the line is hidden, the bottom of the window says so.
 
+**Or play through your own guitar's knobs.** The [impedance program](impedance/README.md) measures your guitar while you play and tells every open Pedal Box about it, when started with `--link`. A fuzz then reacts to the guitar's real volume and tone. This needs a small box with one resistor. It has been tried on simulated guitars only: nobody has built the box yet.
+
+- Set Pickup to any choice but Off, on the first pedal only. The button then says Measured, and Volume and Tone show the real knobs in orange. The pickup, volume and tone chosen in the plugin come back when the program closes.
+- A filter in front of the pedal removes the measuring tones: everything above 14 kHz, and two narrow gaps at 22 and 34 Hz. They end up below −100 dB.
+- What you hear of a turned knob is immediate, as it is in the signal. The load on the pedal follows about 1/3 s later.
+- Pedal Box is silent while the program calibrates, also when bypassed, and comes back half a second later.
+- Turning the volume very fast can let a short low thump through. It is meant for guitars: a bass's low notes get thinner when the filter has to work hard.
+- Offline renders leave it out and use the chosen pickup, as the guitar is not there to be measured. A project does not save the measurement.
+- Only simulated pedals can use it. A capture, or a real pedal after the box, gets the tones too.
+
 **Click Gate at the bottom to silence hiss between notes.** The simulated parts make no noise of their own. The hiss you hear is your guitar's and interface's, and a pedal with a lot of gain makes it much louder. The gate silences the input in front of the pedal while it stays below the level you choose, from −80 to −40 dB.
 
 - Start at −80 dB and raise it until the hiss stops between notes. Too high a setting cuts off notes as they fade.
@@ -785,12 +795,14 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the three transformer pedals |
 | `check.py knobs`, `rates` | moving knobs, other sample rates |
 | `check.py pickup` | the pickup setting against the guitar wired into the pedal, fully up and turned down: in ngspice for five fuzzes, in the engine for every pedal |
+| `check.py live` | the same for a guitar that is measured while its own knobs turn: in ngspice for four fuzzes, in the engine for every pedal |
 | `check.py loud` | every pedal at three levels: no sample may be left unsolved |
 | `host.py sound`, `state`, `hands` | the built plugin: sound, saved projects, mouse |
 | `host.py stereo` | each side against the same pedal in mono, and switching while it plays |
 | `host.py switches` | a pedal with more switch combinations than can be worked out at once: sound, switching while it plays, offline render |
 | `host.py pickup` | the pickup setting: sound, switching while it plays, saved projects |
 | `host.py guitar` | the guitar's volume and tone: sound, turning while it plays, saved projects |
+| `host.py live` | the measured guitar: sound, the filter for the tones, silence while it is calibrated, a program that sends nonsense or dies, the window |
 | `host.py gate` | the noise gate: hiss, notes, echoes, saved projects |
 | `host.py reaper` | the plugin inside REAPER, in a setup of its own |
 | `host.py window "Name"` | makes a picture of the window |
@@ -803,8 +815,9 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `src/engine.h`, `src/vec.h` | reads a pedal file and solves the circuit |
 | `src/box.h` | knob smoothing, switch fades, mono and stereo, the pickups with the guitar's volume and tone, the pedal folder |
 | `src/plugin.cpp`, `src/window.h` | the plugin and its window |
+| `src/live.h` | the measured guitar: what the impedance program tells, and the filter that removes its tones |
 | `src/clap.h` | the parts of the [CLAP](https://github.com/free-audio/clap) plugin interface used here, written out by hand |
 | `designs.py`, `designs_check.py` | our own pedals: written from the designs, versions, comparison with ngspice |
 | `src/render.cpp` | the engine as a command-line program, for the checks |
 | [`tester/`](tester/README.md) | a component tester to build: measures transistors, JFETs and diodes and writes their `.model` lines. Tried on a simulated board only |
-| [`impedance/`](impedance/README.md) | measures a guitar's impedance live through a box with one resistor, and gives its values for the plugin. Tried on simulated guitars only |
+| [`impedance/`](impedance/README.md) | measures a guitar's impedance live through a box with one resistor, and gives its values for the plugin, or tells the plugin while you play. Tried on simulated guitars only |

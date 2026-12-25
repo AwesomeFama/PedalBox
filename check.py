@@ -429,7 +429,7 @@ def heard(u, guitar, rate):
     L, R, C, P = guitar; n = 2*len(u); s = 2j*np.pi*np.fft.rfftfreq(n, 1/rate); return np.fft.irfft(np.fft.rfft(u, n)/(1+(s*L+R)*(s*C+1/(2*P)+s*TREBLE/(1+2*P*s*TREBLE)+1e-6)), n)[:len(u)]
 
 def pickup_truth(a):
-    n, k, g, at = a; f = OUT/f'wired {n} {g} {at}.txt'; t = wired(where(n)/'pedal.txt', GUITARS[g], *at); u = feed(SPANS[SPAN])[int(1.1*SR):int(2.3*SR)]
+    n, k, g, at = a; f = OUT/f'wired {n} {g} {at}.txt'; t = wired(where(n)/'pedal.txt', GUITARS.get(g, MEASURED), *at); u = feed(SPANS[SPAN])[int(1.1*SR):int(2.3*SR)]
     f.write_text(t if re.search(r'(?m)^\.out OUT\b', t) else re.sub(r'\bOUT\b', 'OUT_', t), encoding='utf-8')   # deck() calls the output OUT, so no other node may have that name
     d = deck(f, **k); d[1] += ' rshunt=1e12' if n == 'Argus R1' else ''      # a capacitor at an open switch
     return old.cached(f'box_guitar_{n}_{g}_'+'_'.join(map(str, [*at, *k.values()])), u, {}, deck=d, step=2e-6, reltol=1e-4)
@@ -461,9 +461,16 @@ def wired_alone(guitar, volume=1, tone=1, load=(1e6, 0)):
 MEASURED = (4.1, 7.6e3, 610e-12, 2.6e5, 1e-6, .3, 5e3); LOAD = (8.2e5, 2.3e-10)   # a guitar as the measuring program tells it, with the leak and the metal; what its box and the interface load it with
 
 def live():
-    """The guitar measured live: what an interface heard with the guitar's knobs where they are, played as that guitar, against the guitar wired straight into the pedal."""
+    """The guitar measured live: what an interface heard with the guitar's knobs where they are, played as that guitar, against the guitar wired straight into the pedal: in ngspice for four fuzzes, in the engine for every pedal."""
     from scipy.signal import resample_poly
-    OUT.mkdir(parents=True, exist_ok=True); q = resample_poly(feed(SPANS[SPAN])[int(1.1*SR):int(1.6*SR)], 4, 1); out = {}
+    OUT.mkdir(parents=True, exist_ok=True); u = feed(SPANS[SPAN])[int(1.1*SR):int(2.3*SR)]; q = resample_poly(u, 4, 1); out = {}
+    jobs = [(n, k, 'Measured', at) for n, k in (('Kewpie Fuzz', {'1979': 0}), ('Silicon Bender', {}), ('Percolator R1', {}), ('Arkaim R1', {})) for at in ((1, 1), (.5, 1), DOWN)]
+    with ProcessPoolExecutor(6) as ex: refs = list(ex.map(pickup_truth, jobs))
+    for (n, k, g, at), (y0, _) in zip(jobs, refs):
+        guitar = OUT/'guitar live.txt'; guitar.write_text(wired_alone(MEASURED, *at, LOAD)); x = resample_poly(play(guitar, q, 'heard live', 4*SR)[0], 1, 4); guitar.unlink(); f = where(n)/'pedal.txt'; off, _ = play(f, x, 'live', **k)
+        y, s = play(f, x, 'live', extra=['pickup='+':'.join(map(repr, [*MEASURED[:4], *at])), 'live='+':'.join(map(repr, [*MEASURED[4:], *LOAD]))], **k); r = dict(esr=esr(y0, y), band=worst(y0, y), without=esr(y0, off), band_without=worst(y0, off), stuck=s['stuck']); out[f'{n}, volume {at[0]}, tone {at[1]}'] = r
+        print(f"{n:16s} volume {at[0]}, tone {at[1]}: against ngspice ESR {r['esr']:.1e}, worst band {r['band']:.3f} dB. Without the guitar {r['without']:.1e}, {r['band_without']:.1f} dB. stuck {s['stuck']}")
+    q = q[:2*SR]
     def one(job):
         f, name, g, at = job; n = f.parent.name; tag = f'{n} {name} {at}'; w, guitar = OUT/f'wired live {tag}.txt', OUT/f'guitar live {tag}.txt'; w.write_text(wired(f, g, *at), encoding='utf-8'); guitar.write_text(wired_alone(g, *at, LOAD)); rich = g[4:] or (0, 0, 1e4)
         extra = ['pickup='+':'.join(map(repr, [*g[:4], *at])), 'live='+':'.join(map(repr, [*rich, *LOAD]))]
