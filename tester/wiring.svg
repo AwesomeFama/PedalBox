@@ -1,18 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1480 1330" width="1480" height="1330" font-family="Segoe UI, Helvetica, Arial, sans-serif"><rect width="1480" height="1330" fill="#fff"/>
 <text x="30" y="40" text-anchor="start" font-size="24" fill="#222" font-weight="600">Component tester: wiring</text>
 <text x="30" y="64" text-anchor="start" font-size="15" fill="#555">Blue-filled resistors are 0.1 %, the others 1 %. Small grey numbers are the LMC6484’s pins. 0x48 and 0x49 are the two ADS1115.</text>
-<text x="30" y="180" text-anchor="start" font-size="15" fill="#1b6ca8" font-weight="600">MCP4728 A</text>
-<polyline points="135,175 200,175" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="160" cy="175" r="4" fill="#222"/>
-<polyline points="160,175 160,210" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="160,210 160,218" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="160,262 160,270" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<rect x="152" y="218" width="16" height="44" fill="#fff" stroke="#222" stroke-width="1.8" rx="2"/>
-<text x="146" y="245" text-anchor="end" font-size="15" fill="#222">100k</text>
-<polyline points="160,270 160,278" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="149,278 171,278" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="153,283 167,283" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="157,288 163,288" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="30" y="158" text-anchor="start" font-size="15" fill="#1b6ca8" font-weight="600">MCP4728 A</text>
+<polyline points="35,175 95,175" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="95" y="167" width="50" height="16" fill="#fff" stroke="#222" stroke-width="1.8" rx="2"/>
+<text x="120" y="201" text-anchor="middle" font-size="15" fill="#222">10k</text>
+<polyline points="145,175 200,175" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="60" cy="175" r="4" fill="#222"/>
+<polyline points="60,175 60,210" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="60,210 60,218" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="60,262 60,270" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="52" y="218" width="16" height="44" fill="#fff" stroke="#222" stroke-width="1.8" rx="2"/>
+<text x="74" y="245" text-anchor="start" font-size="15" fill="#222">100k</text>
+<polyline points="60,270 60,278" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="49,278 71,278" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="53,283 67,283" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="57,288 63,288" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M200,152 L200,228 L280,190 Z" fill="#fff" stroke="#222" stroke-width="1.8"/>
 <text x="230" y="195" text-anchor="middle" font-size="14" fill="#222" font-weight="600">IC1A</text>
 <text x="209" y="177" text-anchor="middle" font-size="16" fill="#222">+</text>
@@ -132,18 +135,21 @@
 <polyline points="1048,323 1062,323" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <polyline points="1052,328 1058,328" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="1082" y="255" text-anchor="start" font-size="15" fill="#1b6ca8" font-weight="600">0x49 A1</text>
-<text x="30" y="470" text-anchor="start" font-size="15" fill="#1b6ca8" font-weight="600">MCP4728 B</text>
-<polyline points="135,465 200,465" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="160" cy="465" r="4" fill="#222"/>
-<polyline points="160,465 160,500" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="160,500 160,508" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="160,552 160,560" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<rect x="152" y="508" width="16" height="44" fill="#fff" stroke="#222" stroke-width="1.8" rx="2"/>
-<text x="146" y="535" text-anchor="end" font-size="15" fill="#222">100k</text>
-<polyline points="160,560 160,568" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="149,568 171,568" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="153,573 167,573" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="157,578 163,578" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="30" y="448" text-anchor="start" font-size="15" fill="#1b6ca8" font-weight="600">MCP4728 B</text>
+<polyline points="35,465 95,465" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="95" y="457" width="50" height="16" fill="#fff" stroke="#222" stroke-width="1.8" rx="2"/>
+<text x="120" y="491" text-anchor="middle" font-size="15" fill="#222">10k</text>
+<polyline points="145,465 200,465" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="60" cy="465" r="4" fill="#222"/>
+<polyline points="60,465 60,500" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="60,500 60,508" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="60,552 60,560" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="52" y="508" width="16" height="44" fill="#fff" stroke="#222" stroke-width="1.8" rx="2"/>
+<text x="74" y="535" text-anchor="start" font-size="15" fill="#222">100k</text>
+<polyline points="60,560 60,568" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="49,568 71,568" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="53,573 67,573" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="57,578 63,578" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M200,442 L200,518 L280,480 Z" fill="#fff" stroke="#222" stroke-width="1.8"/>
 <text x="230" y="485" text-anchor="middle" font-size="14" fill="#222" font-weight="600">IC1B</text>
 <text x="209" y="467" text-anchor="middle" font-size="16" fill="#222">+</text>
@@ -263,18 +269,21 @@
 <polyline points="1048,613 1062,613" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <polyline points="1052,618 1058,618" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="1082" y="545" text-anchor="start" font-size="15" fill="#1b6ca8" font-weight="600">0x48 A1</text>
-<text x="30" y="760" text-anchor="start" font-size="15" fill="#1b6ca8" font-weight="600">MCP4728 C</text>
-<polyline points="135,755 200,755" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="160" cy="755" r="4" fill="#222"/>
-<polyline points="160,755 160,790" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="160,790 160,798" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="160,842 160,850" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<rect x="152" y="798" width="16" height="44" fill="#fff" stroke="#222" stroke-width="1.8" rx="2"/>
-<text x="146" y="825" text-anchor="end" font-size="15" fill="#222">100k</text>
-<polyline points="160,850 160,858" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="149,858 171,858" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="153,863 167,863" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="157,868 163,868" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="30" y="738" text-anchor="start" font-size="15" fill="#1b6ca8" font-weight="600">MCP4728 C</text>
+<polyline points="35,755 95,755" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="95" y="747" width="50" height="16" fill="#fff" stroke="#222" stroke-width="1.8" rx="2"/>
+<text x="120" y="781" text-anchor="middle" font-size="15" fill="#222">10k</text>
+<polyline points="145,755 200,755" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="60" cy="755" r="4" fill="#222"/>
+<polyline points="60,755 60,790" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="60,790 60,798" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="60,842 60,850" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="52" y="798" width="16" height="44" fill="#fff" stroke="#222" stroke-width="1.8" rx="2"/>
+<text x="74" y="825" text-anchor="start" font-size="15" fill="#222">100k</text>
+<polyline points="60,850 60,858" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="49,858 71,858" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="53,863 67,863" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="57,868 63,868" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <path d="M200,732 L200,808 L280,770 Z" fill="#fff" stroke="#222" stroke-width="1.8"/>
 <text x="230" y="775" text-anchor="middle" font-size="14" fill="#222" font-weight="600">IC1C</text>
 <text x="209" y="757" text-anchor="middle" font-size="16" fill="#222">+</text>
@@ -308,12 +317,11 @@
 <circle cx="320" cy="770" r="4" fill="#222"/>
 <polyline points="320,770 320,785" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <polyline points="320,785 320,811" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="320,819 320,845" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="320,819 320,835 205,835 205,860" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <polyline points="308,811 332,811" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <polyline points="308,819 332,819" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="337" y="820" text-anchor="start" font-size="15" fill="#222">100p</text>
-<polyline points="320,845 320,860" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="320" cy="860" r="4" fill="#222"/>
+<circle cx="205" cy="860" r="4" fill="#222"/>
 <circle cx="850" cy="770" r="4" fill="#222"/>
 <polyline points="850,770 850,830 920,830" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <polyline points="920,830 930,830" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
