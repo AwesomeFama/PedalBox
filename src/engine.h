@@ -845,9 +845,9 @@ public:
         A.size(strideA*colsA); B.size(strideB*NP); K.size(4*nv*NP); a4.size(strideA/4, colsA); b4.size(strideB/4, NP); k4.size(nv, NP); s4.size(nv, NP); state.size((NX+2+NF)*C); run = C == 1 ? &Circuit::step<1> : &Circuit::step<2>;
         auto set = [&](V* x, int r, double a) { for (int s = 0; s < C; s++) ((double*)x)[slot[r]*C+s] = a; };
         for (const Device& d : devices) for (int r = d.port; r < d.port+d.size(); r++) {
-            const bool tube = d.tube(), pn = !tube && (d.kind != 'M' || (r > d.port && d.is != 0)) && (d.kind != 'A' || r == d.port) && d.kind != 'R', diode = d.kind == 'D' || (d.kind == 'O' && r == d.port), cell = (d.kind == 'O' && !diode) || d.kind == 'R', core = d.kind == 'C', off = (diode && !d.twin) || d.kind == 'Q';
+            const bool tube = d.tube(), pn = !tube && (d.kind != 'M' || (r > d.port && d.is != 0)) && (d.kind != 'A' || r == d.port) && d.kind != 'R', diode = d.kind == 'D' || (d.kind == 'O' && r == d.port), cell = (d.kind == 'O' && !diode) || d.kind == 'R', core = d.kind == 'C', off = (diode && !d.twin) || d.kind == 'Q', plainOff = d.kind == 'D' && d.plain() && !d.twin;
             const double good = cell ? 1 : !tube ? TOL : r == d.port ? .02 : .4, bold = cell ? 20 : core ? .5 : !tube ? .05 : r == d.port ? 1.5 : 20, crossing = d.nf*std::max(16., std::log(d.nf/(1.4*d.is)));
-            set(sharp, r, 1/good); set(lead, r, bold); set(steady, r, bold > .1 ? -1. : 0.); set(idle, r, off ? 0 : d.twin ? .3 : -1e9); set(both, r, d.twin ? .3 : -1e9); set(sink, r, off ? -1 : 0); set(mirror, r, std::bit_cast<double>(uint64_t(d.twin) << 63));
+            set(sharp, r, 1/good); set(lead, r, bold); set(steady, r, bold > .1 ? -1. : 0.); set(idle, r, off ? 0 : d.twin ? .3 : -1e9); set(both, r, d.twin ? .3 : -1e9); set(sink, r, plainOff ? -1e9 : off ? -1 : 0); set(mirror, r, std::bit_cast<double>(uint64_t(d.twin) << 63)); set(offCut, r, plainOff ? -45*d.nf : -1e30);
             set(top, r, cell || core || !pn ? 1e9 : diode || d.kind == 'M' || d.kind == 'A' ? crossing : 16*d.nf); set(tight, r, core ? 1e9 : 2.4*d.nf); set(far, r, core ? 1 : !tube ? 1e9 : r == d.port ? 200 : 1000); first[r] = cell || tube ? 20 : core ? 1 : pn ? 3.2*d.nf : 1;
         }
         for (const Pentodes& p : pentodes) plates.push_back(p.at+2); for (const Amplifiers& p : amplifiers) inputs.push_back(p.at+1);
@@ -988,7 +988,7 @@ private:
     V v[MAXP], vold[MAXP], dold[MAXP], i[MAXP], q[MAXP], past[MAXP];       // voltages, those of the last step and their change; currents; charges as currents
     // reach: the most a junction's current moves any junction. sharp: one over what is good enough. lead: how far the first guess may go, and farther below `idle`, or between -both and both; sink: how far down then.
     // steady: it always follows the bend. top: where a volt more starts to matter more than the circuit around it, then in steps of `tight`; mirror: the same on the other side; far: the most in one step.
-    V reach[MAXP], sharp[MAXP], lead[MAXP], steady[MAXP], idle[MAXP], both[MAXP], sink[MAXP], top[MAXP], tight[MAXP], far[MAXP], mirror[MAXP];
+    V reach[MAXP], sharp[MAXP], lead[MAXP], steady[MAXP], idle[MAXP], both[MAXP], sink[MAXP], top[MAXP], tight[MAXP], far[MAXP], mirror[MAXP], offCut[MAXP];
     struct Row { const V* w; int16_t from, count, on; };
     alignas(32) double KU[MAXP*(4*MAXP)], J[(MAXP+1)*(2*MAXP+4)+4], hist[2][2*TAPS+4] = {}, lowbuf[2][2*OVER*TAPS+4] = {}; Filter filter; int hp = 0, lp = 0;
     alignas(32) double S[MAXP*(4*MAXP)]; Packed s4; int sSlot[MAXP] = {}, nS = 0; bool ready = false; int uses = 0, lull = 0, pause = 0;   // the kept inverse minus identity; its nonzero columns; how often it served
@@ -1694,7 +1694,7 @@ private:
         }
         while (!done && n < MAXITER) {
             n++; junctions(); if (n > 5 && !inputs.empty()) astray<C>(); if (n > 5 && flips && !slow && (n > HARD || astray<C>())) return flip<C>(before, u, out); newton<C>(p, dv, floating ? 0 : n > 5 ? 1e-6 : 1e-2); V big = 0., fine = less(0., 1.);
-            for (int g = 0; g < nv; g++) { const V a = vabs(dv[g]); fine = fine&less(a, 1e200); big = vmax(a*sharp[g], big); }
+            for (int g = 0; g < nv; g++) { const V a = vabs(dv[g]); fine = fine&less(a, 1e200); const V dead = less(v[g], offCut[g])&less(v[g]+dv[g], offCut[g]); big = vmax(pick(dead, 0., a*sharp[g]), big); }
             if (bits(fine) != 15 || bits(stop)) {                          // no solution on one side: it stays where it was, and the other goes on
                 int bad = 15&~bits(fine); if (C == 1) bad = bad ? 15 : 0; else bad = (bad&5 ? 5 : 0)|(bad&10 ? 10 : 0); stop = stop|mask(bad); big = 0.;
                 for (int g = 0; g < nv; g++) { v[g] = pick(stop, vold[g], v[g]); dv[g] = pick(stop, 0., dv[g]); big = vmax(vabs(dv[g])*sharp[g], big); }
