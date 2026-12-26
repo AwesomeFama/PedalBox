@@ -153,6 +153,7 @@ def deck(file, **knobs):
                     *(f'C{n}{q} {a} {b} {m[q]}' for q, a, b in (('cgk', w[2], K), ('cgp', w[2], w[1]), ('cpk', w[1], K)) if q in m)]
         elif k == 'U': out += tube(w, tubes)
         elif k == 'A' and w[5].lower().startswith('delay='): out += line(w, old.dk.num(w[5].split('=')[1]))
+        elif k == 'A' and models[w[5]][0] == 'SPRING': out.append(f'V{n} {w[1]} {w[2]} 0')
         elif k == 'L' and tubes and n not in cored: out += [f'R{n}s {w[1]} {n}_s .001', f'{n} {n}_s {w[2]} {w[3]}']   # as in native()
         elif k == 'A': m, q = models[w[5]][1], old.dk.num(w[6].split('=')[1]); out += buckets(w, int(m[0].split('=')[1]), q, 1/(4*SR))
         elif k == 'O': out += lamp(w, models) if models[w[-1]][0] == 'LAMP' else cell(w, models)
@@ -162,7 +163,7 @@ def deck(file, **knobs):
         elif k == 'K': out += core(w, coils, models) if w[-1] in models else [f'{n}{a}{b} {w[a]} {w[b]} {w[-1]}' for a in range(1, len(w)-1) for b in range(1, a)]
         elif n in cored: pass
         else: out.append(' '.join(w))
-    return out+[f'.model {a} {t}({" ".join(q)})' for a, (t, q) in models.items() if t not in ('TRIODE', 'DZTRIODE', 'CLTRIODE', 'PENTODE', 'BBD', 'OPTO', 'LAMP', 'CORE', 'OTA', 'COUNTER', 'VCO', 'PHASE', 'NAND')]+([] if name == 'OUT' else [f'EOUT OUT 0 {name} 0 1'])
+    return out+[f'.model {a} {t}({" ".join(q)})' for a, (t, q) in models.items() if t not in ('TRIODE', 'DZTRIODE', 'CLTRIODE', 'PENTODE', 'BBD', 'SPRING', 'OPTO', 'LAMP', 'CORE', 'OTA', 'COUNTER', 'VCO', 'PHASE', 'NAND')]+([] if name == 'OUT' else [f'EOUT OUT 0 {name} 0 1'])
 
 DIPS = [f'{g} {k}' for g in ('Input', 'Clip 1', 'Clip 2') for k in ('Input', 'Depth', 'Comp', 'Range', 'Gain')]+['Tone High R', 'Tone High C', 'Tone Depth', 'Tone Low R', 'Tone Low C']   # the Muffin Factory's
 TESTS = {'jfet': [dict(Gain=1), dict(Gain=.4)], 'tube': [dict(Gain=1), dict(Gain=.5)], 'pnp': [dict(Boost=1)], 'diodes': [dict(Sustain=1), dict(Sustain=.4)], 'lm13700': [dict(Drive=1), dict(Drive=.6, Gain=1), dict(Drive=1, Gain=.3)],

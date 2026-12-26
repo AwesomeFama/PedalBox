@@ -203,45 +203,10 @@ R37 sense 0 .5
 C19 drv tin 47u
 RTI tin tix 1
 LTI tix sense 1.6m
-* Two springs, 33 and 41 ms long, 2.4 s of decay, as in the Orange Rockerverb 50, where the model is explained
-.subckt chirp x y
-E1 v x d 0 -.7
-A1 d 0 v 0 delay=116u
-E2 y d v 0 .7
-.ends
-E1S w1 w1r sense 0 1
-E1R w1r 0 r1x 0 .827
-R1L w1 w1f 1k
-C1L w1f 0 15n
-E1B p10 0 w1f 0 1
-X101 p10 p11 chirp
-X102 p11 p12 chirp
-X103 p12 p13 chirp
-X104 p13 p14 chirp
-X105 p14 p15 chirp
-X106 p15 p16 chirp
-X107 p16 p17 chirp
-X108 p17 p18 chirp
-A1A o1 0 p18 0 delay=32.2m
-A1B r1x 0 o1 0 delay=32.2m
-E2S w2 w2r sense 0 1
-E2R w2r 0 r2x 0 .790
-R2L w2 w2f 1k
-C2L w2f 0 15n
-E2B p20 0 w2f 0 1
-X201 p20 p21 chirp
-X202 p21 p22 chirp
-X203 p22 p23 chirp
-X204 p23 p24 chirp
-X205 p24 p25 chirp
-X206 p25 p26 chirp
-X207 p26 p27 chirp
-X208 p27 p28 chirp
-A2A o2 0 p28 0 delay=40.2m
-A2B r2x 0 o2 0 delay=40.2m
+* Two springs, 33 and 41 ms long, 2.4 s of decay, as in the Orange Rockerverb 50, where the model is explained.
 * Level: 28 mA in the coil, 14 mV over R37, give 6.5 mV back, averaged over the echoes. Then the end of the band near 4.3 kHz, and the output coil
-E1O q1 0 o1 0 .188
-E2O q2 q1 o2 0 .188
+.model tank SPRING T1=33m T2=41m DECAY=2.4 FC=4300 CHIRPS=100 A=.75 DAMP=10.6k RIPPLE=.12 HIGH=.008 GAIN=.188
+ATANK q2 0 sense 0 tank
 R1T q2 q3 1k
 L1T q3 q4 37m
 C1T q4 0 37n

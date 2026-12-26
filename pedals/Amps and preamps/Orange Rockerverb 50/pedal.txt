@@ -192,48 +192,11 @@ FTR rs 0 VTR -53.6
 * The tank's input coil, as Accutronics gives it for its 8 ohm type: 0.81 ohm, 1.27 mH, 28 mA nominal
 LTI rs ti 1.27m
 RTI ti 0 .81
-* Two springs, 33 and 41 ms long, 2.4 s of decay. Each is a loop: once along the spring to the pickup, once back. The eight all-pass sections on the
-* way make the treble arrive later than the bass, up to the 4.3 kHz where a spring stops passing sound: the chirp of a spring. After Valimaki, Parker and
-* Abel, "Parametric spring reverberation effect", JAES 58 (2010); they use a hundred sections, so the chirp of the first echo is shorter here.
-* Level: 28 mA in the input coil gives 6.5 mV at the pickup, averaged over the echoes (Accutronics' output coil B).
-.subckt chirp x y
-E1 v x d 0 -.7
-A1 d 0 v 0 delay=116u
-E2 y d v 0 .7
-.ends
-E1S s1 s1r ti 0 1
-E1R s1r 0 r1 0 .827
-R1L s1 s1f 1k
-C1L s1f 0 15n
-E1B p10 0 s1f 0 1
-X101 p10 p11 chirp
-X102 p11 p12 chirp
-X103 p12 p13 chirp
-X104 p13 p14 chirp
-X105 p14 p15 chirp
-X106 p15 p16 chirp
-X107 p16 p17 chirp
-X108 p17 p18 chirp
-A1A o1 0 p18 0 delay=32.2m
-A1B r1 0 o1 0 delay=32.2m
-E2S s2 s2r ti 0 1
-E2R s2r 0 r2 0 .790
-R2L s2 s2f 1k
-C2L s2f 0 15n
-E2B p20 0 s2f 0 1
-X201 p20 p21 chirp
-X202 p21 p22 chirp
-X203 p22 p23 chirp
-X204 p23 p24 chirp
-X205 p24 p25 chirp
-X206 p25 p26 chirp
-X207 p26 p27 chirp
-X208 p27 p28 chirp
-A2A o2 0 p28 0 delay=40.2m
-A2B r2 0 o2 0 delay=40.2m
-* The two pickups in series, then the end of the band near 4.3 kHz
-E1O q1 0 o1 0 .116
-E2O q2 q1 o2 0 .116
+* Two springs, 33 and 41 ms long, 2.4 s of decay, after Valimaki, Parker and Abel, "Parametric spring reverberation effect", JAES 58 (2010):
+* 100 interpolated stretched all-pass sections per spring up to 4.3 kHz, with all-pass ripple diffusion and a faint high-frequency metallic chirp.
+* Level: 28 mA in the input coil gives 6.5 mV at the pickup, averaged over the echoes (Accutronics' output coil B). Then the end of the band near 4.3 kHz
+.model tank SPRING T1=33m T2=41m DECAY=2.4 FC=4300 CHIRPS=100 A=.75 DAMP=10.6k RIPPLE=.12 HIGH=.008 GAIN=.116
+ATANK q2 0 ti 0 tank
 R1T q2 q3 1k
 L1T q3 q4 37m
 C1T q4 0 37n
