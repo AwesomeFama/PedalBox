@@ -18,7 +18,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 |---|---|---|
 | Amps and preamps | 21 | anything that needs a cabinet after it |
 | Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
-| Compressors and filters | 4 | compressors, wahs, EQs, and later envelope filters |
+| Compressors and filters | 5 | compressors, wahs, EQs and envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
 | Distortions | 3 | hard clipping |
 | Fuzzes | 20 | fuzzes, octave fuzzes and the Big Muff family |
@@ -728,7 +728,7 @@ ngspice read the same `pedal.txt`, so that does not check the typing. In both fu
 
 - **Choose your pickup under Pickup, or play it through a buffer on purpose.** The pedal loads the guitar so much that without the setting a third of an octave can be 8 dB off.
 - **The transistors are estimates.** The schematic names NKT275, AC128 or SFT363E but not how much they amplify or leak, and that differs from one to the next. These amplify 70 and 120 times and leak 60 and 100 µA, a pair a builder would pick.
-- ngspice read the same `pedal.txt`, so a slip in typing it would not have shown. The same goes for the Big Muffs, the Fuzz Factory, the Boss BF-2 and the Uni-Vibe.
+- ngspice read the same `pedal.txt`, so a slip in typing it would not have shown. The same goes for the Big Muffs, the Fuzz Factory, the Boss BF-2, the Uni-Vibe and the Mu-Tron III.
 - It has not been compared with a built pedal.
 
 ## Big Muffs
@@ -838,6 +838,31 @@ The lamp and its cells are fitted to [resistances measured in an original](https
 - **The coupling capacitors of the driver are the ElectroVibe's**, 10 µF, because the original's value was not certain. With 1 µF the lamp hardly moved, far less than was measured.
 - **It gets no faster than 4.7 Hz.** The measured original went up to 7.6 Hz. The schematic's parts do not get there here, and they were left as they are.
 - **Not modelled:** the Cancel switch, which turns the lamp off, hum from the supply, and how the lamp lights the four cells unevenly beyond a fixed factor for each.
+- It has not been compared with a built pedal by ear or recording.
+
+## Mu-Tron III
+
+[The Musitronics envelope filter of 1972](pedals/Compressors%20and%20filters/Mu-Tron%20III/pedal.txt): the louder you play, the brighter an LED shines on two photocells, and they move a filter. The circuit is that of the Neutron, R. G. Keen's copy of it, from [General Guitar Gadgets' schematic](https://generalguitargadgets.com/pdf/ggg_neutron_sc.pdf) and [building notes](https://generalguitargadgets.com/wp-content/uploads/neutron_filter.pdf).
+
+| | |
+|---|---|
+| Worst error against ngspice, four settings, sweep and photocells included | 0.03 % |
+| Worst 1/3-octave band | 0.34 dB with the LED trimmer fully up, 0.04 dB in the other three |
+| Load, mono / stereo | about 8 / 14 %, and 11 / 21 % with every knob full, measured in turns with Muff-TS R4 and Percolator R1 and scaled to their figures |
+
+| Control | What it does |
+|---|---|
+| Gain | how loud the guitar goes in, and so how far your playing moves the filter. It also sets the volume: a hard chord comes out 1 dB louder than the guitar where it starts, 10 dB quieter fully down and 30 dB louder fully up, where the op-amps clip |
+| Peak | how sharp the filter is, from a mild sweep to a strong quack |
+| Mode | Low, Band or High pass |
+| Range | where the filter sweeps: 185 Hz to 2.3 kHz on Low, 410 Hz to 5 kHz on High |
+| Drive | Up opens the filter when you play. Down rests at the top and closes it |
+| LED | a trimmer inside the pedal: how far the sweep goes. The top figures under Range are for where it starts. Fully down they are 0.9 and 2 kHz, at 0.8 they are 4.3 and 9.6 kHz |
+
+- **The photocells are an estimate.** The original's LED with two cells in one case is no longer made, and no measurements of it were found. These are two VTL5C3 cells of the typical kind, exactly alike, one of the parts the building notes suggest. They decide how fast and how far the filter moves, so a real Mu-Tron III can sweep differently.
+- **The LED's resistor is an estimate too.** The schematic leaves it to the builder. The notes say to start at 560 Ω and go up, below 4.7 kΩ, until the sweep is right. It starts at 4.7 kΩ here, because with less the VTL5C3s sweep past what a guitar has to filter. The trimmer goes from 560 Ω to 10.6 kΩ.
+- **The op-amps are the Neutron's TL072s.** What the original had was not found.
+- **Not modelled:** noise, and the original's bypass, which went through the first op-amp. Bypass here is the untouched guitar.
 - It has not been compared with a built pedal by ear or recording.
 
 ## Delay, reverb, tremolo and optical pedals
@@ -1103,6 +1128,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell, two on one LED, the filament lamp |
 | `check.py flanger` | the Boss BF-2: sound path and sweep against ngspice, how far the delay goes, that Res does not whistle |
 | `check.py vibe` | the Uni-Vibe: the whole pedal against ngspice, and a photocell against resistances measured in an original |
+| `check.py mutron` | the Mu-Tron III: the whole pedal against ngspice, and where its filter rests against the formula |
 | `check.py jazz` | the Roland JC-120: both speakers and the slow oscillator against ngspice |
 | `check.py chips` | the delay chips, the photocell and the LM13700 against their data sheets |
 | `check.py logic` | the logic against its formulas, the CD4046's oscillator against its data sheet, a phase-locked loop against one solved from edge to edge, a Schmitt trigger against its own thresholds |

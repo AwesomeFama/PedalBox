@@ -1,4 +1,4 @@
-"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|tubes|delays|coils|chips|jazz|vibe|logic|knobs|rates|pickup|live|loud"""
+"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|tubes|delays|coils|chips|jazz|vibe|mutron|logic|knobs|rates|pickup|live|loud"""
 import hashlib, json, re, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
@@ -418,6 +418,25 @@ def vibe():
     top = c[0]+np.argmax(r[c[0]:c[1]]); T = SR/hz; got = {int(k): float(r[int(top+k*T/64)]/1e3) for k in CELL}; still = float(ohms(1, Intensity=0)[-1]/1e3)
     out['cell'] = dict(speed=at, hz=hz, kilohms=got, paper=CELL, still=[still, 270]); print(f'first photocell at {hz:.2f} Hz (Speed {at:.2f}), Intensity 1: '+', '.join(f'{got[k]:.0f} ({v})' for k, v in CELL.items())+f' k, Intensity 0: {still:.0f} (270) k; the paper in brackets')
     save('vibe', out)
+
+MUTRON = [dict(), dict(Gain=1, Drive=0, Mode=0), dict(Gain=.65, Peak=1, Range=0, LED=1), dict(Gain=.8, Peak=.2, Drive=0, Range=0, Mode=2)]
+
+def mutron_truth(a): k, u = a; return kept('box_mutron_'+'_'.join(f'{q}{v}' for q, v in k.items()), u, deck(where('Mu-Tron III')/'pedal.txt', **k)+[f'RLEAK{n} {n} 0 1e12' for n in ('R1C', 'R2C', 'E2')], step=4e-6, reltol=1e-4)   # the leaks: a node behind an open switch stops ngspice
+
+def mutron():
+    """The Mu-Tron III against ngspice, light and photocells included, and where its filter rests against 1/(2 pi R C)."""
+    f = where('Mu-Tron III')/'pedal.txt'; u = feed(SPANS[SPAN]); u = u[:int(1.8*SR)]; out = {}
+    with ProcessPoolExecutor(4) as ex: refs = list(ex.map(mutron_truth, [(k, u) for k in MUTRON]))
+    for k, (y0, took) in zip(MUTRON, refs):
+        y, s = play(f, u, 'mutron', **k); r = dict(esr=esr(y0, y), band=worst(y0, y), stuck=s['stuck'], worst_iterations=s['worst'], load=s['load'], ngspice_load=took/(len(u)/SR)); out[str(k)] = r
+        print(f"{str(k or 'start'):60s} ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB  peak {abs(y).max():.2f} V (ngspice {abs(y0).max():.2f})  load {100*s['load']:.1f} %  (ngspice {100*r['ngspice_load']:.0f} %)  worst {s['worst']}, stuck {s['stuck']}")
+    click = np.zeros(SR); click[SR//2] = 1e-5; mA = (3.6*2+.063)/4.7; lit = 1/(1e-7+1/(17740*mA**-1.673+12540*mA**-.723))   # too soft to move the light
+    if mA > 6.79/4.7: mA = 6.79/4.7; lit = 1/(1e-7+1/(17740*mA**-1.673+12540*mA**-.723))   # the op-amp stops there
+    for drive, name, cell in ((1, 'Up', 1e7), (0, 'Down', lit)):
+        for wide, nano in ((0, 1.8), (1, 4.0)):
+            y, _ = play(f, click, 'mutron', Drive=drive, Range=wide, Peak=1, Gain=1); y = y[SR//2-8:]-y[SR//2-100]; h = abs(np.fft.rfft(y, 1<<19)); hz = float(np.argmax(h)*SR/(1<<19)); want = 1/(2*np.pi*nano*1e-9/(1/cell+1/220e3))
+            out[f'rest, {name}, {("High", "Low")[wide]}'] = [hz, want]; print(f'filter at rest, Drive {name}, Range {("High", "Low")[wide]}: {hz:.0f} Hz, by formula {want:.0f}')
+    save('mutron', out)
 
 def hertz(volts, ohms, supply=9., vto=1.37, kp=150e-6, swing=.31, farads=100e-9):
     """The oscillator of a 4046 from its formula, read backwards: from the current to the volts on its control pin that it takes."""

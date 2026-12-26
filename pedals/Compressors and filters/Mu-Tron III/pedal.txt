@@ -1,0 +1,106 @@
+* Musitronics Mu-Tron III envelope filter, 1972. Circuit, part names and values from the Neutron, R. G. Keen's copy of it, as drawn by General Guitar Gadgets:
+* https://generalguitargadgets.com/pdf/ggg_neutron_sc.pdf  How it works: https://generalguitargadgets.com/wp-content/uploads/neutron_filter.pdf
+*
+* The drawing leaves these out, so they are estimates:
+* - The photocells. The original's part, one light-emitting diode with two cells, is no longer made and no measurements of it were found. These are the typical VTL5C3, one of the parts the Neutron's notes suggest.
+* - RX, which sets the light. The notes say to start at 560 ohm and go up, to 4.7k at most, until the sweep is right. The trimmer LED covers that and starts at 4.7k.
+* - The op-amps are the Neutron's TL072. What the original had was not found.
+* Left out: the charge pump and its noise (the original runs on two batteries), and the original's bypass, which goes through the first op-amp.
+.pedal "Mu-Tron III"
+.version 1
+.about "Musitronics, 1972. Envelope filter with two photocells. Gain sets how far your playing opens it. LED is the trimmer inside"
+.led 0 50.8
+.foot 0 -45.1
+*       name     x mm   y mm  start
+.knob   Gain     -20.32  38.1  0.5
+.knob   Peak      20.32  38.1  0.5
+.knob   LED        0    -20.32 0.586
+.switch Mode     -20.32  10    "Band"  "Low" "Band" "High"
+.switch Range      0     10    "Low"   "High" "Low"
+.switch Drive     20.32  10    "Up"    "Down" "Up"
+.in SRC
+.out OUT
+
+.model 1N914 D IS=2.52n N=1.752 RS=.568 CJO=4p M=.4 TT=20n
+.model VTL5C3 OPTO
+
+* The guitar side as a buffered pedal or an interface, the supplies, and the next input
+RSOURCE SRC IN 1k
+VP VP 0 9
+VN VN 0 -9
+RLOAD OUT 0 1Meg
+
+* Input amplifier: 1/8 to 28 times
+P_GAIN A A IN 1Meg C Gain
+R1 A B 3.3k
+C1 B M1 4.7u
+C2 P1 0 100n
+R2 P1 0 120k
+C3 M1 PRE 10p
+R3 M1 PRE 120k
+X1B P1 M1 PRE VP VN tl072
+
+* State variable filter: high pass, band pass, low pass
+R4 PRE P2 4.7k
+R5 P2 PK 12k
+P_PEAK PK BP BP 150k A Peak
+R6 M2 LP 22k
+R7 M2 HP 22k
+X1A P2 M2 HP VP VN tl072
+R8 HP M3 220k
+C6 M3 BP 1.8n
+C5 M3 R1C 2.2n
+S2A R1C BP Range Low
+X2B 0 M3 BP VP VN tl072
+R9 BP M4 220k
+C8 M4 LP 1.8n
+C7 M4 R2C 2.2n
+S2B R2C LP Range Low
+X2A 0 M4 LP VP VN tl072
+O1 LA LK HP M3 BP M4 VTL5C3
+
+* How loud the guitar is, on C9
+C4 PRE E1 2.2u
+R10 E1 M5 22k
+R11 E2 M5 12k
+S3A E1 E2 Drive Down
+R12 P5 0 1Meg
+X3B P5 M5 EO VP VN tl072
+D1 M5 EO 1N914
+D2 EO EN 1N914
+R13 EN M5 1Meg
+R14 EN ENV 330
+C9 ENV 0 4.7u
+R15 ENV VN 47k
+
+* The current through the light: up with the loudness, or down from a steady 1.5 mA
+R16 ENV M6 120k
+R17 M6 LK 120k
+R18 VP REST 180k
+R19 REST 0 120k
+S3B P6 REST Drive Down
+S3C P6 ENV Drive Up
+X3A P6 M6 LA VP VN tl072
+RX LK LX 560
+P_LED LX LX 0 10k B LED
+
+* Output
+S4A LP MODE Mode Low
+S4B BP MODE Mode Band
+S4C HP MODE Mode High
+C14 MODE O1 15u
+R21 O1 OUT 560
+
+* TL072: 2.5 MHz, output stops 1.5 V above the lower and 0.6 V below the upper supply
+.subckt tl072 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 6.366e-11
+Vhigh vcc top 1.2
+Dhigh stage top opamp_limit
+Vlow bottom vee 2.1
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+.model opamp_limit D IS=1e-14 N=1
