@@ -305,7 +305,7 @@ def tube_truth(a):
     n, k = a; f = netlist(n); d = native(f, **k) if f.suffix == '.cir' else deck(f, **k, **load(n))
     if (n, TUBED[n].index(k)) in SHUNT: d[1] = '.options reltol=.001 method=trap cshunt=1e-13' if n != 'Orange Rockerverb 50' else '.options reltol=1e-4 abstol=1e-9 vntol=1e-6 itl4=200 method=gear cshunt=1e-13'   # that one stops with trap even so
     if n == 'Orange Rockerverb 50' and k == {'Channel': 0}: d[1] = d[1].replace('reltol=1e-4', 'reltol=2e-4')   # and here with 1e-4
-    if n == 'Marshall 100W Power Amp' and k == {'Preamp': 1, 'Presence': 1}: d[1] = '.options reltol=1e-4 abstol=1e-9 vntol=1e-6 itl4=200 method=gear cshunt=1e-13'   # trap crawls here
+    if (n, TUBED[n].index(k)) in [('Marshall 100W Power Amp', 1), ('Trainwreck Express', 0), ('Marshall JCM800 2204', 1)]: d[1] = '.options reltol=1e-4 abstol=1e-9 vntol=1e-6 itl4=200 method=gear cshunt=1e-13'   # trap crawls here
     return kept('box_tube_'+(f.stem if f.suffix == '.cir' else n)+'_'+'_'.join(f'{q}{v}' for q, v in k.items()), tube_feed(n), d, step=2e-6, reltol=1e-4)
 
 def preamps():

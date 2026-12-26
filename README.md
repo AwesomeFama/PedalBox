@@ -215,7 +215,7 @@ A speaker's impedance rises at its resonance and in the treble, and a tube amp g
 - **The peaks get higher.** When an output tube cuts off, the coil answers with a spike of up to about 2.5 times the resistor's peak, as a real one does.
 - **CPU:** 1 to 13 % less than with Resistor in the 5E3, AC30 and Super Lead. Resistor takes what the amps took before. The four real speakers take 1 to 5 % more than Speaker, and 9 % more at worst, in the AC30. A load that is not picked takes nothing.
 - Resistor sounds exactly as the amps did before the switch. The errors and powers in the amps' own sections were measured with it.
-- **Against ngspice with Speaker**, 40 settings of eleven amps differ by 0.14 % at most, and by 0.6 dB at most in any band, both with the knobs at full. ngspice stops on the Rockerverb with its springs, with either load. Not compared yet: two settings of the Trainwreck and one of the Super Lead.
+- **Against ngspice with Speaker**, 40 settings of eleven amps differ by 0.14 % at most, and by 0.6 dB at most in any band, both with the knobs at full. Not compared yet: the Rockerverb with its springs on, two settings of the Trainwreck and one of the Super Lead.
 - In the Super Lead, two samples of the test chord do not settle with Speaker.
 - The JC-120 has no such switch. A speaker changes it by 0.25 dB at most, because its output barely gives way.
 
@@ -335,8 +335,8 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|
-| Dirty, springs on (as it starts) | 0.0005 % | 0.06 dB | about 21 / 32 % |
-| Clean, springs on | 0.0002 % | 0.05 dB | about 18 / 29 % |
+| Dirty, springs on (as it starts) | 0.0005 % | 0.05 dB | about 21 / 32 % |
+| Clean, springs on | 0.0001 % | 0.05 dB | about 18 / 29 % |
 | Dirty, springs off | 0.0005 % | 0.08 dB | about 16 / 19 % |
 | Clean, springs off (compared with Clean volume at 0.9 and less feedback) | 0.0003 % | 0.02 dB | about 13 / 16 % |
 | Dirty, springs off, Gain and Volume full (compared with Treble at 0.8) | 0.02 % | 0.08 dB | about 26 / 38 % |
@@ -346,7 +346,7 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 - **The output tubes' supply does not sag.** A fully squared tone gives 75 W, more than the real amp could. At 44 W a 1 kHz tone has 10 % distortion. The 6V6s are fitted to [Tung-Sol's data sheet](https://tubedata.jp/sheets/127/6/6V6GTA.pdf).
 - **The springs are a model of a tank, not a measured one:** two springs, 33 and 41 ms long, with about 2.2 s of decay.
 - The effects loop is wired straight through.
-- With the springs on and the clean channel's reverb high, ngspice stops after about half a second. The first 0.4 s of that agree to 0.004 %.
+- **The springs themselves are not compared**, because ngspice has no such part. With the springs on, both play with a silent tank, so the table covers its driver and everything after it.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
 ## Friedman BE-100
@@ -389,7 +389,7 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|
-| EL34 (as it starts) | 0.04 % | 0.26 dB | about 21 / 24 % |
+| EL34 (as it starts) | 0.02 % | 0.05 dB | about 21 / 24 % |
 | 6V6 | 0.01 % | 0.05 dB | about 22 / 25 % |
 | EL34, Volume 0.15 | 0.001 % | 0.05 dB | about 15 / 17 % |
 | EL34, Volume and Presence full, Treble 0.8 | 0.05 % | 0.18 dB | about 26 / 31 % |
@@ -419,7 +419,7 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 | I, Volume 0.2 | 0.02 % | 0.48 dB | about 17 / 22 % |
 
 - The error is that of the solver. It says nothing about how well the drawing or the tube models match a real amp. That goes for the next two amps as well.
-- The largest band differences are at 16 kHz; up to 8 kHz none is over 0.2 dB. It is the same small delay as in the Friedman BE-100, and not explained either.
+- The largest band differences, here and in the JCM800 2204 with its knobs full, are at 16 kHz; up to 8 kHz none is over 0.2 dB. It is the same small delay as in the Friedman BE-100, and not explained either.
 - The stereo loads of these three amps are with the same signal on both sides. Different playing on each side takes up to 1.4 times as much.
 - **Estimated, because the drawing does not say:** the output transformer (1.7k, as in the 2203), the supply (468 V at idle, as measured in a JCM800) and how much it sags, the bias (-44 V, about 37 mA in each EL34) and the tapers of the knobs.
 - It is one version of many. A drawing of 1988 has less feedback.
@@ -443,7 +443,7 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|
 | High (as it starts) | 0.0008 % | 0.08 dB | about 16 / 21 % |
-| High, Gain, Master and Presence full | 0.02 % | 0.31 dB | about 27 / 34 % |
+| High, Gain, Master and Presence full | 0.03 % | 0.61 dB | about 27 / 34 % |
 | High, Master 0.2 | 0.0002 % | 0.01 dB | about 16 / 21 % |
 | Low, Master full | 0.0001 % | 0.02 dB | about 14 / 19 % |
 
@@ -475,8 +475,8 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|
-| As it starts | under 0.0001 % | 0.05 dB | about 7 / 8 % |
-| JCM2000, Presence full | 0.002 % | 0.02 dB | about 10 / 11 % |
+| As it starts | under 0.0001 % | 0.01 dB | about 7 / 8 % |
+| JCM2000, Presence full | 0.001 % | 0.12 dB | about 10 / 11 % |
 | Volume 0.3 | under 0.0001 % | 0.01 dB | about 6 / 7 % |
 | Pedal, Presence 0 | under 0.0001 % | 0.01 dB | about 8 / 8 % |
 
