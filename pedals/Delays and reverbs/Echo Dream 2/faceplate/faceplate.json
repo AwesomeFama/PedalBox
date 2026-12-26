@@ -1,0 +1,15 @@
+{
+ "name": "Echo-Dream-2", "enclosure": "1590BB",
+ "layout": {"pots": [[-27,40],[0,40],[27,40],[-27,13],[0,13],[27,13],[0,-7.5]], "toggles": [[-27,-10],[27,-10],[-27,-42],[27,-42]], "led": [0,-22.5], "footswitch": [0,-42]},
+ "knob_d": 14.0,
+ "notes": "For the plugin. Not a drilling template: the clone's document has none. Positions as in ../pedal.txt.",
+ "labels": {
+  "K1": {"text": "SPEED", "pos": "above"}, "K2": {"text": "DELAY", "pos": "above"}, "K3": {"text": "LOUD", "pos": "above"},
+  "K4": {"text": "DEPTH", "pos": "above"}, "K5": {"text": "TIME", "pos": "above"}, "K6": {"text": "FUZZ", "pos": "above"}, "K7": {"text": "FEEDBACK", "pos": "above"},
+  "T1": ["SINE", "SQUARE"], "T2": ["DRY ON", "DRY OFF"], "T3": ["FEED ON", "FEED OFF"], "T4": ["FUZZ OFF", "FUZZ ON"]
+ },
+ "front": {
+  "background": {"gradient": ["#2b2350", "#0d0a1c"], "direction": "vertical"}, "grain": 6, "label_color": "#cfe8e4",
+  "items": [{"text": "ECHO DREAM 2", "at": [0, -29.3], "cap": 4.2, "color": "#6fe0d0"}]
+ }
+}

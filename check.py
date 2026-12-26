@@ -1,4 +1,4 @@
-"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|tubes|delays|coils|chips|jazz|vibe|mutron|porpoise|insurgent|logic|knobs|rates|pickup|live|loud"""
+"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|tubes|delays|coils|chips|jazz|vibe|mutron|porpoise|insurgent|dream|logic|knobs|rates|pickup|live|loud"""
 import hashlib, json, re, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
@@ -350,6 +350,36 @@ def flanger():
     for m in (0, .25, .5, .75, 1):
         y, s = play(where('Boss BF-2')/'pedal.txt', knock, 'flanger', Res=1, Manual=m, Depth=0); r = float(np.sqrt((y[-SR//2:]**2).mean())); out[f'left ringing, Manual={m}'] = r; print(f'Res 1, Manual {m}: {r:.1e} V left 3 s after a knock, stuck {s["stuck"]}')
     save('flanger', out)
+
+def dreamt(part):
+    """The Echo Dream 2 in two halves that ngspice can solve: its sound path round an ideal delay of 150 ms, and its sweep, with 1 V out for 1 mA out of pin 6 of the PT2399."""
+    s = (where('Echo Dream 2')/'pedal.txt').read_text(encoding='utf-8'); a, b = s.index('* XR2206'), s.index('* MC33172'); f = OUT/f'dream {part}.txt'
+    if part == 'sound': s = (s[:a]+'R25 LFO 0 680\n'+s[b:]).replace('PT2399 BY=V6', 'DELAY=150m')
+    else: s = s[:s.index('* Input buffer')].replace('.out OUT', '.out CLOCK')+'RIN SRC 0 1Meg\nV6 P6 0 2.5\nPTIME LFO P6 P6 100k 15A "Delay Time"\nFCLOCK CLOCK 0 V6 1000\nRCLOCK CLOCK 0 1\n'+s[a:b]+'.model limit D IS=1e-14 N=1\n'
+    f.write_text(s, encoding='utf-8'); return f
+
+def dream_truth(a):
+    part, k, u = a; d = deck(OUT/f'dream {part}.txt', **k); d[1] = '.options reltol=1e-4 abstol=1e-10 vntol=1e-7 method=trap'   # by its own tolerances ngspice never gets past the start with Fuzz at 0
+    return kept(f'box_dream_{part}_'+'_'.join(f'{q}{v}' for q, v in k.items()), u, d, step=4e-6 if part == 'sound' else 2e-5, reltol=1e-4)
+
+def dream():
+    """The Echo Dream 2 against ngspice, sound path and sweep apart, then whole: how long its delay is and how loud it gets with Feedback up."""
+    OUT.mkdir(parents=True, exist_ok=True); u = feed(SPANS[SPAN])[:2*SR]; z = np.zeros(3*SR); out = {}; files = {p: dreamt(p) for p in ('sound', 'sweep')}
+    jobs = [('sound', k, u) for k in ({'Fuzz': 0}, {'Fuzz': .5, 'Feedback': .6}, {'Fuzz': 1, 'Delay Amount': 1, 'Loud': 1}, {'Fuzz': 1, 'Fuzz bypass': 0, 'Dry': 1, 'Delay Amount': 1})]+[('sweep', k, z) for k in ({'Speed': .9, 'Depth': 1}, {'Speed': 1, 'Depth': .5, 'Delay Time': .2}, {'Speed': .9, 'Depth': 1, 'Waveform': 1}, {'Speed': 1, 'Depth': .7, 'Waveform': 1, 'Delay Time': .1})]
+    with ProcessPoolExecutor(6) as ex: refs = list(ex.map(dream_truth, jobs))
+    for (part, k, x), (y0, _) in zip(jobs, refs):
+        y, s = play(files[part], x, 'dream', **k); r = dict(stuck=s['stuck'], worst_iterations=s['worst'])
+        if part == 'sound': r |= dict(esr=esr(y0, y), band=worst(y0, y)); more = f"ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB  peak {abs(y).max():.2f} V (ngspice {abs(y0).max():.2f})"
+        else:
+            rise = lambda q: np.flatnonzero(np.diff(np.sign(q-(q.max()+q.min())/2)) > 0); r['milliamps, hertz'] = [[float(q.min()), float(q.max()), float(SR/np.diff(rise(q)).mean())] for q in (-y[SR:], -y0[SR:])]; more = '{:.4f} to {:.4f} mA at {:.3f} Hz (ngspice {:.4f} to {:.4f} at {:.3f})'.format(*sum(r['milliamps, hertz'], []))
+        out[f'{part}, {k}'] = r; print(f"{part}  {str(k):72s} {more}  worst {s['worst']}, stuck {s['stuck']}")
+    f = where('Echo Dream 2')/'pedal.txt'; knock = np.zeros(4*SR); knock[SR//2:SR//2+48] = .2; wet = {'Dry': 1, 'Fuzz': 0}; times = (0, .25, .5, .75, 1); rings = ({'Feedback': .5}, {'Feedback': .7}, {'Feedback': 1}, {'Feed': 0})
+    with ThreadPoolExecutor(6) as ex:
+        late = [ex.submit(play, f, knock, f'dream{x}', **wet, **{'Delay Time': x, 'Depth': 0, 'Feedback': 0, 'Delay Amount': 1}) for x in times]
+        long = [ex.submit(play, f, np.r_[knock, np.zeros(16*SR)], f'dream ring{i}', **wet, **{'Delay Time': .3, 'Depth': .4, 'Loud': 1, **k}) for i, k in enumerate(rings)]
+    for x, q in zip(times, late): ms = 1000*(np.argmax(abs(q.result()[0]))-SR//2)/SR; out[f'delay in ms, Delay Time={x}'] = float(ms); print(f'Delay Time {x}: {ms:.0f} ms')
+    for k, q in zip(rings, long): y, s = q.result(); r = float(np.sqrt((y[-2*SR:]**2).mean())); out[f'left ringing, {k}'] = r; print(f"{k}: {r:.1e} V left 18 s after a knock, load {100*s['load']:.1f} %, stuck {s['stuck']}")
+    save('dream', out)
 
 def chips():
     """The bucket brigades, the PT2399, the photocell, the LM13700 and the XR2206 alone against numbers from their datasheets."""

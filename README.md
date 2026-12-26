@@ -19,7 +19,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Amps and preamps | 21 | anything that needs a cabinet after it |
 | Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 5 | compressors, wahs, EQs and envelope filters |
-| Delays and reverbs | 6 | echoes and reverbs |
+| Delays and reverbs | 7 | echoes and reverbs |
 | Distortions | 3 | hard clipping |
 | Fuzzes | 27 | fuzzes, octave fuzzes and the Big Muff family |
 | Modulation | 7 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
@@ -1050,6 +1050,27 @@ Second, that the parts behave as their data sheets say (`check.py chips`):
 - With Repeat near full, the Analog Delay and the PT2399 Echo keep going by themselves, as the real circuits can. They stay at about 1 V.
 - Flipping a switch starts the other circuit from rest, so repeats that are still sounding are lost. None of these ten has a switch.
 - The Optical Compressor could need a full core with 5 V noise or a 5 V tone at 15 kHz. With the guitar 20 times louder it does not.
+
+## Echo Dream 2
+
+[Death By Audio's modulated echo into a fuzz](pedals/Delays%20and%20reverbs/Echo%20Dream%202/pedal.txt), read from the schematic in Moonn Electronics' build document for its clone, Drömtydning V2. A PT2399 makes the echo and an XR2206 function generator sweeps it. One core has 9 % load, 10 % with everything up.
+
+| Compared with ngspice (`check.py dream`) | |
+|---|---|
+| Sound, with the echo standing still at 150 ms, four settings | error under 0.0002 %, worst 1/3-octave band 0.04 dB |
+| Sweep: current that sets the delay, sine and square | lowest and highest within 0.3 % |
+| Sweep: speed | within 0.01 % |
+
+- **Delay Time** goes from 38 ms to 1.2 s without a sweep: 95 ms at a quarter, 240 ms in the middle, 610 ms at three quarters. The PT2399's data sheet ends at 342 ms. Beyond that the delay is drawn on in a straight line.
+- **Speed** goes from 0.1 to 28 Hz. Most of that is in the last fifth of the knob, as drawn: the clone has an A1M there.
+- **Feedback** past about two thirds keeps going by itself, at up to 0.3 V.
+- **Two footswitches are the clone's, not Death By Audio's.** Feed gives full feedback, Fuzz bypass turns the fuzz down. They are drawn as toggles.
+- **All switches leave the echoes sounding.** Each is a resistor that changes, so nothing starts from rest.
+- **The supply is an estimate.** The clone doubles 9 V, and the chips' data sheets add up to about 33 mA, which leaves 12.5 V here. How far the sine of the sweep clips depends on it.
+- **Where the knobs sit** is from a photo of the clone's board, perhaps mirrored. The face is ours.
+- **Not modelled:** noise of the PT2399, which grows with the delay, the slew rate of the op-amps, and the whine of the 1044.
+- It has not been compared with a real one yet.
+- Sources: [XR2206 sheet](https://www.electrokit.com/upload/product/12303/12303008/XR2206.pdf), [PT2399 sheet](https://aionfx.com/app/files/datasheets/princeton-pt2399.pdf), [Valve Wizard's notes on the PT2399](https://www.valvewizard.co.uk/PT2399_Data_Notes.pdf), [MC33172 sheet](https://intranet.ee.ucl.ac.uk/dept-facilites/teaching-lab/mc3317x.pdf).
 
 ## Transformer pedals
 

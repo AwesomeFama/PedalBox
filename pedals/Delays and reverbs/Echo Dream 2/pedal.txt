@@ -1,0 +1,164 @@
+* Death By Audio's Echo Dream 2: a PT2399 echo swept by an XR2206 function generator, into a fuzz. Part names and values from Moonn Electronics' build document for its clone, Drömtydning V2.
+* Two footswitches are that clone's own and not on the original: Feed gives full feedback while it is held, and Fuzz bypass turns the fuzz down.
+* Not in the drawing: the voltage that is left for the chips. The 1044 doubles 9 V, but the chips draw about 33 mA through it and R28, which leaves about 12.5 V. An estimate from data sheets, to be measured on a real one.
+* Not in the drawing: how the PT2399 behaves above 28k on pin 6, where its data sheet ends. Here the delay keeps growing in a straight line, to 1.2 seconds with Delay Time full up and no sweep.
+* The two capacitors C13 and C14, which stand on either side of the chip's memory, are unequal. By the data sheet's block diagram that lifts the echoes above 500 Hz by 4.8 dB, and so it is here. Nobody was found who measured it.
+* Not modelled: the noise of the PT2399, which grows with the delay, how fast the op-amps can move, and the whine of the 1044.
+* The knobs and switches sit about where the clone's board has them. Which side is left is not certain. The board document has no drill template.
+.pedal "Echo Dream 2"
+.version 1
+.face face.png 86.3 111.7
+.about "Death By Audio's modulated echo into a fuzz, from the Drömtydning clone"
+.led 0 -22.5
+.foot 0 -42
+.knob "Speed"        -27  40  0.8
+.knob "Delay Amount"   0  40  0.7
+.knob "Loud"          27  40  0.6
+.knob "Depth"        -27  13  0.4
+.knob "Delay Time"     0  13  0.5
+.knob "Fuzz"          27  13  0.3
+.knob "Feedback"       0 -7.5 0.5
+.switch "Waveform"    -27 -10  "Sine"  "Sine" "Square"
+.switch "Dry"          27 -10  "On"    "On" "Off"
+.switch "Feed"        -27 -42  "Off"   "On" "Off"
+.switch "Fuzz bypass"  27 -42  "Off"   "On" "Off"
+.in SRC
+.out OUT
+
+* Every switch is a resistor of 0 or 100 megohms, so that flipping one leaves the echoes alone
+
+* Supply. RPUMP is the 1044 with its two diodes; ICHIPS is what the XR2206, the PT2399 and its regulator draw
+VPUMP DOUBLE 0 17.3
+RPUMP DOUBLE PUMP 40
+C26 PUMP 0 100u
+R28 PUMP VCC 100
+C27 VCC 0 100u
+ICHIPS VCC 0 33m
+R29 VCC VEE 10k
+R30 VEE 0 10k
+C28 VEE 0 1u
+V5 V5 0 5
+VHALF HALF 0 2.5   ; pin 2
+
+* Input buffer
+R1 SRC 0 1Meg
+C1 SRC A1 100n
+R2 A1 A2 1k
+R3 A2 VEE 470k
+R4 AN DLYIN 10k
+C2 AN DLYIN 470p
+XIC1A A2 AN DLYIN VCC 0 MC33172
+
+* Filter before the memory. The repeats come in at N
+C8 DLYIN N1 1u
+R10 N1 N 10k
+R11 N P16 10k
+R12 N P15 10k
+C9 P16 P15 2.2n
+XLPF1 HALF P16 P15 V5 0 chipamp
+
+* Memory. The current out of pin 6 sets the delay. RQ and CQ stand for the treble its coding loses.
+.model PT2399 ECHO CELLS=44000 BASE=29.7m SCALE=28.65u FULL=1.9 K3=.0015 K3S=.091
+V6 P6 0 2.5
+PTIME LFO P6 P6 100k 15A "Delay Time"
+A1 MEM 0 P15 0 PT2399 BY=V6
+RQ MEM Q 10k
+CQ Q 0 5.6n
+* Pins 9 to 12: what the chip wrote through C13 it reads through C14, each beside 5.6k inside the chip
+EBITS BITS V5 0 Q 1
+R9_10 BITS P11 5.6k
+C13 BITS P11 82n
+R11_12 P11 P12 5.6k
+C14 P11 P12 47n
+XOP2 HALF P11 P12 V5 0 chipamp
+
+* Filter after the memory
+R14 P12 M 10k
+C16 M 0 33n
+R13 M P13 10k
+R15 M P14 15k
+C15 P13 P14 2.2n
+XLPF2 HALF P13 P14 V5 0 chipamp
+R16 P14 W1 1k
+C17 W1 0 10n
+C18 W1 F 1u
+
+* Repeats and echo volume
+PFEEDBACK 0 FW F 100k 15C Feedback
+PFEED FW F F 100Meg B Feed
+R17 FW FC 12k
+C19 FC N 1u
+PAMOUNT 0 DLYOUT F 100k B "Delay Amount"
+
+* Mixer and fuzz
+PDRY DLYIN DRY DRY 100Meg B Dry
+C3 DRY D1 1u
+R5 D1 BN 10k
+C4 DLYOUT D2 1u
+R6 D2 BN 10k
+R7 BP VEE 470k
+R8 BN FZ 8.2k
+PFUZZ FZ BO BO 1Meg 15A Fuzz
+PFZZ FZ BO BO 100Meg B "Fuzz bypass"
+C5 BN BO 220p
+XIC1B BP BN BO VCC 0 MC33172
+R9 BO O1 390
+C6 O1 0 10n
+C7 O1 O2 1u
+PLOUD 0 OUT O2 100k 15A Loud
+
+* XR2206: the current out of pin 7, which holds 3.125 V, charges C21, 10u, so 1 A would be 32 kHz
+V7 X7 0 3.125
+VTIME X7 P7 0
+PSPEED P7 P7 T 1Meg 15A Speed
+R21 T 0 3.6k
+* Pin 2: 60 mV of peak for each kilohm on pin 3, R18, round the voltage of pin 3 and behind 600 ohms. It stops 1.5 V from either supply, an estimate
+R20 VCC P3 6.8k
+R19 P3 0 6.8k
+C20 P3 0 10u
+VSINE SINE P3B SIN(0 4.92 32000) BY=VTIME
+EP3 P3B 0 P3 0 1
+RS1 SINE SI 300
+RS2 SI P2 300
+VTOP VCC TOP 2.15
+DTOP SI TOP limit
+VLOW LOW 0 2.15
+DLOW LOW SI limit
+* Pin 11: an open collector
+VSQUARE GATE 0 PULSE(-.62 20 0 1n 1n 15.624u 31.25u) BY=VTIME
+RSQUARE GATE CE 75
+DSQUARE P11X CE limit
+PWAVEB PULL PULL VCC 100Meg B Waveform
+R27 PULL P11X 10k
+PWAVEA P2 W P11X 100Meg B Waveform
+C23 W 0 680n
+PDEPTH 0 W D3 100k 15C Depth
+R26 D3 LFO 2.7k
+R25 LFO 0 680
+
+* MC33172: 1.8 MHz, output stops 0.8 V from either supply
+.subckt MC33172 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 8.84e-11
+Vhigh vcc top 1.4
+Dhigh stage top limit
+Vlow bottom vee 1.4
+Dlow bottom stage limit
+Gout 0 out stage out 0.003333
+.ends
+
+* Op-amps inside the PT2399: 3 MHz, output stops 0.3 V from either supply
+.subckt chipamp plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 5.305e-11
+Vhigh vcc top 0.9
+Dhigh stage top limit
+Vlow bottom vee 0.9
+Dlow bottom stage limit
+Gout 0 out stage out 0.003333
+.ends
+.model limit D IS=1e-14 N=1

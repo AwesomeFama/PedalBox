@@ -1,0 +1,99 @@
+{
+ "sound, {'Fuzz': 0}": {
+  "stuck": 0,
+  "worst_iterations": 2,
+  "esr": 6.437683375003352e-08,
+  "band": 0.030507262809149463
+ },
+ "sound, {'Fuzz': 0.5, 'Feedback': 0.6}": {
+  "stuck": 0,
+  "worst_iterations": 7,
+  "esr": 9.782477857808324e-08,
+  "band": 0.029848463751009635
+ },
+ "sound, {'Fuzz': 1, 'Delay Amount': 1, 'Loud': 1}": {
+  "stuck": 0,
+  "worst_iterations": 9,
+  "esr": 1.2379399050980407e-06,
+  "band": 0.041893998315348034
+ },
+ "sound, {'Fuzz': 1, 'Fuzz bypass': 0, 'Dry': 1, 'Delay Amount': 1}": {
+  "stuck": 0,
+  "worst_iterations": 2,
+  "esr": 7.129097966467656e-08,
+  "band": 0.005437413693082896
+ },
+ "sweep, {'Speed': 0.9, 'Depth': 1}": {
+  "stuck": 0,
+  "worst_iterations": 12,
+  "milliamps, hertz": [
+   [
+    -0.12321463890146814,
+    -0.03345271318835653,
+    1.8656716417910448
+   ],
+   [
+    -0.12321475532571534,
+    -0.0334525022103885,
+    1.8656716417910448
+   ]
+  ]
+ },
+ "sweep, {'Speed': 1, 'Depth': 0.5, 'Delay Time': 0.2}": {
+  "stuck": 0,
+  "worst_iterations": 11,
+  "milliamps, hertz": [
+   [
+    -0.6927917397777781,
+    -0.6077004348216919,
+    27.777485506255196
+   ],
+   [
+    -0.692792334611873,
+    -0.6076998171017605,
+    27.777485506255196
+   ]
+  ]
+ },
+ "sweep, {'Speed': 0.9, 'Depth': 1, 'Waveform': 1}": {
+  "stuck": 0,
+  "worst_iterations": 4,
+  "milliamps, hertz": [
+   [
+    -0.13710570171461267,
+    -0.10380052918261252,
+    1.8656716417910448
+   ],
+   [
+    -0.1371041342530845,
+    -0.10388102585008915,
+    1.8656716417910448
+   ]
+  ]
+ },
+ "sweep, {'Speed': 1, 'Depth': 0.7, 'Waveform': 1, 'Delay Time': 0.1}": {
+  "stuck": 0,
+  "worst_iterations": 6,
+  "milliamps, hertz": [
+   [
+    -1.6643480900594507,
+    -1.3953748535239212,
+    27.77777777777778
+   ],
+   [
+    -1.6642965765598965,
+    -1.398286364848741,
+    27.777485506255196
+   ]
+  ]
+ },
+ "delay in ms, Delay Time=0": 37.895833333333336,
+ "delay in ms, Delay Time=0.25": 95.20833333333333,
+ "delay in ms, Delay Time=0.5": 238.45833333333334,
+ "delay in ms, Delay Time=0.75": 610.9166666666666,
+ "delay in ms, Delay Time=1": 1183.9166666666667,
+ "left ringing, {'Feedback': 0.5}": 0.0018079355069548027,
+ "left ringing, {'Feedback': 0.7}": 0.13989387429262623,
+ "left ringing, {'Feedback': 1}": 0.30331288769599973,
+ "left ringing, {'Feed': 0}": 0.3036206004641307
+}
