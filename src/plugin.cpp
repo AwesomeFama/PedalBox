@@ -30,6 +30,8 @@ struct Box {
     std::atomic<uint32_t> line{live::NOTHING}, serial{0}; std::atomic<double> realVolume{1}, realTone{1};   // from the audio thread: what the measuring program says (live::Mode), the guitar it measures if it is to be used, and where its knobs are
     // audio thread
     box::Rig *engine = nullptr, *leaving = nullptr; int swap = 0; double gate = 1, width = 0, gainIn = 1, gainOut = 1, dry[2][64] = {}, peak[2] = {}, door[2] = {1, 1}; bool heard[2] = {}; int dp = 0; bool asleep = false, asked = false; live::Ear ear; live::Sieve sieve; double sifted = 0, still = 1; int silent = 0, missing = 0;   // gate: the bypass fade; peak, heard, door: the noise gate of each side, its level, whether it is open and how far; sifted: how much the filter against the measuring tones does; still, silent: the silence while a guitar is measured, and how many samples it still lasts; missing: samples since the main thread was asked for the measured guitar
+    double cachedRate = 0, fadeStep = 0, trimCoef = 0, gateFall = 0, gateUp = 0, gateDown = 0, lastInDb = 1e9, inLin = 1, lastOutDb = 1e9, outLin = 1;
+    void cacheRate() { if (cachedRate == rate) return; cachedRate = rate; fadeStep = 1/(.01*rate); trimCoef = 1-std::exp(-fadeStep); gateFall = std::exp(-1/(.05*rate)); gateUp = 1/(.001*rate); gateDown = 1/(.1*rate); }
 
     ~Box() { empty(); delete pending.exchange(nullptr); delete engine; delete leaving; }
     void empty() { box::Rig* e; while (trash.take(e)) delete e; }
@@ -132,17 +134,25 @@ struct Box {
             if (e) { leaving = engine; engine = e; asked = false; engine->enter(); swap = engine->entry()+engine->fading()+(here ? engine->waiting() : 0); aim(at); }
         }
         if (leaving && asleep) drop();                                     // bypassed: nothing to fade
-        const bool on = off < .5, two = engine && engine->stereo(); const double step = 1/(.01*rate); const int late = engine ? engine->latency() : 0; double wet[2][box::STEP] = {}, was[2][box::STEP] = {}, u[2][box::STEP];
+        cacheRate();
+        const bool on = off < .5, two = engine && engine->stereo(); const double step = fadeStep; const int late = engine ? engine->latency() : 0; double wet[2][box::STEP], u[2][box::STEP];
         if (asleep && engine) { if (on) { engine->wake(at); asleep = false; } else engine->keep(at); }
         if (!asleep && engine) {
-            const double a = std::pow(10, in/20)*engine->volts(), b = std::pow(10, out/20)/engine->voltsOut(), c = 1-std::exp(-1/(.01*rate));
+            const double inDb = in.load(std::memory_order_relaxed), outDb = out.load(std::memory_order_relaxed);
+            if (inDb != lastInDb) { lastInDb = inDb; inLin = std::pow(10, inDb/20); }
+            if (outDb != lastOutDb) { lastOutDb = outDb; outLin = std::pow(10, outDb/20); }
+            const double a = inLin*engine->volts(), b = outLin/engine->voltsOut(), c = trimCoef;
             for (int k = 0; k < n; k++) { gainIn += (a-gainIn)*c; u[0][k] = x[0][k]*gainIn; u[1][k] = x[1][k]*gainIn; }
             hush(x, u, n);
             if (!early()) engine->run(u, wet, n, at);
-            if (leaving) { leaving->run(u, was, n, nullptr); for (int k = 0; k < n; k++) { const double w = box::Rig::curve(std::clamp(double(swap-1)/engine->fading(), 0., 1.)); for (int s = 0; s < 2; s++) wet[s][k] += w*(was[s][k]-wet[s][k]); swap--; } if (swap <= 0) drop(); }
+            else { memset(wet, 0, sizeof wet); }
+            if (leaving) { double was[2][box::STEP]; leaving->run(u, was, n, nullptr); for (int k = 0; k < n; k++) { const double w = box::Rig::curve(std::clamp(double(swap-1)/engine->fading(), 0., 1.)); for (int s = 0; s < 2; s++) wet[s][k] += w*(was[s][k]-wet[s][k]); swap--; } if (swap <= 0) drop(); }
             for (int k = 0; k < n; k++) { gainOut += (b-gainOut)*c; wet[0][k] *= gainOut; wet[1][k] *= gainOut; }
-        }
-        for (int k = 0; k < n; k++) {
+        } else memset(wet, 0, sizeof wet);
+        if (on && gate == 1 && silent == 0 && still == 1) {
+            width = two ? std::min(width+n*step/2, 1.) : std::max(width-n*step/2, 0.);
+            for (int k = 0; k < n; k++) { dry[0][dp] = x[0][k]; dry[1][dp] = x[1][k]; dp = (dp+1)&63; y[0][k] = wet[0][k]; y[1][k] = wet[1][k]; }
+        } else for (int k = 0; k < n; k++) {
             dry[0][dp] = x[0][k]; dry[1][dp] = x[1][k]; const double l = dry[0][(dp-late)&63], own = dry[1][(dp-late)&63]; dp = (dp+1)&63;
             gate = on ? std::min(gate+step, 1.) : std::max(gate-step, 0.); width = two ? std::min(width+step/2, 1.) : std::max(width-step/2, 0.);
             still = silent > 0 ? std::max(still-step, 0.) : std::min(still+step, 1.); if (silent > 0) silent--;
@@ -153,7 +163,10 @@ struct Box {
     void drop() { if (offline) delete leaving; else if (trash.put(leaving)) host->request_callback(host); else return; leaving = nullptr; }
     // The noise gate, in front of the pedal: opens in 1 ms, and closes over 100 ms once the level is 6 dB below where it opens. Off, it changes nothing.
     void hush(const double (*x)[box::STEP], double (*u)[box::STEP], int n) {
-        const int g = gateAt(noise); const double level = std::pow(10, gateLevel(g)/20.), fall = std::exp(-1/(.05*rate)), up = 1/(.001*rate), down = 1/(.1*rate);
+        const int g = gateAt(noise.load(std::memory_order_relaxed));
+        if (!g && door[0] == 1 && door[1] == 1) return;
+        static const double LEVELS[GATES] = {std::pow(10, gateLevel(0)/20.), std::pow(10, gateLevel(1)/20.), std::pow(10, gateLevel(2)/20.), std::pow(10, gateLevel(3)/20.), std::pow(10, gateLevel(4)/20.), std::pow(10, gateLevel(5)/20.)};
+        const double level = LEVELS[g], fall = gateFall, up = gateUp, down = gateDown;
         for (int s = 0; s < 2; s++) for (int k = 0; k < n; k++) {
             peak[s] = std::max(std::abs(x[s][k]), peak[s]*fall); heard[s] = peak[s] > (heard[s] ? level/2 : level);
             door[s] = !g || heard[s] ? std::min(door[s]+up, 1.) : std::max(door[s]-down, 0.); u[s][k] *= door[s];
@@ -161,7 +174,7 @@ struct Box {
     }
     void aim(double* at) const { aim(at, engine && engine->live()); }
     void aim(double* at, bool real) const { for (int k = 0; k < SLOTS; k++) at[k] = value[k].load(std::memory_order_relaxed); at[SLOTS] = real ? realVolume : volume; at[SLOTS+1] = real ? realTone : tone; }   // where the knobs should be, the same for both channels. real: the guitar's own, on the one that is measured
-    void settle() { double at[box::KNOBS]; aim(at); if (engine) { engine->jump(at); gainIn = std::pow(10, in/20)*engine->volts(); gainOut = std::pow(10, out/20)/engine->voltsOut(); } gate = off < .5; width = engine && engine->stereo(); asleep = off >= .5; memset(dry, 0, sizeof dry); sieve.open(rate); sifted = line && box::guitar(pickup); still = 1; silent = missing = 0; for (int s = 0; s < 2; s++) { peak[s] = 0; heard[s] = false; door[s] = !gateAt(noise); } }
+    void settle() { cacheRate(); double at[box::KNOBS]; aim(at); if (engine) { engine->jump(at); const double inDb = in.load(std::memory_order_relaxed), outDb = out.load(std::memory_order_relaxed); lastInDb = inDb; inLin = std::pow(10, inDb/20); lastOutDb = outDb; outLin = std::pow(10, outDb/20); gainIn = inLin*engine->volts(); gainOut = outLin/engine->voltsOut(); } gate = off < .5; width = engine && engine->stereo(); asleep = off >= .5; memset(dry, 0, sizeof dry); sieve.open(rate); sifted = line && box::guitar(pickup); still = 1; silent = missing = 0; for (int s = 0; s < 2; s++) { peak[s] = 0; heard[s] = false; door[s] = !gateAt(noise); } }
 };
 static Box& self(const clap_plugin* p) { return *(Box*)p->plugin_data; }
 static box::fs::path here;                                                 // where the plugin file is
