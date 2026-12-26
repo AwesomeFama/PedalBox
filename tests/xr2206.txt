@@ -1,0 +1,26 @@
+* An XR2206 alone: 12 V, R3 = 50k on pin 3, 1 uF between pins 5 and 6. The input is the current drawn from pin 7, in mA.
+.pedal "XR2206"
+.in SRC
+.out OUT
+.knob Load 0 0 1
+.switch Pin 0 0 "2" "2" "11" "7"
+V1 VCC 0 12
+* Pin 7 holds 3.125 V, and the current out of it charges the capacitor: hertz = amps / (3.125 V x farads)
+G1 P7 0 SRC 0 1m
+V7 X7 0 3.125
+VTIME X7 P7 0
+R0 P7 0 1e9
+* Pin 2: 60 mV of peak for each kilohm on pin 3, round the voltage of pin 3, behind 600 ohms
+VREF P3 0 6
+VSINE SINE P3 SIN(0 3 320000) BY=VTIME
+RSINE SINE P2 600
+* Pin 11: an open collector
+VSQUARE GATE 0 PULSE(-.62 20 0 1n 1n 1.5624u 3.125u) BY=VTIME
+RSQUARE GATE CE 75
+DSQUARE P11 CE collector
+.model collector D IS=1e-14 N=1
+R27 VCC P11 5.9k
+S1 P2 OUT Pin "2"
+S2 P11 OUT Pin "11"
+S3 P7 OUT Pin "7"
+R99 OUT 0 100Meg

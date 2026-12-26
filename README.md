@@ -1036,6 +1036,8 @@ Second, that the parts behave as their data sheets say (`check.py chips`):
 | LM13700 on ±15 V, most volts out | +14.2, −14.4 V | +14.2, −14.4 V |
 | LM13700, bias pin at 0.1, 1, 10, 100 and 1000 µA | 1.00, 1.12, 1.24, 1.36, 1.48 V | 0.98, 1.10, 1.24, 1.37, 1.49 V |
 | LM13700, input current at 100, 500 and 1000 µA | 0.39, 2.0, 3.9 µA | 0.47, 2, 4 µA |
+| XR2206 with 1 µF at 0.01, 0.1 and 1 mA | 3.2, 32 and 320 Hz | 3.2, 32 and 320 Hz |
+| XR2206 with 50k on pin 3; pin 11 when low | 3.0 V of peak; 0.20 V | 3 V; 0.2 V |
 
 - **None of these has been compared with a real pedal or chip.** The numbers above were also used to set the models, so they show a good fit, not a test on new data.
 - Sources: [MN3007 sheet](http://kazojc.com/elementy_czynne/IC/MN3007.pdf), [V3205D sheet](https://cricklewoodelectronics.com/Datasheets/v3205d.pdf), [Raffel and Smith on bucket brigades](https://colinraffel.com/publications/dafx2010practical.pdf), [PT2399 analysis with measurements](https://www.mantech.co.za/datasheets/products/PT2399_Analysis.pdf), [VTL5C3 sheet](https://www.qsl.net/wa1ion/vactrol/vactrol.pdf).
@@ -1098,7 +1100,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `.in NODE` `.out NODE` | where the signal enters and leaves. A second node after `.out` is a second output, for the right channel. Beside a `.circuit` line, `.in` puts your own parts in front of that file, as in the [TS9](pedals/Boosts%20and%20overdrives/Tube%20Screamer%20TS9/pedal.txt) |
 | `.only Switch "pos"` … `.always` | the parts between exist only in that position |
 | `R1 a b 10k`, also `C`, `V`, `I` | resistor, capacitor, fixed voltage, fixed current |
-| `V1 a b SIN(middle height Hz)` | oscillator; also `PULSE(low high 0 rise fall width period)` |
+| `V1 a b SIN(middle height Hz)` | oscillator; also `PULSE(low high 0 rise fall width period)`. With `BY=V2` behind either, the current through `V2` sets the speed, and the hertz are those for one ampere |
 | … `MIN=.8 MAX=10 GANG=Speed` | added to an oscillator: the knob sets how many Hz |
 | `P1 low wiper high 100k A Knob` | pot; taper A, B or C, or 15A or 15C. A has 12 % at half a turn and is one smooth curve. 15A is the usual pedal pot as in [a pot maker's chart](https://cdn.sparkfun.com/datasheets/Components/General/TAPER.pdf): nearly straight up to 60 % of the turn, 17.5 % at half, then steep, and nothing changes in the first and last 5 %. C and 15C are the same turned round |
 | `S1 a b Switch "pos 1" "pos 2"` | contact, closed in the positions listed |
@@ -1113,7 +1115,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `K1 L1 L2 .995 IRON` | the same on a core that saturates, which has a `.model`. `K1 L1 1 IRON` is one coil on a core |
 | `A1 out+ out- in+ in- DELAY=300m` | delay line; `MIN=30m MAX=600m GANG=Time` puts the time on a knob, `SWEEP=node` lets a voltage move it |
 | `A1 out+ out- in+ in- chip MIN=… MAX=… GANG=Time` | the same through a chip that has a `.model` |
-| `A1 out+ out- in+ in- chip BY=V1` | the current through `V1` sets the time: `BASE + SCALE / current` seconds, both from the chip's `.model`. For a PT2399 that is the current out of pin 6, for a bucket brigade the one that drives its clock |
+| `A1 out+ out- in+ in- chip BY=V1` | the current through `V1` sets the time: `BASE + SCALE / current` seconds, both from the chip's `.model`. For a PT2399 that is the current out of pin 6, and current pushed back into the pin stops its clock; for a bucket brigade the one that drives its clock |
 | `.chip A1 chip` | puts a chip in place of an ideal line in a robine-spice file; goes above `.circuit` |
 | `O1 anode cathode cell cell … model` | lamp (LED) and up to eight photocells, two nodes for each |
 | `O1 lamp lamp cell cell cell cell … model` | a filament lamp and up to eight photocells, two nodes for each |

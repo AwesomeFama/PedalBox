@@ -111,6 +111,12 @@ def core(w, coils, models):
     return out+[f'B{n}m {n}c 0 I={knee:.12g}*{s}*(pwr(abs({s}),{p:g})/(1+{m.get("air", .001):g}*pwr(abs({s}),{p:g}))-{h:g})']
 SLIP, STRAY = 3e-4, 2e-12   # volts at which ngspice's dry friction slips, and the farads without which it gives up. Pedal Box differs from it by 4e-5, 4e-6, 1e-7, 1e-8 at 40, 10, 2, .5 pF
 
+def wave(w):
+    """An oscillator that follows a current, as V1 a b SIN(…) BY=V2: a capacitor of 1 F counts its turns. A pulse must be high for half of them, and its edges are a little round."""
+    n, x = w[0], [old.dk.num(q) for q in w[4:-1]]; sine = w[3].upper() == 'SIN'; turn = f'sin(6.283185307*V({n}p))'
+    if not sine: assert abs(x[5]/x[6]-.5) < 1e-3
+    return [f'B{n}p 0 {n}p I=abs(I({w[-1][3:]}))*{x[2] if sine else 1/x[6]:.12g}', f'C{n}p {n}p 0 1', f'.ic V({n}p)=0', f'B{n} {w[1]} {w[2]} V='+(f'{x[0]:.12g}+{x[1]:.12g}*{turn}' if sine else f'{(x[0]+x[1])/2:.12g}+{(x[1]-x[0])/2:.12g}*tanh(200*{turn})')]
+
 def deck(file, **knobs):
     """The same pedal file as an ngspice deck. A triode becomes two B sources."""
     raw = [re.findall(r'"[^"]*"|[^\s(),]+', l.split(';')[0]) for l in Path(file).read_text().splitlines() if l.strip() and l[0] != '*']; un = lambda q: q.strip('"')
@@ -132,6 +138,7 @@ def deck(file, **knobs):
         elif w[0].lower() == '.out': name = w[1]
         elif w[0].lower() in ('.subckt', '.ends'): out.append(' '.join(w))
         elif k == '.' or only is False: pass
+        elif k == 'V' and w[-1].upper().startswith('BY='): out += wave(w)
         elif k == 'V' and w[3].upper() == 'SIN':
             q = dict(e.lower().split('=') for e in w if '=' in e); a = [e for e in w[4:] if '=' not in e]; a[2] = f"{old.dk.num(q['min'])*(old.dk.num(q['max'])/old.dk.num(q['min']))**next(v for c, v in value.items() if c.lower() == q['gang']):.12g}" if 'gang' in q else a[2]; out.append(f"{n} {w[1]} {w[2]} SIN({' '.join(a)})")
         elif k == 'P':
@@ -345,7 +352,7 @@ def flanger():
     save('flanger', out)
 
 def chips():
-    """The bucket brigade, the PT2399 and the photocell alone against numbers from their datasheets."""
+    """The bucket brigades, the PT2399, the photocell, the LM13700 and the XR2206 alone against numbers from their datasheets."""
     R = 4*SR; t = np.arange(R)/R; out = {}; tone = lambda f, v: v*2**.5*np.sin(2*np.pi*f*t); level = lambda y, f: abs(np.exp(-2j*np.pi*f*t[R//2:])@(y[R//2:]*np.hanning(R-R//2)))*4/(R-R//2)/2**.5
     def show(what, got, sheet): out[what] = [got, sheet]; print(f'{what:44s} {got:10.4g}   sheet {sheet:g}')
     def tones(file, what, fs, v, **k):
@@ -374,6 +381,9 @@ def chips():
     for w, v in ((1, 14.2), (2, -14.4)): show(f'LM13700 at 0.5 mA, most volts {"up" if v > 0 else "down"}', ota([.5], Input=w, Measure=1)[0], v)
     for i, v, r in zip((1e-4, 1e-3, .01, .1, 1), ota([1e-4, 1e-3, .01, .1, 1], Measure=2), (.98, 1.1, 1.24, 1.37, 1.49)): show(f'LM13700, bias pin at {i:g} mA, volts', v, r)
     for i, v, r in zip((.1, .5, 1), ota([.1, .5, 1], Measure=3), (.47, 2, 4)): show(f'LM13700, input current at {i:g} mA, uA', 1e6*v, r)
+    def xr(mA, **k): return play(HERE/'tests/xr2206.txt', np.full(2*R, mA), 'chip', R, **k)[0]
+    for i in (.01, .1, 1): y = xr(i)-6; n = np.flatnonzero((y[:-1] < 0) & (y[1:] >= 0)); x = n-y[n]/(y[n+1]-y[n]); show(f'XR2206 with 1 uF at {i:g} mA, hertz', R*(len(x)-1)/(x[-1]-x[0]), 320*i)
+    y = xr(.1); show('XR2206 with 50k on pin 3, volts of peak', (y.max()-y.min())/2, 3); show('XR2206, pin 11 when it is low, volts', float(np.percentile(xr(.1, Pin=1), 25)), .2)
     save('chips', out)
 
 JAZZ = [('SPK1', dict(Effect=1)), ('SPK2', dict(Effect=1)), ('SPK2', dict()), ('SPK2', {'Effect': 1, 'Dist switch': 0, 'Distortion': 1, 'Volume': .5}), ('SPK1', dict(Effect=1, Volume=1, Bright=0)), ('SPK2', dict(Reverb=1, Volume=.6, Treble=.8)), ('SPK2', dict(Reverb=0, Volume=1, Input=1))]

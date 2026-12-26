@@ -42,7 +42,7 @@ inline double number(const string& s) {
 
 struct Control { string name; double x = 0, y = 0, start = .5; vector<string> positions; bool placed = true, dip = false; bool isSwitch() const { return !positions.empty(); } };
 struct Part { char kind; string name; vector<string> nodes; double value = 0; string model, control, by; vector<double> range, wave; vector<string> coils; char taper = 'B'; double width = 1; vector<int> at; string onlyControl; vector<int> only; int many = 1; };   // model: also the .subckt of an X and the voltage source an F listens to; width: W/L of a MOSFET
-                                                                           // coils: what a K couples; by: the voltage source whose current sets a delay; range: shortest and longest delay, lowest and highest frequency; wave: see Wave
+                                                                           // coils: what a K couples; by: the voltage source whose current sets a delay or a frequency; range: shortest and longest delay, lowest and highest frequency; wave: see Wave
 struct Block { vector<string> ports; vector<Part> parts; };                // a .subckt
 struct Model { string type; std::map<string, double> p; double get(const char* k, double d) const { auto i = p.find(k); return i == p.end() ? d : i->second; } };
 
@@ -150,13 +150,14 @@ inline Pedal parse(const string& text) {
             }
             Part q; q.kind = (char)toupper(w[0][0]); q.name = w[0]; q.onlyControl = onlyC; q.only = only;
             auto options = [&](size_t from, auto&& each) { for (size_t i = from; i < w.size(); i++) { const size_t e = w[i].find('='); if (e == string::npos) throw Error("write NAME=value: "+w[i]); if (const string key = low(w[i].substr(0, e)); !each(key, w[i].substr(e+1))) throw Error("unknown "+key); } };
-            if (const size_t f = w.size() > 4 && low(w[3]) == "dc" ? 5 : 3; q.kind == 'V' && w.size() > f && (low(w[f]) == "sin" || low(w[f]) == "pulse")) {   // V1 a b SIN(offset peak hertz 0 0 degrees), V1 a b PULSE(low high 0 rise fall width period), both with min=hertz max=hertz pos=.5 gang=Speed
+            if (const size_t f = w.size() > 4 && low(w[3]) == "dc" ? 5 : 3; q.kind == 'V' && w.size() > f && (low(w[f]) == "sin" || low(w[f]) == "pulse")) {   // V1 a b SIN(offset peak hertz 0 0 degrees), V1 a b PULSE(low high 0 rise fall width period), both with min=hertz max=hertz pos=.5 gang=Speed, or by=V2: an oscillator that follows a current, with the hertz for one ampere
                 vector<double> x; size_t i = f+1; while (i < w.size() && w[i].find('=') == string::npos) x.push_back(number(w[i++])); double hertz, pos = NAN; string gang;
                 q.nodes = {w[1], w[2]}; auto bad = [&](bool b, const char* why) { if (b) throw Error(why); };
                 if (low(w[f]) == "sin") { bad(x.size() < 3 || x.size() > 6, "write SIN(offset peak hertz)"); x.resize(6); bad(x[3] != 0 || x[4] != 0, "a sine that starts late or dies away is not possible"); q.wave = {0, x[0], x[1], x[5]/360}; hertz = x[2]; }
                 else { bad(x.size() != 7, "write PULSE(low high 0 rise fall width period)"); bad(x[2] != 0, "a pulse that starts late is not possible"); bad(x[6] <= 0 || x[3] < 0 || x[4] < 0 || x[5] < 0 || x[3]+x[4]+x[5] > x[6]*(1+1e-9), "rise, width and fall must fit into the period"); q.wave = {1, x[0], x[1], x[3]/x[6], x[5]/x[6], x[4]/x[6]}; hertz = 1/x[6]; }
                 bad(!(hertz > 0), "the frequency must be above zero"); q.range = {hertz, hertz};
-                options(i, [&](const string& key, const string& v) { if (key == "min") q.range[0] = number(v); else if (key == "max") q.range[1] = number(v); else if (key == "gang") gang = v; else if (key == "pos") pos = std::clamp(number(v), 0., 1.); else return false; return true; });
+                options(i, [&](const string& key, const string& v) { if (key == "min") q.range[0] = number(v); else if (key == "max") q.range[1] = number(v); else if (key == "gang") gang = v; else if (key == "pos") pos = std::clamp(number(v), 0., 1.); else if (key == "by") q.by = low(v); else return false; return true; });
+                if (!q.by.empty()) bad(q.range[0] != hertz || q.range[1] != hertz || !gang.empty() || !std::isnan(pos), "by= stands alone");
                 if (q.range[0] != q.range[1]) { bad(!(q.range[0] > 0 && q.range[0] < q.range[1]), "min must be above zero and below max"); q.control = !gang.empty() ? gang : w[0].size() > 1 ? w[0].substr(1) : "Speed"; wants(q, std::isnan(pos) ? std::clamp(std::log(hertz/q.range[0])/std::log(q.range[1]/q.range[0]), 0., 1.) : pos); } else bad(!gang.empty(), "gang= needs min= and max=");
             }
             else if (q.kind == 'A') {                                      // A1 out+ out- in+ in- [chip] delay=.3, or min=30m max=.6 pos=.5 gang=Time sweep=node, or by=V1: a chip whose delay follows a current
@@ -571,11 +572,12 @@ struct alignas(32) Others : Pack {
 
 // --- Delay lines, delay chips and oscillators: voltages known before the circuit is solved ---------
 struct Wave {                                                              // SIN: offset, peak, phase. PULSE: low, high, then rise, width and fall as parts of the period
-    int source, control; double lo, hi; vector<double> shape; double phase = 0, speed = 0;
+    int source, control; double lo, hi; vector<double> shape; double phase = 0, speed = 0, rate = 0; int tap = -1;   // tap: the current that sets the frequency, lo hertz for one ampere
     double at(double t) const {
         const double* s = shape.data(); if (s[0] == 0) return s[1]+s[2]*std::sin(6.283185307179586*(t+s[3]));
         return t < s[3] ? s[1]+(s[2]-s[1])*t/s[3] : t < s[3]+s[4] ? s[2] : t < s[3]+s[4]+s[5] ? s[2]-(s[2]-s[1])*(t-s[3]-s[4])/s[5] : s[1];
     }
+    void swept(double x) { speed = std::min(lo*std::abs(x)/rate, .5); }
     double rest() const { return shape[0] == 0 ? at(0) : shape[1]; }
     double next() { const double x = at(phase); phase += speed; phase -= std::floor(phase); return x; }
 };
@@ -585,7 +587,7 @@ struct Wave {                                                              // SI
 // coarse staircase and mirrored treble, and what is inside comes out at the new speed when it changes.
 struct Line {
     static constexpr int TICKS = 32;                                       // most ticks in one step
-    int source, tap, sweep = -1, control = -1; bool by = false; double lo = 0, hi = 0;   // tap, sweep: which voltage goes in and which moves the delay; by: tap `sweep` is a current that sets it
+    int source, tap, sweep = -1, control = -1; bool by = false, oneway = false; double lo = 0, hi = 0;   // tap, sweep: which voltage goes in and which moves the delay; by: tap `sweep` is a current that sets it; oneway: only one that the chip gives counts, and pushed back it stops the clock
     double target = 0, current = 0, bend = 1, stretch = 0, rate = 0; vector<double> ring; size_t mask = 0, at = 0;
     int cells = 0, terms = 1, ticks = 0; double full = 1e9, k2 = 0, k3 = 0, k3s = 0, gain = 1, base = 0, scale = 0, longest = 0, left[12] = {1};
     double phase = 0, held = 0, before = 0, mid = 0, when[TICKS] = {}; double fixed = -1, share[4] = {}; size_t back = 0;   // the delay that share and back are for: what each of four samples counts, and where they start
@@ -594,14 +596,14 @@ struct Line {
         stretch = hi > lo ? std::log(hi/lo) : 0; longest = cells ? 1e12 : (double)n-4;
     }
     void chip(const Model& m, const string& name) {
-        const bool echo = m.type == "echo"; cells = (int)std::lround(echo ? m.get("cells", 44000) : m.get("stages", 1024)/2); if (cells < 64 || cells > 1<<20) throw Error(name+": 128 to two million stages");   // two buckets per sample
+        const bool echo = m.type == "echo"; oneway = echo; cells = (int)std::lround(echo ? m.get("cells", 44000) : m.get("stages", 1024)/2); if (cells < 64 || cells > 1<<20) throw Error(name+": 128 to two million stages");   // two buckets per sample
         full = m.get("full", 1e9); k2 = m.get("k2", 0); k3 = m.get("k3", 0); k3s = m.get("k3s", 0); gain = m.get("gain", 1); base = m.get("base", 0); scale = m.get("scale", 0);
         const double a = m.get("smear", 0); if (a < 0 || a > 3) throw Error(name+": smear must be 0 to 3"); double w = std::exp(-a), sum = 0; terms = 0;   // what every bucket leaves behind for the next sample, summed over the chip
         do { left[terms] = w; sum += w; w *= a/++terms; } while (terms < 12 && sum < .9995); for (int k = 0; k < terms; k++) left[k] /= sum;
     }
     void set(double seconds) { target = std::clamp(seconds*rate, std::max(1., cells/(TICKS-1.)), longest); }
     void turn(double knob) { set(control < 0 ? lo : lo*std::exp(stretch*knob)); }
-    void swept(double x) { if (by) { set(base+scale/std::max(std::abs(x), 1e-9)); current = target; } else bend = std::exp(stretch*x); }
+    void swept(double x) { if (by) { set(base+scale/std::max(oneway ? -x : std::abs(x), 1e-9)); current = target; } else bend = std::exp(stretch*x); }
     void fill(double x) { std::fill(ring.begin(), ring.end(), x); mid = held = before = x; phase = 0; ticks = 0; current = target; }
     double read(double glide) {
         current += glide*(target-current); double d = current; if (bend != 1) d = std::clamp(d*bend, std::max(1., lo*rate), hi*rate);
@@ -741,7 +743,8 @@ public:
             if (q->kind == 'R') { if (n[0] != n[1]) fixed.push_back({n[0], n[1], 1/std::max(q->value, .001)}); }
             else if (q->kind == 'C') cap(n[0], n[1], q->value);
             else if (q->kind == 'L') { const auto w = wound.find(low(q->name)); if (w != wound.end()) w->second = (int)caps.size(); if (n[0] != n[1] || w != wound.end()) { caps.push_back({n[0], n[1], q->value}); coil.push_back(coils++); } }
-            else if (q->kind == 'V') { named[low(q->name)] = (int)sources.size(); sources.push_back({n[0], n[1], q->value, false}); if (!q->wave.empty()) waves.push_back({named[low(q->name)], q->control.empty() ? -1 : p.control(q->control), q->range[0], q->range[1], q->wave}); }
+            else if (q->kind == 'V') { named[low(q->name)] = (int)sources.size(); sources.push_back({n[0], n[1], q->value, false}); if (!q->wave.empty()) waves.push_back({named[low(q->name)], q->control.empty() ? -1 : p.control(q->control), q->range[0], q->range[1], q->wave});
+                if (!q->by.empty()) { waves.back().tap = (int)taps.size(); waves.back().rate = rate; taps.push_back({-1, -1, 0}); setters.resize(taps.size()); setters.back() = q->by; } }
             else if (q->kind == 'A') {
                 Line l; l.source = (int)sources.size(); named[low(q->name)] = l.source; sources.push_back({n[0], n[1], 0, false}); l.tap = (int)taps.size(); taps.push_back({n[2], n[3], 0}); if (!q->control.empty()) l.control = p.control(q->control);
                 if (!q->range.empty()) { l.lo = q->range[0]; l.hi = q->range[1]; } if (!q->model.empty()) l.chip(p.models.at(q->model), q->name);
@@ -984,6 +987,7 @@ private:
         for (Glow& g : glows) if (g.lane%C == s) { double t; g.device->g = g.bulb < 0 ? g.device->lit(((double*)i)[g.lane], t) : devices[g.cell.of].g; g.cell.light = g.cell.loss(g.device->g); }
         for (Drag& d : drags) if (d.lane%C == s) { d.friction->rest(); d.friction->follow(((double*)v)[d.lane]); }
         for (Line& l : lines[s]) { if (l.sweep >= 0) l.swept(across(operating, taps[l.sweep].a, taps[l.sweep].b)); l.fill(across(operating, taps[l.tap].a, taps[l.tap].b)); }
+        if (s == 0) for (Wave& w : waves) if (w.tap >= 0) w.swept(across(operating, taps[w.tap].a, taps[w.tap].b));
         for (Logic& l : logic[s]) l.rest([&](int k) { return across(operating, taps[k].a, taps[k].b); });
         std::fill(std::begin(hist[s]), std::end(hist[s]), 0.); for (int c = s; c < channels(); c += sides) std::fill(std::begin(lowbuf[c]), std::end(lowbuf[c]), heard(c));
     }
@@ -1297,7 +1301,7 @@ private:
     bool fold(const vector<double>& knobs) {
         for (int s = 0; s < sides; s++) for (Line& l : lines[s]) if (!l.by) l.turn(l.control < 0 ? 0 : knobs[l.control]);
         for (int s = 0; s < sides; s++) for (Logic& l : logic[s]) if (l.control >= 0) l.turn(knobs[l.control]);
-        for (Wave& w : waves) w.speed = (w.control < 0 ? w.lo : w.lo*std::pow(w.hi/w.lo, knobs[w.control]))/rate;
+        for (Wave& w : waves) if (w.tap < 0) w.speed = (w.control < 0 ? w.lo : w.lo*std::pow(w.hi/w.lo, knobs[w.control]))/rate;
         Ease& e = ease; const int R = (int)halves.size(), own = colsA+NP, wide = own+R, tall = strideA+strideB+4*nv; bool more = e.fresh; e.fresh = false;
         for (int j = 0; j < R; j++) if (const double x = half(j, knobs)-halves[j].v; x != e.off[j]) { e.off[j] = x; if (!e.moves[j]) { e.moves[j] = 1; e.moving.push_back(j); more = true; } }
         if (!more && e.moving.empty()) return false;
@@ -1705,6 +1709,7 @@ private:
         for (Glow& w : glows) { double t; w.cell.follow(*w.device, w.bulb < 0 ? w.device->lit(now[w.lane], t) : w.device->dark+w.device->ra*bulbs[w.bulb].wire.glow); }
         for (Drag& d : drags) d.friction->follow(((const double*)v)[d.lane]);
         if (NT) for (int s = 0; s < C; s++) for (Line& l : lines[s]) { const double* tap = next+(NX+1)*C+s; l.write(tap[l.tap*C]); if (l.sweep >= 0) l.swept(tap[l.sweep*C]); }
+        for (Wave& w : waves) if (w.tap >= 0) w.swept(next[(NX+1+w.tap)*C]);   // both sides share it, and the left one sets it
         for (int s = 0; s < C; s++) for (Logic& l : logic[s]) l.next([tap = next+(NX+1)*C+s](int k) { return tap[k*C]; });
     }
 
