@@ -769,13 +769,15 @@ public:
         for (const Device& d : devices) if (d.kind == 'D' && d.plain()) alone[d.port] = root(ports[d.port].a) != root(-1) || root(ports[d.port].b) != root(-1);
         for (Device& d : devices) if (d.kind == 'D') { const int a = ports[d.port].a, b = ports[d.port].b, g = root(-1); if (root(a) != root(b) && (root(a) != g || root(b) != g)) { stamp(S0, a, b, SPARE); d.spare -= SPARE; join(a, b); } }
         for (const auto& [port, k] : cores) ports[port].a = coil[k];
+        for (size_t k = 0; k < pots.size(); k++) { const Pot& p = pots[k]; const double mid = 1/std::max(p.r/2, .02); if (p.a != p.w) { halves.push_back({p.a, p.w, mid}); halfOf.push_back(2*(int)k); } if (p.w != p.b) { halves.push_back({p.w, p.b, mid}); halfOf.push_back(2*(int)k+1); } }
         if (sides < 1 || sides > 2) throw Error("one side or two"); const int C = sides, W = 4/C;
+        vector<int> devOrd = reorder(W);
         auto place = [&](auto& list, const Device& d) {                    // into the first free place of a pack
             if (list.empty() || list.back().n == W) { list.emplace_back(); list.back().at = nv; nv += d.size(); }
             auto& p = list.back(); const int l = p.n++; p.add(d, l, C, 2*rate); for (int k = 0; k < d.size(); k++) { slot[d.port+k] = (p.at+k)*W+l; portAt[slot[d.port+k]] = d.port+k; }
         };
-        for (const Device& d : devices) if (d.kind == 'Q') place(bipolars, d); else if (d.kind == 'J') place(jfets, d); else if (d.kind == 'Z') place(triodes, d); else if (d.kind == 'T') place(korens, d); else if (d.kind == 'N') place(pentodes, d); else if (d.kind == 'A') place(amplifiers, d); else if (d.size() == 1 && d.kind != 'D') place(lone, d); else if (d.kind != 'D') place(pairs, d);
-        for (bool plain : {true, false}) for (const Device& d : devices) if (d.kind == 'D' && d.plain() == plain) { if (d.twin) place(twins, d); else place(diodes, d); }
+        for (int idx : devOrd) { const Device& d = devices[idx]; if (d.kind == 'Q') place(bipolars, d); else if (d.kind == 'J') place(jfets, d); else if (d.kind == 'Z') place(triodes, d); else if (d.kind == 'T') place(korens, d); else if (d.kind == 'N') place(pentodes, d); else if (d.kind == 'A') place(amplifiers, d); else if (d.size() == 1 && d.kind != 'D') place(lone, d); else if (d.kind != 'D') place(pairs, d); }
+        for (bool plain : {true, false}) for (int idx : devOrd) { const Device& d = devices[idx]; if (d.kind == 'D' && d.plain() == plain) { if (d.twin) place(twins, d); else place(diodes, d); } }
         rowsA = nv*W+NX+1+NT+two; strideA = (rowsA+3)&~3; colsA = NX+2+NF; strideB = ((NX+1+NT+two)*C+3)&~3;
         A.size(strideA*colsA); B.size(strideB*NP); K.size(4*nv*NP); a4.size(strideA/4, colsA); b4.size(strideB/4, NP); k4.size(nv, NP); s4.size(nv, NP); state.size((NX+2+NF)*C); run = C == 1 ? &Circuit::step<1> : &Circuit::step<2>;
         auto set = [&](V* x, int r, double a) { for (int s = 0; s < C; s++) ((double*)x)[slot[r]*C+s] = a; };
@@ -801,7 +803,6 @@ public:
             auto again = [&](auto& list, const Device& d) { for (auto& p : list) if (const int l = slot[d.port]-p.at*W; l >= 0 && l < W) { p.n = std::max(p.n, l+1); p.add(d, l, C, 2*rate*SLOW); } };
             for (const Device& d : devices) if (d.kind == 'Q') again(fine.bipolars, d); else if (d.kind == 'J') again(fine.jfets, d); else if (d.twin) again(fine.twins, d); else again(fine.diodes, d);
         }
-        for (size_t k = 0; k < pots.size(); k++) { const Pot& p = pots[k]; const double mid = 1/std::max(p.r/2, .02); if (p.a != p.w) { halves.push_back({p.a, p.w, mid}); halfOf.push_back(2*(int)k); } if (p.w != p.b) { halves.push_back({p.w, p.b, mid}); halfOf.push_back(2*(int)k+1); } }
         filters(); sizes(std::make_integer_sequence<int, MAXP>()); values = knobs; values.push_back(guitar.volume); values.push_back(guitar.tone); base(); if (flips) { zoom(); base(); zoom(); } fold(); calm(); rest();
     }
 
@@ -871,8 +872,8 @@ private:
     // of one to six vectors of rows, and each keeps only the columns that do something in it, one after another.
     struct Packed {
         static constexpr int MOST = 6; struct Strip { int from, rows, count; size_t at, to; };
-        vector<V> x; vector<int> column; vector<Strip> strips; vector<std::array<uint64_t, 4>> used; vector<double> cost; vector<int> cut; int count = 0, groups = 0, cols = 0; bool full = false;   // full: hardly anything is left out, and the matrix as it is reads faster
-        void size(int rows, int columns) { groups = rows; cols = columns; x.assign((size_t)groups*cols+1, 0.); column.assign((size_t)groups*cols+1, 0); strips.resize(groups+1); used.resize(groups+1); cost.resize(groups+1); cut.resize(groups+1); }
+        vector<V> x; vector<int> column, xcol; vector<Strip> strips; vector<std::array<uint64_t, 4>> used; vector<double> cost; vector<int> cut; int count = 0, groups = 0, cols = 0; bool full = false;   // full: hardly anything is left out, and the matrix as it is reads faster
+        void size(int rows, int columns) { groups = rows; cols = columns; x.assign((size_t)groups*cols+1, 0.); column.assign((size_t)groups*cols+1, 0); xcol.assign((size_t)groups*cols+1, 0); strips.resize(groups+1); used.resize(groups+1); cost.resize(groups+1); cut.resize(groups+1); }
         // row, col: how large a number in that row and column may be before it matters is limit*row/col. once: a row serves both sides
         template<class Row, class Col> void plan(const double* m, bool once, double limit, Row row, Col col) {
             const int stride = 4*groups;
@@ -891,15 +892,16 @@ private:
             count = 0; for (int e = groups; e; e -= cut[e]) strips[count++] = {e-cut[e], cut[e]}; size_t at = 0, to = 0;
             for (int k = 0; k < count; k++) {
                 Strip& p = strips[k]; std::array<uint64_t, 4> all = {}; for (int g = 0; g < p.rows; g++) for (int w = 0; w < 4; w++) all[w] |= used[p.from+g][w]; p.at = at; p.to = to; p.count = 0;
-                for (int c = 0; c < cols; c++) if (all[c>>6]>>(c&63)&1) { column[to++] = c; p.count++; at += p.rows; }
+                for (int c = 0; c < cols; c++) if (all[c>>6]>>(c&63)&1) { xcol[to] = column[to] = c; to++; p.count++; at += p.rows; }
             }
             full = !once && at > .85*groups*cols;
         }
+        void remap(const int* to) { for (int k = 0; k < count; k++) for (int j = 0; j < strips[k].count; j++) xcol[strips[k].to+j] = to[column[strips[k].to+j]]; }
         void fill(const double* m) {
             if (full) return; const int stride = 4*groups; V* to = x.data();
             for (int k = 0; k < count; k++) { const Strip& p = strips[k]; const int* c = column.data()+p.to; for (int j = 0; j < p.count; j++) { const double* from = m+c[j]*stride+4*p.from; for (int g = 0; g < p.rows; g++) *to++ = V::any(from+4*g); } }
         }
-        void shape(const Packed& o) { count = o.count; full = o.full; std::copy(o.strips.begin(), o.strips.begin()+count, strips.begin()); std::copy(o.column.begin(), o.column.end(), column.begin()); }   // the same cut, for other numbers
+        void shape(const Packed& o) { count = o.count; full = o.full; std::copy(o.strips.begin(), o.strips.begin()+count, strips.begin()); std::copy(o.column.begin(), o.column.end(), column.begin()); std::copy(o.xcol.begin(), o.xcol.end(), xcol.begin()); }   // the same cut, for other numbers
     };
     // What a knob does to the matrices. Each half of a pot is a branch whose conductance alone changes, so the circuit is solved once, with every pot in its middle, and a turned knob only takes away
     // what its branches change: P holds what a current through each branch does to every row, Q what every column does to the voltage across it, and in its last columns what the branches do to each other.
@@ -1083,6 +1085,87 @@ private:
 
     double half(int j, const vector<double>& knobs) const { const Pot& p = pots[halfOf[j]/2]; const double t = pedal::taper(p.taper, knobs[p.control]*p.scale); return 1/std::max(p.r*(halfOf[j]&1 ? 1-t : t), .02); }
 
+    // Group capacitors/coils and same-kind devices by their linear sparsity pattern so rows in the same SIMD vector share the same active columns.
+    vector<int> reorder(int W) {
+        vector<int> devOrd(devices.size()); for (size_t k = 0; k < devices.size(); k++) devOrd[k] = (int)k;
+        if (NX < 5 && (int)devices.size() <= W) return devOrd;
+        const int m = NX+NP+2+NF; work.assign(N*N, 0); std::copy(S0.begin(), S0.end(), work.begin()); rhs.assign(N*m, 0);
+        for (const Link& h : halves) stamp(work, h.a, h.b, h.v); for (int k = 0; k < nodes; k++) work[k*N+k] += 1e-13;
+        for (int k = 0; k < NX; k++) {
+            if (coil[k] < 0) { stamp(work, caps[k].a, caps[k].b, gc[k]); continue; }
+            double* r = &work[coil[k]*N]; if (const auto& z = windings[k].z; !z.empty()) { for (const auto& [j, h] : z) r[coil[j]] = -h; continue; }
+            if (caps[k].a >= 0) r[caps[k].a] = gc[k]; if (caps[k].b >= 0) r[caps[k].b] = -gc[k]; r[coil[k]] = -1;
+        }
+        auto from = [&](const Link& l, int c, double x) { if (l.a >= 0) rhs[l.a*m+c] += x; if (l.b >= 0) rhs[l.b*m+c] -= x; };
+        for (int k = 0; k < NF; k++) rhs[(nodes+known[k])*m+2+NX+NP+k] = 1;
+        for (int r = 0; r < N; r++) { rhs[r*m] = b0[r]; rhs[r*m+1] = bu[r]; }
+        for (int k = 0; k < NX; k++) if (coil[k] >= 0) rhs[coil[k]*m+2+k] = 1; else from(caps[k], 2+k, 1);
+        for (const Flow& f : flows) from({f.a, f.b, 0}, 2+NX+f.port, -f.share);
+        try { solve(work, rhs, N, m); } catch (...) { return devOrd; }
+        auto pick = [&](const Link& l, int c) { return (l.a >= 0 ? rhs[l.a*m+c] : 0)-(l.b >= 0 ? rhs[l.b*m+c] : 0); };
+        auto volt = [&](int k, int c) { const Winding& w = windings[k]; const double x = pick(caps[k], c); return w.core < 0 ? x : x-w.n*rhs[w.core*m+c]; };
+        using Mask = std::array<uint64_t, 4>;
+        auto pop = [](const Mask& a) { int n = 0; for (int w = 0; w < 4; w++) n += std::popcount(a[w]); return n; };
+        auto mOr = [](const Mask& a, const Mask& b) { Mask r; for (int w = 0; w < 4; w++) r[w] = a[w]|b[w]; return r; };
+        auto mXor = [](const Mask& a, const Mask& b) { int n = 0; for (int w = 0; w < 4; w++) n += std::popcount(a[w]^b[w]); return n; };
+        auto greedy = [&](const vector<Mask>& ms, int blk) {
+            const int n = (int)ms.size(); vector<int> ord; ord.reserve(n); vector<char> used(n, 0);
+            int cur = 0; for (int i = 1; i < n; i++) if (pop(ms[i]) < pop(ms[cur])) cur = i;
+            for (int step = 0; step < n; step++) {
+                ord.push_back(cur); used[cur] = 1; if (step+1 == n) break;
+                const bool inBlk = (step+1)%blk != 0; Mask ref = ms[cur];
+                if (inBlk) { ref = {}; for (int j = (step/blk)*blk; j <= step; j++) ref = mOr(ref, ms[ord[j]]); }
+                int best = -1, bestCost = 1<<30;
+                for (int i = 0; i < n; i++) if (!used[i]) { const int cost = inBlk ? pop(mOr(ref, ms[i]))*1000+mXor(ref, ms[i]) : mXor(ref, ms[i]); if (cost < bestCost) { bestCost = cost; best = i; } }
+                cur = best;
+            }
+            return ord;
+        };
+        const int nA = NX+2+NF; auto colA = [&](int c) { return c < NX+2 ? c : c+NP; }; auto sizeA = [&](int c) { return c >= 2 && c < 2+NX ? gc[c-2] : 1.; };
+        if (NX >= 5) {
+            vector<Mask> capM(NX, Mask{});
+            for (int r = 0; r < NX; r++) {
+                double mostA = 0, mostB = 0;
+                for (int c = 0; c < nA; c++) { const int cc = colA(c); mostA = std::max(mostA, std::abs(2*gc[r]*volt(r, cc)-(cc == 2+r ? 1 : 0))*sizeA(c)); }
+                const double thrA = 1e-12*std::min(gc[r], mostA);
+                for (int c = 0; c < nA; c++) { const int cc = colA(c); if (std::abs(2*gc[r]*volt(r, cc)-(cc == 2+r ? 1 : 0))*sizeA(c) > thrA) capM[r][c>>6] |= 1ull << (c&63); }
+                for (int c = 0; c < NP; c++) mostB = std::max(mostB, std::abs(2*gc[r]*volt(r, 2+NX+c)));
+                const double thrB = 1e-10*std::min(gc[r], mostB);
+                for (int c = 0; c < NP; c++) if (std::abs(2*gc[r]*volt(r, 2+NX+c)) > thrB) capM[r][3] |= 1ull << c;
+            }
+            const vector<int> capOrd = greedy(capM, 4); vector<int> invCap(NX); for (int i = 0; i < NX; i++) invCap[capOrd[i]] = i;
+            vector<Link> newCaps(NX); vector<int> newCoil(NX); vector<double> newGc(NX); vector<Winding> newWind(NX);
+            for (int i = 0; i < NX; i++) {
+                const int j = capOrd[i]; newCaps[i] = caps[j]; newCoil[i] = coil[j]; newGc[i] = gc[j]; newWind[i] = std::move(windings[j]);
+                for (auto& [cidx, h] : newWind[i].z) cidx = invCap[cidx];
+            }
+            caps = std::move(newCaps); coil = std::move(newCoil); gc = std::move(newGc); windings = std::move(newWind);
+            for (auto& [port, cidx] : cores) cidx = invCap[cidx];
+        }
+        // Order devices within each device kind by their K + A sparsity pattern so same-stage devices share a pack.
+        vector<Mask> devM(devices.size(), Mask{});
+        for (size_t k = 0; k < devices.size(); k++) {
+            const Device& d = devices[k];
+            for (int r = d.port; r < d.port+d.size(); r++) {
+                double mostK = 0; for (int c = 0; c < NP; c++) mostK = std::max(mostK, std::abs(pick(ports[r], 2+NX+c)));
+                const double thrK = 1e-10*std::min(1., mostK);
+                for (int c = 0; c < NP; c++) if (std::abs(pick(ports[r], 2+NX+c)) > thrK) devM[k][3] |= 1ull << c;
+                double mostA = 0; for (int c = 0; c < nA; c++) mostA = std::max(mostA, std::abs(pick(ports[r], colA(c)))*sizeA(c));
+                const double thrA = 1e-12*std::min(1., mostA);
+                for (int c = 0; c < nA; c++) if (std::abs(pick(ports[r], colA(c)))*sizeA(c) > thrA) devM[k][c>>6] |= 1ull << (c&63);
+            }
+        }
+        auto bucket = [](const Device& d) { return d.kind == 'D' ? (d.twin ? 10 : 12)+d.plain() : d.kind == 'Q' ? 0 : d.kind == 'J' ? 1 : d.kind == 'Z' ? 2 : d.kind == 'T' ? 3 : d.kind == 'N' ? 4 : d.kind == 'A' ? 5 : d.size() == 1 ? 6 : 7; };
+        vector<int> byKind[14]; for (size_t k = 0; k < devices.size(); k++) byKind[bucket(devices[k])].push_back((int)k);
+        devOrd.clear();
+        for (auto& grp : byKind) {
+            if ((int)grp.size() <= W) { devOrd.insert(devOrd.end(), grp.begin(), grp.end()); continue; }
+            vector<Mask> ms; ms.reserve(grp.size()); for (int idx : grp) ms.push_back(devM[idx]);
+            for (int pos : greedy(ms, W)) devOrd.push_back(grp[pos]);
+        }
+        return devOrd;
+    }
+
     // The circuit with every pot in the middle, and what each half of a pot does to it.
     void base() {
         const int m = NX+NP+2+NF, R = (int)halves.size(), all = m+R, C = sides, first = nv*4/C, wide = colsA+NP+R, tall = strideA+strideB+4*nv; Ease& e = ease;   // columns: constant, input, capacitors, ports, known sources, branches
@@ -1127,6 +1210,7 @@ private:
     void pack(Packed& a, Packed& b, Packed& k, const double* A, const double* B, const double* K, double part, bool fill = true) {
         const int C = sides, first = nv*4/C; auto one = [](int) { return 1.; }; auto size = [&](int r) { return r >= 0 && r < NX ? gc[r] : 1.; };   // the state of a capacitor is a current: what it takes to move it by a volt
         a.plan(A, C == 2, part*1e-12, [&](int r) { return size(r-first); }, [&](int c) { return size(c-2); }); b.plan(B, false, part*1e-10, [&](int r) { return size(r/C); }, one); k.plan(K, false, part*1e-10, one, one);
+        b.remap(slot); k.remap(slot);
         if (fill) { a.fill(A); b.fill(B); k.fill(K); }
     }
     // Leaves in rhs, for every branch of the set, how much of its P each column takes away.
@@ -1239,7 +1323,7 @@ private:
     template<int C, bool TWICE = false> static void mul(const Packed& M, const double* m, const double* x, const double* base, double* y) {   // y = base+M*x; TWICE: y = M*x; m: the matrix as it is
         if constexpr (!TWICE) if (M.full) { const int stride = 4*M.groups; mul<C>([=](int k) { return m+k*stride; }, M.cols, M.groups, x, base, y); return; }
         for (int k = 0; k < M.count; k++) {
-            const Packed::Strip& p = M.strips[k]; const V* w = M.x.data()+p.at; const int* c = M.column.data()+p.to;
+            const Packed::Strip& p = M.strips[k]; const V* w = M.x.data()+p.at; const int* c = M.xcol.data()+p.to;
             switch (p.rows) {
                 case 1: strip<C, TWICE, 1>(p, w, c, x, base, y); break; case 2: strip<C, TWICE, 2>(p, w, c, x, base, y); break; case 3: strip<C, TWICE, 3>(p, w, c, x, base, y); break;
                 case 4: strip<C, TWICE, 4>(p, w, c, x, base, y); break; case 5: strip<C, TWICE, 5>(p, w, c, x, base, y); break; default: strip<C, TWICE, 6>(p, w, c, x, base, y);
@@ -1266,8 +1350,8 @@ private:
         applyS<C>(f, (double*)dv); for (int g = 0; g < nv; g++) big = vmax(big, vabs(dv[g])*sharp[g]);
         double was = most(big);
         for (int n = 0; n < ROUNDS; n++) {
-            each([&](auto& p) { p.slope(dv, now); }); gather<C>((const double*)now, c);
-            for (int g = 0; g < nv; g++) (V::load(f+4*g)-dv[g]).store(r+4*g); mul<C>(k4, K.data(), c, r, r);
+            each([&](auto& p) { p.slope(dv, now); }); const double* xk = (const double*)now; if (k4.full) { gather<C>(xk, c); xk = c; }
+            for (int g = 0; g < nv; g++) (V::load(f+4*g)-dv[g]).store(r+4*g); mul<C>(k4, K.data(), xk, r, r);
             applyS<C>(r, r); big = 0.; for (int g = 0; g < nv; g++) { const V e = V::load(r+4*g); big = vmax(big, vabs(e)*sharp[g]); dv[g] = dv[g]+e; }
             const double m = most(big); if (m < 1e-6) return true; if (!(m < .3*was)) return false; if (m*m < REST*was) return true; was = m;   // each round shrinks it by as much as the last one did
         }
@@ -1292,7 +1376,7 @@ private:
         s4.plan(S, false, 0., one, one);
         size_t nz = 0; for (int k = 0; k < s4.count; k++) nz += (size_t)s4.strips[k].rows*s4.strips[k].count;
         s4.full = nz > .72*nv*nS;
-        if (!s4.full) { s4.fill(S); for (int k = 0; k < s4.count; k++) { const Packed::Strip& p = s4.strips[k]; for (int j = 0; j < p.count; j++) s4.column[p.to+j] = sSlot[s4.column[p.to+j]]; } }
+        if (!s4.full) { s4.fill(S); s4.remap(sSlot); }
         return true;
     }
 
@@ -1302,9 +1386,9 @@ private:
     template<int C> void newton(const V* p, V* dv, double small) {
         constexpr int W = 4/C; struct Row { const V* w; int from, count, on; __m256i front; }; Row rows[3][MAXP]; int have[3] = {}, n = 0; const double* ku[MAXP]; const int wide4 = 4*nv; const double* k0 = K.data();
         alignas(32) double c[MAXP*C+4], f[4*MAXP+4], base[4*MAXP]; const double* now = (const double*)i;
-        for (int k = 0; k < NP; k++) for (int s = 0; s < C; s++) c[k*C+s] = now[slot[k]*C+s];
+        if (k4.full) { gather<C>(now, c); now = c; }
         for (int g = 0; g < nv; g++) (p[g]-v[g]).store(base+4*g);
-        mul<C>(k4, k0, c, base, f);
+        mul<C>(k4, k0, now, base, f);
         if (ready && !slow && !floating) { if (reuse<C>(f, dv)) { uses++; return; } ready = false; pause = uses < 8 ? std::min(2*pause+8, 1024) : 0; lull = pause; }
         auto take = [&](const V* w, auto count, int from, int drive, const V* h) {
             V m = vabs(w[0]); for (int k = 1; k < count; k++) m = m+vabs(w[k]); V r = reach[drive]; if (h) r = vmax(r, reach[drive+1]*vabs(*h));
@@ -1462,8 +1546,8 @@ private:
         if (bits(stop)) { junctions(); for (int g = 0; g < nv; g++) dv[g] = 0.; done = false; }
         steps++; iterations += n; worst = std::max(worst, n); stuck += !done;
         each([&](auto& p) { p.carry(dv, i, q); });                         // the last step was tiny: carry currents and charges along their slopes
-        const double* now = (const double*)i; alignas(32) double c[MAXP*C+4]; for (int k = 0; k < NP; k++) for (int s = 0; s < C; s++) c[k*C+s] = now[slot[k]*C+s];
-        mul<C>(b4, B.data(), c, room+4*nv, next);
+        const double* now = (const double*)i; alignas(32) double c[MAXP*C+4]; const double* xb = now; if (b4.full) { gather<C>(now, c); xb = c; }
+        mul<C>(b4, B.data(), xb, room+4*nv, next);
         if (slow) for (int k = 0; k < NX*C; k++) { last[k] = (next[k]-x[2*C+k])/2; x[2*C+k] = (next[k]+x[2*C+k])/2; }   // backward Euler, with matrices for twice the time
         else { if (flips) memcpy(last, x+2*C, NX*C*sizeof(double)); memcpy(x+2*C, next, NX*C*sizeof(double)); } for (int s = 0; s < C; s++) out[s] = next[NX*C+s]; if (two) out[1] = next[(NX+1+NT)*C+C-1];
         if (slow) for (int g = 0; g < nv; g++) { const V t = q[g]; flow[g] = t-past[g]; past[g] = t; }
