@@ -45,15 +45,16 @@ Prices include VAT and were read on 2026-12-24 and 25. Look at stock before orde
 | NTC thermistor on leads, 10k at 25 °C, B 3950, 1 % | 1 | 4.50 kr | [Electrokit](https://www.electrokit.com/ntc-termistor-10kohm-3950k-med-kabel) |
 | Its connector, JST XH with 2 pins | 1 | 7.30 kr | [Electrokit](https://www.electrokit.com/stiftlist-xh-2-pol-2.5mm) |
 | Plug for it, on 140 mm of wire | 1 | 12.50 kr | [Electrokit](https://www.electrokit.com/batterisladd-jst-xh-2-pol-140mm) |
-| 1 % metal film, 1M ×2, 100k ×4, 33k ×1, 15k ×3, 10k ×7, 1.5k ¼ W ×1, 47 Ω ×1 | 19 | | |
-| Capacitors, 100p ×3, 10n ×7, 100n ×2, 100µ 25 V ×1 | 13 | | |
+| 1 % metal film, 1M ×2, 100k ×5, 33k ×2, 15k ×3, 10k ×9, 1.5k ¼ W ×1, 47 Ω ×1 | 23 | | |
+| Capacitors, 100p ×3, 10n ×7, 100n ×3, 100µ 25 V ×1 | 14 | | |
 | 1N4148 ×4, 1N5819 ×1 | 5 | | |
+| SA12A, a clamp for the 12 V | 1 | | |
 | Five-hole socket strip, two DIP-14 sockets, stripboard, wire | | | |
 | 12 V **regulated** supply, 100 mA or more | 1 | | |
 
 The parts with a price come to about 900 kr without shipping.
 
-- **The supply must be regulated.** The LMC6484 breaks above 16 V, and an unregulated 12 V adapter can give more than that when it has little to do.
+- **The supply must be regulated.** The LMC6484 breaks above 16 V, and an unregulated 12 V adapter can give more than that when it has little to do. The tester measures the supply and refuses to work above 13 V or below 10.8 V behind the 1N5819. The SA12A holds back short peaks, not a wrong adapter.
 - Use a regulated 12 V supply within ±5 % for the current limits below. Keep the two emitter dividers separate all the way from E to their respective ADC inputs.
 
 ## Wiring
@@ -67,10 +68,13 @@ The parts with a price come to about 900 kr without shipping.
 | D2, D3 | K1 selects 10k, K2 bypasses the parallel network. Always leave 1.5k in series with C |
 | D4, D5 | K3 selects 100k, K4 bypasses the parallel network. Always leave 33k in series with B |
 | D6 | LDAC of the MCP4728 |
+| A0 | the 12 V behind the 1N5819, through 100k, with 33k and 100n to ground |
+| A1 | output D of the MCP4728, which A0 is compared with |
 
 - Keep the wires from the 1M resistors to C, B and the followers short and the board around them clean. A fingerprint of flux there is a leak.
 - The socket is a row of five holes, C B E C B, so that [any order of legs fits](#measure). Join the two C holes and the two B holes with short wires, and write the letters beside them.
-- The two 100p at the socket belong right at its pins.
+- The two 100p at the socket belong right at its pins, and the 10k in front of pins 3 and 5 of IC2 right at IC2. Those two protect it from what comes in through the socket.
+- Keep the 12 V and ground wires a few millimetres away from C, B and the 1M resistors.
 - The modules need pull-up resistors on SDA and SCL. Most have them; if a module does not answer, put 4.7k from each line to 5 V.
 - Solder the NTC to the wires of the plug, either way round, and cover both joints. Its leads must be long and soft enough to reach a part in any of the holes. No bare metal may show: the can of many old transistors is connected to one of its legs.
 
@@ -78,10 +82,10 @@ The parts with a price come to about 900 kr without shipping.
 
 1. Put `firmware/firmware.ino` on the Nano with the Arduino IDE. It needs no libraries.
 2. Leave IC1 and IC2 out of their sockets. Plug in USB, then 12 V. Pin 4 of both sockets should have about 11.7 V, and pin 11 should be ground.
-3. Unplug both, put IC1 and IC2 in, and plug in USB first, then 12 V.
-4. `python -m pip install pyserial`, once.
-5. `python tester/tester.py check` with an empty socket. It names the part of the circuit to look at if something is off.
-6. `python tester/tester.py calibrate`. It asks for an empty socket, then a wire link across C, B and E, then the 10k 0.1 % resistor from C to E and from B to E. If you have measured that resistor yourself, add for example `--ref 10003`. With the socket empty it also measures what leaks from pin to pin, which is then taken off every reading. Below 100 MΩ it stops: clean the board. This leakage follows the humidity, so calibrate again on the day you measure leakage.
+3. `python -m pip install pyserial`, once. Then `python tester/tester.py check`: it measures the supply and says whether IC1 and IC2 can go in.
+4. Unplug both, put IC1 and IC2 in, and plug in USB first, then 12 V.
+5. `python tester/tester.py check` again, with an empty socket. It names the part of the circuit to look at if something is off.
+6. `python tester/tester.py calibrate`. It asks for an empty socket, then a wire link across C, B and E, then the 10k 0.1 % resistor from C to E and from B to E. If you have measured that resistor yourself, add for example `--ref 10003`. With the socket empty it also measures what leaks from pin to pin, which is then taken off every reading. Below 100 MΩ it stops: clean the board. It does the same for what leaks from C or B to ground or to 12 V, and says so below 1 GΩ. This leakage follows the humidity, so calibrate again on the day you measure leakage.
 7. Optionally add `--ref-c 23.2` to calibration, substituting a trusted thermometer reading after the NTC and thermometer have settled together. This stores a one-point offset.
 8. Verify the [first-board checks](board/README.md#first-board-checks) and measure a known part such as a 2N3904 before trying a scarce one.
 
@@ -114,7 +118,7 @@ python tester/tester.py fit AC128-1 --like germanium
 
 The first line finds out what is in the socket, then measures it and pauses between points to reduce heating. The second prints the `.model` line, the gain and the leakage apart from each other, how far the present model and the new one are from the measured points, and saves a picture of both.
 
-**What it checks before every part.** That the 12 V is there, that neighbouring ranges of C and of B read the same current through the part, and that the wire from CAL is out. A relay that has stopped closing or opening is named, and the part is not measured. A part that conducts too little for one of the ranges cannot check it: a white LED, a Darlington's base, and the highest resistance on the C of a JFET that passes several milliamperes. The tester then says which relays it did not check.
+**What it checks before every part.** That the 12 V is neither too low nor too high, that neighbouring ranges of C and of B read the same current through the part, and that the wire from CAL is out. A relay that has stopped closing or opening is named, and the part is not measured. A part that conducts too little for one of the ranges cannot check it: a white LED, a Darlington's base, and the highest resistance on the C of a JFET that passes several milliamperes. The tester then says which relays it did not check.
 
 **What it finds out first.** NPN or PNP, N or P channel, germanium or silicon, and which leg is where. The part gets at most 1 V, 1 mA and 1 mW for this, or 1.8 V if nothing conducts between base and emitter. The sweep does not start if the type is not the one you named, a leg is in the wrong hole or the part is shorted. For a transistor it compares the gain with collector and emitter exchanged and stops if they are clearly the wrong way round. If the two gains are close it says so and measures the part as it is. It cannot tell a JFET's drain from its source.
 
@@ -137,16 +141,16 @@ Known parts on 12 simulated boards, each with its own errors in resistors, ampli
 
 | Part | Worst fitted difference | Peak terminal current | Peak part power | Peak junction rise |
 |---|---|---:|---:|---:|
-| Germanium PNP | gain 1.37 %, base voltage 0.94 mV, open-base leakage 1.78 %, or 0.35 % as measured | 4.25 mA | 6.65 mW | 0.69 °C |
-| Silicon NPN | gain 0.90 %, base voltage 1.69 mV | 6.01 mA | 13.89 mW | 1.37 °C |
-| J201 | current 0.95 %, cut-off 0.99 mV | 0.48 mA | 3.79 mW | 0.35 °C |
-| 2N5457 | current 0.81 %, cut-off 1.69 mV | 2.12 mA | 8.43 mW | 0.80 °C |
-| 2N5460 | current 0.90 %, cut-off 2.82 mV | 3.48 mA | 14.03 mW | 1.14 °C |
-| 1N34A | voltage 0.54 mV, reverse current 0.59 % | 3.94 mA | 1.68 mW | 0.13 °C |
+| Germanium PNP | gain 1.37 %, base voltage 0.95 mV, open-base leakage 1.78 %, or 0.36 % as measured | 4.25 mA | 6.65 mW | 0.69 °C |
+| Silicon NPN | gain 0.89 %, base voltage 1.62 mV | 6.01 mA | 13.89 mW | 1.37 °C |
+| J201 | current 0.99 %, cut-off 1.02 mV | 0.48 mA | 3.79 mW | 0.35 °C |
+| 2N5457 | current 0.91 %, cut-off 1.62 mV | 2.12 mA | 8.49 mW | 0.80 °C |
+| 2N5460 | current 0.86 %, cut-off 2.85 mV | 3.48 mA | 14.03 mW | 1.14 °C |
+| 1N34A | voltage 0.56 mV, reverse current 0.58 % | 3.94 mA | 1.68 mW | 0.13 °C |
 
-These are separate maxima over seeds 1–12. The thermometer was within 0.23 °C of simulated ambient without offset calibration. The silicon NPN leakage is below useful resolution. Its error reached 13.94 % of the check's 3 nA floor. The model checks retain the original comparison points, including extrapolation beyond the reduced sweep range (for example 5 mA for the germanium diode).
+These are separate maxima over seeds 1–12. The thermometer was within 0.23 °C of simulated ambient without offset calibration. The silicon NPN leakage is below useful resolution. Its error reached 12.32 % of the check's 3 nA floor. The model checks retain the original comparison points, including extrapolation beyond the reduced sweep range (for example 5 mA for the germanium diode).
 
-The simulator accounts for separate E dividers, fixed resistors, contact resistance and emitter output saturation. It tracks DC peaks during intermediate attempts, including discarded points. A short across C, B and E with ±10 V requested across all nine range combinations reached 6.92 mA on E in both directions on seed 1. The checks also exercise 680 kΩ, 47 kΩ and 3.3 kΩ loads on each channel in both polarities, leaking films of 110 to 300 MΩ between the pins, relays that stay open or closed after calibration, a worn contact, a missing 12 V, a forgotten wire from CAL, and what the tester makes of parts of every type put in rightly and wrongly.
+The simulator accounts for separate E dividers, fixed resistors, contact resistance and emitter output saturation. It tracks DC peaks during intermediate attempts, including discarded points. A short across C, B and E with ±10 V requested across all nine range combinations reached 6.92 mA on E in both directions on seed 1. The checks also exercise 680 kΩ, 47 kΩ and 3.3 kΩ loads on each channel in both polarities, leaking films of 110 to 300 MΩ between the pins, relays that stay open or closed after calibration, a worn contact, dirt from C or B to ground or 12 V, a missing, too low or too high 12 V, a forgotten wire from CAL, and what the tester makes of parts of every type put in rightly and wrongly.
 
 The simulated parts follow the plugin's own formulas. The table therefore shows the tester's errors, not how well those formulas describe a real part; for that, look at "off by" and the picture after `fit`. How fast the board settles, voltages from warm relay contacts, and light are not simulated.
 

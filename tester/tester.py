@@ -136,8 +136,21 @@ class Bench:
         if energy > 2e-5: self.off(min(energy*1e6, 8000))
         return [i[0], i[1], v[0], v[1], self.fuzz(i[0], self.range[0], 1), self.fuzz(i[1], self.range[1], 0), 2e-4]
 
+LOW, HIGH = 10.8, 13.                                                     # volts behind D1: C, B and E have to reach 10, and D6 begins to conduct at 13.3
+def supply(b):
+    """Volts behind D1, before JP1, and what is wrong with them. The Nano compares them with the thermometer's drive, which the converter at 0x48 knows better than the Nano its own 5 V."""
+    b.set(0, 0, 0, (0, 0), 5); _, x, y, _ = b.w.ask('v').split(); known = b.raw((6, 6), 2, 1)[0][0]/GAIN
+    if not known > 1: b.off(); sys.exit(f'The thermometer\'s drive (output D of the MCP4728, A2 at 0x48) is at {known:.2f} V instead of 2 V.')
+    if not int(y): b.off(); sys.exit('The Nano\'s A1 does not see output D of the MCP4728.')
+    v = int(x)/int(y)*known*133/33
+    return v, 'It is not plugged in, F1 has tripped or the plug has its plus outside.' if v < 1 else f'{v:.1f} V behind D1 is too low.' if v < LOW else f'{v:.1f} V behind D1 is too high, and the op-amps die at 16 V. Unplug it: it has to be a regulated 12 V supply.' if v > HIGH else None
+
 def check(b):
-    b.cal = None; ok = True; b.set(5, 5, 5, (0, 0), 50)
+    b.cal = None; ok = True; v, wrong = supply(b)
+    print(f'{"WRONG" if wrong else "ok   "} 12 V supply: {v:.1f} V behind D1'+(f'\n      {wrong}' if wrong else ''))
+    if wrong: b.off(); print('Leave JP1 open until this is right.'); return False
+    b.set(5, 5, 5, (0, 0), 50)
+    if max(max(b.raw((p, p))[0]) for p in (4, 5, 7)) < 3: b.off(); print('The supply is right, and C, B and E do not move because JP1 is open. JP1 can be soldered now; on stripboard, put in IC1 and IC2. Unplug first, and run check again afterwards.'); return False
     def say(name, v, want, tol, hint):
         nonlocal ok; good = abs(v-want) < tol; ok &= good; print(f'{"ok   " if good else "WRONG"} {name}: {v:.3f}, expected {want:.3f}'+('' if good else f'\n      {hint}'))
     for level in (1, 5, 9):
@@ -149,9 +162,20 @@ def check(b):
     t = b.temperature(); print(f'{"ok   " if t is not None and 5 < t < 45 else "WRONG"} temperature: {"no sensor" if t is None else f"{t:.1f} C"}'); ok &= t is not None and 5 < t < 45; b.off()
     print('The board looks right. The relays are checked by calibrate.' if ok else 'Something is wired wrong; start with the first WRONG line.'); return ok
 
+def plugged(b):
+    v, wrong = supply(b)
+    if wrong: b.off(); sys.exit(f'The 12 V supply: {wrong}')
+
+def drip(b, pin, rest, slope):
+    """What leaks from the line of C or B to ground and to 12 V. With an empty socket the 1M range shows it and the lowest range does not, while both have the same dividers. rest, slope: amperes at 0 V, and more per volt."""
+    high = max(-rest/12, 0.); low = max(slope-high, 0.)
+    for g, where in ((low, 'ground'), (high, '12 V')):
+        if g > DIRTY: b.off(); sys.exit(f'{pin} leaks to {where}: {1e-6/g:.0f} Mohm is too little. Clean the board round the socket, the relays and IC2 and dry it, then calibrate again.')
+        if g > DIRTY/10: print(f'  {pin} leaks to {where}: {1e-6/g:.0f} Mohm. It is taken off, but it changes with the humidity: clean the board, or calibrate again just before measuring.')
+
 def calibrate(b, ohms, ready, reference_c=None):
     """Empty socket: what the dividers and leaks read as current. Wire link: what they read as voltage. The known resistor: the size of the sense resistors and of the converters' ranges."""
-    levels = (1.2, 5, 8.8); b.cal = None; ready('Leave the socket empty.'); b.off(200); x = []
+    levels = (1.2, 5, 8.8); b.cal = None; plugged(b); ready('Leave the socket empty.'); b.off(200); x = []
     for level in (1, 3, 5, 7, 9): b.set(level, level, level, (0, 0), 40); v = b.raw((4, 4), 2)[0]; x.append([v[1], v[0], b.raw((7, 7), 2)[0].mean()])
     cal = {'drive': [[float(o), float(g)] for g, o in (np.polyfit((1, 3, 5, 7, 9), np.array(x)[:, k], 1) for k in range(3))]}; b.cal = {**cal}
     table = lambda pair, ranges, n: [{str(g): [float(o), float(s)] for g in range(1, 6) for s, o in [np.polyfit(levels, y[:, g-1, k], 1)]} for y in [np.array([[b.raw((pair, pair), n, g)[0] for g in range(1, 6)] for l in levels if not b.set(l, l, l, ranges, 40)])] for k in (0, 1)]
@@ -164,10 +188,11 @@ def calibrate(b, ohms, ready, reference_c=None):
     apart = [(4, 6), (6, 4)]                                                # collector and base a volt off the emitter, both ways: tells an empty socket from a full one
     for c, bb in apart:
         b.set(c, bb, 5, (0, 0), 60)
-        if max(abs(b.raw((0, 0), 2)[0])) > .1: b.off(); sys.exit('The empty socket draws current. Is something in it, or is a pin wired wrong?')
+        if max(abs(b.raw((0, 0), 2)[0])) > .15: b.off(); sys.exit('The empty socket draws current. Is something in it, is a pin wired wrong, or is the board dirty or damp?')
     beside = []                                                             # C and B one at a time 4 V to each side of E: what leaks from pin to pin
     for c, bb in ((9, 5), (1, 5), (5, 9), (5, 1)): b.set(c, bb, 5, (0, 0), 60); beside.append(b.seen(8))
     empty = [table(0, (r, r), 4) for r in (0, 1, 2)]; cal['empty'] = [[empty[r][k] for r in (0, 1, 2)] for k in (0, 1)]
+    for k, pin in ((1, 'C'), (0, 'B')): drip(b, pin, *(np.subtract(cal['empty'][k][0]['2'], cal['empty'][k][2]['2'])/(OHMS[k][0]-OHMS[k][2])))
     ready('Put a wire link across all three pins, C, B and E.')
     for c, bb in apart:
         b.set(c, bb, 5, (0, 0), 60)
@@ -201,7 +226,7 @@ def lines(b):
         b.set(level, level, level, (0, 0), 30); drive, pin, e = [b.raw((p, p))[0] for p in (4, 5, 7)]; found = {'E': e.mean(), 'C driver': drive[1], 'B driver': drive[0], 'C pin': pin[1], 'B pin': pin[0]}; wrong = [k for k, v in found.items() if abs(v-level) > .06+.01*level]
         if not wrong: continue
         b.off()
-        if len(wrong) == 5 and max(found.values()) < level: sys.exit(f'C, B and E reach {found["E"]:.1f} V instead of {level:g} V. Is the 12 V supply plugged in, and JP1 closed?')
+        if len(wrong) == 5 and max(found.values()) < level: sys.exit(f'C, B and E reach {found["E"]:.1f} V instead of {level:g} V. The 12 V supply is right, so is JP1 closed?')
         sys.exit(f'Not where they should be at {level:g} V: '+', '.join(f'{k} {found[k]:.2f} V' for k in wrong)+'. Take the part out and run check.')
 
 def ranges(b, kind):
@@ -297,7 +322,7 @@ def identify(b, kind, germanium=None):
 
 def measure(b, kind, say=lambda s: None, germanium=None):
     """Takes a part through its range. Points are as for an NPN or an N channel. germanium: None to find out."""
-    b.power_limit, b.current_limit = .001, .001; b.near = [.1, .1]; sign = -1 if kind in ('pnp', 'pjf') else 1; low, high = 1., 9.2; e = low if sign > 0 else high; points = []
+    b.power_limit, b.current_limit = .001, .001; b.near = [.1, .1]; sign = -1 if kind in ('pnp', 'pjf') else 1; low, high = 1., 9.2; e = low if sign > 0 else high; points = []; plugged(b)
     def temperature():
         b.set(e, e, e, (0, 0), 100)
         t = b.temperature()

@@ -2,7 +2,8 @@
 // that follows the engine's own formulas and warms up. Usage: sim [seed] [degrees]; seed 0 is a board without any errors. It talks like the board; lines with ! are for the board itself:
 //   !part empty | link | resistor ohms c|b | NPN IS=.. BF=.. LEAK=.. pins=ecb     pins: which leg is in the holes C, B and E, when not cbe
 //   !leak cb be ce                ohms of dirt between the holes, 0 for none, instead of what the board has
-//   !fault none | open N | stuck N | dirty N ohms | supply volts | wire c|b     relay N (1-4) never closes, is welded, or has that much more resistance in its contact; what the outputs reach without 12 V; the wire of CAL left in
+//   !drip c|b volts ohms          dirt between that line and something at that voltage: 0 is ground, 12 the supply
+//   !fault none | open N | stuck N | dirty N ohms | supply volts | input volts | wire c|b     relay N (1-4) never closes, is welded, or has that much more resistance in its contact; what the outputs reach without 12 V; what is plugged in, behind D1; the wire of CAL left in
 #include <cstdio>
 #include <iostream>
 #include <map>
@@ -22,7 +23,7 @@ struct Divider { double top, low; double volts(double v) const { return v*low/(t
 struct Amp { double offset; };
 struct Board {
     double dac[4] = {}, next[4] = {}, gain[4], shift[4]; bool relay[4] = {}; double big[2], mid[2], limit[2], contact[4], leak[3], film[3], hum[2], phase; Amp drive[3], buffer[2]; Divider force[2], term[2], emit[2]; double ntc, series;
-    double adcGain[2], adcShift[2], tick[2], room = 23, highest = 11.9, wire[2] = {}; int fault[4] = {}; double dirt[4] = {};   // fault: -1 never closes, 1 never opens
+    double adcGain[2], adcShift[2], tick[2], room = 23, highest = 11.9, wire[2] = {}; int fault[4] = {}; double dirt[4] = {}, input = 11.7, nano, tap, drip[2] = {}, from[2] = {};   // nano: its 5 V, the reference of its own converter. fault: -1 never closes, 1 never opens
     Board() {
         for (int k = 0; k < 4; k++) gain[k] = 1+spread(.025), shift[k] = spread(.01), contact[k] = .1+spread(.05);
         auto divider = [&](double tol) { return Divider{15e3*(1+spread(tol)), 10e3*(1+spread(tol))}; };
@@ -32,6 +33,7 @@ struct Board {
         emit[0] = divider(.001); ntc = 1e4*(1+spread(.01)); series = 1e4*(1+spread(.001)); phase = spread(3.1);
         emit[1] = divider(.001);
         for (double& g : film) g = std::pow(10., -10.25+spread(.75));      // C-B, B-E, C-E: 3 to 100 Gohm, a clean board
+        input += spread(.3); nano = 5+spread(.25); tap = 33/(133.)*(1+spread(.015));
         if (perfect) for (int k = 0; k < 3; k++) film[k] = leak[k] = hum[k%2] = 0;
     }
     bool shut(int j) const { return fault[j] ? fault[j] > 0 : relay[j]; }
@@ -89,7 +91,7 @@ bool solve(double T, double hum) {
         for (auto& div : board->emit) source(2, 0, 1/(div.top+div.low));
         link(0, 1, board->film[0]); link(1, 2, board->film[1]); link(0, 2, board->film[2]);
         for (int k = 0; k < 2; k++) link(k, 2, board->wire[k]);
-        for (int k = 0; k < 3; k++) source(k, 0, board->leak[k]); for (int k = 0; k < 2; k++) A[k][6] += board->hum[k]*hum+5e-12;
+        for (int k = 0; k < 3; k++) source(k, 0, board->leak[k]); for (int k = 0; k < 2; k++) source(k, board->from[k], board->drip[k]); for (int k = 0; k < 2; k++) A[k][6] += board->hum[k]*hum+5e-12;
         if (part.type == "link") { link(0, 2, 50); link(1, 2, 50); } if (part.type == "resistor") link(part.at == 'c' ? 0 : 1, 2, 1/part.ohms);
         const bool real = part.type != "empty" && part.type != "link" && part.type != "resistor"; double i[3] = {}, G[9] = {};
         for (int k = 0; k < 3; k++) { if (real) link(part.hole[k], 3+k, lead[k]); else source(3+k, at[k], 1); }
@@ -145,10 +147,11 @@ void order(const std::string& s) {
         std::fflush(stdout); return;
     }
     if (word == "!leak") { double x; for (double& g : board->film) { in >> x; g = x > 0 ? 1/x : 0; } std::printf("ok\n"); std::fflush(stdout); return; }
+    if (word == "!drip") { char at; double v, x; in >> at >> v >> x; board->from[at == 'b'] = v; board->drip[at == 'b'] = x > 0 ? 1/x : 0; std::printf("ok\n"); std::fflush(stdout); return; }
     if (word == "!fault") {
         Board& b = *board; int n = 0; char at; in >> word;
-        if (word == "none") { b.highest = 11.9; for (int k = 0; k < 4; k++) b.fault[k] = 0, b.dirt[k] = 0; b.wire[0] = b.wire[1] = 0; }
-        else if (word == "supply") in >> b.highest; else if (word == "wire") { in >> at; b.wire[at == 'b'] = 1e-4; }
+        if (word == "none") { b.highest = 11.9; b.input = 11.7; for (int k = 0; k < 4; k++) b.fault[k] = 0, b.dirt[k] = 0; b.wire[0] = b.wire[1] = 0; }
+        else if (word == "supply") in >> b.highest; else if (word == "input") in >> b.input; else if (word == "wire") { in >> at; b.wire[at == 'b'] = 1e-4; }
         else { in >> n; if (word == "dirty") in >> b.dirt[n-1]; else b.fault[n-1] = word == "stuck" ? 1 : -1; }
         std::printf("ok\n"); std::fflush(stdout); return;
     }
@@ -162,6 +165,10 @@ void order(const std::string& s) {
 void pinMode(uint8_t, uint8_t) {}
 void digitalWrite(uint8_t pin, uint8_t v) { warm(); if (pin >= 2 && pin < 6) board->relay[pin-2] = v; if (pin == 6 && !v) std::copy(board->next, board->next+4, board->dac); }
 void delay(uint32_t ms) { for (uint32_t k = 0; k < std::min<uint32_t>(ms, 40); k++) { now += 1e3*ms/std::min<uint32_t>(ms, 40); look(); } }
+int analogRead(uint8_t pin) {
+    now += 112; const Board& b = *board; const double v = pin == A0 ? b.input*b.tap : b.dac[3]*b.gain[3]+(b.dac[3] > 0 ? b.shift[3] : 0);
+    return (int)std::clamp(std::floor(v/b.nano*1024+normal(.5)), 0., 1023.);
+}
 uint32_t micros() { now += 4; return (uint32_t)(uint64_t)now; }
 uint32_t millis() { return (uint32_t)(now/1000); }
 

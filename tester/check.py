@@ -1,9 +1,10 @@
 """Checks the tester without one: the real firmware on a simulated board whose errors are drawn at random, measuring parts whose model is known. Usage: python check.py [boards] [-v]"""
-import contextlib, io, json, shutil, sys, tempfile, time
+import contextlib, io, json, re, shutil, sys, tempfile, time
 from concurrent.futures import ProcessPoolExecutor
 from pathlib import Path
 import numpy as np
 import circuit, parts, tester
+from circuit import value
 
 PARTS = {                                                                 # kind, germanium, the part in the socket. The first is the Percolator's transistor with what its notes suspect: gain that falls at low current, leakage that grows with voltage
     'germanium PNP': ('pnp', True, dict(BF=62, IS=1.4e-6, ISE=2e-8, NE=1.6, ISC=1.1e-7, BR=9, NF=1.03, NR=1.03, NC=1.5, VAF=45, IKF=.03, RB=30, RE=.6, RC=3, LEAK=9e6, EG=.67)),
@@ -19,7 +20,8 @@ def protection():
     limiters = {'B': ('R14',), 'C': ('R7', 'R40')}                        # those of C are in parallel
     for pin, refs in limiters.items():
         net = 'PIN_'+pin
-        assert {k for k, item in board.items() if net in item['pins'].values()} == {*refs, 'IC2', 'J2', 'J3', 'C10' if pin == 'B' else 'C11'}
+        series = {'B': 'R42', 'C': 'R41'}[pin]; assert board[series]['pins'] == {'1': net, '2': board['IC2']['pins']['5' if pin == 'B' else '3']} and value(board[series]['value']) >= 1e4   # a static shock or 24 V on the socket: milliamperes into IC2
+        assert {k for k, item in board.items() if net in item['pins'].values()} == {*refs, series, 'J2', 'J3', 'C10' if pin == 'B' else 'C11'}
         assert all(set(board[ref]['pins'].values()) == {pin+'L', net} for ref in refs)
     fixed = [1/sum(1/parts.number(board[ref]['value']) for ref in refs) for refs in limiters.values()]
     assert np.allclose(fixed, [r[-1] for r in tester.OHMS])
@@ -114,7 +116,7 @@ def recognition(job):
     return f'board {seed}: {len(MISTAKES[cases])} parts, right and wrong, told apart below a milliwatt'
 
 FAULTS = [*[(f'{how} {k}', [n for n in PARTS if k < 3 or n != '1N34A'], [f'K{k} {says}']) for k in (1, 2, 3, 4) for how, says in (('open', 'does not close'), ('stuck', 'is stuck closed'))],   # what breaks, the parts that show it, and what the tester has to say
-    ('dirty 2 300', list(PARTS), ['Two ranges of C', 'K2']), ('dirty 4 5000', ['germanium PNP', 'silicon NPN', '2N5457'], ['Two ranges of B', 'K4']), ('supply .02', list(PARTS), ['12 V supply']), ('wire c', list(PARTS), ['Between C and E', 'CAL']), ('wire b', list(PARTS), ['Between B and E', 'CAL'])]
+    ('dirty 2 300', list(PARTS), ['Two ranges of C', 'K2']), ('dirty 4 5000', ['germanium PNP', 'silicon NPN', '2N5457'], ['Two ranges of B', 'K4']), ('supply .02', list(PARTS), ['JP1']), ('input 0', list(PARTS), ['12 V supply', 'not plugged in']), ('input 9.5', ['silicon NPN'], ['12 V supply', 'too low']), ('input 13.4', list(PARTS), ['12 V supply', 'too high']), ('wire c', list(PARTS), ['Between C and E', 'CAL']), ('wire b', list(PARTS), ['Between B and E', 'CAL'])]
 
 def broken(job):
     """A board that breaks after it was calibrated: the next part is refused, with the right cause, below a milliampere and a milliwatt. Only a JFET hides the wire from CAL until its gate has turned it off."""
@@ -154,6 +156,36 @@ def films(seed):
         b.off(); refused(lambda: board(seed, 23, '20e6 0 0'), 'too little')
     finally: close(b)
     return f'board {seed}: 110, 200 and 300 megohms between the pins found within 3 %, an open base within {max(left)*1e12:.0f} pA; 20 megohms refused'
+
+def drips(seed):
+    """Dirt from a line to ground or to 12 V: the calibration takes it off, so it has to say so, and to stop when it is much. A clean board gets no such line."""
+    def said(*drip):
+        b = tester.Bench(tester.Wire(sim=(seed, 23))); steps = iter(['empty', 'link', 'resistor 10000 c', 'resistor 10000 b']); out = io.StringIO()
+        for d in drip: b.w.ask('!drip '+d)
+        try:
+            with contextlib.redirect_stdout(out): tester.calibrate(b, 1e4, lambda _: b.w.ask('!part '+next(steps)))
+        finally: close(b)
+        return out.getvalue()
+    assert ' leaks ' not in said()
+    for line in 'cb':
+        for volts, where in ((0, 'ground'), (12, '12 V')):
+            text = said(f'{line} {volts} 400e6'); m = re.search(rf'{line.upper()} leaks to {where}: (\d+) Mohm', text); assert m and 330 < int(m[1]) < 440 and text.count(' leaks ') == 1, text
+            refused(lambda: said(f'{line} {volts} 80e6'), line.upper(), where, 'Clean the board')
+    return f'board {seed}: 400 megohms from C or B to ground or 12 V found and told apart, 80 refused'
+
+def supply():
+    """check looks at the supply before JP1 is closed."""
+    b = tester.Bench(tester.Wire(sim=(3, 23)))
+    def said(*faults):
+        out = io.StringIO(); b.w.ask('!fault none')
+        for f in faults: b.w.ask('!fault '+f)
+        with contextlib.redirect_stdout(out): ok = tester.check(b)
+        return ok, out.getvalue()
+    try:
+        ok, text = said(); assert ok and 'WRONG' not in text, text
+        for volts, ok in ((11.2, True), (12.4, True), (0, False), (9.5, False), (13.4, False), (19, False), (24, False)): got, text = said(f'input {volts}', 'supply .02'); assert not got and ('JP1 can be soldered' in text) == ok, (volts, text)
+    finally: close(b)
+    return 'The supply is approved or refused before JP1 is closed'
 
 def printout():
     """A leaky transistor's leakage is printed as leakage and not as gain, and the line for the temperature of the measurement gives the currents of that temperature."""
@@ -200,9 +232,9 @@ def chain(seeds=6):
 
 def checks():
     """What the tester has to notice, on several boards at once."""
-    print(printout(), flush=True)
+    print(printout(), flush=True); print(supply(), flush=True)
     with ProcessPoolExecutor(8) as ex:
-        for r in [ex.submit(films, s) for s in (1, 4)]+[ex.submit(recognition, (s, c)) for c in range(len(MISTAKES)) for s in (2, 5, 9)]+[ex.submit(broken, (1+(5*i+s)%11, x)) for i, x in enumerate(FAULTS) for s in (0, 4, 8)]+[ex.submit(lines_printed, s) for s in (3, 7)]: print(r.result(), flush=True)
+        for r in [ex.submit(films, s) for s in (1, 4)]+[ex.submit(drips, s) for s in (2, 6)]+[ex.submit(recognition, (s, c)) for c in range(len(MISTAKES)) for s in (2, 5, 9)]+[ex.submit(broken, (1+(5*i+s)%11, x)) for i, x in enumerate(FAULTS) for s in (0, 4, 8)]+[ex.submit(lines_printed, s) for s in (3, 7)]: print(r.result(), flush=True)
 
 if __name__ == '__main__':
     schematic(); protection(); checks()

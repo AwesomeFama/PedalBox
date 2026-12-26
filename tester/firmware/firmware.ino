@@ -3,6 +3,7 @@
 //   ?                        who is there
 //   p c b e t relays ms      the four outputs in steps of 1 mV before the amplifiers (0-4095), relays as bits, then a wait
 //   m x y cycles             both converters at once. x, y: input pair and range, the high byte of the ADS1115's configuration. Answer: two sums and how many readings
+//   v                        the supply before JP1 behind 100k and 33k, and the thermometer's drive to compare it with. Answer: two sums and how many readings
 //   w ms                     everything to zero, then a wait
 // Three seconds without a command also puts everything to zero, so a program that stops leaves no current in the part.
 #include <Wire.h>
@@ -67,6 +68,10 @@ void obey(char* s) {
     delay((uint32_t)constrain(v[5], 0L, 2000L)); Serial.println(F("ok"));
   }
   else if (s[0] == 'm' && n == 3) measure((uint8_t)v[0], (uint8_t)v[1], (uint16_t)constrain(v[2], 1L, 50L));
+  else if (s[0] == 'v' && n == 0) {                                       // about a cycle of 50 Hz
+    long a = 0, b = 0; for (uint8_t k = 0; k < 90; k++) { a += analogRead(A0); b += analogRead(A1); }
+    Serial.print(F("v ")); Serial.print(a); Serial.print(' '); Serial.print(b); Serial.print(' '); Serial.println(90);
+  }
   else if (s[0] == 'w' && n == 1) { const bool ok = zero(); delay((uint32_t)constrain(v[0], 0L, 20000L)); Serial.println(ok ? F("ok") : F("error outputs")); }
   else Serial.println(F("error command"));
 }

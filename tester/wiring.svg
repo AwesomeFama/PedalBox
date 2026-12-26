@@ -80,26 +80,26 @@
 <rect x="600" y="182" width="50" height="16" fill="#fff" stroke="#222" stroke-width="1.8" rx="2"/>
 <text x="625" y="177" text-anchor="middle" font-size="15" fill="#222">1M</text>
 <polyline points="660,190 720,190" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="430,145 480,145" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="480,145 518,131" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="480" cy="145" r="3" fill="#fff" stroke="#222"/><circle cx="522" cy="145" r="3" fill="#fff" stroke="#222"/>
-<polyline points="525,145 590,145" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="500" y="162" text-anchor="middle" font-size="14" fill="#222" font-weight="600">K1</text>
-<polyline points="590,145 600,145" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="650,145 660,145" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<rect x="600" y="137" width="50" height="16" fill="#fff" stroke="#222" stroke-width="1.8" rx="2"/>
-<text x="625" y="132" text-anchor="middle" font-size="15" fill="#222">10k</text>
-<polyline points="660,145 720,145" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <polyline points="430,100 480,100" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <polyline points="480,100 518,86" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="480" cy="100" r="3" fill="#fff" stroke="#222"/><circle cx="522" cy="100" r="3" fill="#fff" stroke="#222"/>
 <polyline points="525,100 590,100" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="430,145 520,145" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="520" y="137" width="50" height="16" fill="#fff" stroke="#222" stroke-width="1.8" rx="2"/>
+<text x="545" y="132" text-anchor="middle" font-size="15" fill="#222">10k</text>
+<polyline points="570,145 604,145" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="604,145 642,131" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="604" cy="145" r="3" fill="#fff" stroke="#222"/><circle cx="646" cy="145" r="3" fill="#fff" stroke="#222"/>
+<polyline points="649,145 720,145" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="597" y="136" text-anchor="middle" font-size="14" fill="#222" font-weight="600">K1</text>
 <text x="500" y="117" text-anchor="middle" font-size="14" fill="#222" font-weight="600">K2</text>
 <path d='M590,100 H720 M720,190 H730 M780,190 H1290' fill='none' stroke='#222' stroke-width='1.8'/>
 <rect x='730' y='182' width='50' height='16' fill='#fff' stroke='#222' stroke-width='1.8' rx='2'/>
 <text x='755' y='177' text-anchor='middle' font-size='15' fill='#222'>1.5k ¼ W</text>
 <circle cx="782" cy="190" r="4" fill="#222"/>
 <polyline points="782,190 782,235 800,235" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="774" y="196" width="16" height="20" fill="#fff" stroke="#222" stroke-width="1.8" rx="2"/>
+<text x="768" y="212" text-anchor="end" font-size="15" fill="#222">10k</text>
 <path d="M800,212 L800,288 L880,250 Z" fill="#fff" stroke="#222" stroke-width="1.8"/>
 <text x="830" y="255" text-anchor="middle" font-size="14" fill="#222" font-weight="600">IC2A</text>
 <text x="809" y="237" text-anchor="middle" font-size="16" fill="#222">+</text>
@@ -214,16 +214,6 @@
 <rect x="600" y="472" width="50" height="16" fill="#fff" stroke="#222" stroke-width="1.8" rx="2"/>
 <text x="625" y="467" text-anchor="middle" font-size="15" fill="#222">1M</text>
 <polyline points="660,480 720,480" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="430,435 480,435" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="480,435 518,421" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<circle cx="480" cy="435" r="3" fill="#fff" stroke="#222"/><circle cx="522" cy="435" r="3" fill="#fff" stroke="#222"/>
-<polyline points="525,435 590,435" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="500" y="452" text-anchor="middle" font-size="14" fill="#222" font-weight="600">K3</text>
-<polyline points="590,435 600,435" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<polyline points="650,435 660,435" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<rect x="600" y="427" width="50" height="16" fill="#fff" stroke="#222" stroke-width="1.8" rx="2"/>
-<text x="625" y="422" text-anchor="middle" font-size="15" fill="#222">100k</text>
-<polyline points="660,435 720,435" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <polyline points="430,390 480,390" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <polyline points="480,390 518,376" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="480" cy="390" r="3" fill="#fff" stroke="#222"/><circle cx="522" cy="390" r="3" fill="#fff" stroke="#222"/>
@@ -231,9 +221,19 @@
 <path d='M590,390 H720 M720,480 H730 M780,480 H1290' fill='none' stroke='#222' stroke-width='1.8'/>
 <rect x='730' y='472' width='50' height='16' fill='#fff' stroke='#222' stroke-width='1.8' rx='2'/>
 <text x='755' y='467' text-anchor='middle' font-size='15' fill='#222'>33k</text>
+<polyline points="430,435 520,435" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="520" y="427" width="50" height="16" fill="#fff" stroke="#222" stroke-width="1.8" rx="2"/>
+<text x="545" y="422" text-anchor="middle" font-size="15" fill="#222">100k</text>
+<polyline points="570,435 604,435" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="604,435 642,421" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="604" cy="435" r="3" fill="#fff" stroke="#222"/><circle cx="646" cy="435" r="3" fill="#fff" stroke="#222"/>
+<polyline points="649,435 720,435" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="597" y="426" text-anchor="middle" font-size="14" fill="#222" font-weight="600">K3</text>
 <text x="500" y="407" text-anchor="middle" font-size="14" fill="#222" font-weight="600">K4</text>
 <circle cx="782" cy="480" r="4" fill="#222"/>
 <polyline points="782,480 782,525 800,525" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="774" y="486" width="16" height="20" fill="#fff" stroke="#222" stroke-width="1.8" rx="2"/>
+<text x="768" y="502" text-anchor="end" font-size="15" fill="#222">10k</text>
 <path d="M800,502 L800,578 L880,540 Z" fill="#fff" stroke="#222" stroke-width="1.8"/>
 <text x="830" y="545" text-anchor="middle" font-size="14" fill="#222" font-weight="600">IC2B</text>
 <text x="809" y="527" text-anchor="middle" font-size="16" fill="#222">+</text>
@@ -431,7 +431,7 @@
 <polyline points="130,1060 190,1060" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="155" cy="1060" r="4" fill="#222"/>
 <polyline points="155,1060 155,1126" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="110" y="1145" text-anchor="start" font-size="15" fill="#1b6ca8" font-weight="600">0x48 A2</text>
+<text x="110" y="1145" text-anchor="start" font-size="15" fill="#1b6ca8" font-weight="600">0x48 A2, Nano A1</text>
 <polyline points="190,1060 200,1060" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <polyline points="250,1060 260,1060" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <rect x="200" y="1052" width="50" height="16" fill="#cfe3f5" stroke="#222" stroke-width="1.8" rx="2"/>
@@ -494,7 +494,7 @@
 <path d="M930,1048 L930,1072 L950,1060 Z" fill="#222"/>
 <polyline points="951,1048 951,1072" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="940" y="1090" text-anchor="middle" font-size="15" fill="#222">1N5819</text>
-<polyline points="951,1060 1090,1060" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="951,1060 1300,1060" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <circle cx="1000" cy="1060" r="4" fill="#222"/>
 <polyline points="1000,1060 1000,1086" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <polyline points="1000,1094 1000,1120" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
@@ -506,10 +506,42 @@
 <polyline points="989,1128 1011,1128" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <polyline points="993,1133 1007,1133" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
 <polyline points="997,1138 1003,1138" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="1097" y="1065" text-anchor="start" font-size="15" fill="#1b6ca8" font-weight="600">pin 4 of IC1 and IC2</text>
-<text x="850" y="1180" text-anchor="start" font-size="15" fill="#222">Pin 11 of IC1 and IC2 to ground; 100n from pin 4 to pin 11 at each.</text>
-<text x="850" y="1201" text-anchor="start" font-size="15" fill="#222">Spare amplifiers IC1D, IC2C, IC2D: + (12, 10, 12) to ground, − (13, 9, 13) to out (14, 8, 14).</text>
-<text x="850" y="1222" text-anchor="start" font-size="15" fill="#222">12 V minus, the Nano’s GND and all the grounds are one.</text>
+<circle cx="1090" cy="1060" r="4" fill="#222"/>
+<polyline points="1090,1060 1090,1082" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<path d="M1078,1102 L1102,1102 L1090,1083 Z" fill="#222"/>
+<polyline points="1076,1088 1076,1082 1104,1082 1104,1076" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1090,1102 1090,1128" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1079,1128 1101,1128" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1083,1133 1097,1133" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1087,1138 1093,1138" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1108" y="1099" text-anchor="start" font-size="15" fill="#222">SA12A</text>
+<circle cx="1190" cy="1060" r="4" fill="#222"/>
+<polyline points="1190,1060 1190,1070" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1182" y="1070" width="16" height="38" fill="#fff" stroke="#222" stroke-width="1.8" rx="2"/>
+<text x="1206" y="1094" text-anchor="start" font-size="15" fill="#222">100k</text>
+<polyline points="1190,1108 1190,1134" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<rect x="1182" y="1134" width="16" height="38" fill="#fff" stroke="#222" stroke-width="1.8" rx="2"/>
+<text x="1176" y="1158" text-anchor="end" font-size="15" fill="#222">33k</text>
+<polyline points="1190,1172 1190,1182" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1179,1182 1201,1182" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1183,1187 1197,1187" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1187,1192 1193,1192" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="1190" cy="1121" r="4" fill="#222"/>
+<polyline points="1190,1121 1300,1121" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<circle cx="1250" cy="1121" r="4" fill="#222"/>
+<polyline points="1250,1121 1250,1146" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1238,1146 1262,1146" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1238,1154 1262,1154" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1250,1154 1250,1182" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1239,1182 1261,1182" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1243,1187 1257,1187" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<polyline points="1247,1192 1253,1192" fill="none" stroke="#222" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="1268" y="1155" text-anchor="start" font-size="15" fill="#222">100n</text>
+<text x="1307" y="1126" text-anchor="start" font-size="15" fill="#1b6ca8" font-weight="600">Nano A0</text>
+<text x="1307" y="1065" text-anchor="start" font-size="15" fill="#1b6ca8" font-weight="600">pin 4 of IC1 and IC2</text>
+<text x="850" y="1230" text-anchor="start" font-size="15" fill="#222">Pin 11 of IC1 and IC2 to ground; 100n from pin 4 to pin 11 at each.</text>
+<text x="850" y="1251" text-anchor="start" font-size="15" fill="#222">Spare amplifiers IC1D, IC2C, IC2D: + (12, 10, 12) to ground, − (13, 9, 13) to out (14, 8, 14).</text>
+<text x="850" y="1272" text-anchor="start" font-size="15" fill="#222">12 V minus, the Nano’s GND and all the grounds are one.</text>
 <text x="30" y="1230" text-anchor="start" font-size="17" fill="#222" font-weight="600">Modules</text>
 <text x="30" y="1253" text-anchor="start" font-size="15" fill="#222">5 V of the Nano to both ADS1115 and the MCP4728.</text>
 <text x="30" y="1273" text-anchor="start" font-size="15" fill="#222">A4 is SDA and A5 is SCL, to all three.</text>

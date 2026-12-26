@@ -98,10 +98,13 @@ def rules(p):
         if sum(x['value'] == value and set(x['pins'].values()) == {a, b} and note in x.get('note', '') for x in p.values()) < n: bad.append(f'{why}: {n} x {value} between {a} and {b}')
     def need(ok, why): bad.extend([] if ok else [why])
     kinds = {k: [r for r, x in p.items() if x['kind'] == k] for k in ('LMC6484', 'ADS1115', 'MCP4728', 'RELAY', 'R')}
-    for ref, pins in [(r, {4: '+12V', 11: 'GND'}) for r in kinds['LMC6484']]+[(r, {3: 'GND', 8: '+5V', 9: 'SDA', 10: 'SCL'}) for r in kinds['ADS1115']]+[(r, {1: '+5V', 2: 'SCL', 3: 'SDA', 10: 'GND'}) for r in kinds['MCP4728']]+[('A1', {4: 'GND', 23: 'SDA', 24: 'SCL', 27: '+5V', 29: 'GND'})]:
+    for ref, pins in [(r, {4: '+12V', 11: 'GND'}) for r in kinds['LMC6484']]+[(r, {3: 'GND', 8: '+5V', 9: 'SDA', 10: 'SCL'}) for r in kinds['ADS1115']]+[(r, {1: '+5V', 2: 'SCL', 3: 'SDA', 10: 'GND'}) for r in kinds['MCP4728']]+[('A1', {4: 'GND', 19: 'S_V', 20: of(kinds['MCP4728'][0], 9), 23: 'SDA', 24: 'SCL', 27: '+5V', 29: 'GND'})]:
         for k, net in pins.items(): need(of(ref, k) == net, f'{ref} pin {k} is not on {net}')
     need(sorted(of(r, 1) for r in kinds['ADS1115']) == ['+5V', 'GND'], 'the converters need two addresses')
     need(of('J1', 2) == 'GND' and set(p['F1']['pins'].values()) == {of('J1', 1), of('D1', 2)} and of('D1', 1) == 'V12' and set(p['JP1']['pins'].values()) == {'V12', '+12V'}, 'the 12 V does not come through F1, D1 and JP1'); need(value(p['F1']['value'].split()[0]) <= .25, 'F1 is too large')
+    have('100k', 'V12', 'S_V', 'what tells the Nano the supply'); have('33k', 'S_V', 'GND', 'what tells the Nano the supply'); have('100n', 'S_V', 'GND', 'what tells the Nano the supply')
+    need(any(x['value'] == 'SMBJ12A' and x['pins'] == {'1': 'V12', '2': 'GND'} for x in p.values()), 'nothing holds a supply that is too high')
+    for pin, k in ((1, 3), (2, 5)): have('10k', of('J2', pin), of('IC2', k), 'a follower without protection from the socket')
     have('100n', '+12V', 'GND', 'one at each amplifier', len(kinds['LMC6484'])); have('100n', '+5V', 'GND', 'one at each converter', 3)
     for net in ('V12', '+12V', '+5V'): have('22u', net, 'GND', 'the supply')
     for net in ('SDA', 'SCL'): have('4.7k', net, '+5V', 'pull-up')
@@ -145,7 +148,7 @@ def changes(p):
         for a, b in itertools.combinations(pins, 2):
             same = {frozenset('36'), frozenset('45')} if x['kind'] == 'RELAY' else set()
             if pins[a] != pins[b] and frozenset(a+b) not in same and not (x['kind'] in ('R', 'C', 'FUSE', 'JUMPER') or x['value'].startswith('NTC')): yield f'{ref} pins {a} and {b} exchanged', with_(pins={**x['pins'], a: pins[b], b: pins[a]})
-    q = copy.deepcopy(p); q['K1']['pins'], q['K2']['pins'] = {**p['K1']['pins'], '4': 'CL', '5': 'CL'}, {**p['K2']['pins'], '4': 'CMID', '5': 'CMID'}; yield 'the contacts of K1 and K2 exchanged', q
+    q = copy.deepcopy(p); q['K1']['pins'], q['K2']['pins'] = {**p['K1']['pins'], '3': 'CD', '6': 'CD'}, {**p['K2']['pins'], '3': 'CMID', '6': 'CMID'}; yield 'the contacts of K1 and K2 exchanged', q
 
 def mistakes(seen, part=0, of=1):
     """How many changed schematics were tried, and which of them went unnoticed."""
