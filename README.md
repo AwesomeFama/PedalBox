@@ -33,7 +33,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 - The sides never mix. Each one is what the pedal gives in mono with that side's signal.
 - Chorus, phaser and tremolo swing in step on both sides, so they do not widen a mono signal.
-- It takes about 1.4 times the processor load of mono, 1.9 times at most. The heaviest in stereo, in % of one core as they start and with every knob full: the Friedman BE-100 (18 and 73), the JCM800 (26 and 64), the Orange Rockerverb 50 (35 and 56, and 22 as it starts without its springs), the Roland JC-120 (41 and 49), the Dumble ODS (18 and 42), the Sunn Model T (21 and 37), the Trainwreck Express (27 and 34), the Uni-Vibe (31 and 33), the AC30 (23 and 32), the Desolate Fuzz (19 and 23) and Muff-TS R4 (19 and 22). The Marshall 1959, 2204 and 1962 take 18 to 25 as they start, and up to 47 with every knob full and different playing on each side.
+- It takes about 1.4 times the processor load of mono, 1.9 times at most. The heaviest in stereo, in % of one core as they start and with every knob full: the Friedman BE-100 (15 and 64), the Orange Rockerverb 50 (32 and 49, and 19 as it starts without its springs), the Roland JC-120 (34 and 40), the JCM800 (17 and 39), the Dumble ODS (17 and 38), the Trainwreck Express (25 and 31), the Uni-Vibe (30 and 30), the AC30 (20 and 27), the Sunn Model T (15 and 26), Muff-TS R4 (17 and 21) and the Desolate Fuzz (17 and 20). The Marshall 1959, 2204 and 1962 take 14 to 20 as they start, and up to 34 with every knob full and different playing on each side.
 - **Muff-TS R4 and a whole amp fit on one track in stereo**, though REAPER runs a track's effects on one core. At 48 kHz with blocks of 128 samples, one after the other:
 
   | Muff-TS R4 into | Average, one core | Slowest block |
@@ -50,7 +50,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 **Click 2x at the bottom right for cleaner highs.** A pedal then works at twice its internal rate: 384 kHz instead of 192 in a 48 kHz project. Hard distortion makes overtones too high for any rate, and what does not fit folds back as harsh tones that are not in tune with the note. It is off at first, and works with every pedal.
 
 - With 2x the folded tones are 3 to 7 dB lower in the Trainwreck Express played hard, 5 to 7 dB in the JCM800, and 7 to 21 dB in the Silicon Bender (notes of 662 and 1249 Hz). On a clean sound there is next to nothing to hear.
-- It takes about twice the processor load; the Trainwreck Express only about 1.3 times. In stereo the Orange Rockerverb 50 takes about 70 % of a core with it, with single blocks that take longer than they last, and the Roland JC-120 about 69 %, so they may crackle with small blocks. The Uni-Vibe takes about 59 % and the Sunn Model T about 41 %.
+- It takes about twice the processor load; the Trainwreck Express only about 1.3 times. In stereo the Roland JC-120 takes about 61 % of a core with it and the Orange Rockerverb 50 about 57 %. With every knob full they have single blocks that take longer than they last, so they may crackle with small blocks. The Uni-Vibe takes about 54 % and the Sunn Model T about 29 %.
 - Switching starts the pedal afresh with a 20 ms fade. It cannot be automated.
 - The project remembers it, and it stays when you change pedal. Projects from before it open with it off.
 - The delay stays 31 samples. Only at 176.4 kHz and above it goes from none to 31, and the plugin asks the host to restart it for that.
@@ -174,7 +174,7 @@ These also play robine-spice's files and models unchanged, except the 6V6 of the
 | Fender 5E3 | whole amp, 6V6, 15 W | 0.0005 % | 0.15 dB | 8 / 10 % | 0 of 9 settings close, with the old 6V6 |
 | Dumble ODS | whole amp, EL34, 50 W | 0.02 % | 0.26 dB | 15 / 19 % | not compared |
 | Vox AC30 | whole amp, EL84, 30 W | 0.0002 % | 0.03 dB | 20 / 25 % | 0 of 11 settings close |
-| Marshall JCM800 | whole amp (2203), EL34, 100 W | 0.07 % | 0.18 dB | 18 / 28 % | 0 of 7 settings close |
+| Marshall JCM800 | whole amp (2203), EL34, 100 W | 0.07 % | 0.18 dB | 12 / 17 % | 0 of 7 settings close |
 
 - **None of these is shown to sound like the real thing.** robine-spice's own comparisons with captures of the real devices mostly found them different, and we have made none.
 - **The preamps and amps need a cabinet after them**, as an impulse response in the next plugin. The four whole amps play into a fixed resistor, not a speaker.
@@ -238,7 +238,7 @@ These also play robine-spice's files and models unchanged, except the 6V6 of the
 |---|---|
 | Worst error against ngspice, three settings | 0.001 % |
 | Worst 1/3-octave band | 0.03 dB |
-| Load, mono / stereo | about 18 / 30 %, measured in turns with the other whole amps on a busy computer and scaled to their figures |
+| Load, mono / stereo | about 11 / 15 % |
 
 The drawing lists the voltages it should have at idle and at 150 W, and the model is within about 5 % of nearly all of them:
 
@@ -266,9 +266,9 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|
-| Dirty, springs on (as it starts) | 0.0005 % | 0.06 dB | about 24 / 35 % |
+| Dirty, springs on (as it starts) | 0.0005 % | 0.06 dB | about 21 / 32 % |
 | Clean, springs on | 0.0002 % | 0.05 dB | about 18 / 29 % |
-| Dirty, springs off | 0.0005 % | 0.08 dB | about 18 / 22 % |
+| Dirty, springs off | 0.0005 % | 0.08 dB | about 16 / 19 % |
 | Clean, springs off (compared with Clean volume at 0.9 and less feedback) | 0.0003 % | 0.02 dB | about 13 / 16 % |
 | Dirty, springs off, Gain and Volume full (compared with Treble at 0.8) | 0.02 % | 0.08 dB | about 26 / 38 % |
 
@@ -422,11 +422,11 @@ With the knobs as they start it gives 45 W at 1 kHz up to 5 % distortion, and ab
 | Setting | Load, mono / stereo |
 |---|---|
 | Effect off | about 19 / 28 % |
-| Chorus (as it starts) | about 29 / 41 % |
+| Chorus (as it starts) | about 24 / 34 % |
 | Chorus and distortion | about 34 / 48 % |
 | Chorus, with Distortion, Volume and Reverb full | about 39 / 53 % |
 
-- With 2x it takes about 50 % in mono as it starts, and about 69 % in stereo, which may crackle with small blocks.
+- With 2x it takes about 42 % in mono as it starts, and about 61 % in stereo, which may crackle with small blocks.
 - For the comparison with ngspice, a fixed delay of 4 ms stood in for the bucket brigade. `check.py chips` checks that part against its data sheet.
 - **The slow oscillator agrees with ngspice** to 0.02 %. Against the waveforms on Roland's sheet: Vibrato takes 112 ms at full Speed (Roland 120) and 490 ms at the lowest (500), Chorus 1.5 s (1.2).
 - **Most of the levels on Roland's sheet are met within about half a decibel.** The delayed sound is 2.4 dB weaker (1.66 V, Roland 2.2 V). That is within the spread of the MN3007's data sheet.
@@ -1019,7 +1019,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 
 `tests/` has a small working circuit for JFETs, tubes, a PNP transistor, diodes, delay chips, the photocell, two photocells on one LED, the filament lamp, the LM13700, logic, a Schmitt trigger, coupled coils, cores and hysteresis.
 
-**Limits:** 32 knobs and switches, 48 junctions (a transistor or triode has two, a pentode three, a diode one, an op-amp with supply limits two, a core one, half an LM13700 four, or six with its linearizing diodes, and its buffer one) and 96 capacitors and coils at a time (a core counts as one more). Delay lines, oscillators and logic outputs share 48 places; the oscillator of a CD4046 takes two.
+**Limits:** 32 knobs and switches, 48 junctions (a transistor or triode has two, a pentode three, equal tubes in parallel no more than one of them, a diode one, an op-amp with supply limits two, a core one, half an LM13700 four, or six with its linearizing diodes, and its buffer one) and 96 capacitors and coils at a time (a core counts as one more). Delay lines, oscillators and logic outputs share 48 places; the oscillator of a CD4046 takes two.
 
 **Logic is ideal:** no resistance at its outputs, inputs that switch at half the supply, and an edge comes out 2 steps (10 µs at 48 kHz) after the one that caused it. Edges fall between the steps, so pitch is exact.
 
