@@ -1418,7 +1418,7 @@ private:
     // a tube without grid current one, a diode that blocks none. Its slopes are G = U*W with a narrow U, and (1-W*K*U)*y = W*f, dv = f+K*U*y needs one unknown per
     // answering current. Slopes too small to move any junction by more than `small` are left out: that only makes the step a little less direct, since f = p-v+K*i is exact.
     template<int C> void newton(const V* p, V* dv, double small) {
-        constexpr int W = 4/C; struct Row { const V* w; int from, count, on; __m256i front; }; Row rows[3][MAXP]; int have[3] = {}, n = 0; const double* ku[MAXP]; const int wide4 = 4*nv; const double* k0 = K.data();
+        constexpr int W = 4/C; struct Row { const V* w; int16_t from, count, on; }; Row rows[3][MAXP]; int have[3] = {}, n = 0; const double* ku[MAXP+1]; const int wide4 = 4*nv; const double* k0 = K.data();
         alignas(32) double c[MAXP*C+4], f[4*MAXP+4], base[4*MAXP]; const double* now = (const double*)i;
         if (k4.full) { gather<C>(now, c); now = c; }
         for (int g = 0; g < nv; g++) (p[g]-v[g]).store(base+4*g);
@@ -1427,7 +1427,7 @@ private:
         auto take = [&](const V* w, auto count, int from, int drive, const V* h) {
             V m = vabs(w[0]); for (int k = 1; k < count; k++) m = m+vabs(w[k]); V r = reach[drive]; if (h) r = vmax(r, reach[drive+1]*vabs(*h));
             int on = bits(less(small, m*r)); if (C == 2) on |= (on>>1&5)|(on<<1&10); if (!on) return;
-            rows[count-1][have[count-1]++] = {w, from, std::popcount((unsigned)on), on, front(on)};
+            rows[count-1][have[count-1]++] = {w, (int16_t)from, (int16_t)std::popcount((unsigned)on), (int16_t)on};
             for (int l = 0; l < W; l++) if (on>>l*C&1) {
                 const double* a = k0+portAt[drive*W+l]*wide4;
                 if (h) { const double* b = k0+portAt[(drive+1)*W+l]*wide4; const V t = wide<C>((const double*)h+l*C); double* to = KU+n*wide4; for (int g = 0; g < wide4; g += 4) fma(V::load(b+g), t, V::load(a+g)).store(to+g); a = to; }
@@ -1446,15 +1446,46 @@ private:
             for (int g = 0; g < nv; g++) dv[g] = 0.; for (int k = 0; k < NP; k++) for (int s = 0; s < C; s++) ((double*)dv)[slot[k]*C+s] = x[k*C+s];
             return;
         }
-        const int stride = (n*C+3)&~3;
-        auto build = [&] {                                                 // W*K*U-1 column by column, then W*f
-            for (int c = 0; c <= n; c++) {
-                const double* x = c < n ? ku[c] : f; double *o = J+c*stride, *d = o+c*C;
-                auto put = [&](const Row& r, V t) { V(_mm256_castsi256_pd(_mm256_permutevar8x32_epi32(_mm256_castpd_si256(t.x), r.front))).put(o); o += r.count; };
+        ku[n] = f; const int stride = (n*C+3)&~3, tail = stride-n*C;
+        auto build = [&] {                                                 // W*K*U-1 four columns at a time so weights and shuffles load once per four columns
+            int c = 0;
+            for (; c+3 <= n; c += 4) {
+                const double *x0 = ku[c], *x1 = ku[c+1], *x2 = ku[c+2], *x3 = ku[c+3];
+                double *o0 = J+c*stride, *o1 = o0+stride, *o2 = o1+stride, *o3 = o2+stride;
+                auto put4 = [&](const Row& r, V t0, V t1, V t2, V t3) {
+                    if (r.on == 15) { t0.put(o0); t1.put(o1); t2.put(o2); t3.put(o3); o0 += 4; o1 += 4; o2 += 4; o3 += 4; }
+                    else if (r.on == 3) { _mm_storeu_pd(o0, _mm256_castpd256_pd128(t0.x)); _mm_storeu_pd(o1, _mm256_castpd256_pd128(t1.x)); _mm_storeu_pd(o2, _mm256_castpd256_pd128(t2.x)); _mm_storeu_pd(o3, _mm256_castpd256_pd128(t3.x)); o0 += 2; o1 += 2; o2 += 2; o3 += 2; }
+                    else if (C == 2 || r.on == 12) { _mm_storeu_pd(o0, _mm256_extractf128_pd(t0.x, 1)); _mm_storeu_pd(o1, _mm256_extractf128_pd(t1.x, 1)); _mm_storeu_pd(o2, _mm256_extractf128_pd(t2.x, 1)); _mm_storeu_pd(o3, _mm256_extractf128_pd(t3.x, 1)); o0 += 2; o1 += 2; o2 += 2; o3 += 2; }
+                    else if constexpr (C == 1) {
+                        const __m256i sh = front(r.on);
+                        const __m256d p0 = _mm256_castsi256_pd(_mm256_permutevar8x32_epi32(_mm256_castpd_si256(t0.x), sh));
+                        const __m256d p1 = _mm256_castsi256_pd(_mm256_permutevar8x32_epi32(_mm256_castpd_si256(t1.x), sh));
+                        const __m256d p2 = _mm256_castsi256_pd(_mm256_permutevar8x32_epi32(_mm256_castpd_si256(t2.x), sh));
+                        const __m256d p3 = _mm256_castsi256_pd(_mm256_permutevar8x32_epi32(_mm256_castpd_si256(t3.x), sh));
+                        if (r.count == 1) { _mm_store_sd(o0, _mm256_castpd256_pd128(p0)); _mm_store_sd(o1, _mm256_castpd256_pd128(p1)); _mm_store_sd(o2, _mm256_castpd256_pd128(p2)); _mm_store_sd(o3, _mm256_castpd256_pd128(p3)); o0 += 1; o1 += 1; o2 += 1; o3 += 1; }
+                        else if (r.count == 2) { _mm_storeu_pd(o0, _mm256_castpd256_pd128(p0)); _mm_storeu_pd(o1, _mm256_castpd256_pd128(p1)); _mm_storeu_pd(o2, _mm256_castpd256_pd128(p2)); _mm_storeu_pd(o3, _mm256_castpd256_pd128(p3)); o0 += 2; o1 += 2; o2 += 2; o3 += 2; }
+                        else { _mm_storeu_pd(o0, _mm256_castpd256_pd128(p0)); _mm_store_sd(o0+2, _mm256_extractf128_pd(p0, 1)); _mm_storeu_pd(o1, _mm256_castpd256_pd128(p1)); _mm_store_sd(o1+2, _mm256_extractf128_pd(p1, 1)); _mm_storeu_pd(o2, _mm256_castpd256_pd128(p2)); _mm_store_sd(o2+2, _mm256_extractf128_pd(p2, 1)); _mm_storeu_pd(o3, _mm256_castpd256_pd128(p3)); _mm_store_sd(o3+2, _mm256_extractf128_pd(p3, 1)); o0 += 3; o1 += 3; o2 += 3; o3 += 3; }
+                    }
+                };
+                for (int k = 0; k < have[0]; k++) { const Row& r = rows[0][k]; const int a = 4*r.from; const V w0 = r.w[0]; put4(r, w0*V::load(x0+a), w0*V::load(x1+a), w0*V::load(x2+a), w0*V::load(x3+a)); }
+                for (int k = 0; k < have[1]; k++) { const Row& r = rows[1][k]; const int a = 4*r.from; const V w0 = r.w[0], w1 = r.w[1]; put4(r, fma(w0, V::load(x0+a), w1*V::load(x0+a+4)), fma(w0, V::load(x1+a), w1*V::load(x1+a+4)), fma(w0, V::load(x2+a), w1*V::load(x2+a+4)), fma(w0, V::load(x3+a), w1*V::load(x3+a+4))); }
+                for (int k = 0; k < have[2]; k++) { const Row& r = rows[2][k]; const int a = 4*r.from; const V w0 = r.w[0], w1 = r.w[1], w2 = r.w[2]; put4(r, fma(w0, V::load(x0+a), fma(w1, V::load(x0+a+4), w2*V::load(x0+a+8))), fma(w0, V::load(x1+a), fma(w1, V::load(x1+a+4), w2*V::load(x1+a+8))), fma(w0, V::load(x2+a), fma(w1, V::load(x2+a+4), w2*V::load(x2+a+8))), fma(w0, V::load(x3+a), fma(w1, V::load(x3+a+4), w2*V::load(x3+a+8)))); }
+                if (tail) for (int z = 0; z < tail; z++) o0[z] = o1[z] = o2[z] = o3[z] = 0;
+                for (int j = 0; j < 4 && c+j < n; j++) for (int s = 0; s < C; s++) J[(c+j)*stride+(c+j)*C+s] -= 1;
+            }
+            for (; c <= n; c++) {
+                const double* x = ku[c]; double *o = J+c*stride, *d = o+c*C;
+                auto put = [&](const Row& r, V t) {
+                    if (r.on == 15) { t.put(o); o += 4; }
+                    else if (r.on == 3) { _mm_storeu_pd(o, _mm256_castpd256_pd128(t.x)); o += 2; }
+                    else if (C == 2 || r.on == 12) { _mm_storeu_pd(o, _mm256_extractf128_pd(t.x, 1)); o += 2; }
+                    else if constexpr (C == 1) { V(_mm256_castsi256_pd(_mm256_permutevar8x32_epi32(_mm256_castpd_si256(t.x), front(r.on)))).put(o); o += r.count; }
+                };
                 for (int k = 0; k < have[0]; k++) { const Row& r = rows[0][k]; const double* a = x+4*r.from; put(r, r.w[0]*V::load(a)); }
                 for (int k = 0; k < have[1]; k++) { const Row& r = rows[1][k]; const double* a = x+4*r.from; put(r, fma(r.w[0], V::load(a), r.w[1]*V::load(a+4))); }
                 for (int k = 0; k < have[2]; k++) { const Row& r = rows[2][k]; const double* a = x+4*r.from; put(r, fma(r.w[0], V::load(a), fma(r.w[1], V::load(a+4), r.w[2]*V::load(a+8)))); }
-                V(0.).put(o); if (c < n) for (int s = 0; s < C; s++) d[s] -= 1;
+                V(0.).put(o);
+                if (c < n) for (int s = 0; s < C; s++) d[s] -= 1;
             }
         };
         alignas(32) double y[MAXP*C+4]; build();
