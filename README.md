@@ -576,7 +576,7 @@ ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a 
 | Knob | What it does |
 |---|---|
 | Base, Oct1, Oct2 | how much of the square wave and of the two harmonies |
-| Track (estimate) | the highest note the loop can reach. Turning it up lowers it: with Harmony at 3 it is about 2200 Hz at 0, 1050 Hz at 0.3, where it starts, 800 Hz at 0.5 and 500 Hz fully up. With Harmony at 9 it is a third of that, at 1 three times as much. Above it the harmony stays at its highest pitch, out of tune. Turned up, the drop is slower |
+| Track (estimate) | the highest note the loop can reach. Turning it up lowers it: with Harmony at 3 it is about 2600 Hz at 0, 1200 Hz at 0.3, where it starts, 900 Hz at 0.5 and 550 Hz fully up, once the loop has had a few seconds to get there. With Harmony at 9 it is a third of that, at 1 three times as much. Above it the harmony stays at its highest pitch, out of tune. Turned up, the drop is slower |
 | Mod (estimate) | how the loop goes to a new note, and how it falls when you stop. At 0 it never settles and warbles around the note. Where it starts, 0.05, it glides for 0.1 to 0.3 s after a fifth. Turned up, it jumps instead of gliding, and above about 0.2 it gets a buzz at the guitar's pitch, strongest on low notes with Track low |
 | Master | as loud as the guitar at about 0.15 |
 
