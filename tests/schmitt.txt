@@ -1,0 +1,17 @@
+* A Schmitt trigger NAND gate with ideal supplies that oscillates through a resistor and a capacitor while the input is high. PedalPCB's Insurgent does the same.
+.pedal "Schmitt trigger oscillator"
+.knob Slow 0 0 1
+.switch Listen 0 0 "Gate" "Gate" "Half" "Capacitor"
+.in SRC
+.out OUT
+.model gate NAND VP=.59 VN=.39
+.model q1 COUNTER OF=2 AT=1 FALL=1
+V1 VCC 0 9
+N1 NAND SRC CAP VCC 0 gate
+R1 NAND T 500
+PSLOW T CAP CAP 50k B Slow
+C1 CAP 0 100n
+N2 HALF NAND 0 VCC 0 q1
+S1 NAND OUT Listen "Gate"
+S2 HALF OUT Listen "Half"
+S3 CAP OUT Listen "Capacitor"

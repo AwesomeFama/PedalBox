@@ -168,7 +168,7 @@ inline Pedal parse(const string& text) {
                 if (!q.range.empty() && q.range[1] > 10) throw Error("a delay of more than ten seconds");
             }
             else if (q.kind == 'O') { need(6); if (w.size()%2 || w.size() > 20) throw Error("write O1 lamp lamp cell cell model, with two nodes for every photocell"); q.nodes.assign(w.begin()+1, w.end()-1); q.model = low(w.back()); }   // O1 anode cathode cell cell cell cell model: a light-emitting diode or a filament lamp, and its photocells
-            else if (q.kind == 'N') {                                      // N1 out clock reset V+ V- model [Switch]: a counter. N1 out control r1 V+ V- model: an oscillator. N1 out signal compare V+ V- model: a phase comparator
+            else if (q.kind == 'N') {                                      // N1 out clock reset V+ V- model [Switch]: a counter. N1 out control r1 V+ V- model: an oscillator. N1 out signal compare V+ V- model: a phase comparator. N1 out in in V+ V- model: a NAND gate with Schmitt trigger inputs
                 need(7); if (w.size() > 8) throw Error("write N1 out in in V+ V- model, and for a counter perhaps the switch that moves its output"); q.nodes.assign(w.begin()+1, w.begin()+6); q.model = low(w[6]); if (w.size() == 8) { q.control = w[7]; p.control(w[7]); }
             }
             else if (q.kind == 'Y') {                                      // Y1 out in+ in- bias V+ V- [diodes] model: a transconductance amplifier. Y2 in out V+ model: its Darlington buffer
@@ -224,7 +224,7 @@ inline Pedal parse(const string& text) {
     for (const auto& [name, chip] : chips) { bool any = false; for (Part& q : p.parts) if (q.kind == 'A' && low(q.name) == name) { q.model = chip; any = true; } if (!any) throw Error("no delay line called "+name); }
     for (const Part& q : p.parts) if (strchr("DQJTUMOYN", q.kind) || (strchr("AK", q.kind) && !q.model.empty())) {
         auto m = p.models.find(q.model); if (m == p.models.end()) throw Error(q.name+": no .model "+q.model);
-        const string& t = m->second.type; const bool ok = q.kind == 'D' ? t == "d" : q.kind == 'Q' ? t == "npn" || t == "pnp" : q.kind == 'J' ? t == "njf" || t == "pjf" : q.kind == 'M' ? t == "nmos" || t == "pmos" : q.kind == 'O' ? t == "opto" || t == "lamp" : q.kind == 'Y' ? t == "ota" : q.kind == 'N' ? t == "counter" || t == "vco" || t == "phase" : q.kind == 'K' ? t == "core" : q.kind == 'A' ? t == "bbd" || t == "echo" : t == "triode" || t == "dztriode" || t == "cltriode" || (t == "pentode" && q.kind == 'U');
+        const string& t = m->second.type; const bool ok = q.kind == 'D' ? t == "d" : q.kind == 'Q' ? t == "npn" || t == "pnp" : q.kind == 'J' ? t == "njf" || t == "pjf" : q.kind == 'M' ? t == "nmos" || t == "pmos" : q.kind == 'O' ? t == "opto" || t == "lamp" : q.kind == 'Y' ? t == "ota" : q.kind == 'N' ? t == "counter" || t == "vco" || t == "phase" || t == "nand" : q.kind == 'K' ? t == "core" : q.kind == 'A' ? t == "bbd" || t == "echo" : t == "triode" || t == "dztriode" || t == "cltriode" || (t == "pentode" && q.kind == 'U');
         if (!ok) throw Error(q.name+": wrong kind of .model "+q.model);
         if (q.kind == 'A' && t == "echo" && q.by.empty()) throw Error(q.name+": an echo needs by=");
         if (q.kind == 'A' && !q.by.empty() && !(m->second.get("scale", 0) > 0)) throw Error(q.name+": by= needs SCALE= in .model "+q.model);
@@ -633,25 +633,31 @@ struct Line {
 //   vco: the oscillator of a 4046. An NMOS follower, threshold VTO and KP amps per volt squared, puts the control voltage on the pin of R1, less what it needs for the current through R1.
 //     That current charges C to and fro, by SWING times the supply in a period. Below the threshold it dies away by a factor of e every 39 mV, so the oscillator slows down and never stops dead
 //   phase: phase comparator 2 of a 4046. A rising edge of the signal pulls up, one of the other input down, and in between it lets go
+//   nand: a gate with Schmitt trigger inputs, such as a quarter of a 4093. An input goes high above VP and low below VN, as shares of the supply. The second input may be fed back from the output
+//     through a resistor and a capacitor. Two steps late at each turn it would oscillate too low, so where that input will be is worked out ahead, along a parabola through what it did since the last turn
 struct Logic {
     char kind; int source, a, b, high, low, self = -1, control = -1;       // taps: the inputs (b of an oscillator: the current out of the pin of R1), the supply pins, its own current
     int of = 1, from = 0, at = 0, width = 1, way = 1; double farads = 0, threshold = 0, gain = 0, swing = 0, load = 1e3, step = 0, slope = 0;   // load: ohms at the pin of R1
     double give[2] = {};                                                   // what comes out in the next step; an oscillator: also the pin of R1
     double was[2] = {}, mid[2] = {}, phase = 0, since = 0, up = 0, down = 0; int count = 0, level = 0; bool held = false;
+    double vp = 0, vn = 0, when[3] = {}, seen[3] = {}; int points = 0; bool high2 = false, skip = false;   // a nand: the thresholds, the last points of its second input in steps from now, newest first, and whether that input is high
     Logic(const Model& m, const string& name, double rate) : kind(m.type[0]), step(1/rate) {
-        of = (int)m.get("of", 10); from = at = (int)m.get("at", 1); width = (int)m.get("width", 1); way = m.get("fall", 0) != 0 ? -1 : 1; farads = m.get("c", 1e-9); threshold = m.get("vto", 1.37); gain = m.get("kp", 150e-6); swing = m.get("swing", .31);
+        of = (int)m.get("of", 10); from = at = (int)m.get("at", 1); width = (int)m.get("width", 1); way = m.get("fall", 0) != 0 ? -1 : 1; farads = m.get("c", 1e-9); threshold = m.get("vto", 1.37); gain = m.get("kp", 150e-6); swing = m.get("swing", .31); vp = m.get("vp", .59); vn = m.get("vn", .39);
         if (kind == 'c' && (of < 1 || at < 0 || width < 1 || at+width > of)) throw Error(name+": a counter needs AT+WIDTH up to OF"); if (kind == 'v' && !(farads > 0 && gain > 0 && swing > 0)) throw Error(name+": C, KP and SWING must be above zero");
+        if (kind == 'n' && !(vn > 0 && vn < vp && vp < 1)) throw Error(name+": a gate needs 0 < VN < VP < 1");
     }
     int outs() const { return kind == 'v' ? 2 : 1; }
     void turn(double position) { at = from+(int)std::lround(position); if (at+width > of) at = of-width; }
     bool lit() const { return count >= at && count < at+width; }
-    // Asleep: the count at nought, the oscillator still, the comparator low, as after a long silence.
+    // Asleep: the count at nought, the oscillator still, the comparator low, the gate high, as after a long silence.
     template<class Tap> void rest(Tap tap) {
         const double lo = tap(low), size = std::max(tap(high)-lo, .1); for (int k = 0; k < 2; k++) was[k] = mid[k] = k && kind == 'v' ? 0 : (tap(k ? b : a)-lo)/size;
-        count = 0; phase = since = up = down = 0; held = mid[1] >= .5; level = kind == 'p' ? -1 : kind == 'c' && lit(); give[0] = level > 0 ? tap(high) : lo; give[1] = lo;
+        count = 0; phase = since = up = down = 0; held = mid[1] >= .5; level = kind == 'p' ? -1 : kind == 'n' || (kind == 'c' && lit()); give[0] = level > 0 ? tap(high) : lo; give[1] = lo;
+        if (kind == 'n') { held = was[0] >= vp; high2 = was[1] >= vp; seen[0] = was[1]; when[0] = 0; points = 1; skip = false; }
     }
     template<class Tap> void next(Tap tap) {
-        const double hi = tap(high), lo = tap(low), size = std::max(hi-lo, .1); int w = 0, x = 0; const double t = kind == 'v' ? 1 : cross(0, (tap(a)-lo)/size, w), u = kind == 'v' ? 1 : cross(1, (tap(b)-lo)/size, x);
+        const double hi = tap(high), lo = tap(low), size = std::max(hi-lo, .1); if (kind == 'n') { gate((tap(a)-lo)/size, (tap(b)-lo)/size); flip(1, level); give[0] = lo+up*(hi-lo); since = up = down = 0; return; }
+        int w = 0, x = 0; const double t = kind == 'v' ? 1 : cross(0, (tap(a)-lo)/size, w), u = kind == 'v' ? 1 : cross(1, (tap(b)-lo)/size, x);
         if (kind == 'v') {
             const double speed = std::min(std::abs(tap(b))/(farads*swing*size)*step, .2); double s = 0;
             for (double left; (left = (phase < .5 ? .5 : 1)-phase) <= speed*(1-s);) { s += left/speed; phase = phase < .5 ? .5 : 0; flip(s, phase == .5); }
@@ -670,6 +676,24 @@ struct Logic {
         give[0] = open+up*(hi-open)+down*(lo-open); since = up = down = 0;
     }
 private:
+    // The coming output is an average from half a step to one and a half from now. The first input is read as everywhere here, the second one there.
+    void gate(double x, double z) {
+        for (double& t : when) t -= 1;
+        if (skip) skip = false;                                            // the step with the turn in it: only from the next one on is the capacitor where it should be
+        else { for (int k = 2; k > 0; k--) { when[k] = when[k-1]; seen[k] = seen[k-1]; } when[0] = 0; seen[0] = z; points = std::min(points+1, 3); }
+        const double d = points > 1 ? (seen[0]-seen[1])/(when[0]-when[1]) : 0, c = points > 2 ? (d-(seen[1]-seen[2])/(when[1]-when[2]))/(when[0]-when[2]) : 0;
+        auto ahead = [&](double t) { t += .5; return seen[0]+(t-when[0])*(d+(t-when[1])*c); };
+        double t1 = 2, t2 = 2; const double y0 = mid[0], y = mid[0] = (was[0]+x)/2, at1 = held ? vn : vp, at2 = high2 ? vn : vp; was[0] = x;
+        if (held ? y < vn : y > vp) t1 = std::clamp((at1-y0)/(y-y0), 0., 1.);
+        if (auto past = [&](double v) { return high2 ? v < vn : v > vp; }; past(ahead(0))) t2 = 0;
+        else if (past(ahead(1))) { double lo = 0, hi = 1; for (int k = 0; k < 20; k++) { const double m = (lo+hi)/2; (past(ahead(m)) ? hi : lo) = m; } t2 = hi; }
+        for (int k = 0; k < 2; k++) {
+            const bool first = t1 <= t2; double& t = first ? t1 : t2; if (t > 1) break;
+            (first ? held : high2) ^= true; const int to = !(held && high2);
+            if (to != level) { flip(t, to); seen[0] = ahead(t); when[0] = t+.5; points = 1; skip = true; break; }   // the other input, if it turns too, does so in the next step
+            t = 2;
+        }
+    }
     void flip(double t, int to) { (level > 0 ? up : down) += (t-since)*std::abs(level); since = t; level = to; }
     double cross(int k, double x, int& w) { const double y0 = mid[k], y = mid[k] = (was[k]+x)/2; was[k] = x; if ((y0 < .5) == (y < .5)) return 1; w = y < .5 ? -1 : 1; return (.5-y0)/(y-y0); }
 };
@@ -1716,8 +1740,8 @@ private:
     double rv[MAXP] = {}, ri[MAXP] = {}, rq[MAXP] = {}, rG[MAXP][9] = {}, vrest[MAXP] = {}, first[MAXP] = {};   // first: the longest step up
     vector<double> dcS, dcR, kept;                                         // kept: the voltages of the capacitors one step ago
     void still(vector<double>& S) const { S = S0; withPots(S, values); for (int k = 0; k < nodes; k++) S[k*N+k] += 1e-13; for (const Line& l : lines[0]) { const int r = nodes+l.source; const Link& t = taps[l.tap]; if (t.a >= 0) S[r*N+t.a] -= 1; if (t.b >= 0) S[r*N+t.b] += 1; }
-        for (const Logic& l : logic[0]) for (int k = 0; k < l.outs(); k++) { const Link& t = taps[l.kind == 'c' && l.at == 0 ? l.high : l.low]; if (t.a >= 0) S[(nodes+l.source+k)*N+t.a] -= 1; }
-    }   // at rest a delay line gives what it gets, and logic is low
+        for (const Logic& l : logic[0]) for (int k = 0; k < l.outs(); k++) { const Link& t = taps[l.kind == 'n' || (l.kind == 'c' && l.at == 0) ? l.high : l.low]; if (t.a >= 0) S[(nodes+l.source+k)*N+t.a] -= 1; }
+    }   // at rest a delay line gives what it gets, and logic is low, but for a gate that inverts
     double supply(int r) const { for (const Wave& w : waves) if (r == nodes+w.source) return w.rest(); return b0[r]; }
     // What the junctions see: their voltages without current, and what their currents add. With a pace the capacitors hold on to `kept`, as in a step of 1/pace seconds.
     // The drain of a MOSFET may have only a gate and capacitors around it, as in a logic gate that amplifies. Without its transistors it would hang on gigaohms, and rounding would hide the volts.

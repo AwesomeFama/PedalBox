@@ -1,4 +1,4 @@
-"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|tubes|delays|coils|chips|jazz|vibe|mutron|porpoise|logic|knobs|rates|pickup|live|loud"""
+"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|tubes|delays|coils|chips|jazz|vibe|mutron|porpoise|insurgent|logic|knobs|rates|pickup|live|loud"""
 import hashlib, json, re, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
@@ -93,6 +93,12 @@ def ota(w, models):
     return [f'V{n} {bias} {n}a 0', f'D{n} {n}a {low} {n}m', two, f'.model {n}n D(IS={IS:g} N=1)', f'B{n}h {high} {low} I=2*{A}', f'B{n}p {plus} {low} I={h:g}*{A}', f'B{n}q {minus} {low} I={h:g}*{A}', f'B{n}o {low} {out} I={O}', f'B{n}r {plus} {minus} I={h:g}*{O}',
             f'V{n}h {high} {n}h {v+g("high", .8):.12g}', f'D{n}h {out} {n}h {n}n', f'V{n}l {n}l {low} {v+g("low", .6):.12g}', f'D{n}l {n}l {out} {n}n', f'R{n}h {high} {out} 2e10', f'R{n}l {low} {out} 2e10', f'R{n}b {bias} {low} 2e10', *([f'{e}{n}{q} {w[7]} {to} {v}' for q, to in (('p', plus), ('q', minus)) for e, v in (('D', n+'n'), ('R', 2e10))] if len(w) == 9 else [])]
 
+def nand(w, models):
+    """A NAND gate with Schmitt trigger inputs: four switches with hysteresis between 0 and 1 V, and a source that stretches this to the supply."""
+    n, out, a, b, high, low = w[:6]; m = {q.split('=')[0].lower(): float(q.split('=')[1]) for q in models[w[-1]][1]}; vp, vn = m.get('vp', .59), m.get('vn', .39)
+    return [f'B{n}{q} {n}{q} 0 V=V({p},{low})/V({high},{low})' for q, p in (('a', a), ('b', b))]+[f'S{n}{q}u {n}y {n}one 0 {n}{q} {n}up ON' for q in 'ab']+[f'S{n}ad {n}y {n}m {n}a 0 {n}dn OFF', f'S{n}bd {n}m 0 {n}b 0 {n}dn OFF', f'V{n} {n}one 0 1',
+            f'.model {n}dn SW(VT={(vp+vn)/2:.6g} VH={(vp-vn)/2:.6g} RON=1 ROFF=1e9)', f'.model {n}up SW(VT={-(vp+vn)/2:.6g} VH={(vp-vn)/2:.6g} RON=1 ROFF=1e9)', f'B{n}o {out} {low} V=V({n}y)*V({high},{low})']
+
 def core(w, coils, models):
     """Coils on a core that saturates: a perfect transformer behind each leakage, and a coil and a B source at the node that stands for the core.
     Hysteresis: a spring is a coil, dry friction a current limiter, and every pair in series sits across the magnetising coil."""
@@ -144,11 +150,12 @@ def deck(file, **knobs):
         elif k == 'A': m, q = models[w[5]][1], old.dk.num(w[6].split('=')[1]); out += buckets(w, int(m[0].split('=')[1]), q, 1/(4*SR))
         elif k == 'O': out += lamp(w, models) if models[w[-1]][0] == 'LAMP' else cell(w, models)
         elif k == 'Y': out += ota(w, models)
+        elif k == 'N' and models[w[-1]][0] == 'NAND': out += nand(w, models)
         elif k == 'N': out.append(f'V{n} {w[1]} 0 0')                       # logic stands still: check.py logic has its own reference
         elif k == 'K': out += core(w, coils, models) if w[-1] in models else [f'{n}{a}{b} {w[a]} {w[b]} {w[-1]}' for a in range(1, len(w)-1) for b in range(1, a)]
         elif n in cored: pass
         else: out.append(' '.join(w))
-    return out+[f'.model {a} {t}({" ".join(q)})' for a, (t, q) in models.items() if t not in ('TRIODE', 'DZTRIODE', 'CLTRIODE', 'PENTODE', 'BBD', 'OPTO', 'LAMP', 'CORE', 'OTA', 'COUNTER', 'VCO', 'PHASE')]+([] if name == 'OUT' else [f'EOUT OUT 0 {name} 0 1'])
+    return out+[f'.model {a} {t}({" ".join(q)})' for a, (t, q) in models.items() if t not in ('TRIODE', 'DZTRIODE', 'CLTRIODE', 'PENTODE', 'BBD', 'OPTO', 'LAMP', 'CORE', 'OTA', 'COUNTER', 'VCO', 'PHASE', 'NAND')]+([] if name == 'OUT' else [f'EOUT OUT 0 {name} 0 1'])
 
 DIPS = [f'{g} {k}' for g in ('Input', 'Clip 1', 'Clip 2') for k in ('Input', 'Depth', 'Comp', 'Range', 'Gain')]+['Tone High R', 'Tone High C', 'Tone Depth', 'Tone Low R', 'Tone Low C']   # the Muffin Factory's
 TESTS = {'jfet': [dict(Gain=1), dict(Gain=.4)], 'tube': [dict(Gain=1), dict(Gain=.5)], 'pnp': [dict(Boost=1)], 'diodes': [dict(Sustain=1), dict(Sustain=.4)], 'lm13700': [dict(Drive=1), dict(Drive=.6, Gain=1), dict(Drive=1, Gain=.3)],
@@ -458,6 +465,20 @@ def porpoise():
         print(f"{r:36s} {pulse}strongest at {a['tone']:.0f} Hz ({b['tone']:.0f}; {fine:.0f} with 2x), {1e3*a['rms']:.1f} mV ({1e3*b['rms']:.1f}), worst octave band {band:.2f} dB, load {100*s['load']:.1f} %, stuck {s['stuck']}")
     save('porpoise', out)
 
+def rebel_truth(a): k, u = a; return kept('box_insurgent_'+'_'.join(f'{q}{v}' for q, v in k.items()), u, deck(where('Insurgent')/'pedal.txt', **k), step=1e-6, reltol=1e-4)
+
+def insurgent():
+    """The Insurgent with a chord struck from near silence, and one a tenth as loud, against ngspice sample by sample: each cycle of the guitar starts its oscillator afresh, so two runs stay together. ngspice's counters stand still, so the octave switch is checked by counting edges."""
+    f = where('Insurgent')/'pedal.txt'; g = feed(SPANS['second chord'])[int(1.1*SR):int(1.7*SR)].copy(); g[:480] *= np.linspace(0, 1, 480); out = {}; jobs = [(dict(Volume=1, Flux=x), v*g) for x, v in ((0, 1), (.5, 1), (.8, 1), (.95, 1), (1, 1), (.5, .1))]
+    with ProcessPoolExecutor(6) as ex: refs = list(ex.map(rebel_truth, jobs))
+    for (k, u), (y0, _) in zip(jobs, refs):
+        y, s = play(f, u, 'insurgent', **k); y0 = y0[:len(y)]; r = f"Flux {k['Flux']}, chord at {abs(u).max():.2f} V"; out[r] = dict(esr=esr(y0, y), band=worst(y0, y), rms=[float(y.std()), float(y0.std())], stuck=s['stuck'])
+        print(f"{r:28s} ESR {out[r]['esr']:.1e}, worst band {out[r]['band']:.2f} dB, {y.std():.3f} V rms ({y0.std():.3f}), stuck {s['stuck']}")
+    raw = OUT/'insurgent raw.txt'; raw.write_text(f.read_text(encoding='utf-8').replace('.out OUT', '.out TOP'), encoding='utf-8')
+    for flux in (0, .5, .95):
+        a, b = (play(raw, g, 'insurgent', 4*SR, Flux=flux, Octave=o)[0] for o in (0, 1)); falls = int(((a[:-1] >= 4.4) & (a[1:] < 4.4)).sum()); turns = int(((b[:-1] < 4.4) != (b[1:] < 4.4)).sum()); out[f'octave {flux}'] = [falls, turns]; print(f'Flux {flux}: the gate falls {falls} times, the output an octave down turns {turns} times'); assert abs(falls-turns) < 2
+    save('insurgent', out)
+
 def hertz(volts, ohms, supply=9., vto=1.37, kp=150e-6, swing=.31, farads=100e-9):
     """The oscillator of a 4046 from its formula, read backwards: from the current to the volts on its control pin that it takes."""
     drive = np.geomspace(1e-9, 9, 200000); amps = kp/2*drive**2; over = drive+amps*ohms; soft = 2*1.5*.0259; x = over/soft
@@ -486,15 +507,18 @@ def loop(edges, n, times, mod, track, supply=9.):
     return out, np.array(rises)
 
 def logic():
-    """Logic against its formulas, a phase-locked loop against one solved from edge to edge, and a Schmitt trigger against its own output through the divider that feeds it back."""
+    """Logic against its formulas, a phase-locked loop against one solved from edge to edge, an oscillator made of a Schmitt gate, and a Schmitt trigger against its own output through the divider that feeds it back."""
     out = {}; f = HERE/'tests/trigger.txt'; n = 2*SR; u = np.interp(np.arange(n), [0, .25*n, .75*n, n], [0, -1, 1, 0])
     def show(name, a, b): out[name] = [a, b]; print(f'{name}: {a:.4f}, should be {b:.4f}')
     for bias, mean in ((0, 5), (1, 4)):
         v = rest(f, Bias=bias); y, s = play(f, u, 'trigger', Bias=bias); assert abs(y[0]-v['OUT']) < 1e-3 and not s['stuck']
         print(f"trigger at rest with its minus input at {mean} V: output {v['OUT']:.3f} V")
         for k in np.flatnonzero(np.diff(y > 4.5)): was = y[k-9]; show(f'trigger from {was:.2f} V turns over at, volts', mean+u[k], 4.5+(was-4.5)/48)
-    f = HERE/'tests/logic.txt'; n = 2*SR; chip = OUT/'chip.txt'
+    f = HERE/'tests/logic.txt'; n = 2*SR; chip = OUT/'chip.txt'; gate = HERE/'tests/schmitt.txt'
     def rate(y): k = np.flatnonzero((y[:-1] < 4.5) & (y[1:] >= 4.5)); t = k+(4.5-y[k])/(y[k+1]-y[k]); return SR*(len(t)-1)/(t[-1]-t[0])
+    for slow in (1, .3, .1, .03, .01):                                        # a NAND gate with Schmitt trigger inputs that feeds itself through a resistor and a capacitor
+        want = 1/((500+max(50e3*slow, .02))*100e-9*np.log(.61/.41*.59/.39))
+        for listen in (0, 1): y, s = play(gate, np.full(n, 9.), 'schmitt', Slow=slow, Listen=listen); assert not s['stuck']; show(f"Schmitt oscillator, Slow {slow}{', halved' if listen else ''}: Hz", rate(y[SR//4:]), want/(1+listen))
     for supply, want in ((15, 848), (10, 659), (5, 246)):                  # TI's data sheet, figure 4: 10 k, 100 nF, half the supply on the control pin
         chip.write_text(f.read_text().replace('V1 VCC 0 9', f'V1 VCC 0 {supply}').replace('R2 PIN T 1k', 'R2 PIN T 10k')); y, _ = play(chip, np.full(n, supply/2), 'logic', Drive=1, Track=0); mine = rate(y[SR//4:]*9/supply)
         out[f'CD4046 at {supply} V'] = [mine, want]; print(f'CD4046 at {supply} V, 10 k and 100 nF: {mine:.0f} Hz, {want} in the data sheet')
