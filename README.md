@@ -19,7 +19,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Amps and preamps | 21 | anything that needs a cabinet after it |
 | Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 5 | compressors, wahs, EQs and envelope filters |
-| Delays and reverbs | 7 | echoes and reverbs |
+| Delays and reverbs | 8 | echoes and reverbs |
 | Distortions | 3 | hard clipping |
 | Fuzzes | 27 | fuzzes, octave fuzzes and the Big Muff family |
 | Modulation | 7 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
@@ -1156,6 +1156,27 @@ Second, that the parts behave as their data sheets say (`check.py chips`):
 - It has not been compared with a real one yet. [The plan for that](recordings/Echo%20Dream%202/README.md).
 - Sources: [XR2206 sheet](https://www.electrokit.com/upload/product/12303/12303008/XR2206.pdf), [PT2399 sheet](https://aionfx.com/app/files/datasheets/princeton-pt2399.pdf), [Valve Wizard's notes on the PT2399](https://www.valvewizard.co.uk/PT2399_Data_Notes.pdf), [MC33172 sheet](https://intranet.ee.ucl.ac.uk/dept-facilites/teaching-lab/mc3317x.pdf).
 
+## Fender 6G15
+
+[Fender's standalone tube spring reverb unit of 1961](pedals/Delays%20and%20reverbs/Fender%206G15/pedal.txt), read from [Fender's schematic and layout drawing](https://el34world.com/charts/Schematics/files/Fender/Fender_reverb_6g15_schem.pdf) (MODEL 6G15 H-FA): a 12AT7 two-stage pre-driver, a 6K6GT single-ended pentode driving the 125A12A transformer into a long-decay two-spring tank, and a 7025 for recovery and the dry cathode-follower mixer. One core takes about 16 % mono and 18 % stereo.
+
+**Dwell**, **Mixer** and **Tone** are all linear, as marked on Fender's drawing. **Cut off** is the unit's footswitch jack, which shorts the recovery grid to ground while leaving the dry cathode follower and Mixer in the path. **Tube** switches between the schematic's **6K6GT** (fitted to [RCA's](https://tubedata.jp/sheets/049/6/6K6GT.pdf) and [Tung-Sol's](https://tubedata.jp/sheets/127/6/6K6GT.pdf) data sheets) and a **6V6GT** as in later units and the '63 Reissue.
+
+The drawing lists thirteen idle voltages (within ±20 %); the model with the 6K6GT meets all of them within 10 % (most within 4 %):
+
+| Volts | Drawing | Model |
+|---|---:|---:|
+| Supply before / after choke / preamp rail | 300 / 295 / 250 | 299.5 / 294.1 / 248.2 |
+| 12AT7 first stage plate / cathode | 105 / 1.8 | 115.6 / 1.81 |
+| 12AT7 second stage plate / cathode | 120 / 2.0 | 121.7 / 1.90 |
+| 6K6GT plate / cathode | 285 / 24 | 283.6 / 25.1 |
+| 7025 recovery plate / cathode | 160 / 1.2 | 166.6 / 1.23 |
+| 7025 dry cathode follower grid / cathode | 120 / 130 | 124.0 / 124.6 |
+
+- **Even with Mixer fully up, some dry signal still passes**, because Fender's passive 250k blend pot has no ground lug and feeds the 250 pF wet coupling capacitor through 250k.
+- **Estimated, because the drawing does not say:** the driver transformer TR2-125A12A (7.6k to 8 ohm, 15 H, 490 ohm primary), the supply sag and 5 H / 180 ohm choke, the Accutronics 4AB3C1B long-decay tank (33 and 41 ms springs, 3.2 s decay, 100 interpolated stretched all-pass sections per spring up to 4.3 kHz), and the 1 Meg output load representing the amplifier input.
+- It has not been compared with a real unit yet.
+
 ## Transformer pedals
 
 robine-spice has no coupled coils and no core that saturates or has hysteresis: its transformers are ideal. Those parts are ours, and it supplies the 5E3 circuit.
@@ -1221,6 +1242,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `A1 out+ out- in+ in- DELAY=300m` | delay line; `MIN=30m MAX=600m GANG=Time` puts the time on a knob, `SWEEP=node` lets a voltage move it |
 | `A1 out+ out- in+ in- chip MIN=… MAX=… GANG=Time` | the same through a chip that has a `.model` |
 | `A1 out+ out- in+ in- chip BY=V1` | the current through `V1` sets the time: `BASE + SCALE / current` seconds, both from the chip's `.model`. For a PT2399 that is the current out of pin 6, and current pushed back into the pin stops its clock; for a bucket brigade the one that drives its clock |
+| `A1 out+ out- in+ in- tank` | a spring reverb tank whose `.model` is `SPRING` |
 | `.chip A1 chip` | puts a chip in place of an ideal line in a robine-spice file; goes above `.circuit` |
 | `O1 anode cathode cell cell … model` | lamp (LED) and up to eight photocells, two nodes for each |
 | `O1 lamp lamp cell cell cell cell … model` | a filament lamp and up to eight photocells, two nodes for each |
@@ -1239,6 +1261,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `.model name PENTODE … VS1=8 VS2=14` | our addition: the screen takes over the current that the plate turns away at low voltage. They are the plate volts at which that has faded, `VS1` slowly (EL34, EL84), `VS2` quickly (beam tubes such as the 6V6, KT66 and 6550). Without them the screen ignores the plate, as in Koren's formula |
 | `.model name BBD STAGES=1024 SMEAR=.15 K2=.0075 K3=.01 FULL=2.03` | bucket brigade: stages, charge left behind, distortion, volts at which it clips |
 | `.model name ECHO CELLS=44000 BASE=… SCALE=… K3=… K3S=… FULL=…` | PT2399; copy it from [PT2399 Echo](pedals/Delays%20and%20reverbs/PT2399%20Echo/pedal.txt) |
+| `.model name SPRING T1=33m T2=41m DECAY=2.4 FC=4300 CHIRPS=100 A=.75 DAMP=10.6k RIPPLE=.12 HIGH=.008 GAIN=.116` | two-spring tank after Välimäki, Parker and Abel (JAES 2010), running at ~48 kHz outside the matrix solver: one-way spring delays (`T2=0` for one spring), decay time, transition frequency, stretched all-pass count per spring (0 to 256), dispersion coefficient, loop damping, all-pass pre-echo/ripple diffusion, high-frequency chirp mix, and output transfer gain |
 | `.model name OPTO S2=1` | VTL5C3. `S2=`, `S3=` … is how much better the second, third … photocell conducts than the first, the same if left out |
 | `.model name LAMP VOLTS=28 AMPS=40m COLD=105` | a filament lamp: its rating and its ohms when cold. `HEAT=` is how much energy warms it by one kelvin (J/K), `TEMP=2200` its kelvins at the rating |
 | … `OHMS=5k GAMMA=.7 S2=1.8` | its photocells: the ohms of the first at the rated light, how strongly they follow the light, and how much better the second, third … conduct than the first. `DARK=10Meg` is the most they reach, `RISE`, `TAU` and `LAG` set how fast they follow |
