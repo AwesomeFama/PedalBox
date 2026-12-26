@@ -8,8 +8,8 @@ schematic parity -> gerbers, BOM and CPL. SCORE=1 stops after the placement, TRI
 WORK= puts everything in another folder, so that several seeds can run at once (four; six ran out of memory).
 
 Coordinates are mm from the board's top left corner. Cables leave at the top edge, the part under test sits at the bottom edge.
-JLCPCB fits the surface-mount parts, all on the top side. The Nano's strips, the sockets, the jack, the add-on headers and
-the thermistor's connector are soldered by hand.
+JLCPCB fits the surface-mount parts except the relays, all on the top side. The relays, the Nano's strips, the sockets, the
+jack, the add-on headers and the thermistor's connector are soldered by hand.
 """
 import os, re, sys, json, math, random, subprocess as sp, zipfile, csv, shutil
 import xml.etree.ElementTree as ET
@@ -51,7 +51,7 @@ for n in XML.iter('net'):
     assert len(nodes) == 1, (n.get('name'), nodes)
     full = n.get('name'); full = full.replace('/', '{slash}') if full.startswith('unconnected-') else full        # as the schematic itself writes it
     assert NETNAME.setdefault(nodes.pop(), full) == full, full
-FITTED = [r for r, p in P.items() if p.get('lcsc')]                                       # by JLCPCB
+FITTED = [r for r, p in P.items() if p.get('lcsc') and not p.get('hand')]                 # by JLCPCB
 FIXED = {'A1': (26.0, 41.6, 180), 'J1': (38.0, 13.6, 270), 'J2': (56.0, 74.0, 90),
          'J5': (56.0+6*PITCH, 74.0, 0), 'J6': (47.5, 73.0, 0), 'J3': (80.5, 71.0, 90), 'J4': (86.0, 44.5, 0)}    # CAL stands two holes away from the part's row
 HOLES = [(4.5, 4.5), (W-4.5, 4.5), (4.5, H-4.5), (W-4.5, H-4.5)]
@@ -97,6 +97,8 @@ for ref, p in P.items():
         f.SetField(fld.get('name'), fld.text or ''); f.GetFieldByName(fld.get('name')).SetVisible(False)
     f.SetExcludedFromPosFiles(ref not in FITTED); f.SetExcludedFromBOM(False)
     pads = {pd.GetNumber(): pd for pd in f.Pads()}
+    if P[ref].get('hand'):                                                                 # solder paste would leave lumps where JLCPCB fits nothing
+        for pd in f.Pads(): ls = pd.GetLayerSet(); ls.RemoveLayer(K.F_Paste); pd.SetLayerSet(ls)
     assert set(pads)-set(p['pins']) == ({'3'} if ref == 'J1' else set()), (ref, set(pads) ^ set(p['pins']))   # the jack's switch is not used
     for num, n in p['pins'].items():
         pads[num].SetNet(nets[n])

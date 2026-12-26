@@ -14,7 +14,7 @@ Pedal Box computes a pedal from its circuit, and each transistor and diode in it
 2. **Give a `.model` line that can be used as it is**, fitted with the plugin's own formulas.
 3. **Be exact enough that the part is the unknown, not the tester.** The aim is a few per cent in current and gain, and a millivolt or two in voltage.
 4. **Not harm or warm the part.** Old germanium parts are scarce, and their leakage changes quickly with temperature.
-5. **Need little skill to build and check.** JLCPCB fits the small parts; what is left is ordinary soldering.
+5. **Need little skill to build and check.** JLCPCB fits the small parts; what is left is ordinary soldering, the four relays being the smallest of it.
 6. **Leave room for op-amps and CD chips** without a new main board.
 
 ## How it works
@@ -58,7 +58,9 @@ The Nano commands zero before moving relays, allows 15 ms each for release and o
 
 **The board is protected from a wrong supply.** The 12 V input has a fuse that resets itself and a diode against reversed polarity. The jumper JP1 keeps 12 V from the op-amps until it is soldered, so the voltage can be measured first. They break above 16 V, so the supply must be a regulated 12 V one with plus in the centre.
 
-The R2 schematic contains 98 parts including 13 test points. The jack, Nano strips, test and CAL sockets, keyed headers and the thermistor's connector J6 are intended for hand assembly.
+The R2 schematic contains 98 parts including 13 test points. The relays, jack, Nano strips, test and CAL sockets, keyed headers and the thermistor's connector J6 are intended for hand assembly.
+
+**The four relays, K1 to K4, are bought separately:** Omron G6K-2F-Y with a 5 V DC coil. JLCPCB's Economic oven is hotter than they allow, so the order files leave them out and their pads get no solder paste. The pads fit only one way round: the end with the stripe goes where the gap between the pads is wider.
 
 The thermistor is not on the board. It hangs on soft leads from J6, a 2-pin JST XH, because a part can sit in any three of the five holes and can be a small plastic body, a tall metal can or a glass diode. [How to make and hold it](../README.md#measure).
 
@@ -105,9 +107,9 @@ No add-on is designed yet, and the measuring program knows only transistors, JFE
 | Measuring and fitting program | works against a simulated board, which is compared with the schematic |
 | Nano's program | runs in the simulation. Native Nano compilation and real relay timing remain unverified |
 | [Schematic](Easily-readable.pdf) | R2, 98 parts and 54 nets. KiCad netlist matches and ERC has zero errors and warnings |
-| Board layout | trial only. [board.py](board.py) places and routes R2 on 100 × 80 mm, and its default placement passes KiCad's design-rule check without errors. One warning needs a look: two vias on the E line have only 0.27 mm between their holes, against the 0.5 mm set. Nobody has reviewed the layout yet |
-| JLCPCB files | `board.py` makes them, but none are kept here. On 2026-12-26 all 22 part types were in stock and the rotations matched EasyEDA's footprints for them; JLCPCB's own placement preview has not been seen |
-| JLCPCB's Economic assembly | the board and all 22 part types qualify by JLCPCB's published limits, with a green 1.6 mm board and 2 to 50 pieces. No quote has been made. Its oven is set to 255 ± 5 °C, but [Omron](https://datasheet.octopart.com/G6K-2F-YDC12-Omron-datasheet-5395161.pdf) allows the relays 250 °C at the terminals and 255 °C on top of the case. Solder K1 to K4 by hand, or order Standard assembly (240 ± 5 °C) |
+| Board layout | trial only. [board.py](board.py) places and routes R2 on 100 × 80 mm, and its default placement passes KiCad's design-rule check without errors. It leaves nine warnings. Four are the relay pads without solder paste, which is intended, and four are print near the board's edge. One needs a look: two vias on the E line have only 0.27 mm between their holes, against the 0.5 mm set. Nobody has reviewed the layout yet |
+| JLCPCB files | `board.py` makes them, but none are kept here. They leave out the relays: 73 parts of 21 types. On 2026-12-26 all were in stock and the rotations matched EasyEDA's footprints for them; JLCPCB's own placement preview has not been seen |
+| JLCPCB's Economic assembly | the board and the 21 part types qualify by JLCPCB's published limits, with a green 1.6 mm board and 2 to 50 pieces. No quote has been made. Its oven is set to 255 ± 5 °C, but [Omron](https://datasheet.octopart.com/G6K-2F-YDC12-Omron-datasheet-5395161.pdf) allows the relays 250 °C at the terminals and 255 °C on top of the case. K1 to K4 are therefore soldered by hand |
 | Real hardware | nothing ordered, built or measured |
 
 The accuracy figures are therefore a forecast. The first real test is a part that is already well known, such as a 2N3904.

@@ -57,7 +57,7 @@ def parts():
         else: r(14, '33k', 'BL', 'PIN_B')
         for j, at in ((k, s+'MID'), (k+1, s+'L')):
             p[f'K{j}'] = dict(kind='RELAY', value='G6K-2F-Y', note='5 V', pins={'1': '+5V', '8': f'L{j}', '3': s+'D', '6': s+'D', '4': at, '5': at, '2': 'NC', '7': 'NC'},
-                              fp='Relay_SMD:Relay_DPDT_Omron_G6K-2F-Y', lcsc='C47190')
+                              fp='Relay_SMD:Relay_DPDT_Omron_G6K-2F-Y', lcsc='C47190', hand=True)      # Economic assembly's oven is too hot for it
             p[f'Q{j}'] = dict(kind='Q_NMOS_GSD', value='2N7002', pins={'1': f'K{j}_ON', '2': 'GND', '3': f'L{j}'}, fp=SOT23, lcsc='C8545')
             two(f'D{j+1}', 'D', '1N4148W', '+5V', f'L{j}', SOD123, 'C81598'); r(32+j, '100k', f'K{j}_ON', 'GND')
     # emitter: the feedback comes from the pin itself, so the 47 ohm is inside the loop
