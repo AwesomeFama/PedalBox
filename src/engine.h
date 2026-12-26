@@ -425,6 +425,7 @@ struct alignas(32) Diodes : Pack {
         const V e = V(is)*vexp(vmin(u*k, 100.)), f = e-is, g = e*k; if (plain) { i[at] = fma(leak, u, f); G = g+leak; return; } V Q, D; c.at(u, Q, D); H = fma(tt, g, D); q[at] = Q = fma(tt, f, Q); i[at] = fma(leak, u, f)+Q-past[at]; G = g+leak+H;
     }
     void carry(const V* dv, V* i, V* q) const { i[at] = fma(G, dv[at], i[at]); q[at] = fma(H, dv[at], q[at]); }
+    void slope(const V* dv, V* o) const { o[at] = G*dv[at]; }
     template<class F> void ones(F f) const { f(&G, 1, at, at, nullptr); }
 };
 
@@ -442,6 +443,7 @@ struct alignas(32) Coupled : Pack {
     void carry(const V* dv, V* i, V* q) const {
         const V a = dv[at], b = dv[at+1]; i[at] = i[at]+G[0]*a+G[1]*b; i[at+1] = i[at+1]+G[2]*a+G[3]*b; q[at] = q[at]+H[0]*a+H[1]*b; q[at+1] = q[at+1]+H[2]*b;
     }
+    void slope(const V* dv, V* o) const { const V a = dv[at], b = dv[at+1]; o[at] = fma(G[0], a, G[1]*b); o[at+1] = fma(G[2], a, G[3]*b); }
     template<class F> void ones(F f) const { f(&s, 1, at+1, at+1, nullptr); }
     template<class F> void twos(F f) const { f(G, 2, at, at, &h); }
 };
@@ -490,6 +492,7 @@ struct alignas(32) Triodes : Pack {
         i[at] = fma(leak, v0, ig); i[at+1] = fma(leak, v1, ik-ig); G[0] = sg+leak; G[1] = sk-sg; G[2] = fma(sk, mu, leak);
     }
     void carry(const V* dv, V* i, V*) const { const V a = dv[at], b = dv[at+1]; i[at] = i[at]+G[0]*a; i[at+1] = i[at+1]+G[1]*a+G[2]*b; }
+    void slope(const V* dv, V* o) const { const V a = dv[at], b = dv[at+1]; o[at] = G[0]*a; o[at+1] = fma(G[1], a, G[2]*b); }
     template<class F> void ones(F f) const { f(G, 1, at, at, nullptr); }
     template<class F> void twos(F f) const { f(G+1, 2, at, at+1, nullptr); }
 };
@@ -520,6 +523,7 @@ struct alignas(32) Pentodes : Pack {                                       // Ko
         G[0] = gg+leak; G[1] = gs; G[2] = fma(gs, m, leak); G[3] = g*sg; G[4] = g*(sp-sg*t); G[5] = fma(all*kvb, one/fma(s, s, one), leak);
     }
     void carry(const V* dv, V* i, V*) const { const V a = dv[at], b = dv[at+1], c = dv[at+2]; i[at] = i[at]+G[0]*a; i[at+1] = i[at+1]+G[1]*a+G[2]*b; i[at+2] = i[at+2]+G[3]*a+G[4]*b+G[5]*c; }
+    void slope(const V* dv, V* o) const { const V a = dv[at], b = dv[at+1], c = dv[at+2]; o[at] = G[0]*a; o[at+1] = fma(G[1], a, G[2]*b); o[at+2] = fma(G[3], a, fma(G[4], b, G[5]*c)); }
     template<class F> void ones(F f) const { f(G, 1, at, at, nullptr); }
     template<class F> void twos(F f) const { f(G+1, 2, at, at+1, nullptr); }
     template<class F> void threes(F f) const { f(G+3, 3, at, at+2, nullptr); }
@@ -533,6 +537,7 @@ struct alignas(32) Amplifiers : Pack {                                     // tr
         i[at] = fma(GMIN, v0, a); i[at+1] = a*t; G[0] = g+V(GMIN); G[1] = g*t; G[2] = a*w*(one-t*t);
     }
     void carry(const V* dv, V* i, V*) const { const V a = dv[at], b = dv[at+1]; i[at] = i[at]+G[0]*a; i[at+1] = i[at+1]+G[1]*a+G[2]*b; }
+    void slope(const V* dv, V* o) const { const V a = dv[at], b = dv[at+1]; o[at] = G[0]*a; o[at+1] = fma(G[1], a, G[2]*b); }
     template<class F> void ones(F f) const { f(G, 1, at, at, nullptr); }
     template<class F> void twos(F f) const { f(G+1, 2, at, at+1, nullptr); }
 };
@@ -551,6 +556,7 @@ struct alignas(32) Others : Pack {
         i[at] = I[0]; G[0] = g[0]; if (size > 1) { i[at+1] = V(I[1])-past[at+1]; q[at+1] = Q; G[1] = g[1]; G[2] = g[2]; H = h; }
     }
     void carry(const V* dv, V* i, V* q) const { i[at] = i[at]+G[0]*dv[at]; if (size > 1) { i[at+1] = i[at+1]+G[1]*dv[at]+G[2]*dv[at+1]; q[at+1] = q[at+1]+H*dv[at+1]; } }
+    void slope(const V* dv, V* o) const { o[at] = G[0]*dv[at]; if (size > 1) o[at+1] = fma(G[1], dv[at], G[2]*dv[at+1]); }
     template<class F> void ones(F f) const { f(G, 1, at, at, nullptr); }
     template<class F> void twos(F f) const { if (size > 1) f(G+1, 2, at, at+1, nullptr); }
 };
@@ -771,7 +777,7 @@ public:
         for (const Device& d : devices) if (d.kind == 'Q') place(bipolars, d); else if (d.kind == 'J') place(jfets, d); else if (d.kind == 'Z') place(triodes, d); else if (d.kind == 'T') place(korens, d); else if (d.kind == 'N') place(pentodes, d); else if (d.kind == 'A') place(amplifiers, d); else if (d.size() == 1 && d.kind != 'D') place(lone, d); else if (d.kind != 'D') place(pairs, d);
         for (bool plain : {true, false}) for (const Device& d : devices) if (d.kind == 'D' && d.plain() == plain) { if (d.twin) place(twins, d); else place(diodes, d); }
         rowsA = nv*W+NX+1+NT+two; strideA = (rowsA+3)&~3; colsA = NX+2+NF; strideB = ((NX+1+NT+two)*C+3)&~3;
-        A.size(strideA*colsA); B.size(strideB*NP); K.size(4*nv*NP); a4.size(strideA/4, colsA); b4.size(strideB/4, NP); k4.size(nv, NP); state.size((NX+2+NF)*C); run = C == 1 ? &Circuit::step<1> : &Circuit::step<2>;
+        A.size(strideA*colsA); B.size(strideB*NP); K.size(4*nv*NP); a4.size(strideA/4, colsA); b4.size(strideB/4, NP); k4.size(nv, NP); s4.size(nv, NP); state.size((NX+2+NF)*C); run = C == 1 ? &Circuit::step<1> : &Circuit::step<2>;
         auto set = [&](V* x, int r, double a) { for (int s = 0; s < C; s++) ((double*)x)[slot[r]*C+s] = a; };
         for (const Device& d : devices) for (int r = d.port; r < d.port+d.size(); r++) {
             const bool tube = d.tube(), pn = !tube && (d.kind != 'M' || (r > d.port && d.is != 0)) && (d.kind != 'A' || r == d.port) && d.kind != 'R', diode = d.kind == 'D' || (d.kind == 'O' && r == d.port), cell = (d.kind == 'O' && !diode) || d.kind == 'R', core = d.kind == 'C', off = (diode && !d.twin) || d.kind == 'Q';
@@ -915,7 +921,7 @@ private:
     // steady: it always follows the bend. top: where a volt more starts to matter more than the circuit around it, then in steps of `tight`; mirror: the same on the other side; far: the most in one step.
     V reach[MAXP], sharp[MAXP], lead[MAXP], steady[MAXP], idle[MAXP], both[MAXP], sink[MAXP], top[MAXP], tight[MAXP], far[MAXP], mirror[MAXP];
     alignas(32) double KU[MAXP*(4*MAXP)], J[(MAXP+1)*(2*MAXP+4)+4], hist[2][2*TAPS+4] = {}, lowbuf[2][2*OVER*TAPS+4] = {}; Filter filter; int hp = 0, lp = 0;
-    alignas(32) double S[MAXP*(4*MAXP)]; bool ready = false; int uses = 0, lull = 0, pause = 0;   // the kept inverse; how often it served; steps to wait before the next one, now and from the start
+    alignas(32) double S[MAXP*(4*MAXP)]; Packed s4; int sSlot[MAXP] = {}, nS = 0; bool ready = false; int uses = 0, lull = 0, pause = 0;   // the kept inverse minus identity; its nonzero columns; how often it served
     void (Circuit::*run)(const double*, double*) = nullptr;
 
     void settle(int s) {                                                   // one side to the resting point
@@ -1177,12 +1183,28 @@ private:
     // y = base + the columns times x, up to eight vectors of rows at a time so that the processor's two multipliers never wait for a sum
     template<int C, int R, class At> static __forceinline void strip(At column, int cols, const double* x, const double* base, double* y, int from) {
         V a = V::any(base+from), b, c, d, e, f, g, h; if constexpr (R > 1) b = V::any(base+from+4); if constexpr (R > 2) c = V::any(base+from+8); if constexpr (R > 3) d = V::any(base+from+12);
-        if constexpr (R > 4) e = V::any(base+from+16); if constexpr (R > 5) f = V::any(base+from+20); if constexpr (R > 6) g = V::any(base+from+24); if constexpr (R > 7) h = V::any(base+from+28);
-        for (int k = 0; k < cols; k++) {
-            const double* m = column(k)+from; const V u = wide<C>(x+k*C); a = fma(V::any(m), u, a); if constexpr (R > 1) b = fma(V::any(m+4), u, b); if constexpr (R > 2) c = fma(V::any(m+8), u, c); if constexpr (R > 3) d = fma(V::any(m+12), u, d);
-            if constexpr (R > 4) e = fma(V::any(m+16), u, e); if constexpr (R > 5) f = fma(V::any(m+20), u, f); if constexpr (R > 6) g = fma(V::any(m+24), u, g); if constexpr (R > 7) h = fma(V::any(m+28), u, h);
+        if constexpr (R <= 4) {
+            V a2, b2, c2, d2; int k = 0;
+            for (; k+1 < cols; k += 2) {
+                const double *m0 = column(k)+from, *m1 = column(k+1)+from; const V u0 = wide<C>(x+k*C), u1 = wide<C>(x+(k+1)*C);
+                a = fma(V::any(m0), u0, a); a2 = fma(V::any(m1), u1, a2);
+                if constexpr (R > 1) { b = fma(V::any(m0+4), u0, b); b2 = fma(V::any(m1+4), u1, b2); }
+                if constexpr (R > 2) { c = fma(V::any(m0+8), u0, c); c2 = fma(V::any(m1+8), u1, c2); }
+                if constexpr (R > 3) { d = fma(V::any(m0+12), u0, d); d2 = fma(V::any(m1+12), u1, d2); }
+            }
+            if (k < cols) {
+                const double* m = column(k)+from; const V u = wide<C>(x+k*C);
+                a = fma(V::any(m), u, a); if constexpr (R > 1) b = fma(V::any(m+4), u, b); if constexpr (R > 2) c = fma(V::any(m+8), u, c); if constexpr (R > 3) d = fma(V::any(m+12), u, d);
+            }
+            y += from; (a+a2).put(y); if constexpr (R > 1) (b+b2).put(y+4); if constexpr (R > 2) (c+c2).put(y+8); if constexpr (R > 3) (d+d2).put(y+12);
+        } else {
+            if constexpr (R > 4) e = V::any(base+from+16); if constexpr (R > 5) f = V::any(base+from+20); if constexpr (R > 6) g = V::any(base+from+24); if constexpr (R > 7) h = V::any(base+from+28);
+            for (int k = 0; k < cols; k++) {
+                const double* m = column(k)+from; const V u = wide<C>(x+k*C); a = fma(V::any(m), u, a); b = fma(V::any(m+4), u, b); c = fma(V::any(m+8), u, c); d = fma(V::any(m+12), u, d);
+                e = fma(V::any(m+16), u, e); if constexpr (R > 5) f = fma(V::any(m+20), u, f); if constexpr (R > 6) g = fma(V::any(m+24), u, g); if constexpr (R > 7) h = fma(V::any(m+28), u, h);
+            }
+            y += from; a.put(y); b.put(y+4); c.put(y+8); d.put(y+12); e.put(y+16); if constexpr (R > 5) f.put(y+20); if constexpr (R > 6) g.put(y+24); if constexpr (R > 7) h.put(y+28);
         }
-        y += from; a.put(y); if constexpr (R > 1) b.put(y+4); if constexpr (R > 2) c.put(y+8); if constexpr (R > 3) d.put(y+12); if constexpr (R > 4) e.put(y+16); if constexpr (R > 5) f.put(y+20); if constexpr (R > 6) g.put(y+24); if constexpr (R > 7) h.put(y+28);
     }
     template<int C, class At> static __forceinline void mul(At column, int cols, int groups, const double* x, const double* base, double* y) {
         for (int g = 0, left = (groups+7)/8; left; left--) {
@@ -1234,26 +1256,43 @@ private:
     static constexpr int ENOUGH = 8, ROUNDS = 3; static constexpr double REST = 1e-5;   // unknowns from which on it pays; rounds at most; the part of the tolerance that may be left
     static __forceinline double most(V a) { return hmax(a); }
     template<int C> void gather(const double* from, double* to) const { for (int k = 0; k < NP; k++) for (int s = 0; s < C; s++) to[k*C+s] = from[slot[k]*C+s]; }
+    template<int C> void applyS(const double* in, double* out) const {
+        if (!s4.full) { mul<C>(s4, S, in, in, out); return; }
+        alignas(32) double c[MAXP*C+4]; for (int k = 0; k < nS; k++) for (int s = 0; s < C; s++) c[k*C+s] = in[sSlot[k]*C+s];
+        const int wide4 = 4*nv; mul<C>([&](int k) { return S+k*wide4; }, nS, nv, c, in, out);
+    }
     template<int C> bool reuse(const double* f, V* dv) {
-        const int wide4 = 4*nv; alignas(32) double c[MAXP*C+4], r[4*MAXP]; static const double none[4*MAXP] = {}; V now[MAXP], charge[MAXP], big = 0.; auto column = [&](int k) { return S+k*wide4; };
-        gather<C>(f, c); mul<C>(column, NP, nv, c, none, (double*)dv); for (int g = 0; g < nv; g++) big = vmax(big, vabs(dv[g])*sharp[g]);
+        alignas(32) double c[MAXP*C+4], r[4*MAXP]; V now[MAXP], big = 0.;
+        applyS<C>(f, (double*)dv); for (int g = 0; g < nv; g++) big = vmax(big, vabs(dv[g])*sharp[g]);
         double was = most(big);
         for (int n = 0; n < ROUNDS; n++) {
-            for (int g = 0; g < nv; g++) now[g] = charge[g] = 0.; each([&](auto& p) { p.carry(dv, now, charge); }); gather<C>((const double*)now, c);
+            each([&](auto& p) { p.slope(dv, now); }); gather<C>((const double*)now, c);
             for (int g = 0; g < nv; g++) (V::load(f+4*g)-dv[g]).store(r+4*g); mul<C>(k4, K.data(), c, r, r);
-            gather<C>(r, c); mul<C>(column, NP, nv, c, none, r); big = 0.; for (int g = 0; g < nv; g++) { const V e = V::load(r+4*g); big = vmax(big, vabs(e)*sharp[g]); dv[g] = dv[g]+e; }
+            applyS<C>(r, r); big = 0.; for (int g = 0; g < nv; g++) { const V e = V::load(r+4*g); big = vmax(big, vabs(e)*sharp[g]); dv[g] = dv[g]+e; }
             const double m = most(big); if (m < 1e-6) return true; if (!(m < .3*was)) return false; if (m*m < REST*was) return true; was = m;   // each round shrinks it by as much as the last one did
         }
         return false;
     }
-    // S from 1-K*G by Gauss and Jordan, in place. Without looking for better pivots: a bad inverse only is of no use.
+    // S from 1-K*G by Gauss and Jordan, in place, then store S-I compacted and packed for fast applyS().
     template<int C> bool invert() {
         const int wide4 = 4*nv; alignas(32) double c[4*MAXP]; V least = 1.;
         for (int k = 0; k < NP; k++) {
             double* p = S+k*wide4; const int at = slot[k]*C; memcpy(c, p, wide4*sizeof(double)); const V pivot = wide<C>(p+at), one = V(1.)/pivot; least = vmin(vabs(pivot), least); if (bits(less(1e-9, least)) != 15) return false;
             for (int s = 0; s < C; s++) c[at+s] -= 1; memset(p, 0, wide4*sizeof(double)); for (int s = 0; s < C; s++) p[at+s] = 1;
+            V nz = 0.; for (int g = 0; g < wide4; g += 4) nz = vmax(nz, vabs(V::load(c+g))); if (!bits(less(0., nz))) continue;   // identity column: nothing to eliminate
             for (int j = 0; j < NP; j++) { double* q = S+j*wide4; const V t = wide<C>(q+at)*one; if (!bits(less(0., vabs(t)))) continue; for (int g = 0; g < wide4; g += 4) fnma(t, V::load(c+g), V::load(q+g)).store(q+g); }
         }
+        nS = 0;
+        for (int k = 0; k < NP; k++) {
+            double* p = S+k*wide4; for (int s = 0; s < C; s++) p[slot[k]*C+s] -= 1;
+            V nz = 0.; for (int g = 0; g < wide4; g += 4) nz = vmax(nz, vabs(V::load(p+g)));
+            if (bits(less(0., nz))) { if (nS != k) memcpy(S+nS*wide4, p, wide4*sizeof(double)); sSlot[nS++] = slot[k]; }
+        }
+        s4.cols = nS; auto one = [](int) { return 1.; };
+        s4.plan(S, false, 0., one, one);
+        size_t nz = 0; for (int k = 0; k < s4.count; k++) nz += (size_t)s4.strips[k].rows*s4.strips[k].count;
+        s4.full = nz > .72*nv*nS;
+        if (!s4.full) { s4.fill(S); for (int k = 0; k < s4.count; k++) { const Packed::Strip& p = s4.strips[k]; for (int j = 0; j < p.count; j++) s4.column[p.to+j] = sSlot[s4.column[p.to+j]]; } }
         return true;
     }
 
@@ -1261,7 +1300,7 @@ private:
     // a tube without grid current one, a diode that blocks none. Its slopes are G = U*W with a narrow U, and (1-W*K*U)*y = W*f, dv = f+K*U*y needs one unknown per
     // answering current. Slopes too small to move any junction by more than `small` are left out: that only makes the step a little less direct, since f = p-v+K*i is exact.
     template<int C> void newton(const V* p, V* dv, double small) {
-        constexpr int W = 4/C; struct Row { const V* w; int from, count; __m256i front; __m256d keep; }; Row rows[3][MAXP]; int have[3] = {}, n = 0; const double* ku[MAXP]; const int wide4 = 4*nv; const double* k0 = K.data();
+        constexpr int W = 4/C; struct Row { const V* w; int from, count, on; __m256i front; }; Row rows[3][MAXP]; int have[3] = {}, n = 0; const double* ku[MAXP]; const int wide4 = 4*nv; const double* k0 = K.data();
         alignas(32) double c[MAXP*C+4], f[4*MAXP+4], base[4*MAXP]; const double* now = (const double*)i;
         for (int k = 0; k < NP; k++) for (int s = 0; s < C; s++) c[k*C+s] = now[slot[k]*C+s];
         for (int g = 0; g < nv; g++) (p[g]-v[g]).store(base+4*g);
@@ -1270,10 +1309,10 @@ private:
         auto take = [&](const V* w, auto count, int from, int drive, const V* h) {
             V m = vabs(w[0]); for (int k = 1; k < count; k++) m = m+vabs(w[k]); V r = reach[drive]; if (h) r = vmax(r, reach[drive+1]*vabs(*h));
             int on = bits(less(small, m*r)); if (C == 2) on |= (on>>1&5)|(on<<1&10); if (!on) return;
-            Row& o = rows[count-1][have[count-1]++]; o = {w, from, std::popcount((unsigned)on), front(on), mask(on).x};
+            rows[count-1][have[count-1]++] = {w, from, std::popcount((unsigned)on), on, front(on)};
             for (int l = 0; l < W; l++) if (on>>l*C&1) {
                 const double* a = k0+portAt[drive*W+l]*wide4;
-                if (h) { const double* b = k0+portAt[(drive+1)*W+l]*wide4; const V t = wide<C>((const double*)h+l*C); double* to = KU+n*wide4; for (int g = 0; g < wide4; g += 4) fma(V::any(b+g), t, V::any(a+g)).store(to+g); a = to; }
+                if (h) { const double* b = k0+portAt[(drive+1)*W+l]*wide4; const V t = wide<C>((const double*)h+l*C); double* to = KU+n*wide4; for (int g = 0; g < wide4; g += 4) fma(V::load(b+g), t, V::load(a+g)).store(to+g); a = to; }
                 ku[n++] = a;
             }
         };
@@ -1282,7 +1321,7 @@ private:
         if (floating) {                                                    // K is so large that K*U*y would lose its digits: solve (1-K*G)*dv = f as it stands
             const int side = (NP*C+3)&~3; alignas(32) double x[MAXP*C+4]; int m = 0; memset(J, 0, (NP+1)*side*sizeof(double));
             for (int k = 0; k < NP; k++) for (int s = 0; s < C; s++) { J[k*side+k*C+s] = 1; J[NP*side+k*C+s] = f[slot[k]*C+s]; }
-            for (int e = 0; e < 3; e++) for (int k = 0; k < have[e]; k++) for (int l = 0; l < W; l++) if (const Row& o = rows[e][k]; bits(V(o.keep))>>l*C&1) {
+            for (int e = 0; e < 3; e++) for (int k = 0; k < have[e]; k++) for (int l = 0; l < W; l++) if (const Row& o = rows[e][k]; o.on>>l*C&1) {
                 const double* a = ku[m++]; for (int z = 0; z <= e; z++) { double* to = J+portAt[(o.from+z)*W+l]*side; const double* w = (const double*)(o.w+z)+l*C; for (int r = 0; r < NP; r++) for (int s = 0; s < C; s++) to[r*C+s] -= a[slot[r]*C+s]*w[s]; }
             }
             for (int s = 0; s < C; s++) careful(J+s, side, C, NP, x+s);
@@ -1293,10 +1332,10 @@ private:
         auto build = [&] {                                                 // W*K*U-1 column by column, then W*f
             for (int c = 0; c <= n; c++) {
                 const double* x = c < n ? ku[c] : f; double *o = J+c*stride, *d = o+c*C;
-                auto put = [&](const Row& r, V t) { V(_mm256_castsi256_pd(_mm256_permutevar8x32_epi32(_mm256_castpd_si256((t&V(r.keep)).x), r.front))).put(o); o += r.count; };
-                for (int k = 0; k < have[0]; k++) { const Row& r = rows[0][k]; const double* a = x+4*r.from; put(r, r.w[0]*V::any(a)); }
-                for (int k = 0; k < have[1]; k++) { const Row& r = rows[1][k]; const double* a = x+4*r.from; put(r, fma(r.w[0], V::any(a), r.w[1]*V::any(a+4))); }
-                for (int k = 0; k < have[2]; k++) { const Row& r = rows[2][k]; const double* a = x+4*r.from; put(r, fma(r.w[0], V::any(a), fma(r.w[1], V::any(a+4), r.w[2]*V::any(a+8)))); }
+                auto put = [&](const Row& r, V t) { V(_mm256_castsi256_pd(_mm256_permutevar8x32_epi32(_mm256_castpd_si256(t.x), r.front))).put(o); o += r.count; };
+                for (int k = 0; k < have[0]; k++) { const Row& r = rows[0][k]; const double* a = x+4*r.from; put(r, r.w[0]*V::load(a)); }
+                for (int k = 0; k < have[1]; k++) { const Row& r = rows[1][k]; const double* a = x+4*r.from; put(r, fma(r.w[0], V::load(a), r.w[1]*V::load(a+4))); }
+                for (int k = 0; k < have[2]; k++) { const Row& r = rows[2][k]; const double* a = x+4*r.from; put(r, fma(r.w[0], V::load(a), fma(r.w[1], V::load(a+4), r.w[2]*V::load(a+8)))); }
                 V(0.).put(o); if (c < n) for (int s = 0; s < C; s++) d[s] -= 1;
             }
         };
@@ -1306,8 +1345,8 @@ private:
         mul<C>([&](int k) { return ku[k]; }, n, nv, y, f, (double*)dv);
         if (n < ENOUGH || slow) return; if (lull) { lull--; return; }
         memset(S, 0, NP*wide4*sizeof(double)); for (int k = 0; k < NP; k++) for (int s = 0; s < C; s++) S[k*wide4+slot[k]*C+s] = 1; int m = 0;
-        for (int e = 0; e < 3; e++) for (int k = 0; k < have[e]; k++) for (int l = 0; l < W; l++) if (const Row& o = rows[e][k]; bits(V(o.keep))>>l*C&1) {
-            const double* a = ku[m++]; for (int z = 0; z <= e; z++) { double* to = S+portAt[(o.from+z)*W+l]*wide4; const V t = wide<C>((const double*)(o.w+z)+l*C); for (int g = 0; g < wide4; g += 4) fnma(t, V::any(a+g), V::load(to+g)).store(to+g); }
+        for (int e = 0; e < 3; e++) for (int k = 0; k < have[e]; k++) for (int l = 0; l < W; l++) if (const Row& o = rows[e][k]; o.on>>l*C&1) {
+            const double* a = ku[m++]; for (int z = 0; z <= e; z++) { double* to = S+portAt[(o.from+z)*W+l]*wide4; const V t = wide<C>((const double*)(o.w+z)+l*C); for (int g = 0; g < wide4; g += 4) fnma(t, V::load(a+g), V::load(to+g)).store(to+g); }
         }
         ready = invert<C>(); uses = 0;
     }
