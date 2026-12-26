@@ -1,0 +1,61 @@
+* PedalPCB's Special Porpoise Fuzz Tremolo, revised 4/14/24: https://docs.pedalpcb.com/project/SpecialPorpoise-PedalPCB.pdf
+* A germanium and a silicon transistor that share an emitter and oscillate by themselves at most settings. Part names and values as in its schematic and parts list, places as on its drill template.
+* Not in the drawing: how much the germanium transistor amplifies and leaks, its capacitances, and which germanium diode D2 is. Q1 is an estimate that amplifies 50 times, and D2 is a 1N34A.
+* Q1 decides how fast it pulses and how high it whistles, so a built one does the same things at other settings.
+.pedal "Special Porpoise"
+.version 1
+.face face.png 56 111
+.about "Fuzz that oscillates by itself, from PedalPCB"
+.led 0 25.4
+.foot 0 -45.1
+*       name     x mm    y mm  start
+.knob   Gravity  -16.5   38.1  0
+.knob   Time      16.5   38.1  0
+.knob   Volume   -16.5   12.7  0.8
+.knob   Space     16.5   12.7  0.5
+.in SRC
+.out OUT
+
+.model 1T308A PNP BF=50 IS=1u ISC=.05u BR=5 NF=1.03 NR=1.03 NC=1.5 VAF=60 IKF=30m RB=30 RE=.5 RC=2 CJE=22p CJC=8p TF=1.5n TR=50n
+.model PN2222A NPN IS=14.34f BF=255.9 NE=1.307 ISE=14.34f VAF=74.03 IKF=.2847 BR=6.092 NC=2 RC=1 RB=10 CJC=7.306p MJC=.3416 VJC=.75 CJE=22.01p MJE=.377 VJE=.75 TF=411p TR=46.91n
+.model 1N914 D IS=2.52n N=1.752 RS=.568 CJO=4p TT=20n
+.model 1N34A D IS=.2u N=1.3 RS=7 CJO=.5p VJ=.1 M=.27
+.model 1N5817 D IS=3.2u N=1.04 RS=.05 CJO=190p
+
+* Supply. The lamp sits before D100 and changes nothing
+V9 JACK 0 9
+D100 JACK V9 1N5817
+R100 V9 VCC 100
+C100 VCC 0 100u
+C101 VCC 0 100n
+
+* Input. Time up lets more lows through
+RSOURCE SRC IN 1k
+R1 IN 0 1Meg
+C1 IN 0 220p
+PTIME IN IN TIME_W 500k C Time
+C2 TIME_W B1 220n
+C3 IN B1 4.7n
+
+* The pair. Gravity up puts more resistance between the emitters and ground
+Q1 C1 B1 EE 1T308A
+R3 B1 C1 68k
+C5 B1 C1 47p
+R4 C1 0 33k
+C6 C1 0 1n
+C7 B2 C1 22u
+Q2 C2 B2 EE PN2222A
+R5 B2 C2 750k
+C8 B2 C2 330p
+C4 EE GRAV_H 10u
+PGRAVITY GRAV_H 0 0 2k B Gravity
+PSPACE SPACE_L SPACE_L VCC 50k B Space
+R6 SPACE_L C2 47k
+
+* Output
+C9 C2 CX 47n
+R2 CX CLIP 4.7k
+D1 CLIP 0 1N914
+D2 0 CLIP 1N34A
+PVOLUME 0 OUT CLIP 100k A Volume
+RLOAD OUT 0 1Meg

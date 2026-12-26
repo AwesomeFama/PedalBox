@@ -1,4 +1,4 @@
-"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|tubes|delays|coils|chips|jazz|vibe|mutron|logic|knobs|rates|pickup|live|loud"""
+"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|tubes|delays|coils|chips|jazz|vibe|mutron|porpoise|logic|knobs|rates|pickup|live|loud"""
 import hashlib, json, re, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
@@ -164,7 +164,8 @@ TESTS = {'jfet': [dict(Gain=1), dict(Gain=.4)], 'tube': [dict(Gain=1), dict(Gain
          'Boss FZ-2': [dict(Gain=.5), dict(Gain=1, Mode=1), dict(Gain=.7, Mode=2, Bass=.2, Treble=.8), dict(Gain=1, Mode=2, Bass=1, Treble=1, Level=0), dict(Gain=.3, Bass=1, Treble=1, Level=1, Balance=1), dict(Gain=0, Mode=1, Bass=0, Treble=0, Level=.8, Balance=0)],
          'Fuzz Face': [dict(Fuzz=1), dict(Fuzz=.5), dict(Fuzz=0, Volume=1)],
          **{'Big Muff '+n: [dict(Sustain=1), dict(Sustain=.3, Tone=1, Volume=1), dict(Sustain=0, Tone=0)] for n in ('Triangle', "Ram's Head", 'Green Russian')},
-         'Fuzz Factory': [dict(Volume=.3), dict(Volume=1, Gate=.75, Comp=0, Drive=0), dict(Volume=1, Gate=0, Comp=.25, Stab=.3), dict(Volume=1, Gate=0, Comp=1, Stab=.65)]}   # the last two squeal
+         'Fuzz Factory': [dict(Volume=.3), dict(Volume=1, Gate=.75, Comp=0, Drive=0), dict(Volume=1, Gate=0, Comp=.25, Stab=.3), dict(Volume=1, Gate=0, Comp=1, Stab=.65)],   # the last two squeal
+         'Special Porpoise': [dict(Volume=.8), dict(Volume=1, Space=0), dict(Volume=.9, Space=1)]}   # where it is silent; the rest is in porpoise()
 tested = lambda n: q if (q := HERE/f'tests/{n}.txt').exists() else where(n)/'pedal.txt'
 
 def device_truth(a):
@@ -438,6 +439,23 @@ def mutron():
             y, _ = play(f, click, 'mutron', Drive=drive, Range=wide, Peak=1, Gain=1); y = y[SR//2-8:]-y[SR//2-100]; h = abs(np.fft.rfft(y, 1<<19)); hz = float(np.argmax(h)*SR/(1<<19)); want = 1/(2*np.pi*nano*1e-9/(1/cell+1/220e3))
             out[f'rest, {name}, {("High", "Low")[wide]}'] = [hz, want]; print(f'filter at rest, Drive {name}, Range {("High", "Low")[wide]}: {hz:.0f} Hz, by formula {want:.0f}')
     save('mutron', out)
+
+PORPOISE = [(0, .5, .5), (0, 1, .5), (.05, .35, 1), (.15, .5, .5), (.5, 0, .5), (1, 0, 0), (.75, .5, .5), (1, 1, .5)]   # Gravity, Time, Space: tremolo, slow pulses of a whistle, whistles, growls
+def porpoise_truth(a): k, u = a; return kept('box_porpoise_'+'_'.join(f'{q}{v}' for q, v in k.items()), u, deck(where('Special Porpoise')/'pedal.txt', **k), step=1e-6, reltol=1e-5)   # at 4e-6 its own whistles are .8 % sharp
+
+def porpoise():
+    """The Special Porpoise left to oscillate after a short note, against ngspice. Two runs drift apart, so not sample by sample: how fast it pulses, the pitch, the level and octave bands. The engine's step makes whistles about 1 % sharp, so the pitch with 2x is there too."""
+    f = where('Special Porpoise')/'pedal.txt'; n = np.arange(3*SR); u = .04*np.sin(2*np.pi*110*n/SR)*((n > SR//20) & (n < SR//4)); out = {}; sets = [dict(Gravity=g, Time=t, Space=s, Volume=1) for g, t, s in PORPOISE]
+    def top(z, rate, low, high): w = np.abs(np.fft.rfft((z-z.mean())*np.hanning(len(z)), 16*len(z))); hz = np.fft.rfftfreq(16*len(z), 1/rate); return float(hz[np.where((hz > low) & (hz < high), w, 0).argmax()])
+    def look(y):
+        z = y[SR:]-y[SR:].mean(); k = SR//1000; loud = np.sqrt(np.mean(z[:len(z)//k*k].reshape(-1, k)**2, 1)); p = np.abs(np.fft.rfft(z*np.hanning(len(z))))**2; hz = np.fft.rfftfreq(len(z), 1/SR)
+        return dict(depth=float(20*np.log10(np.percentile(loud, 95)/np.percentile(loud, 5))), pulse=top(loud, 1000, 1, 200), tone=top(z, SR, 40, 12e3), rms=float(z.std()), bands=[float(10*np.log10(p[(hz > c/2**.5) & (hz < c*2**.5)].sum()/p.sum())) for c in 31.25*2.**np.arange(10)])
+    with ProcessPoolExecutor(8) as ex: refs = list(ex.map(porpoise_truth, [(k, u) for k in sets]))
+    for k, (y0, took) in zip(sets, refs):
+        y, s = play(f, u, 'porpoise', **k); z = np.interp(np.arange(8*len(u))/8, np.arange(len(u)), u); fine = look(play(f, z, 'porpoise2', rate=8*SR, **k)[0][::8])['tone']; a, b = look(y), look(y0[:len(y)]); band = max(abs(p-q) for p, q in zip(a['bands'], b['bands']) if q > -30); r = f"Gravity {k['Gravity']}, Time {k['Time']}, Space {k['Space']}"   # bands 30 dB below the whole do not count
+        out[r] = dict(engine=a, ngspice=b, double_rate_tone=fine, band=band, load=s['load'], ngspice_load=took/(len(u)/SR), stuck=s['stuck']); pulse = f"pulses {a['pulse']:.2f} Hz (ngspice {b['pulse']:.2f}), {a['depth']:.0f} dB deep ({b['depth']:.0f}), " if b['depth'] > 6 else 'steady, '
+        print(f"{r:36s} {pulse}strongest at {a['tone']:.0f} Hz ({b['tone']:.0f}; {fine:.0f} with 2x), {1e3*a['rms']:.1f} mV ({1e3*b['rms']:.1f}), worst octave band {band:.2f} dB, load {100*s['load']:.1f} %, stuck {s['stuck']}")
+    save('porpoise', out)
 
 def hertz(volts, ohms, supply=9., vto=1.37, kp=150e-6, swing=.31, farads=100e-9):
     """The oscillator of a 4046 from its formula, read backwards: from the current to the volts on its control pin that it takes."""

@@ -511,5 +511,32 @@
   "stuck": 0,
   "worst_iterations": 22,
   "iterations": 1.349
+ },
+ "Special Porpoise, 0.8": {
+  "esr": 4.4352425492625225e-07,
+  "band": 0.016376628903899182,
+  "load": 0.07158,
+  "ngspice_load": 4.8320707164178325,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 1.173
+ },
+ "Special Porpoise, 1": {
+  "esr": 4.188885760926759e-07,
+  "band": 0.014405482161489156,
+  "load": 0.07179,
+  "ngspice_load": 4.7884451044771605,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 1.161
+ },
+ "Special Porpoise, 0.9": {
+  "esr": 1.1601272737464237e-06,
+  "band": 0.017770471104580327,
+  "load": 0.07296,
+  "ngspice_load": 4.827614626865669,
+  "stuck": 0,
+  "worst_iterations": 9,
+  "iterations": 1.187
  }
 }

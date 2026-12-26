@@ -21,7 +21,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Compressors and filters | 5 | compressors, wahs, EQs and envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
 | Distortions | 3 | hard clipping |
-| Fuzzes | 20 | fuzzes, octave fuzzes and the Big Muff family |
+| Fuzzes | 21 | fuzzes, octave fuzzes and the Big Muff family |
 | Modulation | 7 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
 | Testing circuits | 1 | breadboards and experiments |
 
@@ -787,6 +787,43 @@ With Drive at 0.5 and Gate at 0 it whistles instead, from 2 kHz at Stab 0.7 down
 - **Choose your pickup under Pickup.** Without it a third of an octave can be 7 dB off, and the guitar's Volume does not change the squeal.
 - It has not been compared with a built pedal.
 
+## Special Porpoise
+
+[This fuzz that oscillates by itself](pedals/Fuzzes/Special%20Porpoise/pedal.txt) is read from [PedalPCB's build document](https://docs.pedalpcb.com/project/SpecialPorpoise-PedalPCB.pdf), revised 4/14/24. Knobs and lamp are where its drill template has them. A germanium and a silicon transistor share an emitter, and their loop pulses, growls or whistles at most settings.
+
+| | |
+|---|---|
+| Worst error against ngspice where it is silent, five knob settings | 0.0001 % |
+| Worst 1/3-octave band there | 0.02 dB |
+| Oscillating, seven settings | pulses within 1 %, whistles 0.2 to 1.1 % sharp and within 0.2 % with 2x, level within 2.5 %, octave bands within 0.8 dB |
+| Load, mono / stereo | about 8 / 10 % as it starts, about 20 / 30 % when it whistles, measured in turns with Muff-TS R4 and Percolator R1 and scaled to their figures |
+
+ngspice read a netlist typed separately from the drawing at the silent settings, so a slip in typing would have shown. A misread drawing would not. For the oscillation it read `pedal.txt`.
+
+| Knob | What it does |
+|---|---|
+| Gravity | from pulses to a whistle, and lower in pitch the further it is up |
+| Time | lets lows through to the loop. Up, it pulses faster, and with Gravity up the whistle breaks into a growl |
+| Space | the silicon transistor's bias. Up, the pulses are slower |
+| Volume | as loud as the guitar at about 0.7, 3 dB louder where it starts, 0.8, and 11 dB louder fully up |
+
+With nothing played and Space at 0.5 it does this:
+
+| Gravity | Time 0 | Time 0.35 | Time 0.5 | Time 1 |
+|---|---|---|---|---|
+| 0 | silent | 8 pulses a second | 10 pulses a second | 19 pulses a second |
+| 0.15 | a 6.2 kHz whistle, 2.5 pulses a second | 6 kHz, 3 pulses | 6 kHz, 3.7 pulses | growl, 23 Hz |
+| 0.5 | whistle, 4.9 kHz | 4.4 kHz, 2.6 pulses | 3.9 kHz, 13 pulses | growl, 123 Hz |
+| 1 | whistle, 3.2 kHz | growl, 25 Hz | growl, 148 Hz | growl, 90 Hz |
+
+- **For tremolo play softly, with Gravity at 0 and Time from 0.35 to 0.5.** A held note of 10 mV is chopped by 14 dB. One of 30 mV nearly or fully stops the pulses, and they come back as it dies away. With Gravity at 0.15 it takes about 100 mV to stop them. The guitar's volume knob therefore works as a tremolo control.
+- **A real one does the same things at other settings and pitches.** The document does not say how much the germanium transistor amplifies and leaks, its capacitances, or which germanium diode is used. Here it amplifies 50 times. Between 25 and 120 times the slow pulses at Gravity 0 and Time 0.5 go from 11 to 9.7 a second, the growl with both fully up from 79 to 97 Hz, and the whistle with Gravity alone up from 2.5 to 3.8 kHz.
+- **Choose your pickup under Pickup.** With one the whistles drop to about 1 to 1.4 kHz.
+- **Some growls are irregular**, as at Gravity 0.75 and Time 0.5. There it growls at 73 Hz against ngspice's 79, and each gives between 73 and 85 Hz as its time step changes.
+- **Two runs drift apart**, as with the Fuzz Factory, so the oscillation was not compared sample by sample.
+- **Not modelled:** noise, drift with temperature, and a weak battery.
+- It has not been compared with a built pedal.
+
 ## Boss BF-2
 
 [The Boss BF-2 flanger of 1980](pedals/Modulation/Boss%20BF-2/pedal.txt), from the schematic of [madbean's Fraudhacker](https://www.madbeanpedals.com/projects/_folders/FilterMod/pdf/Fraudhacker24.pdf), a copy of it. That one switches with a relay, so the Boss's electronic switch and the buffer behind it are missing.
@@ -1127,11 +1164,12 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the Boss FZ-2, the Fuzz Face, the Big Muffs and the Fuzz Factory, the op-amp pedals with the Intersound IVP, the Protolith and the part of the Flock without logic, and the tube, MOSFET and coil ones |
+| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the Boss FZ-2, the Fuzz Face, the Big Muffs, the Fuzz Factory and the Special Porpoise where it is silent, the op-amp pedals with the Intersound IVP, the Protolith and the part of the Flock without logic, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell, two on one LED, the filament lamp |
 | `check.py flanger` | the Boss BF-2: sound path and sweep against ngspice, how far the delay goes, that Res does not whistle |
 | `check.py vibe` | the Uni-Vibe: the whole pedal against ngspice, and a photocell against resistances measured in an original |
 | `check.py mutron` | the Mu-Tron III: the whole pedal against ngspice, and where its filter rests against the formula |
+| `check.py porpoise` | the Special Porpoise oscillating by itself against ngspice: how fast it pulses, pitch, level and octave bands |
 | `check.py jazz` | the Roland JC-120: both speakers and the slow oscillator against ngspice |
 | `check.py chips` | the delay chips, the photocell and the LM13700 against their data sheets |
 | `check.py logic` | the logic against its formulas, the CD4046's oscillator against its data sheet, a phase-locked loop against one solved from edge to edge, a Schmitt trigger against its own thresholds |
