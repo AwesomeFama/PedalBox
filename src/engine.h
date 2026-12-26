@@ -746,7 +746,7 @@ public:
         for (const Device& d : devices) if (d.kind == 'Q') place(bipolars, d); else if (d.kind == 'J') place(jfets, d); else if (d.kind == 'Z') place(triodes, d); else if (d.kind == 'N') place(pentodes, d); else if (d.kind == 'A') place(amplifiers, d); else if (d.size() == 1 && d.kind != 'D') place(lone, d); else if (d.kind != 'D') place(pairs, d);
         for (bool plain : {true, false}) for (const Device& d : devices) if (d.kind == 'D' && d.plain() == plain) { if (d.twin) place(twins, d); else place(diodes, d); }
         rowsA = nv*W+NX+1+NT+two; strideA = (rowsA+3)&~3; colsA = NX+2+NF; strideB = ((NX+1+NT+two)*C+3)&~3;
-        A.size(strideA*colsA); B.size(strideB*NP); K.size(4*nv*NP); a4.size(strideA/4, colsA); b4.size(strideB/4, NP); k4.size(nv, NP); state.size((NX+2+NF)*C); work.resize(N*N); rhs.resize(N*(NX+NP+2+NF)); run = C == 1 ? &Circuit::step<1> : &Circuit::step<2>;
+        A.size(strideA*colsA); B.size(strideB*NP); K.size(4*nv*NP); a4.size(strideA/4, colsA); b4.size(strideB/4, NP); k4.size(nv, NP); state.size((NX+2+NF)*C); run = C == 1 ? &Circuit::step<1> : &Circuit::step<2>;
         auto set = [&](V* x, int r, double a) { for (int s = 0; s < C; s++) ((double*)x)[slot[r]*C+s] = a; };
         for (const Device& d : devices) for (int r = d.port; r < d.port+d.size(); r++) {
             const bool tube = d.tube(), pn = !tube && (d.kind != 'M' || (r > d.port && d.is != 0)) && (d.kind != 'A' || r == d.port) && d.kind != 'R', diode = d.kind == 'D' || (d.kind == 'O' && r == d.port), cell = (d.kind == 'O' && !diode) || d.kind == 'R', core = d.kind == 'C', off = (diode && !d.twin) || d.kind == 'Q';
@@ -770,11 +770,14 @@ public:
             auto again = [&](auto& list, const Device& d) { for (auto& p : list) if (const int l = slot[d.port]-p.at*W; l >= 0 && l < W) { p.n = std::max(p.n, l+1); p.add(d, l, C, 2*rate*SLOW); } };
             for (const Device& d : devices) if (d.kind == 'Q') again(fine.bipolars, d); else if (d.kind == 'J') again(fine.jfets, d); else if (d.twin) again(fine.twins, d); else again(fine.diodes, d);
         }
-        filters(); sizes(std::make_integer_sequence<int, MAXP>()); values = knobs; values.push_back(guitar.volume); values.push_back(guitar.tone); fold(values); rest();
+        for (size_t k = 0; k < pots.size(); k++) { const Pot& p = pots[k]; const double mid = 1/std::max(p.r/2, .02); if (p.a != p.w) { halves.push_back({p.a, p.w, mid}); halfOf.push_back(2*(int)k); } if (p.w != p.b) { halves.push_back({p.w, p.b, mid}); halfOf.push_back(2*(int)k+1); } }
+        filters(); sizes(std::make_integer_sequence<int, MAXP>()); values = knobs; values.push_back(guitar.volume); values.push_back(guitar.tone); base(); if (flips) { zoom(); base(); zoom(); } fold(); calm(); rest();
     }
 
     void turn(int control, double value) { values[control] = value; }      // then fold()
-    void fold() { fold(values); fine.stale = true; }
+    void fold() { if (fold(values)) calmed = false; fine.stale = true; }
+    void calm() { if (!calmed) tighten(); fine.stale = calmed = true; }               // the knobs have come to rest: what does little where they stand now is left out of the work
+    double effort() const { return (strideA*colsA+strideB*NP+4.*nv*NP)*(1+ease.moving.size()); }   // what fold() costs with the knobs that move now, in numbers to work out
 
     // Start from the resting voltages, as if the pedal had been on for a while.
     // warm: search from the last resting point. Allocates nothing after the first time, so the audio thread may call it. side: only one of them, when the other plays on.
@@ -839,7 +842,7 @@ private:
         vector<V> x; vector<int> column; vector<Strip> strips; vector<std::array<uint64_t, 4>> used; vector<double> cost; vector<int> cut; int count = 0, groups = 0, cols = 0; bool full = false;   // full: hardly anything is left out, and the matrix as it is reads faster
         void size(int rows, int columns) { groups = rows; cols = columns; x.assign((size_t)groups*cols+1, 0.); column.assign((size_t)groups*cols+1, 0); strips.resize(groups+1); used.resize(groups+1); cost.resize(groups+1); cut.resize(groups+1); }
         // row, col: how large a number in that row and column may be before it matters is limit*row/col. once: a row serves both sides
-        template<class Row, class Col> void pack(const double* m, bool once, double limit, Row row, Col col) {
+        template<class Row, class Col> void plan(const double* m, bool once, double limit, Row row, Col col) {
             const int stride = 4*groups;
             for (int g = 0; g < groups; g++) {
                 used[g] = {}; double least[4]; for (int l = 0; l < 4; l++) { const int r = 4*g+l; double most = 0; for (int c = 0; c < cols; c++) most = std::max(most, std::abs(m[c*stride+r])*col(c)); least[l] = limit*std::min(row(r), most); }
@@ -856,18 +859,28 @@ private:
             count = 0; for (int e = groups; e; e -= cut[e]) strips[count++] = {e-cut[e], cut[e]}; size_t at = 0, to = 0;
             for (int k = 0; k < count; k++) {
                 Strip& p = strips[k]; std::array<uint64_t, 4> all = {}; for (int g = 0; g < p.rows; g++) for (int w = 0; w < 4; w++) all[w] |= used[p.from+g][w]; p.at = at; p.to = to; p.count = 0;
-                for (int c = 0; c < cols; c++) if (all[c>>6]>>(c&63)&1) { column[to++] = c; p.count++; for (int g = 0; g < p.rows; g++) x[at++] = V::any(m+c*stride+4*(p.from+g)); }
+                for (int c = 0; c < cols; c++) if (all[c>>6]>>(c&63)&1) { column[to++] = c; p.count++; at += p.rows; }
             }
             full = !once && at > .85*groups*cols;
         }
+        void fill(const double* m) {
+            if (full) return; const int stride = 4*groups; V* to = x.data();
+            for (int k = 0; k < count; k++) { const Strip& p = strips[k]; const int* c = column.data()+p.to; for (int j = 0; j < p.count; j++) { const double* from = m+c[j]*stride+4*p.from; for (int g = 0; g < p.rows; g++) *to++ = V::any(from+4*g); } }
+        }
+        void shape(const Packed& o) { count = o.count; full = o.full; std::copy(o.strips.begin(), o.strips.begin()+count, strips.begin()); std::copy(o.column.begin(), o.column.end(), column.begin()); }   // the same cut, for other numbers
     };
+    // What a knob does to the matrices. Each half of a pot is a branch whose conductance alone changes, so the circuit is solved once, with every pot in its middle, and a turned knob only takes away
+    // what its branches change: P holds what a current through each branch does to every row, Q what every column does to the voltage across it, and in its last columns what the branches do to each other.
+    // Branches at rest are worked into a second set (1), so a move costs no more than the branches that move. In the middle no branch is far from any of its values in the direction that would cost digits.
+    struct Ease { Matrix A, B, K, P, A1, B1, K1, P1; vector<double> Q, Q1, off; vector<int> moving, still, every; vector<char> moves; Packed a, b, k; bool fresh = true; } ease;   // off: conductances, less those in the middle; a, b, k: how to cut the matrices so that it holds wherever the knobs stand
+    bool calmed = false; vector<Link> halves; vector<int> halfOf; vector<V> share;              // the branches, with their conductance in the middle; twice their pot, plus one for its lower half
     Matrix A, B, K, state; Packed a4, b4, k4; int sides, nodes = 0, outs[2] = {}, rowsA, strideA, colsA, strideB; bool two = false;   // outs: the nodes heard, the second only if there are two
     // What moves by itself on every side: photocells, the filaments that light them, and the friction in cores
     struct Bulb { Filament wire; Device* device; int lane; }; vector<Bulb> bulbs; struct Glow { Cell cell; Device* device; int lane, bulb; }; struct Drag { int port, lane; std::unique_ptr<Friction> friction; }; vector<Glow> glows; vector<Drag> drags;
     vector<Bipolars> bipolars; vector<Jfets> jfets; vector<Twins> twins; vector<Diodes> diodes; vector<Triodes> triodes; vector<Pentodes> pentodes; vector<Amplifiers> amplifiers; vector<Others> lone, pairs;
     // flips: transistors that may feed each other, and nothing here that flip() could not follow; last: the state one step ago, or its change within a short step
     static constexpr int HARD = 30, SLOW = 16; bool flips = false, slow = false; double last[2*(MAXX+2*MAXF+12)] = {}; V flow[MAXP];
-    struct Fine { Matrix A, B, K; Packed a4, b4, k4; vector<double> gc; vector<Bipolars> bipolars; vector<Jfets> jfets; vector<Twins> twins; vector<Diodes> diodes; V reach[MAXP]; bool floating = false, stale = true; } fine;
+    struct Fine { Matrix A, B, K; Packed a4, b4, k4; Ease ease; vector<double> gc; vector<Bipolars> bipolars; vector<Jfets> jfets; vector<Twins> twins; vector<Diodes> diodes; V reach[MAXP]; bool floating = false, stale = true; } fine;
     bool floating = false;                                                 // a node that only devices reach, like the middle of two diodes in a row
     int nv = 0, slot[MAXP] = {}, portAt[4*MAXP] = {}; vector<int> plates, inputs;   // vectors of junctions; the place of every port among them, counted in numbers of one side, and back; the vectors with plates of pentodes and with inputs of transconductance amplifiers
     V v[MAXP], vold[MAXP], dold[MAXP], i[MAXP], q[MAXP], past[MAXP];       // voltages, those of the last step and their change; currents; charges as currents
@@ -1029,41 +1042,93 @@ private:
 
     double sign(int k) const { return coil[k] < 0 ? 1 : -1; }
 
-    // Everything that depends on the knobs. No memory is allocated, so the audio thread may call it.
-    void fold(const vector<double>& knobs) {
-        work = S0; withPots(work, knobs); for (int k = 0; k < nodes; k++) work[k*N+k] += 1e-13;
+    double half(int j, const vector<double>& knobs) const { const Pot& p = pots[halfOf[j]/2]; const double t = pedal::taper(p.taper, knobs[p.control]*p.scale); return 1/std::max(p.r*(halfOf[j]&1 ? 1-t : t), .02); }
+
+    // The circuit with every pot in the middle, and what each half of a pot does to it.
+    void base() {
+        const int m = NX+NP+2+NF, R = (int)halves.size(), all = m+R, C = sides, first = nv*4/C, wide = colsA+NP+R, tall = strideA+strideB+4*nv; Ease& e = ease;   // columns: constant, input, capacitors, ports, known sources, branches
+        work.assign(std::max(N*N, R*R), 0); std::copy(S0.begin(), S0.end(), work.begin()); rhs.assign(std::max(N*all, R*wide), 0); share.resize(R+1);
+        for (const Link& h : halves) stamp(work, h.a, h.b, h.v); for (int k = 0; k < nodes; k++) work[k*N+k] += 1e-13;
         for (int k = 0; k < NX; k++) {
             if (coil[k] < 0) { stamp(work, caps[k].a, caps[k].b, gc[k]); continue; }
             double* r = &work[coil[k]*N]; if (const auto& z = windings[k].z; !z.empty()) { for (const auto& [j, h] : z) r[coil[j]] = -h; continue; }
             if (caps[k].a >= 0) r[caps[k].a] = gc[k]; if (caps[k].b >= 0) r[caps[k].b] = -gc[k]; r[coil[k]] = -1;
         }
-        const int m = NX+NP+2+NF; std::fill(rhs.begin(), rhs.end(), 0);   // columns: constant, input, capacitors, ports, known sources
-        for (int k = 0; k < NF; k++) rhs[(nodes+known[k])*m+2+NX+NP+k] = 1;
+        auto from = [&](const Link& l, int c, double x) { if (l.a >= 0) rhs[l.a*all+c] += x; if (l.b >= 0) rhs[l.b*all+c] -= x; };
+        for (int k = 0; k < NF; k++) rhs[(nodes+known[k])*all+2+NX+NP+k] = 1;
+        for (int r = 0; r < N; r++) { rhs[r*all] = b0[r]; rhs[r*all+1] = bu[r]; }
+        for (int k = 0; k < NX; k++) if (coil[k] >= 0) rhs[coil[k]*all+2+k] = 1; else from(caps[k], 2+k, 1);
+        for (const Flow& f : flows) from({f.a, f.b, 0}, 2+NX+f.port, -f.share);
+        for (int j = 0; j < R; j++) from(halves[j], m+j, 1);
+        solve(work, rhs, N, all);
+        auto pick = [&](const Link& l, int c) { return (l.a >= 0 ? rhs[l.a*all+c] : 0)-(l.b >= 0 ? rhs[l.b*all+c] : 0); };
+        auto volt = [&](int k, int c) { const Winding& w = windings[k]; const double x = pick(caps[k], c); return w.core < 0 ? x : x-w.n*rhs[w.core*all+c]; };
+        auto inA = [&](double* a, int c) {                                 // the junctions come first, in the order of the packs; a spare place has a row of zeros
+            for (int r = 0; r < NP; r++) a[slot[r]] = pick(ports[r], c); a += first;
+            for (int r = 0; r < NX; r++) a[r] = sign(r)*(2*gc[r]*volt(r, c)-(c == 2+r ? 1 : 0));   // next state of capacitor r; a coil's runs the other way
+            a[NX] = rhs[outs[0]*all+c]; for (int r = 0; r < NT; r++) a[NX+1+r] = pick(taps[r], c); if (two) a[NX+1+NT] = rhs[outs[1]*all+c];
+        };
+        auto put = [&](double* m, int r, double x) { for (int s = 0; s < C; s++) m[r*C+s] = x; };
+        auto inB = [&](double* b, int c) { for (int r = 0; r < NX; r++) put(b, r, sign(r)*2*gc[r]*volt(r, c)); put(b, NX, rhs[outs[0]*all+c]); for (int r = 0; r < NT; r++) put(b, NX+1+r, pick(taps[r], c)); if (two) put(b, NX+1+NT, rhs[outs[1]*all+c]); };
+        auto inK = [&](double* k, int c) { for (int r = 0; r < NP; r++) put(k, slot[r], pick(ports[r], c)); };
+        for (auto [x, n] : {std::pair(&e.A, strideA*colsA), {&e.B, strideB*NP}, {&e.K, 4*nv*NP}, {&e.P, tall*R}}) x->size(n);
+        e.A1 = e.A; e.B1 = e.B; e.K1 = e.K; e.P1 = e.P; e.Q.assign(R*wide, 0); e.Q1 = e.Q; e.off.assign(R, 0); e.moves.assign(R, 0); e.moving.clear(); e.moving.reserve(R); e.still.clear(); e.still.reserve(R); e.every.resize(R); for (int j = 0; j < R; j++) e.every[j] = j; e.fresh = true;
+        auto column = [&](int c) { return c < NX+2 ? c : c < colsA ? c+NP : c < colsA+NP ? 2+NX+c-colsA : m+c-colsA-NP; };
+        for (int c = 0; c < colsA; c++) inA(e.A.data()+c*strideA, column(c)); for (int c = 0; c < NP; c++) { inB(e.B.data()+c*strideB, 2+NX+c); inK(e.K.data()+c*4*nv, 2+NX+c); }
+        for (int j = 0; j < R; j++) { double* p = e.P.data()+j*tall; inA(p, m+j); inB(p+strideA, m+j); inK(p+strideA+strideB, m+j); for (int c = 0; c < wide; c++) e.Q[j*wide+c] = pick(halves[j], column(c)); }
+        // The most a number can become: what a branch takes away grows with its conductance towards P*Q over what the branch does to itself
+        Matrix a = e.A, b = e.B, k = e.K; auto most = [&](Matrix& x, int cols, int rows, int at, int col) {
+            for (int c = 0; c < cols; c++) for (int r = 0; r < rows; r++) { double& y = x[c*rows+r]; y = std::abs(y); for (int j = 0; j < R; j++) { const double* q = &e.Q[j*wide]; y += std::abs(e.P[j*tall+at+r]*q[col+c])/std::max(std::abs(q[colsA+NP+j]), 1e-3); } }
+        };
+        most(a, colsA, strideA, 0, 0); most(b, NP, strideB, strideA, colsA); most(k, NP, 4*nv, strideA+strideB, colsA);
+        e.a.size(strideA/4, colsA); e.b.size(strideB/4, NP); e.k.size(nv, NP); pack(e.a, e.b, e.k, a.data(), b.data(), k.data(), .01, false); for (Packed* p : {&e.a, &e.b, &e.k}) p->x = {};
+    }
+    // Worked out afresh from the middle, with every branch at once, so that the sound depends on where the knobs stand and not on how they came there.
+    void tighten() { divide(ease.every, ease.Q); take(A, B, K, ease.A, ease.B, ease.K, ease.every, ease.P); bounds(); pack(a4, b4, k4, A.data(), B.data(), K.data(), 1); for (int j : ease.moving) ease.moves[j] = 0; ease.moving.clear(); }
+    void pack(Packed& a, Packed& b, Packed& k, const double* A, const double* B, const double* K, double part, bool fill = true) {
+        const int C = sides, first = nv*4/C; auto one = [](int) { return 1.; }; auto size = [&](int r) { return r >= 0 && r < NX ? gc[r] : 1.; };   // the state of a capacitor is a current: what it takes to move it by a volt
+        a.plan(A, C == 2, part*1e-12, [&](int r) { return size(r-first); }, [&](int c) { return size(c-2); }); b.plan(B, false, part*1e-10, [&](int r) { return size(r/C); }, one); k.plan(K, false, part*1e-10, one, one);
+        if (fill) { a.fill(A); b.fill(B); k.fill(K); }
+    }
+    // Leaves in rhs, for every branch of the set, how much of its P each column takes away.
+    void divide(const vector<int>& set, const vector<double>& Q) {
+        const int n = (int)set.size(), own = colsA+NP, wide = own+(int)halves.size();
+        for (int i = 0; i < n; i++) { const double g = ease.off[set[i]], *q = &Q[set[i]*wide], s = 1/std::max(1., std::abs(g*q[own+set[i]])); for (int k = 0; k < n; k++) work[i*n+k] = s*g*q[own+set[k]]+(i == k ? s : 0); for (int c = 0; c < wide; c++) rhs[i*wide+c] = s*g*q[c]; }
+        solve(work, rhs, n, wide);
+    }
+    // to = from without what the set takes away from one column, rows `at` to `at`+n of P
+    void take(double* to, const double* from, const vector<int>& set, Matrix& P, int at, int n, int col) {
+        const int many = (int)set.size(), wide = colsA+NP+(int)halves.size(), tall = strideA+strideB+4*nv; const double* p = P.data()+at; for (int i = 0; i < many; i++) share[i] = V(rhs[i*wide+col]);
+        for (int r = 0; r < n; r += 4) { V x = V::any(from+r); for (int i = 0; i < many; i++) x = fnma(V::any(p+set[i]*tall+r), share[i], x); x.put(to+r); }
+    }
+    void take(Matrix& a, Matrix& b, Matrix& k, Matrix& a0, Matrix& b0, Matrix& k0, const vector<int>& set, Matrix& P) {
+        for (int c = 0; c < colsA; c++) take(a.data()+c*strideA, a0.data()+c*strideA, set, P, 0, strideA, c);
+        for (int c = 0; c < NP; c++) { take(b.data()+c*strideB, b0.data()+c*strideB, set, P, strideA, strideB, colsA+c); take(k.data()+c*4*nv, k0.data()+c*4*nv, set, P, strideA+strideB, 4*nv, colsA+c); }
+    }
+
+    // Everything that depends on the knobs. No memory is allocated, so the audio thread may call it. Quick as long as the same knobs move; calm() when they are done.
+    // Returns whether anything changed.
+    bool fold(const vector<double>& knobs) {
         for (int s = 0; s < sides; s++) for (Line& l : lines[s]) if (!l.by) l.turn(l.control < 0 ? 0 : knobs[l.control]);
         for (int s = 0; s < sides; s++) for (Logic& l : logic[s]) if (l.control >= 0) l.turn(knobs[l.control]);
         for (Wave& w : waves) w.speed = (w.control < 0 ? w.lo : w.lo*std::pow(w.hi/w.lo, knobs[w.control]))/rate;
-        for (int r = 0; r < N; r++) { rhs[r*m] = b0[r]; rhs[r*m+1] = bu[r]; }
-        for (int k = 0; k < NX; k++) if (coil[k] >= 0) rhs[coil[k]*m+2+k] = 1; else { if (caps[k].a >= 0) rhs[caps[k].a*m+2+k] += 1; if (caps[k].b >= 0) rhs[caps[k].b*m+2+k] -= 1; }
-        for (const Flow& f : flows) { if (f.a >= 0) rhs[f.a*m+2+NX+f.port] -= f.share; if (f.b >= 0) rhs[f.b*m+2+NX+f.port] += f.share; }
-        solve(work, rhs, N, m);
-        auto pick = [&](const Link& l, int c) { return (l.a >= 0 ? rhs[l.a*m+c] : 0)-(l.b >= 0 ? rhs[l.b*m+c] : 0); };
-        auto volt = [&](int k, int c) { const Winding& w = windings[k]; const double x = pick(caps[k], c); return w.core < 0 ? x : x-w.n*rhs[w.core*m+c]; };
-        const int C = sides, first = nv*4/C;                               // the junctions come first, in the order of the packs; a spare place has a row of zeros
-        for (int col = 0; col < colsA; col++) {
-            double* a = A.data()+col*strideA; const int c = col < NX+2 ? col : col+NP; for (int r = 0; r < NP; r++) a[slot[r]] = pick(ports[r], c); a += first;
-            for (int r = 0; r < NX; r++) a[r] = sign(r)*(2*gc[r]*volt(r, c)-(c == 2+r ? 1 : 0));   // next state of capacitor r; a coil's runs the other way
-            a[NX] = rhs[outs[0]*m+c]; for (int r = 0; r < NT; r++) a[NX+1+r] = pick(taps[r], c); if (two) a[NX+1+NT] = rhs[outs[1]*m+c];
+        Ease& e = ease; const int R = (int)halves.size(), own = colsA+NP, wide = own+R, tall = strideA+strideB+4*nv; bool more = e.fresh; e.fresh = false;
+        for (int j = 0; j < R; j++) if (const double x = half(j, knobs)-halves[j].v; x != e.off[j]) { e.off[j] = x; if (!e.moves[j]) { e.moves[j] = 1; e.moving.push_back(j); more = true; } }
+        if (!more && e.moving.empty()) return false;
+        if (more) {
+            e.still.clear(); for (int j = 0; j < R; j++) if (!e.moves[j]) e.still.push_back(j); divide(e.still, e.Q); take(e.A1, e.B1, e.K1, e.A, e.B, e.K, e.still, e.P);
+            for (int j : e.moving) {
+                take(e.P1.data()+j*tall, e.P.data()+j*tall, e.still, e.P, 0, tall, own+j); double* q = &e.Q1[j*wide]; std::copy(&e.Q[j*wide], &e.Q[j*wide]+wide, q);
+                for (size_t i = 0; i < e.still.size(); i++) { const double h = e.Q[j*wide+own+e.still[i]], *y = &rhs[i*wide]; for (int c = 0; c < wide; c++) q[c] -= h*y[c]; }
+            }
+            a4.shape(e.a); b4.shape(e.b); k4.shape(e.k);
         }
-        for (int k = 0; k < NF; k++) for (int s = 0; s < sides; s++) for (Logic& l : logic[s]) if (l.self >= 0 && l.source == known[k]) l.slope = A.data()[(2+NX+k)*strideA+first+NX+1+l.self];
+        divide(e.moving, e.Q1); take(A, B, K, e.A1, e.B1, e.K1, e.moving, e.P1); a4.fill(A.data()); b4.fill(B.data()); k4.fill(K.data()); bounds(); return true;
+    }
+    void bounds() {
+        const int C = sides, first = nv*4/C; for (int k = 0; k < NF; k++) for (int s = 0; s < sides; s++) for (Logic& l : logic[s]) if (l.self >= 0 && l.source == known[k]) l.slope = A.data()[(2+NX+k)*strideA+first+NX+1+l.self];
         floating = false;
-        for (int c = 0; c < NP; c++) {
-            double *b = B.data()+c*strideB, *k = K.data()+c*4*nv, most = 0; auto put = [&](double* m, int r, double x) { for (int s = 0; s < C; s++) m[r*C+s] = x; };
-            for (int r = 0; r < NX; r++) put(b, r, sign(r)*2*gc[r]*volt(r, 2+NX+c)); put(b, NX, rhs[outs[0]*m+2+NX+c]); for (int r = 0; r < NT; r++) put(b, NX+1+r, pick(taps[r], 2+NX+c)); if (two) put(b, NX+1+NT, rhs[outs[1]*m+2+NX+c]);
-            for (int r = 0; r < NP; r++) { const double x = pick(ports[r], 2+NX+c); put(k, slot[r], x); most = std::max(most, std::abs(x)); } put((double*)reach, slot[c], most); floating |= most > 1e9;
-        }
-        auto one = [](int) { return 1.; }; auto size = [&](int r) { return r >= 0 && r < NX ? gc[r] : 1.; };   // the state of a capacitor is a current: what it takes to move it by a volt
-        a4.pack(A.data(), C == 2, 1e-12, [&](int r) { return size(r-first); }, [&](int c) { return size(c-2); });
-        b4.pack(B.data(), false, 1e-10, [&](int r) { return size(r/C); }, one); k4.pack(K.data(), false, 1e-10, one, one);
+        for (int c = 0; c < NP; c++) { const double* k = K.data()+c*4*nv; double most = 0; for (int r = 0; r < 4*nv; r++) most = std::max(most, std::abs(k[r])); for (int s = 0; s < C; s++) ((double*)reach)[slot[c]*C+s] = most; floating |= most > 1e9; }
     }
 
     static bool finite(double x) { return (std::bit_cast<unsigned long long>(x)>>52&2047) != 2047; }   // std::isfinite may be left out under /fp:fast
@@ -1298,14 +1363,14 @@ private:
     // Transistors that feed each other can flip over within one sample, and then there is no path from one state to the other in one step: the sample has several solutions, or Newton's method finds none.
     // The charges in the transistors decide how it goes. So such a sample is followed from its start in SLOW times two short steps, and the next one starts from where that ends.
     void zoom() {
-        std::swap(A.x, fine.A.x); std::swap(B.x, fine.B.x); std::swap(K.x, fine.K.x); std::swap(a4, fine.a4); std::swap(b4, fine.b4); std::swap(k4, fine.k4); std::swap(gc, fine.gc); std::swap(bipolars, fine.bipolars); std::swap(jfets, fine.jfets); std::swap(twins, fine.twins); std::swap(diodes, fine.diodes);
+        std::swap(A.x, fine.A.x); std::swap(B.x, fine.B.x); std::swap(K.x, fine.K.x); std::swap(a4, fine.a4); std::swap(b4, fine.b4); std::swap(k4, fine.k4); std::swap(ease, fine.ease); std::swap(gc, fine.gc); std::swap(bipolars, fine.bipolars); std::swap(jfets, fine.jfets); std::swap(twins, fine.twins); std::swap(diodes, fine.diodes);
         for (int g = 0; g < nv; g++) std::swap(reach[g], fine.reach[g]); std::swap(floating, fine.floating);
     }
     template<int C> void flip(const double* from, const double* u, double* out) {
         double* x = state.data()+2*C; for (int g = 0; g < nv; g++) { v[g] = vold[g]; dold[g] = 0.; } junctions();
         for (int g = 0; g < nv; g++) past[g] = V(SLOW)*q[g];
         for (int k = 0; k < NX; k++) for (int s = 0; s < C; s++) { double& a = x[k*C+s]; a = (a+last[k*C+s])/2*(coil[k] < 0 ? SLOW : 1); }
-        zoom(); if (fine.stale) { fold(values); fine.stale = false; } slow = true;
+        zoom(); if (fine.stale) { fold(values); if (calmed) tighten(); fine.stale = false; } slow = true;
         const int n = 2*SLOW; double in[2]; for (int k = 1; k <= n; k++) { for (int s = 0; s < C; s++) in[s] = from[s]+(u[s]-from[s])*k/n; step<C>(in, out); }
         slow = false; zoom(); const V part = 1./SLOW;
         for (int g = 0; g < nv; g++) { q[g] = q[g]*part; past[g] = q[g]+flow[g]; vold[g] = v[g]; dold[g] = 0.; }

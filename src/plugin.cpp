@@ -29,7 +29,7 @@ struct Box {
     std::atomic<double> value[SLOTS] = {}, in{0}, out{0}, off{0}, stereo{0}, pickup{0}, noise{0}, volume{1}, tone{1}, twice{0}; std::atomic<box::Rig*> pending{nullptr}; Ring<box::Rig*, 16> trash; Ring<Touch, 1024> touches; std::atomic<bool> wanted{false}, offline{false};   // wanted: the switches ask for a circuit that the rig does not have
     std::atomic<uint32_t> line{live::NOTHING}, serial{0}; std::atomic<double> realVolume{1}, realTone{1};   // from the audio thread: what the measuring program says (live::Mode), the guitar it measures if it is to be used, and where its knobs are
     // audio thread
-    box::Rig *engine = nullptr, *leaving = nullptr; int swap = 0, swapLength = 1; double gate = 1, width = 0, gainIn = 1, gainOut = 1, dry[2][64] = {}, peak[2] = {}, door[2] = {1, 1}; bool heard[2] = {}; int dp = 0; bool asleep = false, asked = false; live::Ear ear; live::Sieve sieve; double sifted = 0, still = 1; int silent = 0, missing = 0;   // gate: the bypass fade; peak, heard, door: the noise gate of each side, its level, whether it is open and how far; sifted: how much the filter against the measuring tones does; still, silent: the silence while a guitar is measured, and how many samples it still lasts; missing: samples since the main thread was asked for the measured guitar
+    box::Rig *engine = nullptr, *leaving = nullptr; int swap = 0; double gate = 1, width = 0, gainIn = 1, gainOut = 1, dry[2][64] = {}, peak[2] = {}, door[2] = {1, 1}; bool heard[2] = {}; int dp = 0; bool asleep = false, asked = false; live::Ear ear; live::Sieve sieve; double sifted = 0, still = 1; int silent = 0, missing = 0;   // gate: the bypass fade; peak, heard, door: the noise gate of each side, its level, whether it is open and how far; sifted: how much the filter against the measuring tones does; still, silent: the silence while a guitar is measured, and how many samples it still lasts; missing: samples since the main thread was asked for the measured guitar
 
     ~Box() { empty(); delete pending.exchange(nullptr); delete engine; delete leaving; }
     void empty() { box::Rig* e; while (trash.take(e)) delete e; }
@@ -120,24 +120,26 @@ struct Box {
         if (sifted == 0) sieve.clear(); const double step = 1/(.02*rate);
         for (int k = 0; k < n; k++) { sifted = std::clamp(sifted+(on ? step : -step), 0., 1.); for (int s = 0; s < 2; s++) x[s][k] += sifted*(sieve(s, x[s][k])-x[s][k]); }
     }
-    // Left and right in and out, n at most box::STEP.
+    int early() const { return leaving && engine ? std::max(swap-engine->entry()-engine->fading(), 0) : 0; }   // samples until the new rig starts
+    // Left and right in and out, n at most box::STEP, and at most early() when it is not 0.
     void play(double (*x)[box::STEP], double (*y)[box::STEP], int n) {
         sift(x, n); double at[box::KNOBS]; aim(at);
         if (!leaving) {
             box::Rig* e = pending.exchange(nullptr);
             if (!e && engine) { if (engine->fits(at)) asked = false; else if (!asked) { asked = true; if (offline) try { e = engine->another(at).release(); } catch (...) {} else { wanted = true; host->request_callback(host); } } }   // the main thread builds it; an offline render has the time to do it here, and then it changes at the right sample
+            const bool here = e;                                           // offline it waits as long as a switch does that needs no building
             if (!e && offline && engine && engine->live()) { double plain[box::KNOBS]; aim(plain, false); try { e = engine->listed(plain).release(); } catch (...) {} }
-            if (e) { leaving = engine; engine = e; asked = false; swap = swapLength = (int)(.02*rate); aim(at); }
+            if (e) { leaving = engine; engine = e; asked = false; engine->enter(); swap = engine->entry()+engine->fading()+(here ? engine->waiting() : 0); aim(at); }
         }
         if (leaving && asleep) drop();                                     // bypassed: nothing to fade
         const bool on = off < .5, two = engine && engine->stereo(); const double step = 1/(.01*rate); const int late = engine ? engine->latency() : 0; double wet[2][box::STEP] = {}, was[2][box::STEP] = {}, u[2][box::STEP];
-        if (on && asleep && engine) { engine->jump(at); asleep = false; }
+        if (asleep && engine) { if (on) { engine->wake(at); asleep = false; } else engine->keep(at); }
         if (!asleep && engine) {
             const double a = std::pow(10, in/20)*engine->volts(), b = std::pow(10, out/20)/engine->voltsOut(), c = 1-std::exp(-1/(.01*rate));
             for (int k = 0; k < n; k++) { gainIn += (a-gainIn)*c; u[0][k] = x[0][k]*gainIn; u[1][k] = x[1][k]*gainIn; }
             hush(x, u, n);
-            engine->run(u, wet, n, at);
-            if (leaving) { leaving->run(u, was, n, nullptr); for (int k = 0; k < n; k++) { const double w = double(std::max(swap, 0))/swapLength; for (int s = 0; s < 2; s++) wet[s][k] += w*(was[s][k]-wet[s][k]); swap--; } if (swap <= 0) drop(); }
+            if (!early()) engine->run(u, wet, n, at);
+            if (leaving) { leaving->run(u, was, n, nullptr); for (int k = 0; k < n; k++) { const double w = box::Rig::curve(std::clamp(double(swap-1)/engine->fading(), 0., 1.)); for (int s = 0; s < 2; s++) wet[s][k] += w*(was[s][k]-wet[s][k]); swap--; } if (swap <= 0) drop(); }
             for (int k = 0; k < n; k++) { gainOut += (b-gainOut)*c; wet[0][k] *= gainOut; wet[1][k] *= gainOut; }
         }
         for (int k = 0; k < n; k++) {
@@ -182,6 +184,7 @@ static int32_t process(const clap_plugin* p, const clap_process* c) {
     for (uint32_t at = 0; at < frames;) {
         uint32_t end = std::min(at+box::STEP, frames);
         for (; e < events; e++) { const auto* h = ev->get(ev, e); if (h->time > at) { end = std::min(end, h->time); break; } b.hear(h); }
+        if (const int k = b.early()) end = std::min(end, at+k);
         double u[2][box::STEP], y[2][box::STEP]; const int n = int(end-at); for (int s = 0; s < 2; s++) for (int k = 0; k < n; k++) { u[s][k] = x[s] ? x[s][at+k] : 0; if (!std::isfinite(u[s][k])) u[s][k] = 0; }
         b.play(u, y, n);
         for (uint32_t o = 0; o < c->audio_outputs_count; o++) for (uint32_t q = 0; q < c->audio_outputs[o].channel_count; q++) for (int k = 0; k < n; k++) c->audio_outputs[o].data32[q][at+k] = (float)y[q&1][k];

@@ -3,11 +3,15 @@
 #include "engine.h"
 #include <atomic>
 #include <memory>
+#include <semaphore>
+#include <thread>
+#define NOMINMAX
+#include <windows.h>
 
 namespace box {
 namespace fs = std::filesystem;
 using std::string; using std::vector;
-constexpr int SLOTS = 32, COMBOS = 128, STEP = 16;                         // knobs and switches per pedal; different circuits behind the switches; samples between knob moves
+constexpr int SLOTS = 32, COMBOS = 128, STEP = 16;                         // knobs and switches per pedal; different circuits behind the switches; samples at a time
 constexpr int KNOBS = SLOTS+2;                                             // with the guitar's own volume and tone, which come after the pedal's
 
 inline int position(const pedal::Control& c, double x) { return (int)std::lround(std::clamp(x, 0., 1.)*(c.positions.size()-1)); }
@@ -24,6 +28,8 @@ inline int guitar(double x) { return (int)std::lround(std::clamp(x, 0., PICKUPS-
 // Every combination of switch positions is its own circuit, all worked out when the pedal is loaded, so nothing is built while audio runs.
 // Combinations that connect the same parts share one, like the other channel's switches in an amp.
 // A pedal with more than COMBOS of them, such as one with a row of DIP switches, has a rig for one combination at a time: when fits() says no, another() makes the next.
+// A knob glides, in steps so short that they are not heard. A switch fades over to another circuit, and what that takes to find its resting voltages would hold up the sound, so a thread of the rig's own does it
+// while the old circuit plays on. The change comes a fixed time after the switch, whether the thread is quick or slow, so the same moves always give the same sound.
 // In stereo a circuit has two sides that share the knobs and whatever swings by itself. twice: they work at double the internal rate.
 class Rig {
 public:
@@ -42,36 +48,66 @@ public:
         at[SLOTS] = front.volume; at[SLOTS+1] = front.tone;
         if (one) { vector<double> v(at, at+p.controls.size()); for (size_t k = 0; k < v.size(); k++) if (p.controls[k].isSwitch()) v[k] = seat[k]; kinds = {v}; }
         for (const auto& v : kinds) all.push_back(std::make_unique<pedal::Circuit>(p, v, hz, sides, front, twice));
-        now = chosen(); length = (int)(.02*hz); glide = 1-std::exp(-STEP/(.02*hz));
+        std::copy(at, at+KNOBS, lag); std::copy(at, at+KNOBS, goal); now = chosen(); wait = fade = (int)(.02*hz); lead = (int)(.01*hz); for (int k = 0; k < PACES; k++) glide[k] = 1-std::exp(-(1<<k)/(.01*hz));
+        helper = std::thread([this] {
+            SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST); _mm_setcsr(_mm_getcsr()|0x8040);   // very small numbers count as zero, as where the sound is made
+            for (;;) { go.acquire(); if (quit) return; ready(*job, plan); done.release(); }
+        });
     }
+    ~Rig() { finish(); quit = true; go.release(); helper.join(); }
+    Rig(const Rig&) = delete; Rig& operator=(const Rig&) = delete;
     static int64_t form(bool two, bool twice, int pickup, uint32_t serial) { return two+2*twice+4*(serial && pickup ? PICKUPS+int64_t(serial) : pickup); }
     int64_t form() const { return form(sides > 1, twice, pickup, serial); } uint32_t live() const { return serial; }   // form: what the settings beside the knobs made of it
     bool stereo() const { return sides > 1; } double rate() const { return hz; } double volts() const { return pedal.volts; } double voltsOut() const { return pedal.voltsOut; } int latency() const { return all[0]->latency(); }
     bool fits(const double* target) const { if (one) for (size_t k = 0; k < pedal.controls.size(); k++) if (pedal.controls[k].isSwitch() && position(pedal.controls[k], target[k]) != seat[k]) return false; return true; }
     std::unique_ptr<Rig> another(const double* target) const { return with(target, front, serial); }
     std::unique_ptr<Rig> listed(const double* target) const { return with(target, GUITARS[pickup].parts, 0); }   // the same, but with the guitar from the list instead of the measured one
-    void jump(const double* target) { std::copy(target, target+KNOBS, at); now = chosen(); wake(); }   // no gliding: nothing is playing
-    void wake() { fade = 0; tune(*now); try { now->rest(true); } catch (...) {} }
+    void jump(const double* target) { finish(); set(target); ready(*now, at); }   // no gliding: nothing is playing
+    // While the pedal is bypassed nothing plays, and the thread gets it ready for the moment when it is switched on: it has only to be woken then.
+    void keep(const double* target) { if (busy && !done.try_acquire()) return; busy = false; if (played || !std::equal(at, at+KNOBS, target)) { set(target); begin(now, at); } }
+    void wake(const double* target) { finish(); const bool fresh = !played; const auto* was = now; if (!fresh || !std::equal(at, at+KNOBS, target)) { set(target); if (fresh && now == was) { tune(*now, at); now->calm(); } else ready(*now, at); } enter(); }
+    // The sound is let in slowly, since a circuit at rest answers with a thump. It should not be heard for the first entry() samples.
+    void enter() { soft = lead; } bool entering() const { return soft > 0; } int entry() const { return lead; } int fading() const { return fade; } int waiting() const { return wait; }
+    static double curve(double x) { return x*x*(3-2*x); }                  // from 0 to 1 without a corner
 
-    // n is at most STEP. target: where the KNOBS should be, or null to leave them. In mono the pedal hears the left channel and plays on both, or its two outputs left and right.
+    // n is at most STEP. target: where the KNOBS should be, or null to leave them where they were to go. In mono the pedal hears the left channel and plays on both, or its two outputs left and right.
     void run(const double (*in)[STEP], double (*out)[STEP], int n, const double* target) {
+        played = true; const int dials = (int)pedal.controls.size();
         if (target) {
-            bool moved = false, flipped = false;
-            auto slide = [&](size_t k, int knob) { const double t = target[k]; if (at[k] == t) return; at[k] += (t-at[k])*glide; if (std::abs(t-at[k]) < 1e-4) at[k] = t; now->turn(knob, at[k]); moved = true; };
-            for (size_t k = 0; k < pedal.controls.size(); k++) if (!pedal.controls[k].isSwitch()) slide(k, (int)k); else if (at[k] != target[k] && !fade) { at[k] = target[k]; flipped = true; }
-            if (pickup) for (int g = 0; g < 2; g++) slide(SLOTS+g, (int)pedal.controls.size()+g);
-            if (moved) now->fold();
-            if (flipped) { pedal::Circuit* next = chosen(); if (next != now) { old = now; now = next; wake(); fade = length; } else if (!one) tune(*now); }
+            bool same = false; for (int k = 0; k < dials; k++) if (!pedal.controls[k].isSwitch()) aim(k, target[k]); else if (at[k] != target[k] && !change) { at[k] = lag[k] = goal[k] = target[k]; same = true; }
+            if (pickup) for (int g = SLOTS; g < KNOBS; g++) aim(g, target[g]);
+            if (same) { if (next = chosen(); next != now) { change = wait+lead+fade; begin(next, goal); } else if (!one) { tune(*now, at); if (!gliding) now->calm(); } }
         }
         const int many = now->channels(); for (int k = 0; k < n; k++) {
-            const double u[2] = {in[0][k], in[1][k]}; double y[2], z[2]; now->sample(u, y);
-            if (fade) { const double w = double(fade--)/length; old->sample(u, z); for (int s = 0; s < many; s++) y[s] += w*(z[s]-y[s]); }
+            if (change && change == lead+fade) { finish(); old = now; now = next; soft = lead; tune(*now, at); if (!gliding) now->calm(); }
+            if (gliding && due-- <= 0) move();
+            const double w = soft ? curve(1-double(soft--)/lead) : 1, u[2] = {in[0][k], in[1][k]}, v[2] = {w*u[0], w*u[1]}; double y[2], z[2]; now->sample(v, y);
+            if (change && change-- <= lead+fade) { old->sample(u, z); const double q = curve(std::min(1., double(change)/fade)); for (int s = 0; s < many; s++) y[s] += q*(z[s]-y[s]); if (!change) old = nullptr; }
             out[0][k] = y[0]; out[1][k] = y[many-1];
         }
     }
 
 private:
-    pedal::Pedal pedal; pedal::Pickup front; double hz; int sides; bool twice; int pickup; uint32_t serial; vector<std::unique_ptr<pedal::Circuit>> all; vector<size_t> circuit; pedal::Circuit *now, *old = nullptr; double at[KNOBS] = {}, glide; int fade = 0, length, seat[SLOTS] = {}; bool one = false;   // one: a single circuit, for the switch positions in seat
+    pedal::Pedal pedal; pedal::Pickup front; double hz; int sides; bool twice; int pickup; uint32_t serial; vector<std::unique_ptr<pedal::Circuit>> all; vector<size_t> circuit; int seat[SLOTS] = {}; bool one = false;   // one: a single circuit, for the switch positions in seat
+    // at: where the knobs are. Each follows lag, which follows goal, so it starts and stops without a jerk. A step is 1, 2, 4... samples, as many as the circuit needs to keep up
+    static constexpr int PACES = 7; double at[KNOBS] = {}, lag[KNOBS] = {}, goal[KNOBS] = {}, glide[PACES]; int pace = 0, due = 0; bool gliding = false, played = false;   // played: not at rest any more
+    pedal::Circuit *now, *old = nullptr, *next = nullptr; int wait, lead, fade, change = 0, soft = 0;   // samples until a switch is heard, for the new circuit to get going, and to fade over; what is left of all three; of the slow start
+    std::thread helper; std::binary_semaphore go{0}, done{0}; pedal::Circuit* job = nullptr; double plan[KNOBS] = {}; bool busy = false, quit = false;   // the thread touches nothing but job and plan
+    void begin(pedal::Circuit* c, const double* x) { job = c; std::copy(x, x+KNOBS, plan); busy = true; go.release(); }
+    void finish() { if (busy) done.acquire(); busy = false; }
+    void set(const double* x) { std::copy(x, x+KNOBS, at); std::copy(x, x+KNOBS, lag); std::copy(x, x+KNOBS, goal); gliding = played = false; change = soft = due = 0; old = nullptr; now = chosen(); }
+    void ready(pedal::Circuit& c, const double* x) const { tune(c, x); c.calm(); try { c.rest(true); } catch (...) {} }
+    void aim(int k, double x) { if (goal[k] == x) return; goal[k] = x; if (!gliding) due = 0; gliding = true; }
+    void move() {
+        const double g = glide[pace]; const int dials = (int)pedal.controls.size(); gliding = false;
+        for (int k = 0; k < KNOBS; k++) {
+            if (at[k] == goal[k] && lag[k] == goal[k]) continue; lag[k] += (goal[k]-lag[k])*g; at[k] += (lag[k]-at[k])*g;
+            if (std::max(std::abs(goal[k]-lag[k]), std::abs(goal[k]-at[k])) < 1e-5) at[k] = lag[k] = goal[k]; else gliding = true;
+            const int knob = k < SLOTS ? k : dials+k-SLOTS; now->turn(knob, at[k]); if (old) old->turn(knob, at[k]);
+        }
+        for (pedal::Circuit* c : {now, old}) if (c) { c->fold(); if (!gliding) c->calm(); }
+        const double most = 1e-8*hz*now->effort()/3*(1+!!old); for (pace = 0; pace < PACES-1 && (1<<pace) < most; pace++); due = (1<<pace)-1;
+    }
     pedal::Circuit* chosen() const { if (one) return all[0].get(); size_t s = 0, m = 1; for (size_t k = 0; k < pedal.controls.size(); k++) if (pedal.controls[k].isSwitch()) { s += m*position(pedal.controls[k], at[k]); m *= pedal.controls[k].positions.size(); } return all[circuit[s]].get(); }
     std::unique_ptr<Rig> with(const double* target, pedal::Pickup guitar, uint32_t number) const { guitar.volume = target[SLOTS]; guitar.tone = target[SLOTS+1]; return std::make_unique<Rig>(pedal, vector<double>(target, target+pedal.controls.size()), hz, sides > 1, twice, pickup, guitar, number); }
     string wiring(const vector<double>& v) const {                         // what the switches connect: the parts in use, the closed contacts, and the position where a part turns with a switch, but for a counter, which follows it while it runs
@@ -82,7 +118,7 @@ private:
         }
         return r;
     }
-    void tune(pedal::Circuit& c) { for (size_t k = 0; k < pedal.controls.size(); k++) c.turn((int)k, !pedal.controls[k].isSwitch() ? at[k] : one ? seat[k] : position(pedal.controls[k], at[k])); if (pickup) for (int g = 0; g < 2; g++) c.turn((int)pedal.controls.size()+g, at[SLOTS+g]); c.fold(); }
+    void tune(pedal::Circuit& c, const double* x) const { for (size_t k = 0; k < pedal.controls.size(); k++) c.turn((int)k, !pedal.controls[k].isSwitch() ? x[k] : one ? seat[k] : position(pedal.controls[k], x[k])); if (pickup) for (int g = 0; g < 2; g++) c.turn((int)pedal.controls.size()+g, x[SLOTS+g]); c.fold(); }
 };
 
 // --- The folder -----------------------------------------------------------------------------------

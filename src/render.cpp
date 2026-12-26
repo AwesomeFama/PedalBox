@@ -27,7 +27,7 @@ int main(int n, char** a) try {
     }
     std::ifstream g(a[2], std::ios::binary|std::ios::ate); if (!g) throw pedal::Error("cannot open the input"); std::vector<double> u(size_t(g.tellg())/8); g.seekg(0); g.read((char*)u.data(), u.size()*8);
     auto t = clk::now(); pedal::Circuit c(p, knobs, rate, 1, guitar, twice); const double start = secs(t);
-    t = clk::now(); for (int k = 0; k < 200; k++) c.fold(); const double fold = secs(t)/200;
+    double fold = 0; for (size_t k = 0; k < p.controls.size() && !fold; k++) if (!p.controls[k].isSwitch()) { const double x = knobs[k]; t = clk::now(); for (int j = 1; j <= 200; j++) { c.turn((int)k, x+(x > .5 ? -1e-3 : 1e-3)*(j%200)); c.fold(); } fold = secs(t)/200; c.calm(); }   // a knob on its way, and back where it was
     std::vector<double> y(u.size()), other(u.size()), blocks; const size_t B = 64; t = clk::now();
     for (size_t i = 0; i < u.size(); i += B) {
         const auto b = clk::now(); const size_t e = std::min(i+B, u.size());
