@@ -239,7 +239,7 @@ RLOAD out 0 8
 * B+1: the centre tap. The drawing's rectifier: 262 V a.c. per half winding
 * (marked on sheet 3), full wave through 2 x 1N4007 and R107/R109 22R per
 * leg, into C72 47u. Simulated alone (1N4007: IS=7.03n N=1.81 RS=0.034)
-* and loaded with this file's idle current (214 mA), it gives 340.7 V mean,
+* and loaded with 214 mA (this file idles at 209), it gives 340.7 V mean,
 * 34 V of ripple. The mean is taken, as an ideal source. Vox's chart for the
 * AC30CC2 (GZ34 rectifier, same output stage) reads 339-341 V there.
 VB1 b1 0 DC 340
@@ -278,7 +278,9 @@ Gout 0 out stage out 1e-2
 * EL84: Koren pentode parameters of LiveSPICE's "EL84-JJ"
 * (Circuit/Components/Tubes.xml, github.com/dsharlet/LiveSPICE, MIT), with
 * Koren's grid: conducting from 0 V through 1k (his RGI = 1k).
-* Two of them in parallel: KG1 593, KG2 4500 and RGK 1k halved.
-.model el84pair PENTODE(MU=19.56 EX=1.35 KG1=296.5 KG2=2250 KP=131.34 KVB=17.5 RGK=5e2 VG=1 KN=1)
+* The screen (KG2, VS1, VS2) is not LiveSPICE's: fitted to the screen currents
+* in Philips' EL84 data sheet, 5.5 mA at idle and 11 to 15 mA at full drive.
+* Two of them in parallel: KG1 593, KG2 1750 and RGK 1k halved.
+.model el84pair PENTODE(MU=19.56 EX=1.35 KG1=296.5 KG2=875 KP=131.34 KVB=17.5 VS1=8 VS2=14 RGK=5e2 VG=1 KN=1)
 .input Vin
 .output out

@@ -169,6 +169,9 @@ RLOAD nsec 0 4
 * EL34: Koren pentode parameters of LiveSPICE's "EL34-JJ"
 * (Circuit/Components/Tubes.xml, github.com/dsharlet/LiveSPICE, MIT), with
 * Koren's grid: conducting from 0 V through 1k (his RGI = 1k).
-.model el34 PENTODE(MU=11.55 EX=1.35 KG1=650.2 KG2=6000 KP=51.85 KVB=25.4 RGK=1e3 VG=1 KN=1)
+* The screen (KG2, VS1) is not LiveSPICE's: fitted to the screen currents in
+* Mullard's and Ei's EL34 data sheets, 25 mA per tube at full drive. VS1 makes
+* it take over what the plate turns away at low voltage (README, PENTODE).
+.model el34 PENTODE(MU=11.55 EX=1.35 KG1=650.2 KG2=1420 KP=51.85 KVB=25.4 VS1=8 RGK=1e3 VG=1 KN=1)
 .input V7
 .output nsec

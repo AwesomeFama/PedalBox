@@ -314,6 +314,7 @@ struct Device {
     char kind; int port; int size() const { return kind == 'D' || kind == 'C' || kind == 'R' ? 1 : kind == 'N' ? 3 : 2; } bool tube() const { return strchr("TZYN", kind) != nullptr; } bool plain() const { return ja.c0 == 0 && tf == 0; }
     double is = 0, nf = VT, nr = VT, bf = 1, br = 1, ivaf = 0, ivar = 0, ikf = 0, ikr = 0, ise = 0, ne = VT, isc = 0, nc = VT, tf = 0, tr = 0, beta = 0, vto = 0, lambda = 0;
     double mu = 0, ex = 1.5, kg1 = 1, kp = 1, kvb = 1, gg = 0, cg = 1, xg = 1.5, g = 0, c = 1, ig0 = 0, kg2 = 1, rgk = 1, vg = 0, kn = 1;
+    double turned = 0, near1 = 0, near2 = 0;                               // a pentode: pi/2 if its screen takes what the plate turns away, and how fast that falls with the plate voltage and its square
     double blunt = 1;                                                      // how many times wider than it is a transconductance amplifier is taken, on the way to the resting point
     double spare = GMIN;                                                   // a diode: the conductance across it that keeps the sums finite, less what the circuit has there in its place
     double ra = 1, pa = 1, rb = 0, pb = 1, dark = 0; bool held = false;     // a core: pa half its power less one, ra what the air keeps; a cell: g its conductance; held: it stays during a sample and Cell moves it
@@ -382,14 +383,14 @@ inline void device(const Device& d, const double* v, double* i, double* G, doubl
         i[0] = ig+GMIN*v[0]; i[1] = ik-ig+GMIN*v[1]; G[0] = sg+GMIN; G[1] = 0; G[2] = sk-sg; G[3] = sk/d.mu+GMIN; q[0] = 0;
     } else if (d.kind == 'Y') {                                            // Child and Langmuir's 3/2-power law, no grid current
         double s; i[0] = GMIN*v[0]; i[1] = d.g*raise(d.mu*v[0]+v[1], 1.5, s)+GMIN*v[1]; s *= d.g; G[0] = GMIN; G[1] = 0; G[2] = s*d.mu; G[3] = s+GMIN; q[0] = 0;
-    } else if (d.kind == 'N') {                                            // Koren's pentode; the grid starts to conduct around vg and then is a resistor
+    } else if (d.kind == 'N') {                                            // Koren's pentode; the grid starts to conduct around vg and then is a resistor. Near the cathode's voltage the plate turns electrons away, and the screen takes them
         const double a = v[0]-d.vg, vs = v[1], vp = v[2]; double ig = 0, g = 0, s; if (a > d.kn) { ig = a/d.rgk; g = 1/d.rgk; } else if (a > -d.kn) { ig = (a+d.kn)*(a+d.kn)/(4*d.kn*d.rgk); g = (a+d.kn)/(2*d.kn*d.rgk); }
-        const double is = raise(vs/d.mu+v[0], d.ex, s)/d.kg2; s /= d.kg2; double ip = 0, pg = 0, ps = 0, pp = 0;
-        if (vs > 0 && vp > 0) {
-            const double z = d.kp*(1/d.mu+v[0]/vs), sp = softplus(z), sg = sigmoid(z), x = vp/d.kvb, shape = std::atan(x); double t; const double all = 2/d.kg1*raise(vs/d.kp*sp, d.ex, t); t *= 2/d.kg1*shape;
-            ip = all*shape; pg = t*sg; ps = t*(sp/d.kp-sg*v[0]/vs); pp = all/(d.kvb*(1+x*x));
+        const double is = raise(vs/d.mu+v[0], d.ex, s)/d.kg2; s /= d.kg2; double ip = 0, pg = 0, ps = 0, pp = 0, it = 0, tg = 0, ts = 0, tp = 0;
+        if (vs > 0) {
+            const double z = d.kp*(1/d.mu+v[0]/vs), sp = softplus(z), sg = sigmoid(z), low = std::max(vp, 0.), x = low/d.kvb, shape = std::atan(x), f = 1/(1+low*(d.near1+low*d.near2)), share = d.turned*f; double t; const double all = 2/d.kg1*raise(vs/d.kp*sp, d.ex, t); t *= 2/d.kg1;
+            pg = t*sg; ps = t*(sp/d.kp-sg*v[0]/vs); it = all*share; tg = pg*share; ts = ps*share; ip = all*shape; pg *= shape; ps *= shape; if (vp > 0) { pp = all/(d.kvb*(1+x*x)); tp = -it*f*(d.near1+2*low*d.near2); }
         }
-        i[0] = ig+GMIN*v[0]; i[1] = is+GMIN*vs; i[2] = ip+GMIN*vp; G[0] = g+GMIN; G[1] = G[2] = G[5] = 0; G[3] = s; G[4] = s/d.mu+GMIN; G[6] = pg; G[7] = ps; G[8] = pp+GMIN; q[0] = 0;
+        i[0] = ig+GMIN*v[0]; i[1] = is+it+GMIN*vs; i[2] = ip+GMIN*vp; G[0] = g+GMIN; G[1] = G[2] = 0; G[3] = s+tg; G[4] = s/d.mu+ts+GMIN; G[5] = tp; G[6] = pg; G[7] = ps; G[8] = pp+GMIN; q[0] = 0;
     } else if (d.kind == 'T') {                                            // Koren's triode, with a smooth 3/2-power grid current
         const double vp = std::max(v[1], 0.), w = std::sqrt(d.kvb+vp*vp), z = d.kp*(1/d.mu+v[0]/w), sp = softplus(z), sg = sigmoid(z);
         const double e1 = vp/d.kp*sp, dg = vp*sg/w, dp = v[1] > 0 ? sp/d.kp-vp*sg*v[0]*vp/(w*w*w) : 0;
@@ -518,24 +519,24 @@ struct alignas(32) Korens : Triodes {                                      // Ko
     }
 };
 
-struct alignas(32) Pentodes : Pack {                                       // Koren's
-    Quad mu = 1, ex = 1, exm1, k1, k2, kp = 1, ikp = 1, kvb = 1, rgk, vg, kn = 1, r2w; V G[6];   // the grid; the screen against grid and screen; the plate against all three
-    void add(const Device& d, int l, int n, double) { mu.set(l, n, 1/d.mu); ex.set(l, n, d.ex); exm1.set(l, n, d.ex-1); k1.set(l, n, 2/d.kg1); k2.set(l, n, 1/d.kg2); kp.set(l, n, d.kp); ikp.set(l, n, 1/d.kp); kvb.set(l, n, 1/d.kvb); rgk.set(l, n, 1/d.rgk); vg.set(l, n, d.vg); kn.set(l, n, d.kn); r2w.set(l, n, .5/(d.rgk*d.kn)); }
+struct alignas(32) Pentodes : Pack {                                       // Koren's, with a screen that takes what the plate turns away
+    Quad mu = 1, ex = 1, exm1, k1, k2, kp = 1, ikp = 1, kvb = 1, rgk, vg, kn = 1, r2w, turned, near1, near2; V G[7];   // the grid; the screen against grid, screen and plate; the plate against the same
+    void add(const Device& d, int l, int n, double) { mu.set(l, n, 1/d.mu); ex.set(l, n, d.ex); exm1.set(l, n, d.ex-1); k1.set(l, n, 2/d.kg1); k2.set(l, n, 1/d.kg2); kp.set(l, n, d.kp); ikp.set(l, n, 1/d.kp); kvb.set(l, n, 1/d.kvb); rgk.set(l, n, 1/d.rgk); vg.set(l, n, d.vg); kn.set(l, n, d.kn); r2w.set(l, n, .5/(d.rgk*d.kn)); turned.set(l, n, d.turned); near1.set(l, n, d.near1); near2.set(l, n, d.near2); }
     void run(const V* v, const V*, V* i, V*) {
         const V u0 = v[at], u1 = v[at+1], u2 = v[at+2], one = 1., none = 0., leak = GMIN, m = mu, p = ex, pm1 = exm1, r = rgk, w = kn;
         const V a = u0-vg, b = vmax(a+w, 0.), h = b*r2w, on = less(w, a), ig = pick(on, a*r, V(.5)*b*h), gg = pick(on, r, h);
         const V x = fma(u1, m, u0); V is = 0., gs = 0.;
         if (bits(less(none, x))) { const V xs = vmax(x, 1e-30), pm = pick(less(none, x), V(k2)*vexp(pm1*vlog(xs)), none); is = pm*xs; gs = p*pm; }
         const V vs = vmax(u1, 1e-9), vp = vmax(u2, 0.), t = u0/vs, z = V(kp)*(m+t), e = vexp(vmin(z, 40.)), sp = pick(less(40., z), z, vlog(one+e))*ikp, sg = e/(one+e);
-        const V y = vmax(vs*sp, 1e-30), go = pick(less(none, u1), pick(less(none, u2), k1, none), none), pm = go*vexp(pm1*vlog(y)), all = pm*y, s = vp*kvb, shape = vatan(s), g = p*pm*shape;
-        i[at] = fma(leak, u0, ig); i[at+1] = fma(leak, u1, is); i[at+2] = fma(leak, u2, all*shape);
-        G[0] = gg+leak; G[1] = gs; G[2] = fma(gs, m, leak); G[3] = g*sg; G[4] = g*(sp-sg*t); G[5] = fma(all*kvb, one/fma(s, s, one), leak);
+        const V y = vmax(vs*sp, 1e-30), pm = pick(less(none, u1), k1, none)*vexp(pm1*vlog(y)), all = pm*y, s = vp*kvb, shape = vatan(s), high = less(none, u2);
+        const V f = one/fma(fma(near2, vp, near1), vp, one), share = f*turned, it = all*share, dg = p*pm*sg, ds = p*pm*(sp-sg*t);
+        i[at] = fma(leak, u0, ig); i[at+1] = fma(leak, u1, is+it); i[at+2] = fma(leak, u2, all*shape);
+        G[0] = gg+leak; G[1] = fma(dg, share, gs); G[2] = fma(gs, m, leak)+ds*share; G[3] = pick(high, -it*f*fma(V(near2)+near2, vp, near1), none); G[4] = dg*shape; G[5] = ds*shape; G[6] = pick(high, all*kvb/fma(s, s, one), none)+leak;
     }
-    PEDAL_INLINE void carry(const V* dv, V* i, V*) const { const V a = dv[at], b = dv[at+1], c = dv[at+2]; i[at] = i[at]+G[0]*a; i[at+1] = i[at+1]+G[1]*a+G[2]*b; i[at+2] = i[at+2]+G[3]*a+G[4]*b+G[5]*c; }
-    PEDAL_INLINE void slope(const V* dv, V* o) const { const V a = dv[at], b = dv[at+1], c = dv[at+2]; o[at] = G[0]*a; o[at+1] = fma(G[1], a, G[2]*b); o[at+2] = fma(G[3], a, fma(G[4], b, G[5]*c)); }
+    PEDAL_INLINE void carry(const V* dv, V* i, V*) const { const V a = dv[at], b = dv[at+1], c = dv[at+2]; i[at] = i[at]+G[0]*a; i[at+1] = i[at+1]+G[1]*a+G[2]*b+G[3]*c; i[at+2] = i[at+2]+G[4]*a+G[5]*b+G[6]*c; }
+    PEDAL_INLINE void slope(const V* dv, V* o) const { const V a = dv[at], b = dv[at+1], c = dv[at+2]; o[at] = G[0]*a; o[at+1] = fma(G[1], a, fma(G[2], b, G[3]*c)); o[at+2] = fma(G[4], a, fma(G[5], b, G[6]*c)); }
     template<class F> PEDAL_INLINE void ones(F&& f) const { f(G, std::integral_constant<int, 1>{}, at, at, nullptr); }
-    template<class F> PEDAL_INLINE void twos(F&& f) const { f(G+1, std::integral_constant<int, 2>{}, at, at+1, nullptr); }
-    template<class F> PEDAL_INLINE void threes(F&& f) const { f(G+3, std::integral_constant<int, 3>{}, at, at+2, nullptr); }
+    template<class F> PEDAL_INLINE void threes(F&& f) const { for (int k : {1, 2}) f(G+3*k-2, std::integral_constant<int, 3>{}, at, at+k, nullptr); }
 };
 
 struct alignas(32) Amplifiers : Pack {                                     // transconductance amplifiers: the bias pin; the output against the bias and the inputs
@@ -1055,6 +1056,7 @@ private:
         } else if (d.kind == 'N') {                                        // plate grid screen cathode
             for (int k : {1, 2, 0}) ports.push_back({n[k], n[3], 0});
             d.mu = m.get("mu", 10.7); d.ex = m.get("ex", 1.31); d.kg1 = m.get("kg1", 1672)/many; d.kg2 = m.get("kg2", 4500)/many; d.kp = m.get("kp", 41.16); d.kvb = m.get("kvb", 12.7); d.rgk = m.get("rgk", 2e4)/many; d.vg = m.get("vg", 13); d.kn = m.get("kn", 3);
+            if (const double a = m.get("vs1", 0), b = m.get("vs2", 0); a > 0 || b > 0) { d.turned = 1.5707963267948966; d.near1 = a > 0 ? 1/a : 0; d.near2 = b > 0 ? 1/(b*b) : 0; }
             cap(n[1], n[3], many*m.get("cgk", 0)); cap(n[1], n[0], many*m.get("cgp", 0)); cap(n[0], n[3], many*m.get("cpk", 0));
         } else if (d.kind == 'Z' || d.kind == 'Y') {                       // plate grid cathode; without numbers Dempwolf and Zoelzer's 12AX7
             ports.push_back({n[1], n[2], 0}); ports.push_back({n[0], n[2], 0});

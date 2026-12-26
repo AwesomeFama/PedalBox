@@ -160,7 +160,7 @@ These play robine-spice's circuit files and op-amp models unchanged ([licence](p
 
 ## Tube, MOSFET and coil pedals and amps from robine-spice
 
-These also play robine-spice's files and models unchanged, except the 6V6 of the Fender 5E3. robine-spice's passes nearly twice the current of the data sheet and gave the amp 23 W at 10 % distortion. Ours is fitted to [Tung-Sol's data sheet](https://tubedata.jp/sheets/127/6/6V6GTA.pdf) and gives 16 W; the real amp is rated at 15 W.
+These also play robine-spice's files and models unchanged, except the 6V6 of the Fender 5E3. robine-spice's passes nearly twice the current of the data sheet and gave the amp 23 W at 10 % distortion. Ours is fitted to [Tung-Sol's data sheet](https://tubedata.jp/sheets/127/6/6V6GTA.pdf) and gives 15 W, which is what the real amp is rated at.
 
 | Pedal | Parts | Worst error against ngspice | Worst 1/3-octave band | Load, mono / stereo | Compared with a real one by robine-spice |
 |---|---|---|---|---|---|
@@ -245,13 +245,13 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 
 | Volts | Drawing, idle | Model, idle | Drawing, 150 W | Model, 150 W |
 |---|---|---|---|---|
-| Supply A, output tubes | 519 | 519 | 481 | 482 |
-| Supply B, phase inverter | 419 | 426 | 390 | 396 |
-| Supply C, first tubes | 351 | 364 | 330 | 339 |
-| Plates of the first tube | 227 and 232 | 239 | 218–219 | 223 |
-| Plates of the phase inverter | 271 and 251 | 281 and 263 | 271 and 251 | 261 and 243 |
+| Supply A, output tubes | 519 | 519 | 481 | 481 |
+| Supply B, phase inverter | 419 | 426 | 390 | 399 |
+| Supply C, first tubes | 351 | 364 | 330 | 344 |
+| Plates of the first tube | 227 and 232 | 239 | 218–219 | 226 |
+| Plates of the phase inverter | 271 and 251 | 281 and 263 | 271 and 251 | 263 and 246 |
 | Cathodes of the phase inverter | 38 | 37.6 | 30 | 35 |
-| Plates of the 6550s | 507–508 | 509 | 472 | 469 |
+| Plates of the 6550s | 507–508 | 509 | 472 | 470 |
 
 - **Two do not fit.** The phase inverter's cathodes are 17 % high at 150 W. Its grids are 35 V in the model and 22–25 V in the drawing, which a meter of about 2 megohm across the 1 megohm resistors there would explain.
 - **Supply A is no test.** The supply was set to give those two voltages.
@@ -275,7 +275,7 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 
 - **In stereo with the springs on, single blocks take about 50 % of a core, and up to 64 % with every knob full.** Turn the springs off, or use a larger block, if it crackles.
 - **Estimated, because the drawings do not say:** the supply voltage (400 V), the bias, the output transformer, the reverb transformer and the tank. All the test voltages on the drawings are printed "???V", so there is nothing to check the idle voltages against.
-- **The output tubes' supply does not sag.** A fully squared tone gives 77 W, more than the real amp could. At 45 W a 1 kHz tone has 10 % distortion. The 6V6s are fitted to [Tung-Sol's data sheet](https://tubedata.jp/sheets/127/6/6V6GTA.pdf).
+- **The output tubes' supply does not sag.** A fully squared tone gives 75 W, more than the real amp could. At 44 W a 1 kHz tone has 10 % distortion. The 6V6s are fitted to [Tung-Sol's data sheet](https://tubedata.jp/sheets/127/6/6V6GTA.pdf).
 - **The springs are a model of a tank, not a measured one:** two springs, 33 and 41 ms long, with about 2.2 s of decay.
 - The effects loop is wired straight through.
 - With the springs on and the clean channel's reverb high, ngspice stops after about half a second. The first 0.4 s of that agree to 0.004 %.
@@ -299,7 +299,7 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 - **The 0.68 dB is not explained.** It sits in the steep edges of the squared wave. Finer time steps do not change it, and it builds up from stage to stage as a delay of under 1 µs.
 - **In stereo with every knob full it takes about 73 %, and single blocks of 128 samples can take longer than they last.** Use a larger block if it crackles.
 - **Estimated, because the drawing does not say:** the output transformer (1.7k, as for four EL34s in a Marshall), the supply (468 V at idle, as measured in a JCM800), the bias (37 mA in each EL34), the clean volume pot (1M log), the taper of Gain, the voltage at which Sat clips (8 V), and which way Presence and C45 turn. There are no test voltages to check against.
-- With these estimates Clean gives 105 W at 1 kHz with 4 % distortion. A fully squared tone gives 220 W, and 175 W in the JCM800 here.
+- With these estimates Clean gives 117 W at 1 kHz up to 5 % distortion. A fully squared tone gives 165 W, and 210 W in the JCM800 here.
 - **Voice at 500p changes nothing you can hear.** The drawing puts that capacitor on a cathode follower, which hardly notices it.
 - Sat is a clipper, so it only acts on loud signals.
 - The effects loop is bypassed and the line output is left out. In HBE the clean controls load the first tube, as in the amp, but the clean tube's grid and Bright do not.
@@ -311,12 +311,12 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 
 **Tubes** picks EL34 or 6V6. The bias stays the same, because the amp is made to take either without adjusting.
 
-**There is one channel.** Turn Volume down for clean, or leave it up and turn the guitar's volume down. With a 20 mV tone, Volume at 0.5 and a humbucker chosen under Pickup, going from full to 0.3 on the guitar's Volume takes the distortion from 46 to 0.9 % (EL34) and from 48 to 0.5 % (6V6).
+**There is one channel.** Turn Volume down for clean, or leave it up and turn the guitar's volume down. With a 20 mV tone, Volume at 0.5 and a humbucker chosen under Pickup, going from full to 0.3 on the guitar's Volume takes the distortion from 50 to 0.6 % (EL34) and from 49 to 0.6 % (6V6).
 
 | | EL34 | 6V6 |
 |---|---|---|
-| Power at 1 kHz up to 5 % distortion | 39 W | 27 W |
-| Fully squared | 70 W | 42 W |
+| Power at 1 kHz up to 5 % distortion | 35 W | 26 W |
+| Fully squared | 56 W | 39 W |
 | Idle current in each tube | 39 mA | 26 mA |
 
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
@@ -341,7 +341,7 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 
 **Input** picks the jack: I is the bright channel, II the normal one, and Linked plays both, as with a cable between the channels. There is no master volume, so the power tubes distort along with the rest.
 
-With the knobs as they start it gives 153 W at 1 kHz up to 5 % distortion, and 220 W fully squared.
+With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 162 W fully squared.
 
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|
@@ -364,12 +364,12 @@ With the knobs as they start it gives 153 W at 1 kHz up to 5 % distortion, and 2
 
 | Input needed, every knob full, 1 kHz | High | Low | Low / High |
 |---|---|---|---|
-| Here, for 50 W | 0.16 mV | 10.3 mV | 63 |
+| Here, for 50 W | 0.20 mV | 12.2 mV | 62 |
 | [Marshall's sheet for the 2203](https://www.drtube.com/schematics/marshall/2203specs.gif) | 0.15 mV | 10 mV | 67 |
 | [Marshall's sheet for the 2204](https://www.drtube.com/schematics/marshall/2204specs.gif) | 0.1 mV | 17 mV | 170 |
 
 - **Marshall's two figures for the 2204 do not fit its own circuit.** High has one tube more than Low, so Low / High is the gain of that tube. A 12AX7 cannot reach 170: its amplification factor is about 100. The 2203 has the same [preamp](https://www.drtube.com/schematics/marshall/2203prem.gif), and its sheet agrees with the amp here. The sheets do not say at which power they measured; 50 W is an assumption.
-- **Power:** 96 W at 9 % distortion, with 17 mV into Low. Marshall says 90 W at 10 %.
+- **Power:** 76 W at 10 % distortion, with 20 mV into Low. Marshall says 90 W at 10 %, so this one is weaker than its sheet. How much the supply sags and the output transformer are estimates.
 
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|
@@ -388,7 +388,7 @@ With the knobs as they start it gives 153 W at 1 kHz up to 5 % distortion, and 2
 
 **Input** picks the jack: I is the channel with the tremolo, II the brighter one, and Linked plays both. **Tremolo acts on I only.** Speed goes from 4 to 10 swings a second, and at full Intensity the volume falls by about 12 dB in each.
 
-With the knobs as they start it gives 45 W at 1 kHz up to 5 % distortion, and about 61 W fully squared.
+With the knobs as they start it gives 41 W at 1 kHz up to 5 % distortion, and about 57 W fully squared.
 
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|
@@ -399,7 +399,7 @@ With the knobs as they start it gives 45 W at 1 kHz up to 5 % distortion, and ab
 | Linked, Volume I 0.8, Tremolo with Speed and Intensity full | 0.007 % | 0.08 dB | about 21 / 28 % |
 
 - **The voltages fit the chart on Marshall's drawing.** All the plates and supplies compared are within 5 % of it.
-- The KT66 is fitted to GEC's data sheet of April 1977.
+- The KT66 is fitted to GEC's data sheet of April 1977, its screen current included.
 - **Estimated, because the drawing does not say:** the output transformer (6.6k), how much the supply sags, the tapers of the knobs, and the small capacitor across the second channel's mixing resistor, which is hard to read (56 pF). No data sheet was found for the tremolo's transistor, a 2G374, so the Fuzz Face's germanium one stands in for it. It only works as a switch.
 - It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
 
@@ -1087,8 +1087,8 @@ The **Iron** switch on the 5E3 picks the transformer. The largest change in a 1/
 | Iron | Knee at 15 W | Half volume: saturation alone | with hysteresis | Full volume: saturation alone | with hysteresis |
 |---|---|---|---|---|---|
 | Perfect | none; the same as the Fender 5E3 | | | | |
-| Large | 40 Hz | 0.0 dB | 1.6 dB | 0.2 dB | 1.7 dB |
-| Small | 80 Hz | 0.9 dB | 1.6 dB | 1.7 dB | 2.6 dB |
+| Large | 40 Hz | 0.0 dB | 1.6 dB | 0.1 dB | 1.7 dB |
+| Small | 80 Hz | 0.9 dB | 1.6 dB | 1.4 dB | 2.3 dB |
 
 A riff's last notes change by up to 3 dB at 50 Hz with Small at full volume, and there some bands get louder.
 
@@ -1152,6 +1152,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `.circuit "file.cir"` | a robine-spice circuit file from the same folder, with its own knobs |
 | `.rename R13 Volume` | another name for a knob in that file; goes above `.circuit` |
 | `.model name TYPE KEY=value` | `D`, `NPN`, `PNP`, `NJF`, `PJF`, `NMOS`, `PMOS` (level 1), `TRIODE` (Koren's formula), and robine-spice's `DZTRIODE`, `CLTRIODE` and `PENTODE` |
+| `.model name PENTODE … VS1=8 VS2=14` | our addition: the screen takes over the current that the plate turns away at low voltage. They are the plate volts at which that has faded, `VS1` slowly (EL34, EL84), `VS2` quickly (beam tubes such as the 6V6, KT66 and 6550). Without them the screen ignores the plate, as in Koren's formula |
 | `.model name BBD STAGES=1024 SMEAR=.15 K2=.0075 K3=.01 FULL=2.03` | bucket brigade: stages, charge left behind, distortion, volts at which it clips |
 | `.model name ECHO CELLS=44000 BASE=… SCALE=… K3=… K3S=… FULL=…` | PT2399; copy it from [PT2399 Echo](pedals/Delays%20and%20reverbs/PT2399%20Echo/pedal.txt) |
 | `.model name OPTO S2=1` | VTL5C3. `S2=`, `S3=` … is how much better the second, third … photocell conducts than the first, the same if left out |
@@ -1206,6 +1207,23 @@ Against ngspice with the same parts. Error is the energy of the difference divid
 Loads are on a Ryzen 5 5600X. The Mk I's 0.2 dB is not explained yet.
 
 This only shows that the plugin solves the circuit correctly. Whether the circuit matches the real pedal has been measured for the Mk II alone: about 1.2 % error with schematic values, see `Realtime-Model-v1` in PCBstuff. The Boss FZ-2 was compared with somebody else's published measurements of one Behringer SF300, not with a recording of ours, and not with a Boss: see [its section](#boss-fz-2). **No real JFET or tube circuit has been compared.**
+
+## What ngspice leaves out
+
+Agreeing with ngspice says nothing about effects that its models lack too. We looked for gaps that could change the sound of a pedal or an amp, in December 2026.
+
+**Added: the screen current of power tubes.** In Koren's formula the screen's current does not depend on the plate. In a real tube the current that the plate turns away at low voltage goes to the screen, up to all of it at 0 V. That happens at every loud peak, pulls the screen supply down and limits the power. The shape follows [Derk Reefman's work](https://www.dos4ever.com/uTracer3/EM4_Theory.pdf), fitted to each tube's data sheet. The amps with EL34s lost 15 to 30 % of their undistorted power, which brings most of them nearer to their ratings, and are about 1 dB quieter with a chord; the others changed less. The load rises by about 2 %. `check.py` gives ngspice the same formula, so that comparison does not test it.
+
+**Considered and left out.** The figures are from quick trials or estimates:
+
+| Gap | What it would change | Load | Why not |
+|---|---|---|---|
+| Noise of the parts | hiss 41 to 64 dB below a chord | +30 to 50 % | hiss is unwanted. Only worth it for a pedal that needs it to work as it should |
+| Temperature | a Fuzz Face or Fuzz Factory at 15 or 35 °C: up to 2 dB in some bands; hardly anything without germanium | none | perhaps later |
+| MOSFETs that conduct a little below their threshold | nothing audible in the OCD; 1 to 3 dB less above 5 kHz in the MOSFET Overdrive from half Gain up | up to +40 % | small, for its load |
+| Ceramic capacitors that shrink with voltage | up to 1 dB in the Big Muff's bass and treble | +10 to 55 % | small, and it depends on which capacitors were fitted |
+| Op-amps that slew more gently than a hard limit | under 0.3 dB in any band (Rat, Distortion+) | not measured | inaudible |
+| Transistor junctions that break down backwards | nothing: none gets past 5.2 V at normal levels | not measured | does not happen |
 
 ## Compared with robine-spice
 

@@ -6,10 +6,10 @@
 * The drawings leave these out, so they are estimates:
 * - The supply voltage. 290-0-290 V a.c. through silicon diodes peaks at 408 V; 400 V under the idle load is taken.
 * - The bias. -37 V, set for 22 mA in each 6V6, 9 W of its 14 W; the drawing's circuit gives -24 to -45 V over its trimmer (simulated alone).
-* - The output transformer. 4k plate to plate, which gives 45 W at 10 % distortion (1 kHz, clean channel); 10 H and 30 ohm per half, 20 mH of leakage.
+* - The output transformer. 4k plate to plate, which gives 44 W at 10 % distortion (1 kHz, clean channel); 10 H and 30 ohm per half, 20 mH of leakage.
 * - The reverb transformer, 23k to 8 ohm as in Fender's reverb, and the tank: see there.
 * Known differences from the real amp:
-* - The supply for the output transformer and the screens is ideal: no rectifier, no choke, no sag, so a fully squared tone gives 77 W, more than the real amp could. The preamp's droppers and capacitors are all there.
+* - The supply for the output transformer and the screens is ideal: no rectifier, no choke, no sag, so a fully squared tone gives 75 W, more than the real amp could. The preamp's droppers and capacitors are all there.
 * - The effects loop is wired straight through.
 * - The load is a resistor, not a speaker. It needs a cabinet after it.
 * - The interelectrode capacitances of the output tubes, V5-B and V7-A are left out: they act far above the audible.
@@ -41,8 +41,9 @@
 * 10 mA, 5.5 mA/V and 11 kohm at 250 V, -2 V
 .model ecc81 TRIODE(MU=71.9 EX=1.1 KG1=344.4 KP=267.7 KVB=1684)
 * 6V6: fitted to Tung-Sol's 6V6GTA data sheet of August 1955 (tubedata.jp), whose plate currents it meets within 3 mA; the grid is taken from the EL34.
+* VS1 and VS2 are fitted to its screen currents.
 * Two in parallel, as one tube with KG1, KG2 and RGK halved
-.model 6v6pair PENTODE(MU=9.285 EX=1.395 KG1=1360 KG2=5500 KP=55.22 KVB=29.79 RGK=500 VG=1 KN=1)
+.model 6v6pair PENTODE(MU=9.285 EX=1.395 KG1=1360 KG2=5500 KP=55.22 KVB=29.79 VS1=74 VS2=25 RGK=500 VG=1 KN=1)
 
 * ---- input ----
 C24 in i 220n

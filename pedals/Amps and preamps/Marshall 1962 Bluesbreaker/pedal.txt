@@ -37,8 +37,8 @@
 
 * 12AX7/ECC83: Dempwolf and Zolzer, "A physically-motivated triode model for circuit simulations", DAFx-11, table 1, RSD-1
 .model ecc83 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
-* KT66: fitted to GEC's data sheet of April 1977, its plate curves at 250 and 300 V on the screen and its triode curves up to 600 V. The grid is as in the EL34 here
-.model kt66 PENTODE(MU=10.213 EX=1.034 KG1=365.8 KG2=1464 KP=46.36 KVB=26.66 RGK=1e3 VG=1 KN=1)
+* KT66: fitted to GEC's data sheet of April 1977, its plate curves at 250 and 300 V on the screen and its triode curves up to 600 V; VS2 to its screen currents at 0 V on the grid. The grid is as in the EL34 here
+.model kt66 PENTODE(MU=10.213 EX=1.034 KG1=365.8 KG2=1464 KP=46.36 KVB=26.66 VS2=21 RGK=1e3 VG=1 KN=1)
 .model g374 PNP BF=65 IS=2u ISC=.6902u BR=20 NF=1.03 NR=1.03 NC=1.5 VAF=80 IKF=30m RB=10 RE=.5 RC=2 CJE=200p CJC=50p TF=150n TR=500n
 
 * ---- the jacks. An empty one is shorted to ground, and each channel's second jack follows its first ----

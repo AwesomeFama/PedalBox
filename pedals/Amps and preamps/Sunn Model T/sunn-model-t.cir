@@ -16,7 +16,7 @@ Sunn Model T, first generation (whole amp, into a load)
 *   does not saturate, and there is no winding capacitance.
 * - Supply: a DC source and one resistor in place of the mains transformer and
 *   the rectifier, set so that node A has the drawing's 519 V at idle and 481 V
-*   at 150 W. So it sags, but it has no hum. 285 ohm is mostly C17: only 20 uF
+*   at 150 W. So it sags, but it has no hum. 258 ohm is mostly C17: only 20 uF
 *   after the rectifier lets the voltage fall as about 1/(4 x 60 Hz x 20 uF) =
 *   208 ohm would, and the windings add the rest.
 * - The capacitor across R13 is added by hand in the drawing and has no number.
@@ -158,8 +158,8 @@ RLOAD out 0 4
 * ---- supply ----
 * C17, two 1 H chokes side by side (L3, L4), C18 = A. Then 10k and 80 uF to B
 * (phase inverter), and again to C (V1 and V2).
-VHT ht 0 DC 640
-RHT ht nr 285
+VHT ht 0 DC 628
+RHT ht nr 258
 C17 nr 0 20u
 L34 nr na 0.5
 C18 na 0 20u
@@ -175,7 +175,8 @@ C20 nc 0 80u
 * Table 1 (https://www.normankoren.com/Audio/Tubemodspice_article.html), with
 * his grid: conducting from 0 V through 1k. His later fit (2001) idles 10 %
 * lower but gives 12 % too little current at 0 V on the grid, which is what
-* sets the power.
-.model t6550 PENTODE(MU=7.9 EX=1.35 KG1=890 KG2=4800 KP=60 KVB=24 RGK=1e3 VG=1 KN=1)
+* sets the power. VS2 is fitted to the screen currents in RCA's 6550 table,
+* which has no curves: 20 mA per tube in push-pull at full drive.
+.model t6550 PENTODE(MU=7.9 EX=1.35 KG1=890 KG2=4800 KP=60 KVB=24 VS2=35 RGK=1e3 VG=1 KN=1)
 .input Vin
 .output out
