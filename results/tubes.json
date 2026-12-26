@@ -81,31 +81,31 @@
   "iterations": 1.028
  },
  "JCM800 Preamp, start": {
-  "esr": 5.873920053041089e-06,
-  "band": 0.03686038489097582,
-  "load": 0.14072,
-  "ngspice_load": 24.511880400001246,
+  "esr": 1.5544463476582697e-06,
+  "band": 0.03720388791106046,
+  "load": 0.10996,
+  "ngspice_load": 69.43260339999688,
   "stuck": 0,
   "worst_iterations": 8,
-  "iterations": 1.16
+  "iterations": 1.166
  },
  "JCM800 Preamp, {'Gain': 1, 'Treble': 0.8}": {
-  "esr": 1.7664351796987885e-05,
-  "band": 0.03231457806540228,
-  "load": 0.11149,
-  "ngspice_load": 25.47156299999915,
+  "esr": 1.083273577966857e-05,
+  "band": 0.028913833070154167,
+  "load": 0.15265,
+  "ngspice_load": 65.1988463000016,
   "stuck": 0,
-  "worst_iterations": 8,
-  "iterations": 1.178
+  "worst_iterations": 9,
+  "iterations": 1.179
  },
  "JCM800 Preamp, {'Gain': 0.2, 'Bass1': 0.9}": {
-  "esr": 3.17629364341152e-06,
-  "band": 0.0439628769939472,
-  "load": 0.16292,
-  "ngspice_load": 28.267610399998375,
+  "esr": 6.282929201882687e-07,
+  "band": 0.03520716468809806,
+  "load": 0.14473,
+  "ngspice_load": 67.92334620000474,
   "stuck": 0,
   "worst_iterations": 8,
-  "iterations": 1.122
+  "iterations": 1.127
  },
  "JCM2000 Preamp, start": {
   "esr": 4.4541742714646105e-05,

@@ -1,11 +1,13 @@
 Marshall JCM800 2203 preamp
-* grade: bronze
-* grade-why: score 77, held at bronze: 0 of 1 settings close to a real device
-* grade-facts: score=77 ngspice=-32.8 compared=0 close=0
-* loudness: 20.8 dB
 * Converted by `spice-lab convert` from the LiveSPICE schematic
 * "Marshall JCM800 2203 Preamp.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
-R8 n1 n2 6.8e4
+* Changed for Pedal Box where the file disagrees with Marshall's drawings, the
+* same way as robine-spice's own whole amp, marshall-jcm800-2203.cir:
+* - no 47k (R33) in series with the 470p (C15) across R30
+* - no 68k (R8) between the Gain wiper and the second grid (UV10)
+* - Volume, the amp's Master, is logarithmic, not linear
+* - C19 and C23 are 50u, not 22u
+* - V8 is 392.5 V, where n3 rests in the whole amp with its inverter, not 400 V
 R9 n3 n4 1e4
 C12 n5 n6 4.7e-10
 R19 n7 n8 1e5
@@ -21,14 +23,13 @@ R26 n4 n14 1e5
 R27 n15 0 8.2e2
 PGain n16 n1 0 1e6 taper=log pos=0.5
 R30 n11 n16 4.7e5
-C15 n17 n16 4.7e-10
+C15 n11 n16 4.7e-10
 C16 n16 n1 1e-9
 R31 n6 0 4.7e5
 R32 n5 n6 4.7e5
-R33 n17 n11 4.7e4
 V7 in 0 DC 0
-C19 n4 0 2.2e-5
-C23 n7 0 2.2e-5
+C19 n4 0 5e-5
+C23 n7 0 5e-5
 R42 n4 n7 1e4
 PMiddle n18 n19 0 2.5e4 taper=lin pos=0.5
 PTreble n20 n22 n21 2.5e5 taper=lin pos=0.5
@@ -38,10 +39,10 @@ C25 n21 n24 2.2e-8
 C26 n19 n24 2.2e-8
 R43 n23 n24 3.3e4
 R44 n23 0 1e5
-PVolume n22 out 0 1e6 taper=lin pos=0.5
-V8 n3 0 DC 4e2
+PVolume n22 out 0 1e6 taper=log pos=0.5
+V8 n3 0 DC 392.5
 UV9 n8 n10 n9 u_12ax7
-UV10 n12 n2 n13 u_12ax7
+UV10 n12 n1 n13 u_12ax7
 UV11 n14 n6 n15 u_12ax7
 UV12 n4 n14 n23 u_12ax7
 * 12AX7: Dempwolf and Zolzer, "A physically-motivated triode model for circuit

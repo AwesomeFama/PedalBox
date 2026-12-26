@@ -160,7 +160,7 @@ These play robine-spice's circuit files and op-amp models unchanged ([licence](p
 
 ## Tube, MOSFET and coil pedals and amps from robine-spice
 
-These also play robine-spice's files and models unchanged, except the 6V6 of the Fender 5E3. robine-spice's passes nearly twice the current of the data sheet and gave the amp 23 W at 10 % distortion. Ours is fitted to [Tung-Sol's data sheet](https://tubedata.jp/sheets/127/6/6V6GTA.pdf) and gives 15 W, which is what the real amp is rated at.
+These also play robine-spice's files and models unchanged, except the JCM800 Preamp and the 6V6 of the Fender 5E3. robine-spice's passes nearly twice the current of the data sheet and gave the amp 23 W at 10 % distortion. Ours is fitted to [Tung-Sol's data sheet](https://tubedata.jp/sheets/127/6/6V6GTA.pdf) and gives 15 W, which is what the real amp is rated at.
 
 | Pedal | Parts | Worst error against ngspice | Worst 1/3-octave band | Load, mono / stereo | Compared with a real one by robine-spice |
 |---|---|---|---|---|---|
@@ -176,6 +176,7 @@ These also play robine-spice's files and models unchanged, except the 6V6 of the
 | Vox AC30 | whole amp, EL84, 30 W | 0.0002 % | 0.03 dB | 20 / 25 % | 0 of 11 settings close |
 | Marshall JCM800 | whole amp (2203), EL34, 100 W | 0.07 % | 0.18 dB | 12 / 17 % | 0 of 7 settings close |
 
+- **The JCM800 Preamp is corrected after Marshall's drawings** since 2026-12-26. robine-spice's file had two resistors that are not in the amp (47k and 68k), a linear Master and two smaller supply capacitors. Its [circuit file](pedals/Amps%20and%20preamps/JCM800%20Preamp/marshall-jcm800-2203-preamp.cir) lists the changes. The load is from before them.
 - **None of these is shown to sound like the real thing.** robine-spice's own comparisons with captures of the real devices mostly found them different, and we have made none.
 - **The preamps and amps need a cabinet after them**, as an impulse response in the next plugin. The whole amps have a **Load** switch, see [Speaker or resistor](#speaker-or-resistor).
 - **Volts out differ.** Each of these files says how many volts are digital full scale, chosen so that every amp starts about 6 dB louder than the dry guitar. An amp's own volume knobs start where they sound right, so turning them up still gets loud. Resting the mouse on **Out** shows the volts.
@@ -1293,7 +1294,7 @@ The tube, MOSFET and coil circuits, measured the same way with 1 s of guitar:
 | Fulltone OCD | 9 | 26 |
 | MOSFET Overdrive | 8 | 23 |
 | Bassman Preamp | 7 | 34 |
-| JCM800 Preamp | 10 | 52 |
+| JCM800 Preamp, before its corrections | 10 | 52 |
 | JCM2000 Preamp | 10 | 57 |
 | Rockerverb Preamp | 10 | 51 |
 | Fender 5E3 | 27 | 90 |

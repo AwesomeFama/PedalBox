@@ -1,11 +1,11 @@
-* The circuit is the file marshall-jcm800-2203-preamp.cir from robine-spice, unchanged. See ../../robine-spice licence.txt.
+* The circuit is the file marshall-jcm800-2203-preamp.cir from robine-spice, corrected after Marshall's drawings: the file says where. See ../../robine-spice licence.txt.
 .pedal "JCM800 Preamp"
-.version 1
+.version 2
 .about "Marshall 2203 preamp; needs a power amp or cabinet after it"
 .size 119 94
 .led 0 -9
 .foot 0 -36
-.volts 5 400
+.volts 5 80
 .rename Bass1 Bass
 .knob Bass              -44    24
 .knob Middle            -22    24
