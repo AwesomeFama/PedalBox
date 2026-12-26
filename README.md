@@ -33,7 +33,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 - The sides never mix. Each one is what the pedal gives in mono with that side's signal.
 - Chorus, phaser and tremolo swing in step on both sides, so they do not widen a mono signal.
-- It takes about 1.4 times the processor load of mono, 1.9 times at most, and twice for the Desolate Fuzz with Crush on and Gain open. The heaviest in stereo, in % of one core as they start and with every knob full: the Uni-Vibe (59 and 56), the Roland JC-120 (50 and 60), the Orange Rockerverb 50 (42 and 56, and 26 as it starts without its springs), the JCM800 (28 and 64), the Friedman BE-100 (20 and 75), the Sunn Model T (27 and 46), the Dumble ODS (19 and 44), the Trainwreck Express (29 and 37), the AC30 (24 and 36), Muff-TS R4 (26 and 23) and the Desolate Fuzz (19 and 24, more with Crush on).
+- It takes about 1.4 times the processor load of mono, 1.9 times at most. The heaviest in stereo, in % of one core as they start and with every knob full: the Friedman BE-100 (18 and 73), the JCM800 (26 and 64), the Orange Rockerverb 50 (35 and 56, and 22 as it starts without its springs), the Roland JC-120 (41 and 49), the Dumble ODS (18 and 42), the Sunn Model T (21 and 37), the Trainwreck Express (27 and 34), the Uni-Vibe (31 and 33), the AC30 (23 and 32), the Desolate Fuzz (19 and 23) and Muff-TS R4 (19 and 22).
 - **Muff-TS R4 and a whole amp fit on one track in stereo**, though REAPER runs a track's effects on one core. At 48 kHz with blocks of 128 samples, one after the other:
 
   | Muff-TS R4 into | Average, one core | Slowest block |
@@ -43,14 +43,14 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
   | Dumble ODS | 43 % | 52 % |
   | Fender 5E3 | 41 % | 56 % |
 
-  An amp works harder behind a fuzz than with a clean guitar, so these are more than the two loads added up. REAPER itself rendered 40 s of the first two in 68 % and 56 % of real time, loading included.
+  An amp works harder behind a fuzz than with a clean guitar, so these are more than the two loads added up. They were measured before the engine last got faster, so they may be a little lower now. REAPER itself rendered 40 s of the first two in 68 % and 56 % of real time, loading included.
 - Switching starts the pedal afresh with a 20 ms fade, which cuts off echo and reverb tails. The setting cannot be automated.
 - The project remembers it, and it stays when you change pedal. Projects from before it open in mono.
 
 **Click 2x at the bottom right for cleaner highs.** A pedal then works at twice its internal rate: 384 kHz instead of 192 in a 48 kHz project. Hard distortion makes overtones too high for any rate, and what does not fit folds back as harsh tones that are not in tune with the note. It is off at first, and works with every pedal.
 
 - With 2x the folded tones are 3 to 7 dB lower in the Trainwreck Express played hard, 5 to 7 dB in the JCM800, and 7 to 21 dB in the Silicon Bender (notes of 662 and 1249 Hz). On a clean sound there is next to nothing to hear.
-- It takes about twice the processor load; the Trainwreck Express only about 1.3 times. **In stereo the Uni-Vibe cannot keep up with it**, and in mono it takes about 79 % of a core, with single blocks that take longer than they last. In stereo the Roland JC-120 takes about 83 % and the Orange Rockerverb 50 about 80 %, so they crackle with small blocks. The Sunn Model T takes about 54 %.
+- It takes about twice the processor load; the Trainwreck Express only about 1.3 times. In stereo the Orange Rockerverb 50 takes about 70 % of a core with it, with single blocks that take longer than they last, and the Roland JC-120 about 69 %, so they may crackle with small blocks. The Uni-Vibe takes about 59 % and the Sunn Model T about 41 %.
 - Switching starts the pedal afresh with a 20 ms fade. It cannot be automated.
 - The project remembers it, and it stays when you change pedal. Projects from before it open with it off.
 - The delay stays 31 samples. Only at 176.4 kHz and above it goes from none to 31, and the plugin asks the host to restart it for that.
@@ -205,7 +205,7 @@ These also play robine-spice's files and models unchanged, except the 6V6 of the
 |---|---|
 | Worst error against ngspice, four settings | 0.0002 % |
 | Worst 1/3-octave band | 0.22 dB |
-| Load, mono / stereo | about 13 / 19 %, measured in turns with three of the pedals above on a busy computer and scaled to their figures |
+| Load, mono / stereo | about 9 / 12 % |
 
 - **Bias 1 to 3 are the trimmers inside.** The document gives no voltages. They start where the drains of Q1 to Q3 rest at 4.5 V, a figure builders mention.
 - **Estimated, because the document does not say:** the supplies, 16.7 V for the "+18V", 8.75 V and −8.5 V, after the losses in the diodes and the charge pump. The charge pump's noise is left out.
@@ -266,13 +266,13 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|
-| Dirty, springs on (as it starts) | 0.0005 % | 0.06 dB | about 29 / 41 % |
-| Clean, springs on | 0.0002 % | 0.05 dB | about 22 / 32 % |
-| Dirty, springs off | 0.0005 % | 0.08 dB | about 22 / 26 % |
-| Clean, springs off (compared with Clean volume at 0.9 and less feedback) | 0.0003 % | 0.02 dB | about 16 / 19 % |
-| Dirty, springs off, Gain and Volume full (compared with Treble at 0.8) | 0.02 % | 0.08 dB | about 26 / 39 % |
+| Dirty, springs on (as it starts) | 0.0005 % | 0.06 dB | about 24 / 35 % |
+| Clean, springs on | 0.0002 % | 0.05 dB | about 18 / 29 % |
+| Dirty, springs off | 0.0005 % | 0.08 dB | about 18 / 22 % |
+| Clean, springs off (compared with Clean volume at 0.9 and less feedback) | 0.0003 % | 0.02 dB | about 13 / 16 % |
+| Dirty, springs off, Gain and Volume full (compared with Treble at 0.8) | 0.02 % | 0.08 dB | about 26 / 38 % |
 
-- **In stereo with the springs on, single blocks take about 60 % of a core, and up to 86 % with every knob full.** Turn the springs off, or use a larger block, if it crackles.
+- **In stereo with the springs on, single blocks take about 50 % of a core, and up to 64 % with every knob full.** Turn the springs off, or use a larger block, if it crackles.
 - **Estimated, because the drawings do not say:** the supply voltage (400 V), the bias, the output transformer, the reverb transformer and the tank. All the test voltages on the drawings are printed "???V", so there is nothing to check the idle voltages against.
 - **The output tubes' supply does not sag.** A fully squared tone gives 77 W, more than the real amp could. At 45 W a 1 kHz tone has 10 % distortion. The 6V6s are fitted to [Tung-Sol's data sheet](https://tubedata.jp/sheets/127/6/6V6GTA.pdf).
 - **The springs are a model of a tank, not a measured one:** two springs, 33 and 41 ms long, with about 2.2 s of decay.
@@ -288,15 +288,15 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|
-| BE (as it starts) | 0.0002 % | 0.10 dB | about 16 / 20 % |
-| HBE | 0.0004 % | 0.11 dB | about 19 / 28 % |
-| Clean | under 0.0001 % | 0.02 dB | about 9 / 14 % |
+| BE (as it starts) | 0.0002 % | 0.10 dB | about 14 / 17 % |
+| HBE | 0.0004 % | 0.11 dB | about 16 / 23 % |
+| Clean | under 0.0001 % | 0.02 dB | about 10 / 13 % |
 | Clean, Clean volume and Presence full, Clean treble 0.9, Bright 220p | 0.003 % | 0.13 dB | not measured |
-| HBE, Gain full, Sat on, Voice 470u, Treble 0.8 | 0.02 % | 0.04 dB | about 29 / 44 % |
-| BE, Gain full, Fat and C45 on, Master 0.8 | 0.02 % | 0.68 dB | about 27 / 38 % |
+| HBE, Gain full, Sat on, Voice 470u, Treble 0.8 | 0.02 % | 0.04 dB | about 27 / 45 % |
+| BE, Gain full, Fat and C45 on, Master 0.8 | 0.02 % | 0.68 dB | about 29 / 37 % |
 
 - **The 0.68 dB is not explained.** It sits in the steep edges of the squared wave. Finer time steps do not change it, and it builds up from stage to stage as a delay of under 1 µs.
-- The loads were measured in turns with the JCM800 on a busy computer and scaled to its figures.
+- **In stereo with every knob full it takes about 73 %, and single blocks of 128 samples can take longer than they last.** Use a larger block if it crackles.
 - **Estimated, because the drawing does not say:** the output transformer (1.7k, as for four EL34s in a Marshall), the supply (468 V at idle, as measured in a JCM800), the bias (37 mA in each EL34), the clean volume pot (1M log), the taper of Gain, the voltage at which Sat clips (8 V), and which way Presence and C45 turn. There are no test voltages to check against.
 - With these estimates Clean gives 105 W at 1 kHz with 4 % distortion. A fully squared tone gives 220 W, and 175 W in the JCM800 here.
 - **Voice at 500p changes nothing you can hear.** The drawing puts that capacitor on a cathode follower, which hardly notices it.
@@ -353,13 +353,12 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 
 | Setting | Load, mono / stereo |
 |---|---|
-| Effect off | about 20 / 28 % |
-| Chorus (as it starts) | about 31 / 42 % |
-| Chorus and distortion | about 41 / 59 % |
-| Chorus, with Distortion, Volume and Reverb full | about 45 / 62 % |
+| Effect off | about 19 / 28 % |
+| Chorus (as it starts) | about 29 / 41 % |
+| Chorus and distortion | about 34 / 48 % |
+| Chorus, with Distortion, Volume and Reverb full | about 39 / 53 % |
 
-- With 2x it takes about 58 % in mono as it starts, and about 77 % in stereo, which may crackle with small blocks.
-- The loads were measured in the plugin in turns with an earlier version of it, whose loads had been scaled to those of the Orange Rockerverb 50.
+- With 2x it takes about 50 % in mono as it starts, and about 69 % in stereo, which may crackle with small blocks.
 - For the comparison with ngspice, a fixed delay of 4 ms stood in for the bucket brigade. `check.py chips` checks that part against its data sheet.
 - **The slow oscillator agrees with ngspice** to 0.02 %. Against the waveforms on Roland's sheet: Vibrato takes 112 ms at full Speed (Roland 120) and 490 ms at the lowest (500), Chorus 1.5 s (1.2).
 - **Most of the levels on Roland's sheet are met within about half a decibel.** The delayed sound is 2.4 dB weaker (1.66 V, Roland 2.2 V). That is within the spread of the MN3007's data sheet.
@@ -416,7 +415,7 @@ ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a 
 |---|---|
 | Worst error against ngspice, all eight toggle positions and three knob settings | 0.12 % |
 | Worst 1/3-octave band | 0.27 dB |
-| Load, mono / stereo | about 15 / 27 % as it starts, 22 / 44 % with Crush on, Gain open and Onset full. Measured in turns with Kewpie Fuzz, Muff-TS R4 and Percolator R1 on a busy computer and scaled to their figures |
+| Load, mono / stereo | about 13 / 19 % as it starts, 16 / 21 % with Crush on, Gain open and Onset full |
 
 ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a slip in typing would have shown. A misread drawing would not. The error is larger than the other fuzzes' because the second op-amp switches between its limits, and those edges fall between the engine's steps: at one setting with 0.07 %, half the step gave 0.01 %.
 
@@ -728,7 +727,7 @@ With Drive at 0.5 and Gate at 0 it whistles instead, from 2 kHz at Stab 0.7 down
 | Sound path round a fixed delay, worst error against ngspice, three settings of Res | 0.0001 % |
 | Worst 1/3-octave band | 0.06 dB |
 | Sweep, the current that drives the clock, three settings | same lowest, highest and time per sweep within 0.1 % |
-| Load, mono / stereo | about 17 / 24 %, measured in turns with Muff-TS R4 and Percolator R1 and scaled to their figures |
+| Load, mono / stereo | about 15 / 22 % |
 
 | Knob | What it does |
 |---|---|
@@ -752,7 +751,7 @@ With Drive at 0.5 and Gate at 0 it whistles instead, from 2 kHz at Stab 0.7 down
 |---|---|
 | Worst error against ngspice, three knob settings, sweep and lamp included | 0.02 % |
 | Worst 1/3-octave band | 0.05 dB |
-| Load, mono / stereo | about 37 / 57 %, measured in turns with Muff-TS R4 and Percolator R1 and scaled to their figures |
+| Load, mono / stereo | about 20 / 31 % |
 
 | Knob | What it does |
 |---|---|
@@ -942,6 +941,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 - **Knobs glide to where you turn them** in less than 0.1 s, in steps of 1 to 64 samples, as short as the circuit can keep up with. A jump from one end to the other in a single move can still click faintly on a few pedals with many knobs, such as the TTTSNB EQ and the Intersound IVP.
 - **A pedal with more than 128 different circuits builds each one when you flip to it.** That happens beside the audio too, and it fades in the same way. An offline render builds it on the spot, so a switch changes at the right sample there, if the host tells the plugin that it is rendering.
 - **Every circuit is solved with as few unknowns as it has at that moment.** A tube without grid current has one current that answers to its voltages, not two, and a diode that blocks has none. A node that only devices reach would cost the smaller system its digits, so such a circuit is solved whole. Between diodes in a row, 100 megohms of one diode's own leakage are counted as a resistor instead, which avoids that.
+- **Circuits with eight or more unknowns keep the inverse of their matrix from one sample to the next.** What it leaves is corrected with the present slopes of the devices, until about a hundred-thousandth of the tolerance is left. A new inverse is worked out only when that takes too many rounds. It takes two fifths off the Uni-Vibe, but nothing off a whole amp with every knob full, where the power tubes change too much between samples.
 - **Both sides of a stereo pedal are solved together.** The processor works on four numbers at once, so the second side mostly fills places that mono leaves empty. The sides agree with the mono pedal to a hundred-billionth of the energy or better, not to the bit.
 - **The first guess follows the last two changes**, which is close enough that most samples of an amp need one round of solving.
 - **When transistors that feed each other flip over within one sample, that sample is solved again in 32 short steps.** One step can land on an answer that no real circuit reaches, or on none. The Fuzz Factory does this at every edge of its squeal. Other pedals hardly ever need it.
