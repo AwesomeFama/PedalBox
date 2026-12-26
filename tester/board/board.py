@@ -25,7 +25,7 @@ FREEROUTING = draw.TOOLS.parent/'freerouting'/'freerouting-2.6.0.jar'
 STEM = draw.STEM
 OX, OY, W, H = 50.0, 50.0, 100.0, 80.0         # the board's corner on the page, and its size: up to 100 x 100 mm is JLCPCB's cheapest class
 PITCH = 2.54
-SEED = int(os.environ.get('SEED', 1))
+SEED = int(os.environ.get('SEED', 2))
 WORK = Path(os.environ.get('WORK', HERE)).resolve()
 if WORK != HERE:
     WORK.mkdir(parents=True, exist_ok=True)
@@ -64,7 +64,7 @@ board = K.NewBoard(str(pcbfn))
 ds = board.GetDesignSettings()
 ds.m_TentViasFront = ds.m_TentViasBack = True
 ds.m_CopperEdgeClearance = mm(.3); ds.m_MinClearance = mm(.15); ds.m_TrackMinWidth = mm(.2)
-ds.m_ViasMinSize = mm(.5); ds.m_ViasMinAnnularWidth = mm(.15); ds.m_MinThroughDrill = mm(.3); ds.m_HoleClearance = mm(.25); ds.m_HoleToHoleMin = mm(.5)
+ds.m_ViasMinSize = mm(.6); ds.m_ViasMinAnnularWidth = mm(.15); ds.m_MinThroughDrill = mm(.3); ds.m_HoleClearance = mm(.25); ds.m_HoleToHoleMin = mm(.5)
 ds.SetBoardThickness(mm(1.6))
 ds.m_MinResolvedSpokes = 1          # every ground pad has a routed track as well, so one spoke of the pour is enough
 ns = ds.m_NetSettings
@@ -76,7 +76,7 @@ rules(ns.GetDefaultNetclass(), .25, .2)
 FAR, ASIDE = 2., .5
 CLASSES = {'Power': (.5, .25, ('IN', 'FUSED', 'V12', '+12V')), 'Coils': (.25, .2, ('L1', 'L2', 'L3', 'L4')), 'Pins': (.25, .5, ('PIN_C', 'PIN_B', 'CL', 'BL')), 'Inputs': (.25, .5, ('CI', 'BI')),
            'Bus': (.25, .2, ('SDA', 'SCL', 'SYNC')), 'Taps': (.25, .2, ('S_BD', 'S_BF', 'S_CD', 'S_CF', 'S_EC', 'S_EB', 'S_T', 'EM', 'E_SENSE')), 'Emitter': (.5, .2, ('PIN_E',))}
-ASUNDER = [('Power', 'Pins', FAR), ('Coils', 'Pins', FAR), ('Bus', 'Taps', ASIDE), ('Bus', 'Emitter', ASIDE)]
+ASUNDER = [('Power', 'Pins', FAR), ('Coils', 'Pins', FAR), ('Coils', 'Inputs', FAR), ('Bus', 'Taps', ASIDE), ('Bus', 'Emitter', ASIDE)]
 for name, (track, gap, members_) in CLASSES.items():
     c = K.NETCLASS(name); rules(c, track, gap); ns.SetNetclass(name, c)
     for n in members_: ns.SetNetclassPatternAssignment(NETNAME[n], name)
@@ -156,7 +156,8 @@ TERMS = [(WEIGHT.get(n, 1), m) for n, m in members.items() if WEIGHT.get(n, 1) >
 TERMS += [(2 if n == 'GND' else 6, [pad_on(c, n), pad_on(r, n)]) for c, r, rail in (('C4', 'IC1', '+12V'), ('C5', 'IC2', '+12V'), ('C6', 'IC3', '+5V'), ('C7', 'IC4', '+5V'), ('C8', 'IC5', '+5V')) for n in (rail, 'GND')]
 TERMS += [(1, [pad_on(f'D{i+1}', 'V12'), (f'K{i}', '1')]) for i in range(1, 5)]+[(.5, [pad_on('C3', '+5V'), ('A1', '27')])]+[(.3, [pad_on(r, '+5V'), ('A1', '27')]) for r in ('R31', 'R32')]
 TERMS += [(.3, [pad_on(r, 'GND'), pad_on(q, 'GND')]) for r, q in (*((f'R{32+i}', f'Q{i}') for i in range(1, 5)), ('R21', 'C12'), ('R23', 'C13'), ('R25', 'C14'), ('R27', 'C15'), ('R29', 'C16'), ('R39', 'C18'))]
-TERMS += [(3, [pad_on(c, n), ('J2', k)]) for c, n, k in (('C10', 'PIN_B', '2'), ('C10', 'PIN_E', '3'), ('C11', 'PIN_C', '4'), ('C11', 'PIN_E', '3'))]+[(.5, [('TP2', '1'), ('TP3', '1')])]      # the ground clip beside 5 V
+TERMS += [(3, [pad_on(c, n), ('J2', k)]) for c, n, k in (('C10', 'PIN_B', '2'), ('C10', 'PIN_E', '3'), ('C11', 'PIN_C', '4'), ('C11', 'PIN_E', '3'))]
+TERMS += [(.5, [('TP2', '1'), ('TP3', '1')]), (.3, [('TP2', '1'), ('TP1', '1')]), (.5, [('JP1', '1'), ('TP1', '1')])]      # bring-up test points and JP1 stay grouped near the 12 V input
 terms_of = {r: [k for k, t in enumerate(TERMS) if any(m[0] == r for m in t[1])] for r in movable}
 rng = random.Random(SEED); n_ = len(movable); pos, rot, R = [None]*n_, [0]*n_, [None]*n_
 def rect_at(i, x, y, ro): a, b, c, d = geo[movable[i]][ro][1]; return (x+a, y+b, x+c, y+d)
@@ -258,23 +259,27 @@ for t in board.GetTracks():
         x, y = back(t.GetPosition()); segs.append((x, y, x, y, K.ToMM(t.GetWidth(K.F_Cu))/2))
         if t.GetNetname() == 'GND': gvias.append((x, y))
     else: segs.append((*back(t.GetStart()), *back(t.GetEnd()), K.ToMM(t.GetWidth())/2))
-    if t.GetNetname() in {NETNAME[n] for n in ('PIN_C', 'PIN_B', 'CL', 'BL')}: lines.append(segs[-1])
-boxes = [(*box_of(pd), 1.0) for f in F.values() for pd in f.Pads()]+[(*b, .4) for b in bodies]+[(*ink_box(*l), .4) for l in LABELS]+[(x-3.3, y-3.3, x+3.3, y+3.3, .5) for x, y in HOLES]
-def clear(x, y, less=0): return not any(x0-m+less < x < x1+m-less and y0-m+less < y < y1+m-less for x0, y0, x1, y1, m in boxes)
+    if t.GetNetname() in {NETNAME[n] for n in ('PIN_C', 'PIN_B', 'CL', 'BL', 'CI', 'BI')}: lines.append(segs[-1])
+pad_boxes = [(*box_of(pd), 1.0) for f in F.values() for pd in f.Pads()]
+other_boxes = [(*b, .4) for b in bodies]+[(*ink_box(*l), .4) for l in LABELS]+[(x-3.3, y-3.3, x+3.3, y+3.3, .5) for x, y in HOLES]
+def clear(x, y, less=0):
+    return not any(x0-m+less < x < x1+m-less and y0-m+less < y < y1+m-less for x0, y0, x1, y1, m in pad_boxes) and not any(x0-m < x < x1+m and y0-m < y < y1+m for x0, y0, x1, y1, m in other_boxes)
 cand = [(x, y) for x in range(2, int(W)-1) for y in range(2, int(H)-1) if clear(x, y) and all(segd(x, y, *s[:4]) > s[4]+1.2 for s in segs) and all(segd(x, y, *s[:4]) > s[4]+FAR+.4 for s in lines)]
 stitch = []
 while cand and len(stitch) < 40:
     best = max(cand, key=lambda c: min((math.dist(c, p) for p in stitch+gvias), default=0))
     if stitch+gvias and min(math.dist(best, p) for p in stitch+gvias) < 8: break
     stitch.append(best)
-# no pour within FAR of the lines to the part. Ground is routed as tracks too, so nothing hangs on the copper that this takes away
+# no pour within FAR of the lines to the part (including CI/BI behind R41/R42). Ground is routed as tracks too, so nothing hangs on the copper that this takes away
 SENSE = {NETNAME[n] for n in ('PIN_C', 'PIN_B', 'CL', 'BL')}
+INPUTS = {NETNAME[n] for n in ('CI', 'BI')}
 def bare(item, layer):
     q = K.SHAPE_POLY_SET(); item.TransformShapeToPolygon(q, layer, mm(FAR), mm(.02), K.ERROR_OUTSIDE); return q
 sense = {l: [t for t in [*board.GetTracks(), *(pd for f in F.values() for pd in f.Pads())] if t.GetNetname() in SENSE and t.IsOnLayer(l)] for l in (K.F_Cu, K.B_Cu)}
-for layer, items in sense.items():
+inputs = {l: [t for t in [*board.GetTracks(), *(pd for f in F.values() for pd in f.Pads())] if t.GetNetname() in INPUTS and t.IsOnLayer(l)] for l in (K.F_Cu, K.B_Cu)}
+for layer in (K.F_Cu, K.B_Cu):
     q = K.SHAPE_POLY_SET()
-    for t in items: q.BooleanAdd(bare(t, layer))
+    for t in sense[layer]+inputs[layer]: q.BooleanAdd(bare(t, layer))
     for i in range(q.OutlineCount()):
         z = K.ZONE(board); z.SetIsRuleArea(True); z.SetZoneName('no pour: leakage'); z.SetDoNotAllowCopperPour(True); z.SetDoNotAllowTracks(False); z.SetDoNotAllowVias(False); z.SetDoNotAllowPads(False); z.SetDoNotAllowFootprints(False)
         z.SetLayer(layer); o = z.Outline(); o.AddOutline(q.Outline(i)); board.Add(z)
@@ -325,14 +330,18 @@ errors = sum(len(vs) for (key, sev, _), vs in found.items() if sev == 'error')
 length = {l: sum(K.ToMM(t.GetLength()) for t in board.GetTracks() if t.GetClass() == 'PCB_TRACK' and t.GetLayer() == l) for l in (K.F_Cu, K.B_Cu)}
 print(f'tracks {length[K.F_Cu]:.0f} mm on top, {length[K.B_Cu]:.0f} mm on the bottom, vias {sum(t.GetClass() == "PCB_VIA" for t in board.GetTracks())}, DRC errors {errors}')
 # KiCad knows no rule for two classes, so the distance that the router was given, and that of the pours, are measured here
-live = {NETNAME[n] for c in ('Power', 'Coils') for n in CLASSES[c][2]}; near = {'12 V': 99., 'the ground pour': 99.}
+live = {NETNAME[n] for c in ('Power', 'Coils') for n in CLASSES[c][2]}; coils = {NETNAME[n] for n in CLASSES['Coils'][2]}; near = {'12 V': 99., 'coils to IC2 inputs': 99., 'the ground pour': 99.}
 def apart(shape, other):          # millimetres; far apart is far enough
     return next((d/20 for d in range(80) if shape.Collide(other, mm(d/20))), 4.)
 for layer, items in sense.items():
     powered = [t.GetEffectiveShape(layer) for t in [*board.GetTracks(), *(pd for f in F.values() for pd in f.Pads())] if t.GetNetname() in live and t.IsOnLayer(layer)]
+    coil_shapes = [t.GetEffectiveShape(layer) for t in [*board.GetTracks(), *(pd for f in F.values() for pd in f.Pads())] if t.GetNetname() in coils and t.IsOnLayer(layer)]
     for t in items:
         own = t.GetEffectiveShape(layer)
         near['12 V'] = min(near['12 V'], *(apart(p, own) for p in powered)); near['the ground pour'] = min(near['the ground pour'], *(apart(z.GetFilledPolysList(layer), own) for z in pours if z.GetLayer() == layer))
+    for t in inputs[layer]:
+        own = t.GetEffectiveShape(layer)
+        near['coils to IC2 inputs'] = min(near['coils to IC2 inputs'], *(apart(p, own) for p in coil_shapes)); near['the ground pour'] = min(near['the ground pour'], *(apart(z.GetFilledPolysList(layer), own) for z in pours if z.GetLayer() == layer))
 print('nearest to the lines of C and B: '+', '.join(f'{k} {v:.2f} mm' for k, v in near.items()))
 close = min(near.values()) < FAR-.1
 def copper(names, layer): return [t.GetEffectiveShape(layer) for t in [*board.GetTracks(), *(pd for f in F.values() for pd in f.Pads())] if t.GetNetname() in {NETNAME[n] for n in names} and t.IsOnLayer(layer)]
@@ -354,12 +363,15 @@ with zipfile.ZipFile(jlc/f'{STEM}-gerbers.zip', 'w', zipfile.ZIP_DEFLATED) as z:
     for f_ in sorted(gb.iterdir()): z.write(f_, f_.name)
 shutil.rmtree(gb)
 natural = lambda r_: (re.sub(r'\d', '', r_), int(re.sub(r'\D', '', r_)))
-# KiCad's zero against that of the footprints EasyEDA draws for these part numbers (pads compared by number on 2026-12-26). It goes by the part,
-# not the package: IC5's MSOP-10 (C108207) needs no turn, the ADS1115's VSSOP-10 does. JLCPCB's placement preview has the last word
-TURN = {'SOT-23': 180, 'SOIC-14_3.9x8.7mm_P1.27mm': 270, 'VSSOP-10_3x3mm_P0.5mm': 270, 'Relay_DPDT_Omron_G6K-2F-Y': 270}
+# KiCad's zero against that of the footprints EasyEDA draws for these LCSC part numbers (pads compared on 2026-12-26). Keyed by LCSC part,
+# not package: IC5's MSOP-10 (C108207) needs no turn, ADS1115's VSSOP-10 (C37593) does. Verify C353398 (D6) and all diodes in JLCPCB's placement preview.
+TURN = {'C8545': 180, 'C67713': 270, 'C37593': 270, 'C108207': 0, 'C8598': 0, 'C81598': 0, 'C353398': 0}
+for r_ in FITTED:
+    if P[r_]['kind'] not in ('R', 'C', 'FUSE'): assert P[r_]['lcsc'] in TURN, (r_, P[r_]['lcsc'])
 pack = lambda r_: P[r_]['fp'].split(':')[1]
+comment = lambda r_: f"{P[r_]['value']} {P[r_]['note']}" if P[r_].get('note') and P[r_]['kind'] in ('R', 'C') else P[r_]['value']
 groups = {}
-for r_ in FITTED: groups.setdefault((P[r_]['value'], pack(r_), P[r_]['lcsc']), []).append(r_)
+for r_ in FITTED: groups.setdefault((comment(r_), pack(r_), P[r_]['lcsc']), []).append(r_)
 with open(jlc/f'{STEM}-BOM.csv', 'w', newline='', encoding='utf-8') as fh:
     w = csv.writer(fh); w.writerow(['Comment', 'Designator', 'Footprint', 'LCSC Part #'])
     for (val, fpn, lc), refs in sorted(groups.items(), key=lambda kv: natural(min(kv[1], key=natural))): w.writerow([val, ','.join(sorted(refs, key=natural)), fpn, lc])
@@ -367,7 +379,7 @@ with open(jlc/f'{STEM}-CPL.csv', 'w', newline='', encoding='utf-8') as fh:
     w = csv.writer(fh); w.writerow(['Designator', 'Mid X', 'Mid Y', 'Layer', 'Rotation'])
     for r_ in sorted(FITTED, key=natural):
         f = F[r_]; x, y = K.ToMM(f.GetPosition().x), K.ToMM(f.GetPosition().y); assert f.GetLayer() == K.F_Cu, r_
-        w.writerow([r_, f'{x:.4f}mm', f'{-y:.4f}mm', 'Top', f'{(f.GetOrientationDegrees()+TURN.get(pack(r_), 0))%360:g}'])
+        w.writerow([r_, f'{x:.4f}mm', f'{-y:.4f}mm', 'Top', f'{(f.GetOrientationDegrees()+TURN.get(P[r_]["lcsc"], 0))%360:g}'])
 for side in ('top', 'bottom'):
     r_ = cli('pcb', 'render', '--side', side, '--width', '2000', '--height', '1600', '--background', 'opaque', '--quality', 'basic', '-o', str(WORK/f'board-{side}.png'), str(pcbfn))
     if r_.returncode: print('render', side, 'failed:', r_.stderr.strip()[-300:])

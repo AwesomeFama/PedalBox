@@ -94,12 +94,12 @@ GE, SI, J201 = [PARTS[k][2] for k in ('germanium PNP', 'silicon NPN', 'J201')]
 OTHER = "each other's holes"
 MISTAKES = [[                                                              # what is asked for, --ge (True), --si (False) or neither, the part and its legs in C, B and E, and what the tester has to say. An empty list of words: it goes on
     ('pnp', None, 'PNP', 'cbe', GE, []), ('pnp', None, 'PNP', 'ebc', GE, [OTHER]), *[('pnp', None, 'PNP', p, GE, ['The base looks to be in']) for p in ('bce', 'bec', 'ceb', 'ecb')],
-    ('pnp', True, 'PNP', 'cbe', GE, []), ('pnp', False, 'PNP', 'cbe', GE, ['not silicon']), ('npn', None, 'PNP', 'cbe', GE, ['This is a PNP', 'germanium']), ('pnp', None, 'PNP', 'cbe', {**GE, 'BR': 55, 'BF': 60, 'ISC': 2e-8}, [])], [
+    ('pnp', True, 'PNP', 'cbe', GE, []), ('pnp', False, 'PNP', 'cbe', GE, ['not silicon']), ('npn', None, 'PNP', 'cbe', GE, ['This is a PNP', 'germanium']), ('pnp', None, 'PNP', 'cbe', {**GE, 'BR': 55, 'BF': 60, 'ISC': 2e-8}, []), ('pnp', None, 'PNP', 'cbe', {**GE, 'LEAK': 8e4}, [])], [
     ('npn', None, 'NPN', 'cbe', SI, []), ('npn', None, 'NPN', 'ebc', SI, [OTHER]), *[('npn', None, 'NPN', p, SI, ['The base looks to be in']) for p in ('bce', 'bec', 'ceb', 'ecb')],
     ('npn', True, 'NPN', 'cbe', SI, ['not germanium']), ('pnp', None, 'NPN', 'cbe', SI, ['This is an NPN', 'silicon']), ('njf', None, 'NPN', 'cbe', SI, ['This is an NPN']), ('npn', None, 'NPN', 'cbe', dict(IS=4e-14, NF=2, NR=2, BF=9000, BR=5, VAF=60), [])], [
     ('njf', None, 'NJF', 'cbe', J201, []), ('njf', None, 'NJF', 'ebc', J201, []), *[('njf', None, 'NJF', p, J201, ['gate in C or E']) for p in ('bce', 'bec', 'ceb', 'ecb')], ('npn', None, 'NJF', 'cbe', J201, ['This is an N channel']), ('pjf', None, 'NJF', 'cbe', J201, ['This is an N channel']),
     ('npn', None, 'NPN', 'cbe', dict(IS=1e-10, BF=80, BR=8, VAF=60), ['Not sure', '--ge']), ('npn', False, 'NPN', 'cbe', dict(IS=1e-10, BF=80, BR=8, VAF=60), [])], [
-    ('diode', None, 'D', 'cbe', PARTS['1N34A'][2], []), ('diode', None, 'D', 'ebc', PARTS['1N34A'][2], ['wrong way round']), ('diode', None, 'D', 'ceb', PARTS['1N34A'][2], ['connected to B']), ('diode', None, 'D', 'cbe', dict(IS=2.5e-9, N=1.75, RS=.6), []), ('diode', None, 'D', 'cbe', dict(IS=1.5e-19, N=1.84, RS=5), []),
+    ('diode', None, 'D', 'cbe', PARTS['1N34A'][2], []), ('diode', None, 'D', 'ebc', PARTS['1N34A'][2], ['wrong way round']), ('diode', None, 'D', 'ceb', PARTS['1N34A'][2], ['connected to B']), ('diode', None, 'D', 'cbe', dict(IS=2.5e-9, N=1.75, RS=.6), []), ('diode', None, 'D', 'cbe', dict(IS=1.5e-19, N=1.84, RS=5), []), ('diode', None, 'D', 'ebc', dict(IS=1.5e-19, N=1.84, RS=5), ['wrong way round']),
     ('diode', None, 'NPN', 'cbe', SI, ['connected to B']), ('diode', None, 'link', '', {}, ['connected to B']), *[(k, None, 'link', '', {}, ['shorted']) for k in ('npn', 'pnp', 'njf')], *[(k, None, 'empty', '', {}, ['Is the part in the socket']) for k in ('npn', 'pjf')]]]
 
 def recognition(job):
@@ -171,6 +171,7 @@ def drips(seed):
         for volts, where in ((0, 'ground'), (12, '12 V')):
             text = said(f'{line} {volts} 400e6'); m = re.search(rf'{line.upper()} leaks to {where}: (\d+) Mohm', text); assert m and 330 < int(m[1]) < 440 and text.count(' leaks ') == 1, text
             refused(lambda: said(f'{line} {volts} 80e6'), line.upper(), where, 'Clean the board')
+        refused(lambda: said(f'{line} 5 80e6'), line.upper(), 'rails', 'Clean the board')
     return f'board {seed}: 400 megohms from C or B to ground or 12 V found and told apart, 80 refused'
 
 def supply():
