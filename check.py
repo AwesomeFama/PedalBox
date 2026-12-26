@@ -1,4 +1,4 @@
-"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|tubes|delays|coils|chips|jazz|logic|knobs|rates|pickup|live|loud"""
+"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|tubes|delays|coils|chips|jazz|vibe|logic|knobs|rates|pickup|live|loud"""
 import hashlib, json, re, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
@@ -386,6 +386,29 @@ def jazz():
         r = dict(esr=esr(y0, y), band=worst(y0, y), stuck=s['stuck'], worst_iterations=s['worst']); out[f'{JAZZ[j][0]}, {k or "start"}'] = r
         print(f"{JAZZ[j][0]} {str(k or 'start'):76s} ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB  peak {abs(y).max():.2f} V (ngspice {abs(y0).max():.2f})  worst {s['worst']}, stuck {s['stuck']}")
     save('jazz', out)
+
+VIBE = [dict(Speed=1, Intensity=1), dict(Speed=.7, Intensity=.7, Mode=1), dict(Speed=.9, Intensity=.4, Volume=1)]
+CELL = {0: 1170, 8: 150, 12: 85, 20: 50, 28: 55, 36: 120, 44: 270, 52: 600, 58: 900}   # figure 8 of the paper that pedal.txt names, read by eye: kilohms of the first photocell at Intensity 10 and 4 Hz, 64 samples a sweep
+
+def vibe_truth(a): k, u = a; return kept('box_vibe_'+'_'.join(f'{q}{v}' for q, v in k.items()), u, deck(where('Uni-Vibe')/'pedal.txt', **k), step=4e-6, reltol=1e-4)
+
+def vibe():
+    """The Uni-Vibe against ngspice, lamp, photocells and oscillator included, and its first photocell against resistances measured in an original."""
+    f = where('Uni-Vibe')/'pedal.txt'; u = feed(SPANS[SPAN]); u = u[:int(2.5*SR)]; out = {}
+    with ProcessPoolExecutor(3) as ex: refs = list(ex.map(vibe_truth, [(k, u) for k in VIBE]))
+    for k, (y0, took) in zip(VIBE, refs):
+        y, s = play(f, u, 'vibe', **k); r = dict(esr=esr(y0, y), band=worst(y0, y), stuck=s['stuck'], worst_iterations=s['worst'], load=s['load'], ngspice_load=took/(len(u)/SR)); out[str(k)] = r
+        print(f"{str(k):48s} ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB  peak {abs(y).max():.2f} V (ngspice {abs(y0).max():.2f})  load {100*s['load']:.1f} %  (ngspice {100*r['ngspice_load']:.0f} %)  worst {s['worst']}, stuck {s['stuck']}")
+    g = OUT/'vibe cell.txt'; g.write_text(f.read_text(encoding='utf-8').replace('.out OUT', '.out PRB').replace('K4 BULB', 'K4 PIN PRB BULB\nVPRB PIN 0 1\nRPRB PRB 0 1').replace(' S2=', ' S5=1 S2='), encoding='utf-8')   # a fifth cell like the first, with 1 V across it
+    ohms = lambda n, **k: 1/play(g, np.zeros(int(n*SR)), 'vibe', **k)[0]-1
+    lo, hi = 0., 1.
+    for _ in range(12):                                                       # the knob position for 4 Hz
+        at = (lo+hi)/2; r = ohms(4, Speed=at, Intensity=1)[2*SR:]; mid = np.sqrt(r.max()*r.min()); c = np.flatnonzero((r[1:] > mid) & (r[:-1] <= mid)); hz = SR*(len(c)-1)/(c[-1]-c[0])
+        if abs(hz-4) < .02: break
+        lo, hi = (at, hi) if hz < 4 else (lo, at)
+    top = c[0]+np.argmax(r[c[0]:c[1]]); T = SR/hz; got = {int(k): float(r[int(top+k*T/64)]/1e3) for k in CELL}; still = float(ohms(1, Intensity=0)[-1]/1e3)
+    out['cell'] = dict(speed=at, hz=hz, kilohms=got, paper=CELL, still=[still, 270]); print(f'first photocell at {hz:.2f} Hz (Speed {at:.2f}), Intensity 1: '+', '.join(f'{got[k]:.0f} ({v})' for k, v in CELL.items())+f' k, Intensity 0: {still:.0f} (270) k; the paper in brackets')
+    save('vibe', out)
 
 def hertz(volts, ohms, supply=9., vto=1.37, kp=150e-6, swing=.31, farads=100e-9):
     """The oscillator of a 4046 from its formula, read backwards: from the current to the volts on its control pin that it takes."""

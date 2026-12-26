@@ -1,0 +1,139 @@
+* Shin-ei Uni-Vibe, late 1960s. Circuit from PedalPCB's ElectroVibe, whose sound path is the original's: https://docs.pedalpcb.com/project/ElectroVibe-Schematic.pdf
+* The lamp's driver follows R. G. Keen's notes on the original, "The Technology of the Univibe", with the coupling capacitors of the ElectroVibe: http://www.geofex.com/Article_Folders/univibe/univtech.htm
+.pedal "Uni-Vibe"
+.version 1
+.about "Four-stage phase shifter from the 1960s with a lamp and four photocells"
+.led 0 47
+.foot 0 -45.1
+*       name       x mm   y mm  start
+.knob   Volume     -22.86  31.75 1
+.knob   Intensity  0       31.75 0.7
+.knob   Speed      22.86   31.75 0.5
+.switch Mode       0       8     Chorus Chorus Vibrato
+.in SRC
+.out OUT
+
+.model 2SC828 NPN IS=1e-14 BF=250 VAF=100 IKF=.1 RB=50 CJE=8p CJC=3.5p TF=.7n TR=50n
+.model 1N4148 D IS=2.52n N=1.752 RS=.568 CJO=4p M=.4 TT=20n
+* The bulb is a 28 V, 40 mA one. Its cells and how fast it heats are fitted to resistances measured in an original: https://ccrma.stanford.edu/~champ/files/DAFx2019_paper_31.pdf
+.model BULB LAMP VOLTS=28 AMPS=40m COLD=105 HEAT=1.83e-5 OHMS=4.8k GAMMA=.605 RISE=2.59e7 TAU=1.67e-4 LAG=.015 S2=1.8 S3=1.5 S4=1.85
+
+* Supplies
+VCC VC 0 15
+VLAMP VL 0 21.5
+
+* Preamp
+RSOURCE SRC IN 1k
+R1 IN N1 22k
+R4 N1 0 47k
+C5 N1 B15 1u
+R6 B15 E5 1Meg
+Q15 C15 B15 E15 2SC828
+R9 C15 VB 1.2Meg
+R13 VC VB 100k
+C4 VB 0 1u
+Q5 C5 C15 E5 2SC828
+R7 E5 0 6.8k
+C3 E5 0 1u
+R10 VC C5 47k
+C2 C5 0 330p
+Q6 C6 C5 E6 2SC828
+R3 VC C6 4.7k
+R2 E6 E15 3.3k
+R5 E15 0 1.2k
+
+* Four stages. Each hands on its signal upside down through a capacitor and upright through a photocell.
+C12 C6 B9 15n
+C10 E6 A1 1u
+R21 K1 B9 4.7k
+R23 B9 V1 100k
+R31 VC V1 100k
+R25 V1 0 47k
+C15 V1 E8 1u
+Q9 VC B9 B8 2SC828
+Q8 C8 B8 E8 2SC828
+R30 VC C8 4.7k
+R28 E8 0 4.7k
+
+C18 C8 B11 220n
+C21 E8 A2 1u
+R41 K2 B11 4.7k
+R42 B11 V2 100k
+R46 VC V2 100k
+R43 V2 0 47k
+C13 V2 E10 1u
+Q11 VC B11 B10 2SC828
+Q10 C10 B10 E10 2SC828
+R45 VC C10 4.7k
+R44 E10 0 4.7k
+
+C25 C10 B13 470p
+C24 E10 A3 1u
+R47 K3 B13 4.7k
+R48 B13 V3 100k
+R52 VC V3 100k
+R49 V3 0 47k
+C26 V3 E12 1u
+Q13 VC B13 B12 2SC828
+Q12 C12 B12 E12 2SC828
+R51 VC C12 4.7k
+R50 E12 0 4.7k
+
+C28 C12 B14 4.7n
+C23 E12 A4 1u
+R53 K4 B14 4.7k
+R54 B14 V4 100k
+R56 VC V4 68k
+R55 V4 0 47k
+C20 V4 E14 1u
+Q14 VC B14 E14 2SC828
+R57 E14 0 22k
+
+* Where only two transistors meet, the solver needs a way to ground. These change the bias by a hundredth of a volt at most.
+RL1 B8 0 100Meg
+RL2 B10 0 100Meg
+RL3 B12 0 100Meg
+RL4 BB 0 100Meg
+
+* Chorus is the straight sound and the shifted one together, Vibrato the shifted one alone
+C1 E6 DRY 1u
+R16 DRY MIX 100k
+C6 E14 WET 1u
+R17 WET MIX 100k
+R20 WET VIB 47k
+R18 VIB 0 220k
+SMODE1 MIX VOL_H Mode Chorus
+SMODE2 VIB VOL_H Mode Vibrato
+PVOLUME 0 OUT VOL_H 100k A Volume
+RLOAD OUT 0 1Meg
+
+* Sweep
+R11 VC LB 3.3k
+R8 LB 0 4.7k
+R12 LB BA 2.2Meg
+Q1 VL BA BB 2SC828
+Q2 VL BB LFO 2SC828
+R19 LFO 0 4.7k
+C7 BA X 1u
+C8 X Y 1u
+C9 Y KICK 1u
+VKICK KICK 0 PULSE(3 0 0 1m 1m 1e8 1e9)   ; in the pedal the supply gives the push when it comes on
+D1 X Y 1N4148
+D2 Y X 1N4148
+R14 X XP 4.7k
+PSPEED1 XP XP LFO 100k C Speed
+R34 X LFO 220k
+R15 Y YP 4.7k
+PSPEED2 YP YP LFO 100k C Speed
+R35 Y LFO 220k
+
+* The lamp, its driver and the photocells
+C14 LFO INT_H 10u   ; this and C16 as in the ElectroVibe; with 1u the lamp hardly moves
+PINTENSITY 0 INT_W INT_H 50k B Intensity
+C16 INT_W INT_R 10u
+R24 INT_R BL 4.7k
+R36 CL BL 47k   ; 100k in many units, where the lamp rests dimmer
+R37 BL 0 47k
+Q3 CL BL EL 2SC828
+R27 EL 0 150   ; many units have a trimmer here for the lamp at rest, others this resistor alone
+O1 VL CL A1 K1 A2 K2 A3 K3 A4 K4 BULB

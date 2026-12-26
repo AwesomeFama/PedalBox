@@ -22,7 +22,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Delays and reverbs | 6 | echoes and reverbs |
 | Distortions | 3 | hard clipping |
 | Fuzzes | 20 | fuzzes, octave fuzzes and the Big Muff family |
-| Modulation | 6 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
+| Modulation | 7 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
 | Testing circuits | 1 | breadboards and experiments |
 
 To add, rename or remove a category, do it to the folder. A pedal folder straight in `pedals` also works and is listed below the categories. A project remembers the category and the pedal. If the pedal has moved since, the plugin finds it by the name of its own folder, so keep those names different from each other.
@@ -33,7 +33,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 - The sides never mix. Each one is what the pedal gives in mono with that side's signal.
 - Chorus, phaser and tremolo swing in step on both sides, so they do not widen a mono signal.
-- It takes about 1.4 times the processor load of mono, 1.9 times at most, and twice for the Desolate Fuzz with Crush on and Gain open. The heaviest are the Roland JC-120 (about 42 % of one core as it starts, 62 % with everything full), the Orange Rockerverb 50 (about 52 % with its springs on, 30 % without), the Friedman BE-100 (about 45 % in HBE with Gain full, 20 % as it starts), the Desolate Fuzz (about 44 % at its heaviest, 27 % as it starts), the Muffin Factory (about 39 % at its heaviest, 36 % as it starts, 12 % all silicon), the Sunn Model T (about 30 %), the Trainwreck Express (about 31 % at its heaviest, 24 % as it starts), the JCM800 (28 %), the AC30 (25 %) and Muff-TS R4 (22 %).
+- It takes about 1.4 times the processor load of mono, 1.9 times at most, and twice for the Desolate Fuzz with Crush on and Gain open. The heaviest are the Roland JC-120 (about 42 % of one core as it starts, 62 % with everything full), the Uni-Vibe (about 57 %), the Orange Rockerverb 50 (about 52 % with its springs on, 30 % without), the Friedman BE-100 (about 45 % in HBE with Gain full, 20 % as it starts), the Desolate Fuzz (about 44 % at its heaviest, 27 % as it starts), the Muffin Factory (about 39 % at its heaviest, 36 % as it starts, 12 % all silicon), the Sunn Model T (about 30 %), the Trainwreck Express (about 31 % at its heaviest, 24 % as it starts), the JCM800 (28 %), the AC30 (25 %) and Muff-TS R4 (22 %).
 - **Muff-TS R4 and a whole amp fit on one track in stereo**, though REAPER runs a track's effects on one core. At 48 kHz with blocks of 128 samples, one after the other:
 
   | Muff-TS R4 into | Average, one core | Slowest block |
@@ -662,7 +662,7 @@ ngspice read the same `pedal.txt`, so that does not check the typing. In both fu
 
 - **Choose your pickup under Pickup, or play it through a buffer on purpose.** The pedal loads the guitar so much that without the setting a third of an octave can be 8 dB off.
 - **The transistors are estimates.** The schematic names NKT275, AC128 or SFT363E but not how much they amplify or leak, and that differs from one to the next. These amplify 70 and 120 times and leak 60 and 100 µA, a pair a builder would pick.
-- ngspice read the same `pedal.txt`, so a slip in typing it would not have shown. The same goes for the Big Muffs, the Fuzz Factory and the Boss BF-2.
+- ngspice read the same `pedal.txt`, so a slip in typing it would not have shown. The same goes for the Big Muffs, the Fuzz Factory, the Boss BF-2 and the Uni-Vibe.
 - It has not been compared with a built pedal.
 
 ## Big Muffs
@@ -742,6 +742,37 @@ With Drive at 0.5 and Gate at 0 it whistles instead, from 2 kHz at Stab 0.7 down
 - **The MN3207's own distortion and treble loss** come from the data sheets of its copies, the [V3207](https://studylib.net/doc/18495714/v3207-1024-stage-low-noise-bbd-analog-delay-line) and V3208, because Panasonic's was not found. Below 2.6 ms it runs above the clock they allow.
 - **Not modelled:** the chip's noise and clock whine.
 - It has not been compared with a built pedal.
+
+## Uni-Vibe
+
+[The Shin-ei Uni-Vibe of the late sixties](pedals/Modulation/Uni-Vibe/pedal.txt): a lamp that glows brighter and darker, and four photocells round it that move a four-stage phase shifter. The sound path is that of [PedalPCB's ElectroVibe](https://docs.pedalpcb.com/project/ElectroVibe-Schematic.pdf), the lamp's driver follows [R. G. Keen's notes on the original](http://www.geofex.com/Article_Folders/univibe/univtech.htm).
+
+| | |
+|---|---|
+| Worst error against ngspice, three knob settings, sweep and lamp included | 0.02 % |
+| Worst 1/3-octave band | 0.05 dB |
+| Load, mono / stereo | about 37 / 57 %, measured in turns with Muff-TS R4 and Percolator R1 and scaled to their figures |
+
+| Knob | What it does |
+|---|---|
+| Volume | 1 dB louder than the guitar fully up, where it starts, and 8 dB quieter at 0.7 |
+| Intensity | how far the lamp swings. Fully down it glows steadily |
+| Speed | one sweep in 1.2 s fully down, 0.5 s in the middle, 0.21 s fully up. Slow sweeps also swing the lamp less |
+| Mode | Chorus mixes the shifted sound with the dry one. Vibrato is the shifted sound alone, 4 dB louder |
+
+The lamp and its cells are fitted to [resistances measured in an original](https://ccrma.stanford.edu/~champ/files/DAFx2019_paper_31.pdf), read off a graph. The first photocell over one sweep at 4 Hz with Intensity fully up, in kilohms:
+
+| Part of the sweep | 0 | 1/8 | 3/16 | 5/16 | 7/16 | 9/16 | 11/16 | 13/16 | 29/32 | Intensity at 0 |
+|---|---|---|---|---|---|---|---|---|---|---|
+| Measured | 1170 | 150 | 85 | 50 | 55 | 120 | 270 | 600 | 900 | 270 |
+| Pedal Box | 1300 | 204 | 79 | 41 | 53 | 115 | 278 | 611 | 983 | 288 |
+
+- **These numbers set the model**, so they show a good fit, not a test on new data. Only 4 Hz was compared. The other three cells are the first one times a factor, from their average resistances.
+- **Originals differ a lot**, in lamp, photocells, and the parts and trimmer of the driver. This one has the 47k of the factory schematic across the driver. Many units have 100k there, and their lamp rests dimmer.
+- **The coupling capacitors of the driver are the ElectroVibe's**, 10 µF, because the original's value was not certain. With 1 µF the lamp hardly moved, far less than was measured.
+- **It gets no faster than 4.7 Hz.** The measured original went up to 7.6 Hz. The schematic's parts do not get there here, and they were left as they are.
+- **Not modelled:** the Cancel switch, which turns the lamp off, hum from the supply, and how the lamp lights the four cells unevenly beyond a fixed factor for each.
+- It has not been compared with a built pedal by ear or recording.
 
 ## Delay, reverb, tremolo and optical pedals
 
@@ -1002,6 +1033,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the Boss FZ-2, the Fuzz Face, the Big Muffs and the Fuzz Factory, the op-amp pedals with the Intersound IVP, the Protolith and the part of the Flock without logic, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell, the filament lamp |
 | `check.py flanger` | the Boss BF-2: sound path and sweep against ngspice, how far the delay goes, that Res does not whistle |
+| `check.py vibe` | the Uni-Vibe: the whole pedal against ngspice, and a photocell against resistances measured in an original |
 | `check.py jazz` | the Roland JC-120: both speakers and the slow oscillator against ngspice |
 | `check.py chips` | the delay chips, the photocell and the LM13700 against their data sheets |
 | `check.py logic` | the logic against its formulas, the CD4046's oscillator against its data sheet, a phase-locked loop against one solved from edge to edge, a Schmitt trigger against its own thresholds |
