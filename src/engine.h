@@ -204,8 +204,8 @@ inline Pedal parse(const string& text) {
                 if (q.control.empty()) q.control = "Knob"; if (q.value <= 0) throw Error("value must be above zero"); wants(q, start);
             }
             else if (q.kind == 'P') {                                      // P2 low wiper high 100k A Level
-                need(7); q.nodes = {w[1], w[2], w[3]}; q.value = number(w[4]); q.taper = (char)toupper(w[5][0]); q.control = w[6]; p.control(w[6]);
-                if (!strchr("ABC", q.taper)) throw Error("taper is A, B or C");
+                need(7); q.nodes = {w[1], w[2], w[3]}; q.value = number(w[4]); const string t = low(w[5]); q.taper = t == "15a" ? 'a' : t == "15c" ? 'c' : t.size() == 1 ? (char)toupper(t[0]) : '?'; q.control = w[6]; p.control(w[6]);
+                if (!strchr("ABCac", q.taper)) throw Error("taper is A, B, C, 15A or 15C");
             }
             else if (q.kind == 'S' && !spice) { need(5); q.nodes = {w[1], w[2]}; q.control = w[3]; q.at = place(w[3], w, 4); }   // closed in the named positions
             else throw Error("unknown part "+w[0]);
@@ -258,7 +258,14 @@ inline string load(const std::filesystem::path& p) {
 }
 
 // Share of the track below the wiper. A and C: 12 % at noon, exponential. L and M: robine-spice's log and antilog, two straight lines that meet at 10 %.
+// a and c: 15A and 15C, read off a pot maker's chart (cdn.sparkfun.com/datasheets/Components/General/TAPER.pdf). Nothing changes in the first and last 5 % of the turn.
 inline double taper(char t, double x) {
+    if (t == 'c') return 1-taper('a', 1-x);
+    if (t == 'a') {
+        static const double at[][2] = {{.05, 0}, {.178, .022}, {.22, .035}, {.6, .225}, {.644, .271}, {.681, .323}, {.71, .38}, {.9, .95}, {.92, .98}, {.95, 1}};
+        if (x <= at[0][0]) return 0; for (int i = 1; i < 10; i++) if (x < at[i][0]) return at[i-1][1]+(at[i][1]-at[i-1][1])*(x-at[i-1][0])/(at[i][0]-at[i-1][0]);
+        return 1;
+    }
     x = std::clamp(x, 0., 1.); if (t == 'B') return x; if (t == 'M') return 1-taper('L', 1-x); if (t == 'L') return x < .5 ? .2*x : 1.8*x-.8;
     const double a = std::pow((1-.12)/.12, 2); auto f = [&](double z) { return (std::pow(a, z)-1)/(a-1); };
     return t == 'A' ? f(x) : 1-f(1-x);

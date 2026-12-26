@@ -37,6 +37,7 @@ MODES = ['I', '1.5', 'II']; SETTINGS = {'noon': dict(attack=.5, bias=.5), 'low':
 SPAN = 'second chord'
 
 def taper(x): a = (.88/.12)**2; return (a**x-1)/(a-1)                     # the engine's A taper
+def maker(x): return np.interp(x, [.05, .178, .22, .6, .644, .681, .71, .9, .92, .95], [0, .022, .035, .225, .271, .323, .38, .95, .98, 1])   # and its 15A
 
 def truth(a):
     """ngspice's answer for one mode and setting, or for the breadboard. Kept on disk."""
@@ -128,7 +129,7 @@ def deck(file, **knobs):
         elif k == 'V' and w[3].upper() == 'SIN':
             q = dict(e.lower().split('=') for e in w if '=' in e); a = [e for e in w[4:] if '=' not in e]; a[2] = f"{old.dk.num(q['min'])*(old.dk.num(q['max'])/old.dk.num(q['min']))**next(v for c, v in value.items() if c.lower() == q['gang']):.12g}" if 'gang' in q else a[2]; out.append(f"{n} {w[1]} {w[2]} SIN({' '.join(a)})")
         elif k == 'P':
-            r, x = old.dk.num(w[4]), value[un(w[6])]; x = {'B': x, 'A': taper(x), 'C': 1-taper(1-x)}[w[5].upper()]
+            r, x = old.dk.num(w[4]), value[un(w[6])]; x = {'B': x, 'A': taper(x), 'C': 1-taper(1-x), '15A': maker(x), '15C': 1-maker(1-x)}[w[5].upper()]
             out += [f'R{n}{e} {a} {b} {max(r*q, .02):.9g}' for e, a, b, q in (('a', w[1], w[2], x), ('b', w[2], w[3], 1-x)) if a != b]
         elif k == 'S':
             if at(w[3], w[4:]): out.append(f'R{n} {w[1]} {w[2]} .001')
