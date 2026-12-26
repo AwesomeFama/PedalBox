@@ -156,7 +156,7 @@ The simulated parts follow the plugin's own formulas. The table therefore shows 
 
 Rebuild with `python build.py tester`, then run `python tester/check.py 12`. The checks use the project Python environment and need no KiCad installation.
 
-The simulator knows nothing of the schematic, so the check compares them first: `circuit.py` solves the parts of `board/draw.py` as a circuit, with the sketch's pin numbers, and every converter input has to agree with a simulated board without errors (`tester-sim.exe 0`) in 128 combinations of voltages, relays and loads. What direct current does not show, such as supplies, capacitors and diodes, has rules. It then alters the schematic in more than 800 ways, one value or wire at a time, and every one has to be noticed. It does not read `wiring.svg` or a board layout.
+The simulator knows nothing of the schematic, so the check compares them first: `circuit.py` solves the parts of `board/draw.py` as a circuit, with the sketch's pin numbers, and every converter input has to agree with a simulated board without errors (`tester-sim.exe 0`) in 128 combinations of voltages, relays and loads. What direct current does not show, such as supplies, capacitors and diodes, has rules. It then alters the schematic in more than 1100 ways, one value or wire at a time, and every one has to be noticed. It does not read `wiring.svg` or a board layout.
 
 ## Which parts to measure first
 

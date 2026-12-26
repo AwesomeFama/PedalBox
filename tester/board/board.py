@@ -25,7 +25,7 @@ FREEROUTING = draw.TOOLS.parent/'freerouting'/'freerouting-2.6.0.jar'
 STEM = draw.STEM
 OX, OY, W, H = 50.0, 50.0, 100.0, 80.0         # the board's corner on the page, and its size: up to 100 x 100 mm is JLCPCB's cheapest class
 PITCH = 2.54
-SEED = int(os.environ.get('SEED', '2'))
+SEED = int(os.environ.get('SEED', 1))
 WORK = Path(os.environ.get('WORK', HERE)).resolve()
 if WORK != HERE:
     WORK.mkdir(parents=True, exist_ok=True)
@@ -53,7 +53,8 @@ for n in XML.iter('net'):
     assert NETNAME.setdefault(nodes.pop(), full) == full, full
 FITTED = [r for r, p in P.items() if p.get('lcsc') and not p.get('hand')]                 # by JLCPCB
 FIXED = {'A1': (26.0, 41.6, 180), 'J1': (38.0, 13.6, 270), 'J2': (56.0, 74.0, 90),
-         'J5': (56.0+6*PITCH, 74.0, 0), 'J6': (47.5, 73.0, 0), 'J3': (80.5, 71.0, 90), 'J4': (86.0, 44.5, 0)}    # CAL stands two holes away from the part's row
+         'J5': (56.0+6*PITCH, 74.0, 0), 'J6': (47.5, 73.0, 0), 'J3': (80.5, 71.0, 90), 'J4': (86.0, 44.5, 0),
+         'NT1': (56.0+2*PITCH, 71.5, 90)}      # CAL stands two holes away from the part's row; what reads E begins right at the part's E hole
 HOLES = [(4.5, 4.5), (W-4.5, 4.5), (4.5, H-4.5), (W-4.5, H-4.5)]
 movable = [r for r in P if r not in FIXED]
 
@@ -70,9 +71,13 @@ ns = ds.m_NetSettings
 def rules(c, track, gap): c.SetTrackWidth(mm(track)); c.SetClearance(mm(gap)); c.SetViaDiameter(mm(.6)); c.SetViaDrill(mm(.3))
 rules(ns.GetDefaultNetclass(), .25, .2)
 # The ADCs' pads are 0.2 mm apart and the DAC's 0.15 mm (its pads get a rule of their own below), so +5V and GND keep to the default. The lines to the part keep half a millimetre from
-# everything: leakage. What always has 12 V, and the ground pours, keep FAR from them. Only at IC2 are they closer: its inputs, behind R41 and R42, are the neighbours of its supply pin.
-FAR = 2.
-for name, track, gap, members_ in (('Power', .5, .25, ('IN', 'FUSED', 'V12', '+12V')), ('Pins', .25, .5, ('PIN_C', 'PIN_B', 'CL', 'BL')), ('Inputs', .25, .5, ('CI', 'BI'))):
+# everything: leakage. What has 12 V, also only through the coil of an open relay, and the ground pours keep FAR from them. Only at IC2 are they closer: its inputs, behind R41 and R42, are the
+# neighbours of its supply pin. The bus, which moves while the converters read, keeps ASIDE from what they read and from E.
+FAR, ASIDE = 2., .5
+CLASSES = {'Power': (.5, .25, ('IN', 'FUSED', 'V12', '+12V')), 'Coils': (.25, .2, ('L1', 'L2', 'L3', 'L4')), 'Pins': (.25, .5, ('PIN_C', 'PIN_B', 'CL', 'BL')), 'Inputs': (.25, .5, ('CI', 'BI')),
+           'Bus': (.25, .2, ('SDA', 'SCL', 'SYNC')), 'Taps': (.25, .2, ('S_BD', 'S_BF', 'S_CD', 'S_CF', 'S_EC', 'S_EB', 'S_T', 'EM', 'E_SENSE')), 'Emitter': (.5, .2, ('PIN_E',))}
+ASUNDER = [('Power', 'Pins', FAR), ('Coils', 'Pins', FAR), ('Bus', 'Taps', ASIDE), ('Bus', 'Emitter', ASIDE)]
+for name, (track, gap, members_) in CLASSES.items():
     c = K.NETCLASS(name); rules(c, track, gap); ns.SetNetclass(name, c)
     for n in members_: ns.SetNetclassPatternAssignment(NETNAME[n], name)
 nets = {}
@@ -113,7 +118,7 @@ for i, (x, y) in enumerate(HOLES, 1):
     f = K.FootprintLoad(str(FPLIB/'MountingHole.pretty'), 'MountingHole_3.2mm_M3'); f.SetFPID(K.LIB_ID('MountingHole', 'MountingHole_3.2mm_M3')); f.SetReference(f'H{i}'); f.SetValue('M3')
     f.SetBoardOnly(True); f.SetExcludedFromPosFiles(True); f.SetExcludedFromBOM(True); f.Reference().SetVisible(False); f.Value().SetVisible(False); f.SetPosition(V(x, y)); board.Add(f)
 at = lambda ref, num: back(F[ref].FindPadByNumber(str(num)).GetPosition())
-assert at('J2', 5)[1] == at('J5', 1)[1] == 74 and at('J5', 1)[0] > at('J2', 5)[0] > at('J2', 1)[0] and at('J3', 5)[0] > at('J3', 1)[0] and at('J3', 2)[1] < at('J3', 1)[1] and at('A1', 16)[1] < 7 and at('J1', 2)[1] < at('J1', 1)[1]
+assert at('J2', 5)[1] == at('J5', 1)[1] == 74 and at('NT1', 1)[0] == at('J2', 3)[0] and at('NT1', 1)[1] > at('NT1', 2)[1] and at('J5', 1)[0] > at('J2', 5)[0] > at('J2', 1)[0] and at('J3', 5)[0] > at('J3', 1)[0] and at('J3', 2)[1] < at('J3', 1)[1] and at('A1', 16)[1] < 7 and at('J1', 2)[1] < at('J1', 1)[1]
 
 # ---- names at the sockets: (text, x, y, size)
 LABELS = [(t, at('J2', i)[0], 77.4, 1.2) for i, t in enumerate(('C', 'B', 'E', 'C', 'B'), 1)]+[('CAL', at('J5', 1)[0], 77.4, 1.2)]
@@ -141,16 +146,17 @@ KEEP += [(x-3.6, y-3.6, x+3.6, y+3.6) for x, y in HOLES]+[ink_box(*l) for l in L
 LIM = (.8, .8, W-.8, H-.8)
 fixed_pin = {(ref, pd.GetNumber()): back(pd.GetPosition()) for ref in FIXED for pd in F[ref].Pads()}
 # Lines to the part and the op-amps' minus inputs stay short; the supplies are tied to the capacitors below instead.
-WEIGHT = {'GND': 0, '+5V': 0, '+12V': .1, 'V12': .3, 'IN': .5, 'FUSED': .5, 'PIN_C': 4, 'PIN_B': 4, 'PIN_E': 1.5, 'CL': 3, 'BL': 3, 'CI': 4, 'BI': 4, 'S_V': .3, 'CM': 3, 'BM': 3, 'EM': 3, 'CP': 1.5, 'BP': 1.5, 'EP': 1.5, 'SDA': .3, 'SCL': .3,
-          'DAC_A': .5, 'DAC_B': .5, 'DAC_C': .5, 'DAC_D': .5, 'SYNC': .3, 'D7': .1, 'D8': .1, 'A6': .1, 'A7': .1, **{f'K{i}_ON': .4 for i in range(1, 5)}}
+WEIGHT = {'GND': 0, '+5V': 0, '+12V': .1, 'V12': .3, 'IN': .5, 'FUSED': .5, 'PIN_C': 4, 'PIN_B': 4, 'PIN_E': 1.5, 'E_SENSE': 1.5, 'CL': 3, 'BL': 3, 'CI': 4, 'BI': 4, 'S_V': .3, 'CM': 3, 'BM': 3, 'EM': 3, 'CP': 1.5, 'BP': 1.5, 'EP': 1.5, 'SDA': .3, 'SCL': .3,
+          'DAC_A': .5, 'DAC_B': .5, 'DAC_C': .5, 'DAC_D': .5, 'SYNC': .3, 'D7': .1, 'D8': .1, 'A6': .1, 'A7': .1, 'J_D7': .3, 'J_D8': .3, 'J_A6': .3, 'J_A7': .3, 'RDY_B': .1, 'RDY_C': .1, **{f'K{i}_ON': .4 for i in range(1, 5)}}
 members = {}
 for ref, p in P.items():
     for num, n in p['pins'].items(): members.setdefault(n, []).append((ref, num))
 def pad_on(ref, node): return ref, next(k for k, n in P[ref]['pins'].items() if n == node)
 TERMS = [(WEIGHT.get(n, 1), m) for n, m in members.items() if WEIGHT.get(n, 1) > 0 and len(m) > 1]
-TERMS += [(2, [pad_on(c, n), pad_on(r, n)]) for c, r, rail in (('C4', 'IC1', '+12V'), ('C5', 'IC2', '+12V'), ('C6', 'IC3', '+5V'), ('C7', 'IC4', '+5V'), ('C8', 'IC5', '+5V')) for n in (rail, 'GND')]
-TERMS += [(1, [pad_on(f'D{i+1}', '+5V'), (f'K{i}', '1')]) for i in range(1, 5)]+[(.5, [pad_on('C3', '+5V'), ('A1', '27')])]+[(.3, [pad_on(r, '+5V'), ('A1', '27')]) for r in ('R31', 'R32')]
+TERMS += [(2 if n == 'GND' else 6, [pad_on(c, n), pad_on(r, n)]) for c, r, rail in (('C4', 'IC1', '+12V'), ('C5', 'IC2', '+12V'), ('C6', 'IC3', '+5V'), ('C7', 'IC4', '+5V'), ('C8', 'IC5', '+5V')) for n in (rail, 'GND')]
+TERMS += [(1, [pad_on(f'D{i+1}', 'V12'), (f'K{i}', '1')]) for i in range(1, 5)]+[(.5, [pad_on('C3', '+5V'), ('A1', '27')])]+[(.3, [pad_on(r, '+5V'), ('A1', '27')]) for r in ('R31', 'R32')]
 TERMS += [(.3, [pad_on(r, 'GND'), pad_on(q, 'GND')]) for r, q in (*((f'R{32+i}', f'Q{i}') for i in range(1, 5)), ('R21', 'C12'), ('R23', 'C13'), ('R25', 'C14'), ('R27', 'C15'), ('R29', 'C16'), ('R39', 'C18'))]
+TERMS += [(3, [pad_on(c, n), ('J2', k)]) for c, n, k in (('C10', 'PIN_B', '2'), ('C10', 'PIN_E', '3'), ('C11', 'PIN_C', '4'), ('C11', 'PIN_E', '3'))]+[(.5, [('TP2', '1'), ('TP3', '1')])]      # the ground clip beside 5 V
 terms_of = {r: [k for k, t in enumerate(TERMS) if any(m[0] == r for m in t[1])] for r in movable}
 rng = random.Random(SEED); n_ = len(movable); pos, rot, R = [None]*n_, [0]*n_, [None]*n_
 def rect_at(i, x, y, ro): a, b, c, d = geo[movable[i]][ro][1]; return (x+a, y+b, x+c, y+d)
@@ -204,7 +210,7 @@ for r in movable: F[r].SetOrientationDegrees(rot[idx[r]]); F[r].SetPosition(V(*p
 K.SaveBoard(str(pcbfn), board)
 dsn, ses = OUT/'board.dsn', OUT/'board.ses'; ses.unlink(missing_ok=True)
 assert K.ExportSpecctraDSN(board, str(dsn))
-s = dsn.read_text(encoding='utf-8'); k = s.index('(class '); dsn.write_text(s[:k]+f'(class_class (classes Power Pins) (rule (clearance {FAR*1000:g})))\n    '+s[k:], encoding='utf-8')
+s = dsn.read_text(encoding='utf-8'); k = s.index('(class '); dsn.write_text(s[:k]+''.join(f'(class_class (classes {a} {b}) (rule (clearance {gap*1000:g})))\n    ' for a, b, gap in ASUNDER)+s[k:], encoding='utf-8')
 r = sp.run(['java', '-jar', str(FREEROUTING), '-de', str(dsn), '-do', str(ses), '-mp', os.environ.get('PASSES', '40'), '--gui.enabled=false', '--router.automatic_neckdown=true', '--router.neck_width_um=200', f'--router.optimizer.enabled={"false" if os.environ.get("TRIAL") else "true"}', '--usage_and_diagnostic_data.disable_analytics=true'], capture_output=True, text=True, timeout=1800)
 (OUT/'freerouting.log').write_text(r.stdout+r.stderr, encoding='utf-8'); assert ses.exists(), 'Freerouting wrote no session; see route/freerouting.log'
 assert K.ImportSpecctraSES(board, str(ses))
@@ -212,8 +218,8 @@ for t in board.GetTracks():                    # every via keeps a ring of 0.15 
     if t.GetClass() == 'PCB_VIA':
         w, d = t.GetWidth(K.F_Cu), t.GetDrillValue()
         if w-d < mm(.3): t.SetDrill(w-mm(.3)) if w >= mm(.6) else t.SetWidth(d+mm(.3))
-smd = [(r_, pd.GetNumber(), pd.GetBoundingBox()) for r_, f in F.items() for pd in f.Pads() if pd.GetAttribute() == K.PAD_ATTRIB_SMD and r_[:2] != 'TP']
-print('vias in solder pads:', [(r_, n) for t in board.GetTracks() if t.GetClass() == 'PCB_VIA' for r_, n, bb in smd if bb.GetInflated(t.GetDrillValue()//2).Contains(t.GetPosition())] or 'none')
+smd = [(r_, pd.GetNumber(), pd.GetBoundingBox()) for r_, f in F.items() for pd in f.Pads() if pd.GetAttribute() == K.PAD_ATTRIB_SMD and r_[:2] not in ('TP', 'NT')]
+drilled = [(r_, n) for t in board.GetTracks() if t.GetClass() == 'PCB_VIA' for r_, n, bb in smd if bb.GetInflated(t.GetDrillValue()//2).Contains(t.GetPosition())]; print('vias in solder pads:', drilled or 'none')     # they would drain the solder
 
 # ---- names, where the parts left room
 bodies = [box_of(F[r_], False) for r_ in movable]
@@ -229,7 +235,7 @@ def name(t, x, y, size, reach, last=True):
         LABELS.append((t, x+dx, y+dy, size)); busy.append((b[0]-.5, b[1], b[2]+.5, b[3])); return True    # names side by side must not read as one
     if last: missing.append(t)
 def middle(r_): a, b, c, d = box_of(F[r_], False); return (a+c)/2, (b+d)/2
-name('ARDUINO NANO', 18.4, 20, 1.0, 9); name('USB THIS END', 18.4, 13, 1.0, 7)
+name('ARDUINO NANO', 18.4, 20, 1.0, 9); name('USB THIS END', 18.4, 13, 1.0, 7); busy.append(box_of(F['A1'], False))      # nothing else under the Nano, where nobody could read it
 order = sorted(movable, key=lambda r_: (['JP', 'TP', 'IC', 'K', 'F', 'Q', 'D', 'C', 'R'].index(re.match('[A-Z]+', r_)[0]), int(re.sub(r'\D', '', r_))))
 for r_ in order:
     (x, y), (a, b, c, d) = middle(r_), box_of(F[r_], False); reach = max(c-a, d-b)/2+(10 if r_ == 'JP1' else 5 if r_[:2] == 'TP' else 3.2)
@@ -319,7 +325,7 @@ errors = sum(len(vs) for (key, sev, _), vs in found.items() if sev == 'error')
 length = {l: sum(K.ToMM(t.GetLength()) for t in board.GetTracks() if t.GetClass() == 'PCB_TRACK' and t.GetLayer() == l) for l in (K.F_Cu, K.B_Cu)}
 print(f'tracks {length[K.F_Cu]:.0f} mm on top, {length[K.B_Cu]:.0f} mm on the bottom, vias {sum(t.GetClass() == "PCB_VIA" for t in board.GetTracks())}, DRC errors {errors}')
 # KiCad knows no rule for two classes, so the distance that the router was given, and that of the pours, are measured here
-live = {NETNAME[n] for n in ('IN', 'FUSED', 'V12', '+12V')}; near = {'12 V': 99., 'the ground pour': 99.}
+live = {NETNAME[n] for c in ('Power', 'Coils') for n in CLASSES[c][2]}; near = {'12 V': 99., 'the ground pour': 99.}
 def apart(shape, other):          # millimetres; far apart is far enough
     return next((d/20 for d in range(80) if shape.Collide(other, mm(d/20))), 4.)
 for layer, items in sense.items():
@@ -329,8 +335,13 @@ for layer, items in sense.items():
         near['12 V'] = min(near['12 V'], *(apart(p, own) for p in powered)); near['the ground pour'] = min(near['the ground pour'], *(apart(z.GetFilledPolysList(layer), own) for z in pours if z.GetLayer() == layer))
 print('nearest to the lines of C and B: '+', '.join(f'{k} {v:.2f} mm' for k, v in near.items()))
 close = min(near.values()) < FAR-.1
+def copper(names, layer): return [t.GetEffectiveShape(layer) for t in [*board.GetTracks(), *(pd for f in F.values() for pd in f.Pads())] if t.GetNetname() in {NETNAME[n] for n in names} and t.IsOnLayer(layer)]
+aside = min(apart(a, b) for layer in (K.F_Cu, K.B_Cu) for a in copper(CLASSES['Bus'][2], layer) for b in copper(CLASSES['Taps'][2]+CLASSES['Emitter'][2], layer)); print(f'nearest the bus comes to what the converters read: {aside:.2f} mm')
+# expected: the relays' pads have no paste, and two connectors reach the edge of the board
+odd = [(typ, [i['description'] for i in v['items']]) for (_, sev, typ), vs in found.items() if sev != 'error' for v in vs if typ != 'silk_edge_clearance' and not (typ == 'lib_footprint_mismatch' and re.fullmatch('Footprint K[1-4]', v['items'][0]['description']))]
+for o in odd: print('unexpected warning:', *o)
 if os.environ.get('TRIAL'): raise SystemExit(0)
-if errors or close: raise SystemExit('no order files: the design rules or the distance from the lines of C and B are not kept')
+if errors or odd or drilled or close or aside < ASIDE-.1: raise SystemExit('no order files: see the errors, warnings, vias in pads and distances above')
 
 # ---- order files and pictures
 jlc, gb = WORK/'jlc', WORK/'jlc'/'gerbers'; shutil.rmtree(jlc, ignore_errors=True); gb.mkdir(parents=True)

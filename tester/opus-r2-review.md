@@ -24,7 +24,6 @@ Gaps and distances are from the seed 1 build. Another seed moves them, so the fi
 - **2:** R43, R44 and C19 bring the 12 V to Nano A0, measured against IC5's output D on A1. `check` judges it before JP1 is soldered, and nothing is measured below 10.8 V or above 13 V. D6 is an SMBJ12A. Not tested: whether F1 trips before D6 overheats.
 - **3:** The 12 V is now 2.75 mm and the pour 2.00 mm from the lines of C and B, and `board.py` makes no order files below 1.9 mm. Ground *tracks* still come as close as 0.5 mm. `calibrate` warns of a leak to ground or 12 V below 1 GΩ and stops below 100 MΩ; `check.py` tests it with 400 and 80 MΩ. R6 and R13 are on the driver side of their relays.
 
-The new layout also has no vias that nearly touch (point 7). The other points are open.
 
 ### 1. The socket goes straight into the op-amp
 
@@ -57,6 +56,15 @@ Neon's advice to move R6 and R13 to the driver side of K1 and K3 gains a reason 
 
 ## Worth improving in the same pass
 
+**Fixed on 2026-12-26**, except as noted; the text below describes the board as reviewed.
+
+- **4:** NT1, a copper tie beside E of J2, starts a track of its own to R18, R28 and R38. The current takes the other one, which is 0.5 mm wide. They share 2 mΩ in the default placement, against 41 to 48 mΩ before.
+- **5:** `board.py` keeps SDA, SCL and SYNC 0.5 mm from E and from what the converters read, and makes no order files below 0.4 mm. The default placement has 0.55 mm.
+- **6:** The capacitors are pulled harder towards their chips. Each now stands 3.0 to 4.0 mm from its chip's supply pin. C4 and C5 remain about 8 mm from the ground pin, which is on the other side of IC1 and IC2; the ground pours join them.
+- **7:** Any warning that is not on a short list of expected ones now stops the order files.
+- **8:** A replacement for R19 is [C114623](https://www.lcsc.com/product-detail/C114623.html), 47 Ω 1 % 0603. Look at the stock of both when ordering.
+- **9:** TP2 and TP3 stand together. R17 and R19 have names; R18, R23 and R38 now have none. In the crowd between IC1 and K1 some names still stand beside a neighbour, so look parts up in the board file there.
+
 ### 4. E is not sensed at the socket
 
 From the E hole to the points where the converters sense E there are 41 mΩ (R28) and 48 mΩ (R38) of track, and part of that carries the emitter current. At 9 mA the error is about 0.4 mV in V_BE. It looks like 40 to 50 mΩ of extra emitter resistance, and calibration does not remove it. That is within the goal of a millivolt or two, but not negligible beside an `RE` of 0.6 Ω.
@@ -86,6 +94,8 @@ LCSC's catalogue showed **stock 0** for C23182 (47 Ω, R19). The board's README 
 - TP2 (5 V) and TP3 (GND) are at opposite sides of the board, so a meter needs both hands.
 
 ## Neon's points against this build
+
+**The points marked Open are fixed since**, on 2026-12-26: C10 and C11 are pulled to J2 (4 to 7 mm from its holes, against 15 to 21), TP3 beside TP2 takes a wire loop, unexpected warnings and vias in pads stop the order files, and nothing is printed under the Nano. The relays have 12 V coils fed from behind D1, the ALERT outputs reach D9 and D10 (wires only, the firmware does not use them), D7, D8, A6 and A7 have 2.2k towards J4, and the pull-ups are 2.2k. The firmware sets a bus timeout and moves LDAC only after a whole message; `check.py` tests both.
 
 | Neon's point | Now |
 |---|---|

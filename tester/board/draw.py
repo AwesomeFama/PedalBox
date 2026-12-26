@@ -13,13 +13,14 @@ STEM, TITLE, REV = 'pedal-box-tester', 'Pedal Box Tester', 'R2'
 
 R0603, C0603, C1206 = 'Resistor_SMD:R_0603_1608Metric', 'Capacitor_SMD:C_0603_1608Metric', 'Capacitor_SMD:C_1206_3216Metric'
 SOD123, SMB, SOT23, SOIC14 = 'Diode_SMD:D_SOD-123', 'Diode_SMD:D_SMB', 'Package_TO_SOT_SMD:SOT-23', 'Package_SO:SOIC-14_3.9x8.7mm_P1.27mm'
-STOCK = {'100k': 'C25803', '10k': 'C25804', '15k': 'C22809', '1M': 'C22935', '33k': 'C4216', '47': 'C23182', '4.7k': 'C23162',
+STOCK = {'100k': 'C25803', '10k': 'C25804', '15k': 'C22809', '1M': 'C22935', '33k': 'C4216', '47': 'C23182', '2.2k': 'C4190',
          '100n': 'C14663', '100p': 'C14858', '10n': 'C57112', '22u': 'C12891'}
 EXACT = {'10k': 'C95204', '15k': 'C326733'}
+SPARE = {'C23182': 'C114623'}          # LCSC had none of the first on 2026-12-26; the second is Yageo's RC0603FR-0747RL
 # rails are joined by name; the rest of a net's name is what the drawing says beside its port
-SIGNALS = ('+5V', '+12V', 'V12', 'SDA', 'SCL', 'SYNC', 'K1_ON', 'K2_ON', 'K3_ON', 'K4_ON', 'D7', 'D8', 'DAC_A', 'DAC_B', 'DAC_C', 'DAC_D',
-           'PIN_C', 'PIN_B', 'PIN_E', 'S_CD', 'S_CF', 'S_BD', 'S_BF', 'S_EC', 'S_EB', 'S_T', 'S_V', 'A6', 'A7')
-NANO = {5: 'K1_ON', 6: 'K2_ON', 7: 'K3_ON', 8: 'K4_ON', 9: 'SYNC', 10: 'D7', 11: 'D8', 19: 'S_V', 20: 'DAC_D', 23: 'SDA', 24: 'SCL', 25: 'A6', 26: 'A7', 27: '+5V', 4: 'GND', 29: 'GND'}
+SIGNALS = ('+5V', '+12V', 'V12', 'SDA', 'SCL', 'SYNC', 'K1_ON', 'K2_ON', 'K3_ON', 'K4_ON', 'D7', 'D8', 'RDY_B', 'RDY_C', 'DAC_A', 'DAC_B', 'DAC_C', 'DAC_D',
+           'PIN_C', 'PIN_B', 'PIN_E', 'E_SENSE', 'S_CD', 'S_CF', 'S_BD', 'S_BF', 'S_EC', 'S_EB', 'S_T', 'S_V', 'A6', 'A7')
+NANO = {5: 'K1_ON', 6: 'K2_ON', 7: 'K3_ON', 8: 'K4_ON', 9: 'SYNC', 10: 'D7', 11: 'D8', 12: 'RDY_B', 13: 'RDY_C', 19: 'S_V', 20: 'DAC_D', 23: 'SDA', 24: 'SCL', 25: 'A6', 26: 'A7', 27: '+5V', 4: 'GND', 29: 'GND'}
 TEST_POINTS = {'TP1': ('V12', '12V'), 'TP2': ('+5V', '5V'), 'TP3': ('GND', 'GND'), 'TP4': ('DAC_A', 'DAC A'), 'TP5': ('DAC_B', 'DAC B'), 'TP6': ('DAC_C', 'DAC C'),
                'TP7': ('CD', 'C drive'), 'TP8': ('CF', 'C sense'), 'TP9': ('BD', 'B drive'), 'TP10': ('BF', 'B sense'), 'TP11': ('EO', 'E drive'), 'TP12': ('SDA', 'SDA'), 'TP13': ('SCL', 'SCL')}
 
@@ -43,8 +44,8 @@ def parts():
     # op-amps: IC1 drives, IC2 follows; three of the eight are spare
     chip('IC1', 'LMC6484', SOIC14, 'C67713', {1: 'CD', 2: 'CM', 3: 'CP', 4: '+12V', 5: 'BP', 6: 'BM', 7: 'BD', 8: 'EO', 9: 'EM', 10: 'EP', 11: 'GND', 12: 'GND', 13: 'X1', 14: 'X1'}, 14)
     chip('IC2', 'LMC6484', SOIC14, 'C67713', {1: 'CF', 2: 'CF', 3: 'CI', 4: '+12V', 5: 'BI', 6: 'BF', 7: 'BF', 8: 'X2', 9: 'X2', 10: 'GND', 11: 'GND', 12: 'GND', 13: 'X3', 14: 'X3'}, 14)
-    chip('IC3', 'ADS1115', 'Package_SO:VSSOP-10_3x3mm_P0.5mm', 'C37593', {1: 'GND', 3: 'GND', 4: 'S_BD', 5: 'S_BF', 6: 'DAC_D', 7: 'S_EB', 8: '+5V', 9: 'SDA', 10: 'SCL'}, 10)
-    chip('IC4', 'ADS1115', 'Package_SO:VSSOP-10_3x3mm_P0.5mm', 'C37593', {1: '+5V', 3: 'GND', 4: 'S_CD', 5: 'S_CF', 6: 'S_T', 7: 'S_EC', 8: '+5V', 9: 'SDA', 10: 'SCL'}, 10)
+    chip('IC3', 'ADS1115', 'Package_SO:VSSOP-10_3x3mm_P0.5mm', 'C37593', {1: 'GND', 2: 'RDY_B', 3: 'GND', 4: 'S_BD', 5: 'S_BF', 6: 'DAC_D', 7: 'S_EB', 8: '+5V', 9: 'SDA', 10: 'SCL'}, 10)
+    chip('IC4', 'ADS1115', 'Package_SO:VSSOP-10_3x3mm_P0.5mm', 'C37593', {1: '+5V', 2: 'RDY_C', 3: 'GND', 4: 'S_CD', 5: 'S_CF', 6: 'S_T', 7: 'S_EC', 8: '+5V', 9: 'SDA', 10: 'SCL'}, 10)
     chip('IC5', 'MCP4728', 'Package_SO:MSOP-10_3x3mm_P0.5mm', 'C108207', {1: '+5V', 2: 'SCL', 3: 'SDA', 4: 'SYNC', 6: 'DAC_A', 7: 'DAC_B', 8: 'DAC_C', 9: 'DAC_D', 10: 'GND'}, 10)
     chip('A1', 'NANO', 'Module:Arduino_Nano', '', NANO, 30); p['A1']['value'] = 'Arduino Nano'
     for ref, address in (('IC3', '0x48'), ('IC4', '0x49'), ('IC5', '0x60')): p[ref]['note'] = 'address '+address
@@ -59,27 +60,31 @@ def parts():
         else: r(14, '33k', 'BL', 'PIN_B')
         r(41 if s == 'C' else 42, '10k', 'PIN_'+s, s+'I')                  # what comes in through the socket reaches the follower with a milliampere at most
         for j, at in ((k, s+'MID'), (k+1, s+'D')):
-            p[f'K{j}'] = dict(kind='RELAY', value='G6K-2F-Y', note='5 V', pins={'1': '+5V', '8': f'L{j}', '3': at, '6': at, '4': s+'L', '5': s+'L', '2': 'NC', '7': 'NC'},
-                              fp='Relay_SMD:Relay_DPDT_Omron_G6K-2F-Y', lcsc='C47190', hand=True)      # Economic assembly's oven is too hot for it
+            p[f'K{j}'] = dict(kind='RELAY', value='G6K-2F-Y', note='12 V', pins={'1': 'V12', '8': f'L{j}', '3': at, '6': at, '4': s+'L', '5': s+'L', '2': 'NC', '7': 'NC'},
+                              fp='Relay_SMD:Relay_DPDT_Omron_G6K-2F-Y', lcsc='C397192', hand=True)      # Economic assembly's oven is too hot for it
             p[f'Q{j}'] = dict(kind='Q_NMOS_GSD', value='2N7002', pins={'1': f'K{j}_ON', '2': 'GND', '3': f'L{j}'}, fp=SOT23, lcsc='C8545')
-            two(f'D{j+1}', 'D', '1N4148W', '+5V', f'L{j}', SOD123, 'C81598'); r(32+j, '100k', f'K{j}_ON', 'GND')
-    # emitter: the feedback comes from the pin itself, so the 47 ohm is inside the loop
-    r(15, '100k', 'DAC_C', 'GND'); r(16, '10k', 'DAC_C', 'EP'); r(17, '10k', 'EM', 'GND'); r(18, '15k', 'EM', 'PIN_E'); r(19, '47', 'EO', 'PIN_E'); c(9, '100p', 'EM', 'EO')
-    for i, (top, tap) in enumerate((('CD', 'S_CD'), ('CF', 'S_CF'), ('BD', 'S_BD'), ('BF', 'S_BF'), ('PIN_E', 'S_EC'))):
+            two(f'D{j+1}', 'D', '1N4148W', 'V12', f'L{j}', SOD123, 'C81598'); r(32+j, '100k', f'K{j}_ON', 'GND')
+    # emitter: the feedback comes from the pin itself, so the 47 ohm is inside the loop. NT1 is only copper, beside J2's E hole: what reads E gets a track of its own
+    # from there, and the current through R19 leaves no voltage on it
+    p['NT1'] = dict(kind='TIE', value='Tie', pins={'1': 'PIN_E', '2': 'E_SENSE'}, fp='NetTie:NetTie-2_SMD_Pad0.5mm')
+    r(15, '100k', 'DAC_C', 'GND'); r(16, '10k', 'DAC_C', 'EP'); r(17, '10k', 'EM', 'GND'); r(18, '15k', 'EM', 'E_SENSE'); r(19, '47', 'EO', 'PIN_E'); c(9, '100p', 'EM', 'EO')
+    for i, (top, tap) in enumerate((('CD', 'S_CD'), ('CF', 'S_CF'), ('BD', 'S_BD'), ('BF', 'S_BF'), ('E_SENSE', 'S_EC'))):
         r(20+2*i, '15k', top, tap, True); r(21+2*i, '10k', tap, 'GND', True); c(12+i, '10n', tap)
-    r(38, '15k', 'PIN_E', 'S_EB', True); r(39, '10k', 'S_EB', 'GND', True); c(18, '10n', 'S_EB')
-    r(30, '10k', 'DAC_D', 'S_T', True); c(17, '10n', 'S_T'); r(31, '4.7k', '+5V', 'SDA'); r(32, '4.7k', '+5V', 'SCL'); r(37, '10k', 'PIN_E', 'CAL', True)
+    r(38, '15k', 'E_SENSE', 'S_EB', True); r(39, '10k', 'S_EB', 'GND', True); c(18, '10n', 'S_EB')
+    r(30, '10k', 'DAC_D', 'S_T', True); c(17, '10n', 'S_T'); r(31, '2.2k', '+5V', 'SDA'); r(32, '2.2k', '+5V', 'SCL'); r(37, '10k', 'PIN_E', 'CAL', True)
     c(10, '100p', 'PIN_B', 'PIN_E'); c(11, '100p', 'PIN_C', 'PIN_E')
     def socket(ref, value, nets, note=''): p[ref] = dict(kind=f'SOCKET{len(nets)}', value=value, note=note, pins={str(i+1): n for i, n in enumerate(nets)}, fp=f'Connector_PinSocket_2.54mm:PinSocket_1x{len(nets):02d}_P2.54mm_Vertical')
     # Three neighbouring holes take a part's legs in any of their six orders, if the part may be turned round. CAL is no part of the row.
     socket('J2', 'Part', ('PIN_C', 'PIN_B', 'PIN_E', 'PIN_C', 'PIN_B'), 'C B E C B'); socket('J5', 'CAL', ('CAL',))
     socket('J6', 'NTC 10k', ('S_T', 'GND'), 'B 3950'); p['J6']['fp'] = 'Connector_JST:JST_XH_B2B-XH-A_1x02_P2.50mm_Vertical'
+    for n, net in enumerate(('D7', 'D8', 'A6', 'A7'), 45): r(n, '2.2k', net, 'J_'+net)      # a wrong wire on an add-on does not break the Nano
     # Separate keyed cables. Unplug J3 to disconnect all three sensitive lines.
     for ref, label, nets in (('J3', 'Signals', ('PIN_C', 'GND', 'PIN_B', 'GND', 'PIN_E', 'GND')),
-                             ('J4', 'Power + I/O', ('V12', 'GND', '+5V', 'GND', 'SDA', 'SCL', 'D7', 'D8', 'A6', 'A7'))):
+                             ('J4', 'Power + I/O', ('V12', 'GND', '+5V', 'GND', 'SDA', 'SCL', 'J_D7', 'J_D8', 'J_A6', 'J_A7'))):
         socket(ref, label, nets, 'Keyed IDC')
         p[ref]['fp'] = f'Connector_IDC:IDC-Header_2x{len(nets)//2:02}_P2.54mm_Vertical'
     for ref, (net, name) in TEST_POINTS.items(): p[ref] = dict(kind='TEST', value=name, pins={'1': net}, fp='TestPoint:TestPoint_Pad_D1.5mm')
+    p['TP3']['fp'] = 'TestPoint:TestPoint_Loop_D2.50mm_Drill1.0mm'            # a loop of wire for a scope's clip
     return p
 
 def symbols_here(S):
@@ -98,7 +103,7 @@ def symbols_here(S):
     names = {}
     box('ADS1115', 4, 5, [(4, 'A0', -3), (5, 'A1', -1), (6, 'A2', 1), (7, 'A3', 3)], [(9, 'SDA', -3), (10, 'SCL', -1), (1, 'ADDR', 1), (2, 'ALERT', 3)], [(8, 'VDD', 0)], [(3, 'GND', 0)])
     box('MCP4728', 4, 5, [(2, 'SCL', -3), (3, 'SDA', -1), (4, 'LDAC', 1), (5, 'RDY', 3)], [(6, 'A', -3), (7, 'B', -1), (8, 'C', 1), (9, 'D', 3)], [(1, 'VDD', 0)], [(10, 'VSS', 0)])
-    box('NANO', 5, 12, [(5, 'D2', -10), (6, 'D3', -8), (7, 'D4', -6), (8, 'D5', -4), (9, 'D6', -2), (10, 'D7', 0), (11, 'D8', 2), *((n, s, 4+i) for i, (n, s) in enumerate(((1, 'D1/TX'), (2, 'D0/RX'), (12, 'D9'), (13, 'D10'), (14, 'D11'), (15, 'D12'), (16, 'D13'))))],
+    box('NANO', 5, 12, [(5, 'D2', -10), (6, 'D3', -8), (7, 'D4', -6), (8, 'D5', -4), (9, 'D6', -2), (10, 'D7', 0), (11, 'D8', 2), (12, 'D9', 4), (13, 'D10', 6), *((n, s, 7+i) for i, (n, s) in enumerate(((1, 'D1/TX'), (2, 'D0/RX'), (14, 'D11'), (15, 'D12'), (16, 'D13'))))],
         [(23, 'A4', -10), (24, 'A5', -8), (27, '5V', -6), (4, 'GND', -4), (29, 'GND', -2), *((n, s, 1+i) for i, (n, s) in enumerate(((19, 'A0'), (21, 'A2'), (20, 'A1'), (22, 'A3'), (25, 'A6'), (17, '3V3'), (26, 'A7'), (18, 'AREF'), (3, 'RESET'), (28, 'RESET'), (30, 'VIN'))))])
     for n in (1, 2, 5, 6, 10):
         out[f'SOCKET{n}'] = dict(ref='J', show_pin_numbers=True, units=1, bbox=(-1.27, -2.2, 1.6, (2*n-2)*G+2.2),
@@ -109,6 +114,7 @@ def symbols_here(S):
     ends = [pin('1', '~', (0, -3.81), (0, 1), 1.27), pin('2', '~', (0, 3.81), (0, -1), 1.27)]
     out['FUSE'] = dict(ref='F', show_pin_numbers=False, units=1, body=[('rect', (-.9, -2.54), (.9, 2.54), W, None), ('poly', [(0, -2.54), (0, 2.54)], W, None)], pins=ends, bbox=(-1, -2.6, 1, 2.6))
     out['JUMPER'] = dict(ref='JP', show_pin_numbers=False, units=1, body=[('circle', (0, -1.6), .94, W, None), ('circle', (0, 1.6), .94, W, None)], pins=ends, bbox=(-1, -2.6, 1, 2.6))
+    out['TIE'] = dict(ref='NT', show_pin_numbers=False, units=1, body=[('poly', [(0, -2.54), (0, 2.54)], W, None), ('circle', (0, -1.6), .5, W, None), ('circle', (0, 1.6), .5, W, None)], pins=ends, bbox=(-1, -2.6, 1, 2.6))
     out['TEST'] = dict(ref='TP', show_pin_numbers=False, units=1, body=[('circle', (0, -2.0), .73, W, None)], pins=[pin('1', '~', (0, 0), (0, -1), 1.27)], bbox=(-.8, -2.8, .8, -1.2))
     out['LMC6484'] = S.SYMBOLS['OPAMP4']
     plus = lambda x, y: [('poly', [(x-.5, y), (x+.5, y)], W, None), ('poly', [(x, y-.5), (x, y+.5)], W, None)]
@@ -168,7 +174,7 @@ def build():
     L.v('C17', 50, 18); L.gnd((50, 21)); L.place('J6', 60, 18, lab='r'); L.w((58, 20), (57, 20)); L.gnd((57, 20))
     for i in range(4):
         n, x, y = i+1, 109+17*i, 18
-        port('+5V', (x, y)); L.w((x, y), (x, y+1), (x+4, y+1), (x+4, y+1.5)); L.place(f'K{n}', x, y+3, unit=1, lab='l'); L.place(f'D{n+1}', x+4, y+3, 90); L.w((x+4, y+4.5), (x+4, y+5), (x, y+5), (x, y+6))
+        port('V12', (x, y)); L.w((x, y), (x, y+1), (x+4, y+1), (x+4, y+1.5)); L.place(f'K{n}', x, y+3, unit=1, lab='l'); L.place(f'D{n+1}', x+4, y+3, 90); L.w((x+4, y+4.5), (x+4, y+5), (x, y+5), (x, y+6))
         L.place(f'Q{n}', x-1, y+8); L.gnd((x, y+10)); L.w((x-3, y+8), (x-5, y+8), (x-7, y+8)); L.v(f'R{32+n}', x-5, y+8, lab='l'); L.gnd((x-5, y+11)); port(f'K{n}_ON', (x-7, y+8))
 
     # ---- collector and base: driver, sense resistors, follower
@@ -195,9 +201,9 @@ def build():
     L.text('Emitter', X, Y-12, 1.1, 'head'); dac_in(X, Y, 'DAC_C', 'R15', 'R16'); L.place('IC1', X+13, Y, unit=3, lab='b')
     L.w((X+10, Y-1), (X+9, Y-1), (X+9, Y-4), (X+9, Y-9), (X+11.5, Y-9)); L.w((X+9, Y-4), (X+11.5, Y-4)); L.h('C9', X+11.5, Y-4); L.h('R18', X+11.5, Y-9); L.w((X+9, Y-4), (X+8, Y-4)); L.h('R17', X+5, Y-4, 'r'); L.w((X+5, Y-4), (X+4, Y-4)); L.gnd((X+4, Y-4))
     L.w((X+14.5, Y-4), (X+17, Y-4), (X+17, Y)); L.w((X+16, Y), (X+17, Y), (X+19, Y)); L.place('TP11', X+17, Y, 180, lab='b'); L.h('R19', X+19, Y)
-    L.w((X+14.5, Y-9), (X+23.5, Y-9), (X+23.5, Y)); L.w((X+22, Y), (X+23.5, Y), (X+26, Y)); port('PIN_E', (X+26, Y)); tap(X+26, Y, 'R28', 'R29', 'C16', 'S_EC', 1)
+    L.w((X+14.5, Y-9), (X+26, Y-9), (X+26, Y)); L.w((X+22, Y), (X+23, Y)); port('PIN_E', (X+23, Y)); L.h('NT1', X+23, Y, lab='b'); L.w((X+26, Y), (X+28, Y)); port('E_SENSE', (X+28, Y)); tap(X+26, Y, 'R28', 'R29', 'C16', 'S_EC', 1)
 
-    port('PIN_E', (40, Y)); tap(40, Y, 'R38', 'R39', 'C18', 'S_EB', 1)
+    port('E_SENSE', (40, Y)); tap(40, Y, 'R38', 'R39', 'C18', 'S_EB', 1)
 
     # ---- sockets
     X, Y = 46, 76
@@ -209,7 +215,11 @@ def build():
     L.text('To calibrate: one wire from CAL', X+13, Y+16, .74); L.text('to C, then one from CAL to B', X+13, Y+17.2, .74)
     for ref, x in (('J3', 86), ('J4', 106)):
         L.text('Add-on: lines' if ref == 'J3' else 'Add-on: power, bus', x-8, 70, 1.1, 'head'); L.place(ref, x, Y, lab='r')
-        for num, net in L.components[ref]['pins'].items(): px, py = L.pin(ref, num); at(net, (px, py), (px-(1.5 if net == 'GND' else 4), py))
+        for num, net in L.components[ref]['pins'].items():
+            px, py = L.pin(ref, num)
+            if net[:2] == 'J_':
+                x0 = px-4-5*(int(num)-7); L.w((px, py), (x0, py)); L.h(next(r for r, c in L.components.items() if r[0] == 'R' and net in c['pins'].values()), x0-3, py); at(net[2:], (x0-3, py), (x0-4, py))
+            else: at(net, (px, py), (px-(1.5 if net == 'GND' else 4), py))
     L.text('Test points', 124, 70, 1.1, 'head')
     for i, ref in enumerate(('TP1', 'TP2', 'TP3', 'TP4', 'TP5', 'TP6')):
         x, y = 126+i % 3*8, Y+i//3*8; net = TEST_POINTS[ref][0]

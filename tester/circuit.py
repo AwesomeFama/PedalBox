@@ -8,7 +8,7 @@ from board.draw import parts as schematic
 
 FIRMWARE = (tester.HERE/'firmware/firmware.ino').read_text(encoding='utf-8')
 def constant(name): return [int(x, 0) for x in re.split(r'\s*,\s*', re.search(rf'\b{name}(?:\[\d+\])? = \{{?([^;}}]*?)\}}?(?:,\s*[A-Z]|;)', FIRMWARE)[1])]
-RELAYS, LATCH, CHIPS = constant('RELAY'), constant('TOGETHER')[0], (constant('BASE_SIDE')[0], constant('COLLECTOR_SIDE')[0])
+RELAYS, READY, LATCH, CHIPS = constant('RELAY'), constant('READY'), constant('TOGETHER')[0], (constant('BASE_SIDE')[0], constant('COLLECTOR_SIDE')[0])
 AMPS = (1, 2, 3), (7, 6, 5), (8, 9, 10), (14, 13, 12)                      # LMC6484: output, inverting input, other input
 HOLES = (1, 2, 3), (4, 5, 3), (4, 2, 3)                                    # where C, B and E of a part go
 HIGHEST, LOWEST, CONTACT, ROOM, NEAR = 11.9, .01, .1, 12., 3e-4            # NEAR: volts at a converter, whose steps are 0.125 mV here
@@ -36,6 +36,7 @@ class Circuit:
         self.fixed = np.zeros((self.n+1, self.n+1))
         for ref, x in p.items():
             if x['kind'] == 'R' or x['value'].startswith('NTC'): self.link(self.fixed, *x['pins'].values(), 1/self.ohms(x))
+            if x['kind'] == 'TIE': self.link(self.fixed, *x['pins'].values(), 1e3)
         self.amps = [(ref, *(self.of(ref, k) for k in a)) for ref, x in p.items() if x['kind'] == 'LMC6484' for a in AMPS]
         self.chips = [next((r for r, x in p.items() if x['kind'] == 'ADS1115' and {'GND': 0x48, '+5V': 0x49}.get(x['pins']['1']) == address), None) for address in CHIPS]
         self.dac = next(r for r, x in p.items() if x['kind'] == 'MCP4728')
@@ -51,7 +52,7 @@ class Circuit:
         high = {self.of('A1', d+3) for k, d in enumerate(RELAYS) if relays >> k & 1}-{'NC', 'GND'}
         drains = {x['pins']['3'] for x in self.p.values() if x['kind'] == 'Q_NMOS_GSD' and x['pins']['1'] in high and x['pins']['2'] == 'GND'}
         for x in self.p.values():
-            if x['kind'] == 'RELAY': on = '+5V' in (x['pins']['1'], x['pins']['8']) and bool({x['pins']['1'], x['pins']['8']} & drains); yield from ((x['pins'][a], x['pins'][b]) for a, b in ((('3', '4'), ('6', '5')) if on else (('3', '2'), ('6', '7'))) if 'NC' not in (x['pins'][a], x['pins'][b]))
+            if x['kind'] == 'RELAY': on = 'V12' in (x['pins']['1'], x['pins']['8']) and bool({x['pins']['1'], x['pins']['8']} & drains); yield from ((x['pins'][a], x['pins'][b]) for a, b in ((('3', '4'), ('6', '5')) if on else (('3', '2'), ('6', '7'))) if 'NC' not in (x['pins'][a], x['pins'][b]))
     def solve(self, drive, relays, load, highest, holes, tap):
         n = self.n; A = self.fixed.copy()
         for a, b in self.closed(relays): self.link(A, a, b, 1/CONTACT)
@@ -107,7 +108,7 @@ def rules(p):
     for pin, k in ((1, 3), (2, 5)): have('10k', of('J2', pin), of('IC2', k), 'a follower without protection from the socket')
     have('100n', '+12V', 'GND', 'one at each amplifier', len(kinds['LMC6484'])); have('100n', '+5V', 'GND', 'one at each converter', 3)
     for net in ('V12', '+12V', '+5V'): have('22u', net, 'GND', 'the supply')
-    for net in ('SDA', 'SCL'): have('4.7k', net, '+5V', 'pull-up')
+    for net in ('SDA', 'SCL'): have('2.2k', net, '+5V', 'pull-up')
     for k, plus in enumerate((3, 5, 10)): dac = of(kinds['MCP4728'][0], 6+k); have('100k', dac, 'GND', 'a DAC output without power'); have('10k', dac, of('IC1', plus), 'an amplifier without power loads the DAC')
     taps = {of(r, k) for r in kinds['ADS1115'] for k in range(4, 8)}-{of(kinds['MCP4728'][0], 9)}
     for net in taps: have('10n', net, 'GND', 'a converter input')
@@ -115,9 +116,15 @@ def rules(p):
         if x['kind'] == 'R' and set(x['pins'].values()) & (taps | {of('J5', 1)}): need('0.1 %' in x['note'], f'{x["value"]} between {" and ".join(x["pins"].values())} has to be 0.1 %')
     have('100p', of('IC1', 8), of('IC1', 9), 'the amplifier behind the 47 ohm swings without it')
     for k in (1, 2): have('100p', of('J2', k), of('J2', 3), 'the socket')
+    need(p['NT1']['kind'] == 'TIE' and of('NT1', 1) == of('J2', 3) == of('R19', 2) != of('NT1', 2), 'the sensing of E does not begin at the socket')
+    for r in ('R18', 'R28', 'R38'): need(of('NT1', 2) in p[r]['pins'].values(), f'{r} does not read E through NT1')
+    need([of('J3', k) for k in range(1, 7)] == [of('J2', 1), 'GND', of('J2', 2), 'GND', of('J2', 3), 'GND'], 'J3 is not C, B and E with ground between')
+    need([of('J4', k) for k in range(1, 7)] == ['V12', 'GND', '+5V', 'GND', 'SDA', 'SCL'], 'J4 is not 12 V, 5 V and the bus')
+    for k, nano in zip(range(7, 11), (10, 11, 25, 26)): have('2.2k', of('A1', nano), of('J4', k), f'J4 pin {k}')
+    for address, ready in zip(('GND', '+5V'), READY): need(any(of(r, 1) == address and of(r, 2) == of('A1', ready+3) != 'NC' for r in kinds['ADS1115']), f'D{ready} does not see the ALERT of its converter')
     for r in kinds['RELAY']:
         need(of(r, 3) == of(r, 6) and of(r, 4) == of(r, 5) and 'GND' not in (of(r, 3), of(r, 4)), f'{r}: its two contacts are not side by side')
-        coil = of(r, 8); need(of(r, 1) == '+5V' and any(x['kind'] == 'D' and x['pins'] == {'1': '+5V', '2': coil} for x in p.values()), f'{r}: no diode across the coil')
+        coil = of(r, 8); need(of(r, 1) == 'V12' and any(x['kind'] == 'D' and x['pins'] == {'1': 'V12', '2': coil} for x in p.values()), f'{r}: no diode across the coil')
         for q in p.values():
             if q['kind'] == 'Q_NMOS_GSD' and q['pins']['3'] == coil: have('100k', q['pins']['1'], 'GND', 'a gate without the Nano')
     return bad
@@ -135,10 +142,10 @@ def differs(p, seen):
     return None
 
 def changes(p):
-    """Every value a different one, every wire to ground or nowhere, every two pins of a part exchanged. Connectors, test points and what is not in use stay out."""
-    spare = {('IC1', k) for k in '12 13 14'.split()} | {('IC2', k) for k in '8 9 10 12 13 14'.split()} | {('A1', k) for k in p['A1']['pins'] if p['A1']['pins'][k] in ('NC', 'D7', 'D8', 'A6', 'A7')}
+    """Every value a different one, every wire to ground or nowhere, every two pins of a part exchanged. The jack, test points and what is not in use stay out."""
+    spare = {('IC1', k) for k in '12 13 14'.split()} | {('IC2', k) for k in '8 9 10 12 13 14'.split()}
     for ref, x in p.items():
-        if x['kind'] in ('TEST', 'JACK_12V') or ref in ('J3', 'J4'): continue
+        if x['kind'] in ('TEST', 'JACK_12V'): continue
         def with_(**new): q = dict(p); q[ref] = {**x, **new}; return q
         if x['kind'] in ('R', 'C'):
             for f in (.6, 1.6): yield f'{ref} {parts.text(value(x["value"])*f)} for {x["value"]}', with_(value=parts.text(value(x['value'])*f))
@@ -147,7 +154,7 @@ def changes(p):
             for to in {'GND', 'nowhere'}-{net}: yield f'{ref} pin {k} to {to} instead of {net}', with_(pins={**x['pins'], k: to})
         for a, b in itertools.combinations(pins, 2):
             same = {frozenset('36'), frozenset('45')} if x['kind'] == 'RELAY' else set()
-            if pins[a] != pins[b] and frozenset(a+b) not in same and not (x['kind'] in ('R', 'C', 'FUSE', 'JUMPER') or x['value'].startswith('NTC')): yield f'{ref} pins {a} and {b} exchanged', with_(pins={**x['pins'], a: pins[b], b: pins[a]})
+            if pins[a] != pins[b] and frozenset(a+b) not in same and not (x['kind'] in ('R', 'C', 'FUSE', 'JUMPER', 'TIE') or x['value'].startswith('NTC')): yield f'{ref} pins {a} and {b} exchanged', with_(pins={**x['pins'], a: pins[b], b: pins[a]})
     q = copy.deepcopy(p); q['K1']['pins'], q['K2']['pins'] = {**p['K1']['pins'], '3': 'CD', '6': 'CD'}, {**p['K2']['pins'], '3': 'CMID', '6': 'CMID'}; yield 'the contacts of K1 and K2 exchanged', q
 
 def mistakes(seen, part=0, of=1):
