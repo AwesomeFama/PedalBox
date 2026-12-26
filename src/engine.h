@@ -927,8 +927,11 @@ private:
     // reach: the most a junction's current moves any junction. sharp: one over what is good enough. lead: how far the first guess may go, and farther below `idle`, or between -both and both; sink: how far down then.
     // steady: it always follows the bend. top: where a volt more starts to matter more than the circuit around it, then in steps of `tight`; mirror: the same on the other side; far: the most in one step.
     V reach[MAXP], sharp[MAXP], lead[MAXP], steady[MAXP], idle[MAXP], both[MAXP], sink[MAXP], top[MAXP], tight[MAXP], far[MAXP], mirror[MAXP];
+    struct Row { const V* w; int16_t from, count, on; };
     alignas(32) double KU[MAXP*(4*MAXP)], J[(MAXP+1)*(2*MAXP+4)+4], hist[2][2*TAPS+4] = {}, lowbuf[2][2*OVER*TAPS+4] = {}; Filter filter; int hp = 0, lp = 0;
     alignas(32) double S[MAXP*(4*MAXP)]; Packed s4; int sSlot[MAXP] = {}, nS = 0; bool ready = false; int uses = 0, lull = 0, pause = 0;   // the kept inverse minus identity; its nonzero columns; how often it served
+    alignas(32) double room[4*MAXP+2*(MAXX+2*MAXF+8)], nextBuf[2*(MAXX+2*MAXF+12)], deltaBuf[4*MAXP], leapBuf[4*MAXP], goneBuf[4*MAXP], fBuf[4*MAXP+4], baseBuf[4*MAXP], rBuf[4*MAXP];
+    alignas(32) V nowBuf[MAXP]; Row rowsBuf[3][MAXP];
     void (Circuit::*run)(const double*, double*) = nullptr;
 
     void settle(int s) {                                                   // one side to the resting point
@@ -1367,6 +1370,8 @@ private:
     }
 
     template<class F> __forceinline void each(F&& f) { for (auto& p : bipolars) f(p); for (auto& p : jfets) f(p); for (auto& p : twins) f(p); for (auto& p : diodes) f(p); for (auto& p : triodes) f(p); for (auto& p : korens) f(p); for (auto& p : pentodes) f(p); for (auto& p : amplifiers) f(p); for (auto& p : lone) f(p); for (auto& p : pairs) f(p); }
+    template<class F> __forceinline void eachOnes(F& f) const { for (const auto& p : bipolars) p.ones(f); for (const auto& p : jfets) p.ones(f); for (const auto& p : twins) p.ones(f); for (const auto& p : diodes) p.ones(f); for (const auto& p : triodes) p.ones(f); for (const auto& p : korens) p.ones(f); for (const auto& p : pentodes) p.ones(f); for (const auto& p : amplifiers) p.ones(f); for (const auto& p : lone) p.ones(f); for (const auto& p : pairs) p.ones(f); }
+    template<class F> __forceinline void eachTwos(F& f) const { for (const auto& p : bipolars) p.twos(f); for (const auto& p : jfets) p.twos(f); for (const auto& p : triodes) p.twos(f); for (const auto& p : korens) p.twos(f); for (const auto& p : pentodes) p.twos(f); for (const auto& p : amplifiers) p.twos(f); for (const auto& p : lone) p.twos(f); for (const auto& p : pairs) p.twos(f); }
     void junctions() { each([&](auto& p) { p.run(v, past, i, q); }); }
 
     // The slopes G change little from one sample to the next, so one inverse S of 1-K*G serves for many: it turns f into a step at a fraction of the cost of an elimination.
@@ -1381,7 +1386,7 @@ private:
         const int wide4 = 4*nv; mul<C>([&](int k) { return S+k*wide4; }, nS, nv, c, in, out);
     }
     template<int C> bool reuse(const double* f, V* dv) {
-        alignas(32) double c[MAXP*C+4], r[4*MAXP]; V now[MAXP], big = 0.;
+        alignas(32) double c[MAXP*C+4]; double* r = rBuf; V *now = nowBuf, big = 0.;
         applyS<C>(f, (double*)dv); for (int g = 0; g < nv; g++) big = vmax(big, vabs(dv[g])*sharp[g]);
         double was = most(big);
         for (int n = 0; n < ROUNDS; n++) {
@@ -1418,7 +1423,6 @@ private:
     // One step of Newton's method on v = p+K*i(v), from a system no larger than needed. A device has fewer currents that answer to its voltages than it has junctions:
     // a tube without grid current one, a diode that blocks none. Its slopes are G = U*W with a narrow U, and (1-W*K*U)*y = W*f, dv = f+K*U*y needs one unknown per
     // answering current. Slopes too small to move any junction by more than `small` are left out: that only makes the step a little less direct, since f = p-v+K*i is exact.
-    struct Row { const V* w; int16_t from, count, on; };
     template<int C> struct Take {
         static constexpr int W = 4/C;
         const V* reach; const int* portOff; const double* k0; double* KU; Row (*rows)[MAXP]; int* have; const double** ku; int& n; int wide4; double small;
@@ -1445,14 +1449,14 @@ private:
         }
     };
     template<int C> void newton(const V* p, V* dv, double small) {
-        constexpr int W = 4/C; Row rows[3][MAXP]; int have[3] = {}, n = 0; const double* ku[MAXP+1]; const int wide4 = 4*nv; const double* k0 = K.data();
-        alignas(32) double c[MAXP*C+4], f[4*MAXP+4], base[4*MAXP]; const double* now = (const double*)i;
+        constexpr int W = 4/C; Row (*rows)[MAXP] = rowsBuf; int have[3] = {}, n = 0; const double* ku[MAXP+1]; const int wide4 = 4*nv; const double* k0 = K.data();
+        alignas(32) double c[MAXP*C+4]; double *f = fBuf, *base = baseBuf; const double* now = (const double*)i;
         if (k4.full) { gather<C>(now, c); now = c; }
         for (int g = 0; g < nv; g++) (p[g]-v[g]).store(base+4*g);
         mul<C>(k4, k0, now, base, f);
         if (ready && !slow && !floating) { if (reuse<C>(f, dv)) { uses++; return; } ready = false; pause = uses < 8 ? std::min(2*pause+8, 1024) : 0; lull = pause; }
         Take<C> take{reach, portOff, k0, KU, rows, have, ku, n, wide4, small};
-        each([&](auto& p) { p.ones(take); }); each([&](auto& p) { p.twos(take); }); for (Pentodes& o : pentodes) o.threes(take);
+        eachOnes(take); eachTwos(take); for (const Pentodes& o : pentodes) o.threes(take);
         if (!n) { for (int g = 0; g < nv; g++) dv[g] = V::load(f+4*g); return; }
         if (floating) {                                                    // K is so large that K*U*y would lose its digits: solve (1-K*G)*dv = f as it stands
             const int side = (NP*C+3)&~3; alignas(32) double x[MAXP*C+4]; int m = 0; memset(J, 0, (NP+1)*side*sizeof(double));
@@ -1597,7 +1601,7 @@ private:
     }
 
     template<int C> void step(const double* u, double* out) {
-        alignas(32) double room[4*MAXP+2*(MAXX+2*MAXF+8)], next[2*(MAXX+2*MAXF+12)], delta[4*MAXP]; V *p = (V*)room, *dv = (V*)delta, stop = 0.; double leap[4*MAXP], gone[4*MAXP]; int n = 0; bool done = false; double* x = state.data();
+        double *next = nextBuf, *leap = leapBuf, *gone = goneBuf; V *p = (V*)room, *dv = (V*)deltaBuf, stop = 0.; int n = 0; bool done = false; double* x = state.data();
         if (NF) {
             double* to = x+(2+NX)*C; const double glide = 1/(.05*rate); for (size_t k = 0; k < lines[0].size(); k++) for (int s = 0; s < C; s++) *to++ = lines[s][k].read(glide);
             for (Wave& w : waves) { const double t = w.next(); for (int s = 0; s < C; s++) *to++ = t; }
