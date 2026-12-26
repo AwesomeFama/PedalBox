@@ -820,6 +820,7 @@ With nothing played and Space at 0.5 it does this:
 - **A real one does the same things at other settings and pitches.** The document does not say how much the germanium transistor amplifies and leaks, its capacitances, or which germanium diode is used. Here it amplifies 50 times. Between 25 and 120 times the slow pulses at Gravity 0 and Time 0.5 go from 11 to 9.7 a second, the growl with both fully up from 79 to 97 Hz, and the whistle with Gravity alone up from 2.5 to 3.8 kHz.
 - **Choose your pickup under Pickup.** With one the whistles drop to about 1 to 1.4 kHz.
 - **Some growls are irregular**, as at Gravity 0.75 and Time 0.5. There it growls at 73 Hz against ngspice's 79, and each gives between 73 and 85 Hz as its time step changes.
+- **On the edge of whistling the error is larger**: 3 % at Gravity 0.05 with Time and Space down. It is silent there by itself, but the attack of a note sets off a short whistle, and that is where the two differ.
 - **Two runs drift apart**, as with the Fuzz Factory, so the oscillation was not compared sample by sample.
 - **Not modelled:** noise, drift with temperature, and a weak battery.
 - It has not been compared with a built pedal.
