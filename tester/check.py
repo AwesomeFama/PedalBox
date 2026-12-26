@@ -187,6 +187,20 @@ def supply():
     finally: close(b)
     return 'The supply is approved or refused before JP1 is closed'
 
+def bus():
+    """A bus that sticks in the middle of a message moves no output and opens the relays, and the Nano goes on."""
+    b = tester.Bench(tester.Wire(sim=(3, 23)))
+    try:
+        b.w.ask('p 3000 1000 2000 500 5 5'); before = b.w.ask('!state').split(); assert before[4] == '5', before
+        b.w.ask('!fault bus')
+        for command in ('p 500 2500 100 500 5 5', 'w 0'):
+            try: b.w.ask(command); assert False, command
+            except (RuntimeError, SystemExit) as e: assert 'MCP4728' in str(e), e
+            assert b.w.ask('!state').split() == before[:4]+['0'], b.w.ask('!state')
+        b.w.ask('!fault none'); b.w.ask('w 0'); assert [float(x) for x in b.w.ask('!state').split()] == [0]*5
+    finally: close(b)
+    return 'A stuck bus moves no output, opens the relays and is got over'
+
 def printout():
     """A leaky transistor's leakage is printed as leakage and not as gain, and the line for the temperature of the measurement gives the currents of that temperature."""
     kelvin = 292.15; m = parts.complete('pnp', GE, .67); leak, g = tester.gains('pnp', m, .67, kelvin); g = dict(g); d = 1e-6*np.array([1, 1.02]); one = np.ones(2)
@@ -232,7 +246,7 @@ def chain(seeds=6):
 
 def checks():
     """What the tester has to notice, on several boards at once."""
-    print(printout(), flush=True); print(supply(), flush=True)
+    print(printout(), flush=True); print(supply(), flush=True); print(bus(), flush=True)
     with ProcessPoolExecutor(8) as ex:
         for r in [ex.submit(films, s) for s in (1, 4)]+[ex.submit(drips, s) for s in (2, 6)]+[ex.submit(recognition, (s, c)) for c in range(len(MISTAKES)) for s in (2, 5, 9)]+[ex.submit(broken, (1+(5*i+s)%11, x)) for i, x in enumerate(FAULTS) for s in (0, 4, 8)]+[ex.submit(lines_printed, s) for s in (3, 7)]: print(r.result(), flush=True)
 

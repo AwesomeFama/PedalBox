@@ -9,15 +9,16 @@
 #include <Wire.h>
 
 const uint8_t DRIVES = 0x60, BASE_SIDE = 0x48, COLLECTOR_SIDE = 0x49, RELAY[4] = {2, 3, 4, 5}, TOGETHER = 6;   // C mid, C bypass, B mid, B bypass. TOGETHER: MCP4728 LDAC
+const uint8_t READY[2] = {9, 10};                                         // the converters' ALERT outputs, which only pull down. The board has the wires; nothing here uses them yet
 const uint8_t RELAY_MS = 15; // allow for release with flyback diodes, travel and bounce
 const uint32_t QUIET = 3000;
 uint32_t last = 0; bool live = false; uint8_t closed = 0; char text[48]; uint8_t used = 0;
 
-bool outputs(const uint16_t* v) {                                         // MCP4728 multi-write: internal reference, twice the gain, nothing stored in its EEPROM. All four move at the same moment, when LDAC falls
+bool outputs(const uint16_t* v) {                                         // MCP4728 multi-write: internal reference, twice the gain, nothing stored in its EEPROM. All four move at the same moment, when LDAC falls. It falls only after a whole message: half of one moves nothing
   digitalWrite(TOGETHER, HIGH);
   Wire.beginTransmission(DRIVES);
   for (uint8_t k = 0; k < 4; k++) { Wire.write((uint8_t)(0x41 | k << 1)); Wire.write((uint8_t)(0x90 | v[k] >> 8)); Wire.write((uint8_t)(v[k] & 255)); }
-  const bool ok = Wire.endTransmission() == 0; digitalWrite(TOGETHER, LOW); return ok;
+  const bool ok = Wire.endTransmission() == 0; if (ok) digitalWrite(TOGETHER, LOW); return ok;
 }
 
 void relays(uint8_t bits) { for (uint8_t k = 0; k < 4; k++) digitalWrite(RELAY[k], bits >> k & 1 ? HIGH : LOW); closed = bits; }
@@ -78,8 +79,12 @@ void obey(char* s) {
 
 void setup() {
   for (uint8_t k = 0; k < 4; k++) { digitalWrite(RELAY[k], LOW); pinMode(RELAY[k], OUTPUT); }
-  digitalWrite(TOGETHER, LOW); pinMode(TOGETHER, OUTPUT);
-  Serial.begin(115200); Wire.begin(); Wire.setClock(400000); zero();
+  digitalWrite(TOGETHER, LOW); pinMode(TOGETHER, OUTPUT); for (uint8_t k = 0; k < 2; k++) pinMode(READY[k], INPUT_PULLUP);
+  Serial.begin(115200); Wire.begin(); Wire.setClock(400000);
+#if defined(WIRE_HAS_TIMEOUT)
+  Wire.setWireTimeout(25000, true);                                       // microseconds. Without it a stuck bus stops the Nano for good, with the relays closed
+#endif
+  zero();
 }
 
 void loop() {

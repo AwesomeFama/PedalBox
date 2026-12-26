@@ -3,7 +3,8 @@
 //   !part empty | link | resistor ohms c|b | NPN IS=.. BF=.. LEAK=.. pins=ecb     pins: which leg is in the holes C, B and E, when not cbe
 //   !leak cb be ce                ohms of dirt between the holes, 0 for none, instead of what the board has
 //   !drip c|b volts ohms          dirt between that line and something at that voltage: 0 is ground, 12 the supply
-//   !fault none | open N | stuck N | dirty N ohms | supply volts | input volts | wire c|b     relay N (1-4) never closes, is welded, or has that much more resistance in its contact; what the outputs reach without 12 V; what is plugged in, behind D1; the wire of CAL left in
+//   !fault none | open N | stuck N | dirty N ohms | supply volts | input volts | wire c|b | bus     relay N (1-4) never closes, is welded, or has that much more resistance in its contact; what the outputs reach without 12 V; what is plugged in, behind D1; the wire of CAL left in; the bus sticks in the middle of every message to the MCP4728
+//   !state                        the four outputs of the MCP4728 in volts, and the relays as bits
 #include <cstdio>
 #include <iostream>
 #include <map>
@@ -23,7 +24,7 @@ struct Divider { double top, low; double volts(double v) const { return v*low/(t
 struct Amp { double offset; };
 struct Board {
     double dac[4] = {}, next[4] = {}, gain[4], shift[4]; bool relay[4] = {}; double big[2], mid[2], limit[2], contact[4], leak[3], film[3], hum[2], phase; Amp drive[3], buffer[2]; Divider force[2], term[2], emit[2]; double ntc, series;
-    double adcGain[2], adcShift[2], tick[2], room = 23, highest = 11.9, wire[2] = {}; int fault[4] = {}; double dirt[4] = {}, input = 11.7, nano, tap, drip[2] = {}, from[2] = {};   // nano: its 5 V, the reference of its own converter. fault: -1 never closes, 1 never opens
+    double adcGain[2], adcShift[2], tick[2], room = 23, highest = 11.9, wire[2] = {}; int fault[4] = {}; bool stuck = false; double dirt[4] = {}, input = 11.7, nano, tap, drip[2] = {}, from[2] = {};   // nano: its 5 V, the reference of its own converter. fault: -1 never closes, 1 never opens
     Board() {
         for (int k = 0; k < 4; k++) gain[k] = 1+spread(.025), shift[k] = spread(.01), contact[k] = .1+spread(.05);
         auto divider = [&](double tol) { return Divider{15e3*(1+spread(tol)), 10e3*(1+spread(tol))}; };
@@ -146,12 +147,13 @@ void order(const std::string& s) {
         std::printf("%.10g %.10g %.10g %.10g %.10g %d\n", peak.c, peak.b, peak.e, peak.power, peak.heat, peak.failures);
         std::fflush(stdout); return;
     }
+    if (word == "!state") { const Board& b = *board; int bits = 0; for (int k = 0; k < 4; k++) bits |= b.relay[k] << k; std::printf("%.3f %.3f %.3f %.3f %d\n", b.dac[0], b.dac[1], b.dac[2], b.dac[3], bits); std::fflush(stdout); return; }
     if (word == "!leak") { double x; for (double& g : board->film) { in >> x; g = x > 0 ? 1/x : 0; } std::printf("ok\n"); std::fflush(stdout); return; }
     if (word == "!drip") { char at; double v, x; in >> at >> v >> x; board->from[at == 'b'] = v; board->drip[at == 'b'] = x > 0 ? 1/x : 0; std::printf("ok\n"); std::fflush(stdout); return; }
     if (word == "!fault") {
         Board& b = *board; int n = 0; char at; in >> word;
-        if (word == "none") { b.highest = 11.9; b.input = 11.7; for (int k = 0; k < 4; k++) b.fault[k] = 0, b.dirt[k] = 0; b.wire[0] = b.wire[1] = 0; }
-        else if (word == "supply") in >> b.highest; else if (word == "input") in >> b.input; else if (word == "wire") { in >> at; b.wire[at == 'b'] = 1e-4; }
+        if (word == "none") { b.highest = 11.9; b.input = 11.7; for (int k = 0; k < 4; k++) b.fault[k] = 0, b.dirt[k] = 0; b.wire[0] = b.wire[1] = 0; b.stuck = false; }
+        else if (word == "supply") in >> b.highest; else if (word == "input") in >> b.input; else if (word == "bus") b.stuck = true; else if (word == "wire") { in >> at; b.wire[at == 'b'] = 1e-4; }
         else { in >> n; if (word == "dirty") in >> b.dirt[n-1]; else b.fault[n-1] = word == "stuck" ? 1 : -1; }
         std::printf("ok\n"); std::fflush(stdout); return;
     }
@@ -187,9 +189,10 @@ uint8_t Bus::endTransmission() {
     auto at = [](size_t k) { return (uint8_t)sent[k]; };
     if (address == 0x60) {
         if (sent.size()%3) return 4;
+        const bool stuck = board->stuck; if (stuck) { if (!limit) std::exit(3); sent.resize(6); now += limit; }   // without a time limit the real one never returns
         for (size_t k = 0; k < sent.size(); k += 3) { if ((at(k) & 0xF9) != 0x41) return 4; const int c = at(k) >> 1 & 3; const bool internal = at(k+1) & 0x80, twice = at(k+1) & 0x10; if (at(k+1) & 0x60 || !internal || !twice) return 4;
             board->next[c] = ((at(k+1) & 15) << 8 | at(k+2))*1e-3; }
-        return 0;
+        return stuck ? 5 : 0;
     }
     if (address != 0x48 && address != 0x49) return 2;
     Chip& c = chips[address-0x48]; if (sent.empty()) return 0; c.pointer = at(0) & 3; if (sent.size() == 3 && c.pointer == 1) c.config = at(1) << 8 | at(2); return 0;
