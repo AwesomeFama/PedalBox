@@ -1069,7 +1069,7 @@ Second, that the parts behave as their data sheets say (`check.py chips`):
 - **The supply is an estimate.** The clone doubles 9 V, and the chips' data sheets add up to about 33 mA, which leaves 12.5 V here. How far the sine of the sweep clips depends on it.
 - **Where the knobs sit** is from a photo of the clone's board, perhaps mirrored. The face is ours.
 - **Not modelled:** noise of the PT2399, which grows with the delay, the slew rate of the op-amps, and the whine of the 1044.
-- It has not been compared with a real one yet.
+- It has not been compared with a real one yet. [The plan for that](recordings/Echo%20Dream%202/README.md).
 - Sources: [XR2206 sheet](https://www.electrokit.com/upload/product/12303/12303008/XR2206.pdf), [PT2399 sheet](https://aionfx.com/app/files/datasheets/princeton-pt2399.pdf), [Valve Wizard's notes on the PT2399](https://www.valvewizard.co.uk/PT2399_Data_Notes.pdf), [MC33172 sheet](https://intranet.ee.ucl.ac.uk/dept-facilites/teaching-lab/mc3317x.pdf).
 
 ## Transformer pedals
