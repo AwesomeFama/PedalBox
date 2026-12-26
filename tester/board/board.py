@@ -25,7 +25,7 @@ FREEROUTING = draw.TOOLS.parent/'freerouting'/'freerouting-2.6.0.jar'
 STEM = draw.STEM
 OX, OY, W, H = 50.0, 50.0, 100.0, 80.0         # the board's corner on the page, and its size: up to 100 x 100 mm is JLCPCB's cheapest class
 PITCH = 2.54
-SEED = int(os.environ.get('SEED', 2))
+SEED = int(os.environ.get('SEED', 4))
 WORK = Path(os.environ.get('WORK', HERE)).resolve()
 if WORK != HERE:
     WORK.mkdir(parents=True, exist_ok=True)
@@ -146,18 +146,21 @@ KEEP += [(x-3.6, y-3.6, x+3.6, y+3.6) for x, y in HOLES]+[ink_box(*l) for l in L
 LIM = (.8, .8, W-.8, H-.8)
 fixed_pin = {(ref, pd.GetNumber()): back(pd.GetPosition()) for ref in FIXED for pd in F[ref].Pads()}
 # Lines to the part and the op-amps' minus inputs stay short; the supplies are tied to the capacitors below instead.
-WEIGHT = {'GND': 0, '+5V': 0, '+12V': .1, 'V12': .3, 'IN': .5, 'FUSED': .5, 'PIN_C': 4, 'PIN_B': 4, 'PIN_E': 1.5, 'E_SENSE': 1.5, 'CL': 3, 'BL': 3, 'CI': 4, 'BI': 4, 'S_V': .3, 'CM': 3, 'BM': 3, 'EM': 3, 'CP': 1.5, 'BP': 1.5, 'EP': 1.5, 'SDA': .3, 'SCL': .3,
+WEIGHT = {'GND': 0, '+5V': 0, '+12V': .1, 'V12': .3, 'IN': .5, 'FUSED': .5, 'PIN_C': 4, 'PIN_B': 4, 'PIN_E': 1.5, 'E_SENSE': 1.5, 'CL': 3, 'BL': 3, 'CI': 10, 'BI': 10, 'S_V': .3, 'CM': 3, 'BM': 3, 'EM': 3, 'CP': 1.5, 'BP': 1.5, 'EP': 1.5, 'SDA': .3, 'SCL': .3,
           'DAC_A': .5, 'DAC_B': .5, 'DAC_C': .5, 'DAC_D': .5, 'SYNC': .3, 'D7': .1, 'D8': .1, 'A6': .1, 'A7': .1, 'J_D7': .3, 'J_D8': .3, 'J_A6': .3, 'J_A7': .3, 'RDY_B': .1, 'RDY_C': .1, **{f'K{i}_ON': .4 for i in range(1, 5)}}
 members = {}
 for ref, p in P.items():
     for num, n in p['pins'].items(): members.setdefault(n, []).append((ref, num))
 def pad_on(ref, node): return ref, next(k for k, n in P[ref]['pins'].items() if n == node)
 TERMS = [(WEIGHT.get(n, 1), m) for n, m in members.items() if WEIGHT.get(n, 1) > 0 and len(m) > 1]
-TERMS += [(2 if n == 'GND' else 6, [pad_on(c, n), pad_on(r, n)]) for c, r, rail in (('C4', 'IC1', '+12V'), ('C5', 'IC2', '+12V'), ('C6', 'IC3', '+5V'), ('C7', 'IC4', '+5V'), ('C8', 'IC5', '+5V')) for n in (rail, 'GND')]
+TERMS += [(3 if n == 'GND' else 8, [pad_on(c, n), pad_on(r, n)]) for c, r, rail in (('C4', 'IC1', '+12V'), ('C5', 'IC2', '+12V'), ('C6', 'IC3', '+5V'), ('C7', 'IC4', '+5V'), ('C8', 'IC5', '+5V')) for n in (rail, 'GND')]
 TERMS += [(1, [pad_on(f'D{i+1}', 'V12'), (f'K{i}', '1')]) for i in range(1, 5)]+[(.5, [pad_on('C3', '+5V'), ('A1', '27')])]+[(.3, [pad_on(r, '+5V'), ('A1', '27')]) for r in ('R31', 'R32')]
 TERMS += [(.3, [pad_on(r, 'GND'), pad_on(q, 'GND')]) for r, q in (*((f'R{32+i}', f'Q{i}') for i in range(1, 5)), ('R21', 'C12'), ('R23', 'C13'), ('R25', 'C14'), ('R27', 'C15'), ('R29', 'C16'), ('R39', 'C18'))]
 TERMS += [(3, [pad_on(c, n), ('J2', k)]) for c, n, k in (('C10', 'PIN_B', '2'), ('C10', 'PIN_E', '3'), ('C11', 'PIN_C', '4'), ('C11', 'PIN_E', '3'))]
-TERMS += [(.5, [('TP2', '1'), ('TP3', '1')]), (.3, [('TP2', '1'), ('TP1', '1')]), (.5, [('JP1', '1'), ('TP1', '1')])]      # bring-up test points and JP1 stay grouped near the 12 V input
+TERMS += [(.5, [('TP2', '1'), ('TP3', '1')]), (.5, [('JP1', '1'), ('TP1', '1')])]      # 5 V beside its ground, 12 V beside JP1
+PROBES, SLIP = [('TP1', '1'), ('TP2', '1')], 10.                          # millimetres between 12 V and 5 V, so that a probe that slips cannot join them
+TERMS += [(-20, PROBES)]                                                  # a negative weight pushes apart, up to SLIP
+TERMS += [(2, [pad_on('D6', 'V12'), pad_on('D1', 'V12')]), (1, [pad_on('D6', 'GND'), ('J1', '2')])]      # D6 holds back peaks where they come in
 terms_of = {r: [k for k, t in enumerate(TERMS) if any(m[0] == r for m in t[1])] for r in movable}
 rng = random.Random(SEED); n_ = len(movable); pos, rot, R = [None]*n_, [0]*n_, [None]*n_
 def rect_at(i, x, y, ro): a, b, c, d = geo[movable[i]][ro][1]; return (x+a, y+b, x+c, y+d)
@@ -173,7 +176,9 @@ def overlap(i, skip=-1):
         if b0 < a2 and b2 > a0 and b1 < a3 and b3 > a1: ox, oy = min(a2, b2)-max(a0, b0), min(a3, b3)-max(a1, b1); s += min(ox, oy)+.15*ox*oy
     return s
 def tcost(k):
-    w, ms = TERMS[k]; q = [pin(m) for m in ms]; xs = [a for a, _ in q]; ys = [b for _, b in q]; return w*(max(xs)-min(xs)+max(ys)-min(ys))
+    w, ms = TERMS[k]; q = [pin(m) for m in ms]; xs = [a for a, _ in q]; ys = [b for _, b in q]
+    if w < 0: return -w*max(0., SLIP-math.dist(*q))
+    return w*(max(xs)-min(xs)+max(ys)-min(ys))
 def clamp(i, x, y, ro):
     a, b, c, d = geo[movable[i]][ro][1]; return (round(min(max(x, LIM[0]-a), LIM[2]-c)*4)/4, round(min(max(y, LIM[1]-b), LIM[3]-d)*4)/4)
 def inside_board(q): return q[0] >= LIM[0]-.13 and q[1] >= LIM[1]-.13 and q[2] <= LIM[2]+.13 and q[3] <= LIM[3]+.13
@@ -203,7 +208,10 @@ for it in range(N):
 left = sum(overlap(i) for i in range(n_))
 size = lambda n: tcost(next(k for k, t in enumerate(TERMS) if t[1] is members[n]))/WEIGHT[n]
 print(f'seed {SEED}: cost {sum(cost):.0f}, overlap {left:.2f}, half the box round the C line {size("PIN_C"):.0f} mm, B line {size("PIN_B"):.0f} mm', flush=True)
+gap = lambda a, b: math.dist(pin(a), pin(b)); slip = gap(*PROBES)
+print(f'seed {SEED}: TP1 to TP2 {slip:.1f} mm, D6 to D1 {gap(pad_on("D6", "V12"), pad_on("D1", "V12")):.1f} mm, supply and ground pins to their capacitors: '+', '.join(f'{r} '+' and '.join(f'{gap(*m):.1f}' for _, m in TERMS if m[0][0] == c and m[1][0] == r) for c, r in (('C4', 'IC1'), ('C5', 'IC2'), ('C6', 'IC3'), ('C7', 'IC4'), ('C8', 'IC5')))+f' mm, R41 and R42 to IC2 {gap(*members["CI"]):.1f} and {gap(*members["BI"]):.1f} mm', flush=True)
 if os.environ.get('SCORE'): raise SystemExit(0)
+if slip < SLIP-.5: raise SystemExit('TP1 and TP2 are too close together, try another seed')
 if left > .5: raise SystemExit('parts overlap, try another seed')    # the boxes include the track margin; DRC checks the courtyards
 for r in movable: F[r].SetOrientationDegrees(rot[idx[r]]); F[r].SetPosition(V(*pos[idx[r]]))
 
@@ -338,10 +346,10 @@ for layer, items in sense.items():
     coil_shapes = [t.GetEffectiveShape(layer) for t in [*board.GetTracks(), *(pd for f in F.values() for pd in f.Pads())] if t.GetNetname() in coils and t.IsOnLayer(layer)]
     for t in items:
         own = t.GetEffectiveShape(layer)
-        near['12 V'] = min(near['12 V'], *(apart(p, own) for p in powered)); near['the ground pour'] = min(near['the ground pour'], *(apart(z.GetFilledPolysList(layer), own) for z in pours if z.GetLayer() == layer))
+        near['12 V'] = min([near['12 V'], *(apart(p, own) for p in powered)]); near['the ground pour'] = min([near['the ground pour'], *(apart(z.GetFilledPolysList(layer), own) for z in pours if z.GetLayer() == layer)])
     for t in inputs[layer]:
         own = t.GetEffectiveShape(layer)
-        near['coils to IC2 inputs'] = min(near['coils to IC2 inputs'], *(apart(p, own) for p in coil_shapes)); near['the ground pour'] = min(near['the ground pour'], *(apart(z.GetFilledPolysList(layer), own) for z in pours if z.GetLayer() == layer))
+        near['coils to IC2 inputs'] = min([near['coils to IC2 inputs'], *(apart(p, own) for p in coil_shapes)]); near['the ground pour'] = min([near['the ground pour'], *(apart(z.GetFilledPolysList(layer), own) for z in pours if z.GetLayer() == layer)])
 print('nearest to the lines of C and B: '+', '.join(f'{k} {v:.2f} mm' for k, v in near.items()))
 close = min(near.values()) < FAR-.1
 def copper(names, layer): return [t.GetEffectiveShape(layer) for t in [*board.GetTracks(), *(pd for f in F.values() for pd in f.Pads())] if t.GetNetname() in {NETNAME[n] for n in names} and t.IsOnLayer(layer)]
