@@ -1299,7 +1299,14 @@ private:
             const int from = (c+2)*C&~3; for (int r = from; r < st; r += 4) { const V u = V::load(s+r), v = V::load(t+r); fma(u, z[0], v*z[2]).store(l[0]+r); fma(u, z[1], v*z[3]).store(l[1]+r); }
             if constexpr (C == 1) if (!(c&3)) for (int k = 0; k < 2; k++) (V::load(l[k]+from)&half).store(l[k]+from);
             V most = vmax(vabs(a), vabs(b)), more = vmax(vabs(d), vabs(e));
-            for (int k = c+2; k <= N; k++) { double* q = J+k*st; const V g = wide<C>(q+c*C), h = wide<C>(q+(c+1)*C); if (k < N) { most = vmax(most, vabs(g)); more = vmax(more, vabs(h)); } for (int r = from; r < st; r += 4) fnma(h, V::load(l[1]+r), fnma(g, V::load(l[0]+r), V::load(q+r))).store(q+r); }
+            int k = c+2; for (; k+3 < N; k += 4) {                         // four columns in one go, which takes half the loads
+                double *q0 = J+k*st, *q1 = q0+st, *q2 = q1+st, *q3 = q2+st; const V g0 = wide<C>(q0+c*C), g1 = wide<C>(q1+c*C), g2 = wide<C>(q2+c*C), g3 = wide<C>(q3+c*C), h0 = wide<C>(q0+(c+1)*C), h1 = wide<C>(q1+(c+1)*C), h2 = wide<C>(q2+(c+1)*C), h3 = wide<C>(q3+(c+1)*C);
+                most = vmax(vmax(vmax(most, vabs(g0)), vabs(g1)), vmax(vabs(g2), vabs(g3))); more = vmax(vmax(vmax(more, vabs(h0)), vabs(h1)), vmax(vabs(h2), vabs(h3)));
+                for (int r = from; r < st; r += 4) {
+                    const V u = V::load(l[0]+r), w = V::load(l[1]+r); fnma(h0, w, fnma(g0, u, V::load(q0+r))).store(q0+r); fnma(h1, w, fnma(g1, u, V::load(q1+r))).store(q1+r); fnma(h2, w, fnma(g2, u, V::load(q2+r))).store(q2+r); fnma(h3, w, fnma(g3, u, V::load(q3+r))).store(q3+r);
+                }
+            }
+            for (; k <= N; k++) { double* q = J+k*st; const V g = wide<C>(q+c*C), h = wide<C>(q+(c+1)*C); if (k < N) { most = vmax(most, vabs(g)); more = vmax(more, vabs(h)); } for (int r = from; r < st; r += 4) fnma(h, V::load(l[1]+r), fnma(g, V::load(l[0]+r), V::load(q+r))).store(q+r); }
             for (int r = from; r < st; r += 4) size[r/4] = fma(vabs(V::load(l[0]+r)), most, fma(vabs(V::load(l[1]+r)), more, size[r/4]));
         }
         V fine = less(0., 1.); for (int r = 0; r < st; r += 4) fine = fine&less(size[r/4], V(1e6)*V::load(own+r));
