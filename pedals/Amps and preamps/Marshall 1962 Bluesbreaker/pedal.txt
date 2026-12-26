@@ -1,0 +1,176 @@
+* Marshall 1962 "Bluesbreaker", the JTM45 combo with tremolo, 2 x KT66, output transformer, into 8 ohm.
+* Read from Marshall's hand-drawn "JTM 45, basic schematic for Marshall trem amps, types 1961, 1962, 1987/T",
+*   https://www.drtube.com/schematics/marshall/jtm45tr.gif, which also has a chart of the tubes' voltages.
+* Input: "I" is the high jack of the first channel, the one with the tremolo; "II" that of the second, brighter one; "Linked" has the guitar in the first
+*   jack of I and a cable from its second jack to II, as players do to use both. Both volumes always load the mixer, as in the amp.
+* Tremolo off is the footswitch open. The oscillator is then left out, and its supply current kept (RIDLE).
+*
+* The drawing leaves these out, so they are estimates:
+* - The output transformer. 6.6k plate to plate; 10 H and 100 ohm per half, 20 mH of leakage.
+* - The supply. 450 V at idle, as drawn, behind 280 ohm: 156 ohm for what 32 uF loses between 50 Hz peaks, the rest the GZ34 and the windings. So it
+*   sags, but it has no hum. The choke's 85 ohm is from the drawing's 450 and 440 V.
+* - The tremolo's transistor, a 2G374. No data sheet was found: it is the germanium PNP of the Fuzz Face here. It only works as a switch.
+* - The tapers: volumes and Bass log, Speed reverse log, the others linear. The drawing has no letters.
+* - The small capacitor across the second channel's 270k, which is hard to read: 56 pF.
+* Known differences from the real amp:
+* - The feedback comes from the 16 ohm tap, here 1.414 times the voltage on the 8 ohm load.
+* - The load is a resistor, not a speaker: it needs a cabinet after it.
+.pedal "Marshall 1962 Bluesbreaker"
+.version 1
+.about "Whole KT66 combo with tremolo, into an 8 ohm load; needs a cabinet after it"
+.size 119 100
+.led 0 -9
+.foot 0 -39
+.volts 5 55
+.knob Presence     -47.5  35.5  0.5
+.knob Bass         -28.5  35.5  0.5
+.knob Middle        -9.5  35.5  0.5
+.knob Treble         9.5  35.5  0.5
+.knob "Volume I"    28.5  35.5  0.5
+.knob "Volume II"   47.5  35.5  0.5
+.knob Speed        -14    11.5  0.5
+.knob Intensity     14    11.5  0.7
+.switch Input      -28.5 -10.5 "I" "I" "II" "Linked"
+.switch Tremolo     28.5 -10.5 "Off" "Off" "On"
+.in in
+.out spk
+
+* 12AX7/ECC83: Dempwolf and Zolzer, "A physically-motivated triode model for circuit simulations", DAFx-11, table 1, RSD-1
+.model ecc83 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* KT66: fitted to GEC's data sheet of April 1977, its plate curves at 250 and 300 V on the screen and its triode curves up to 600 V. The grid is as in the EL34 here
+.model kt66 PENTODE(MU=10.213 EX=1.034 KG1=365.8 KG2=1464 KP=46.36 KVB=26.66 RGK=1e3 VG=1 KN=1)
+.model g374 PNP BF=65 IS=2u ISC=.6902u BR=20 NF=1.03 NR=1.03 NC=1.5 VAF=80 IKF=30m RB=10 RE=.5 RC=2 CJE=200p CJC=50p TF=150n TR=500n
+
+* ---- the jacks. An empty one is shorted to ground, and each channel's second jack follows its first ----
+S1A in j1 Input "I" "Linked"
+S1B j1 0 Input "II"
+S1C j1 j2 Input "I" "II"
+S1D j2 j3 Input "Linked"
+S1E in j3 Input "II"
+S1F j3 0 Input "I"
+R1 j1 0 1Meg
+R2 j1 g1a 68k
+R3 j2 g1a 68k
+R4 j3 0 1Meg
+R5 j3 g1b 34k
+
+* ---- V1: the two channels on one cathode, with their volumes and the mixer ----
+U1A a1a g1a k1 ecc83
+U1B a1b g1b k1 ecc83
+R6 b1 a1a 100k
+R7 b1 a1b 100k
+R8 k1 0 820
+C1 k1 0 250u
+* interelectrode capacitances of a 12AX7 half, grid to plate and grid to cathode
+CGP1A g1a a1a 1.7p
+CGK1A g1a k1 1.6p
+CGP1B g1b a1b 1.7p
+CGK1B g1b k1 1.6p
+C2 a1a v1 20n
+PVOL1 0 w1 v1 1Meg A "Volume I"
+C3 a1b v2 20n
+PVOL2 0 w2 v2 1Meg A "Volume II"
+C4 v2 w2 100p
+R9 w1 g3 270k
+R10 w2 g3 270k
+C5 w2 g3 56p
+
+* ---- tremolo: V2 is the oscillator, and its transistor shorts the middle of the Intensity pot to ground in time with it ----
+C6 w1 t1 .1u
+R11 t1 t2 10k
+PINTENSITY t3 t t2 50k B Intensity
+R12 t3 0 33k
+.only Tremolo "Off"
+RIDLE a 0 322k
+.only Tremolo "On"
+U2 ao go ko ecc83
+R13 a ao 220k
+R14 ao 0 150k
+R15 ko 0 2.7k
+C7 ko 0 50u
+C8 ao p1 22n
+PSPEED p2 p2 p1 2Meg C Speed
+R16 p2 0 100k
+C9 p1 p3 10n
+R17 p3 ko 1Meg
+C10 p3 go 10n
+R18 go kick 1Meg
+VKICK kick 0 PULSE(0 -3 0 1m 1m 30m 1e6)   ; starts it at once. In the amp it always runs, and takes seconds to get going
+R19 ao d1 680k
+C11 d1 d .1u
+R20 d 0 6.3k
+Q1 t d 0 g374
+.always
+
+* ---- V3: gain and cathode follower ----
+U3A a3 g3 k3 ecc83
+R21 b1 a3 100k
+R22 k3 0 820
+CGP3A g3 a3 1.7p
+CGK3A g3 k3 1.6p
+U3B b1 a3 cf ecc83
+R23 cf 0 100k
+
+* ---- tone controls ----
+C12 cf tt 270p
+R24 cf ts 56k
+C13 ts tb 20n
+C14 ts mw 20n
+PTREBLE tb tw tt 250k B Treble
+PBASS tm tb tb 1Meg A Bass
+PMIDDLE 0 mw tm 25k B Middle
+
+* ---- phase inverter V4, with Presence in the feedback ----
+C15 tw g4a 20n
+R25 g4a tail 1Meg
+R26 g4b tail 1Meg
+C16 g4b fb .1u
+U4A a4a g4a k4 ecc83
+U4B a4b g4b k4 ecc83
+CGP4A g4a a4a 1.7p
+R27 k4 tail 470
+R28 tail fb 10k
+PPRESENCE 0 pw fb 5k B Presence
+C17 pw 0 .1u
+ENFB tap 0 spk 0 1.4142
+R29 tap fb 27k
+R30 b2 a4a 82k
+R31 b2 a4b 100k
+C18 a4a a4b 47p
+C19 a4a g5 .1u
+C20 a4b g6 .1u
+
+* ---- output tubes V5 and V6, fixed bias, no grid stoppers ----
+VBIAS bias 0 -45
+R32 g5 bias 220k
+R33 g6 bias 220k
+R34 a s 1k
+R35 s s5 470
+R36 s s6 470
+U5 pla g5 s5 0 kt66
+U6 plb g6 s6 0 kt66
+* Output transformer, ratio per half sqrt(6600/8)/2 = 14.361, leakage on the secondary: 20 mH / 28.72^2
+RWA pla nta 100
+LMA a nta 10
+VTA nta tta 0
+ETA tta a nlk 0 14.361
+FTA nlk 0 VTA -14.361
+RWB plb ntb 100
+LMB ntb a 10
+VTB tbb ntb 0
+ETB a tbb nlk 0 14.361
+FTB nlk 0 VTB -14.361
+LLK nlk spk 24u
+RLOAD spk 0 8
+
+* ---- supplies: a feeds the output transformer, the screens and the tremolo, b2 the phase inverter, b1 V1 and V3 ----
+VHT src 0 485
+RHT src ht 280
+C21 ht 0 32u
+LCH ht ch 20
+RCH ch a 85
+C22 a 0 32u
+R37 a b2 8.2k
+C23 b2 0 16u
+R38 b2 b1 10k
+C24 b1 0 16u
