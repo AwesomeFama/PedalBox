@@ -1,0 +1,24 @@
+* A filament lamp and two photocells: the guitar's voltage goes round the lamp by way of a transistor, and each cell passes a steady volt on
+.pedal "Lamp"
+.about "Filament lamp and two photocells, for tests"
+*      name  x mm y mm start
+.knob  Drive 0 30 0.5
+.in IN
+.out OUT
+VCC VC 0 20
+R1 IN B 1k
+PDRIVE BIAS BASE 0 10k B Drive
+RT VC BIAS 40k
+C1 B BASE 10u
+O1 VC C A1 B1 A2 B2 BULB
+Q1 C BASE E NP
+RE E 0 60
+V1 A1 0 1
+RL1 B1 0 100k
+E1 A2 0 B1 0 -5
+RL2 B2 0 47k
+RM1 B1 OUT 100k
+RM2 B2 OUT 47k
+RO OUT 0 1Meg
+.model NP NPN IS=1e-14 BF=200
+.model BULB LAMP VOLTS=28 AMPS=40m COLD=105 S2=1.8

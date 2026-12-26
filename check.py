@@ -70,6 +70,16 @@ def cell(w):
     return [f'V{n} {n}a {n}k 0', f'D{n} {w[1]} {n}a {n}d', f'R{n}s {n}k {w[2]} 1e-3', f'.model {n}d D(IS=1.5e-28 N=1)', f'B{n}s {n}s 0 V=.1+1e6/(17740*pwr({I}*1e3,-1.673)+12540*pwr({I}*1e3,-.723))',
             f'C{n}l {n}l 0 1u', f'B{n}l 0 {n}l I=1e-6/.00165*({loss(f"V({n}s)")}-V({n}l))', f'C{n}g {n}g 0 1u', f'R{n}g {n}g 0 1e10', f'B{n}g 0 {n}g I=1e-3*(V({n}l)-{loss(f"V({n}g)")})', f'B{n}c {w[3]} {w[4]} I=V({w[3]},{w[4]})*V({n}g)*1e-6']
 
+def lamp(w, models):
+    """A filament and its photocells with the engine's equations: the temperature, 1 at the rating, is the voltage of a capacitor. Conductances in microsiemens."""
+    n = w[0]; m = {a.lower(): old.dk.num(b) for a, b in (q.split('=') for q in models[w[-1]][1])}; g = lambda q, d: m.get(q, d); V, I, T = g('volts', 28), g('amps', .04), g('temp', 2200); R = V/I; W = V*I; r = 300/T; X = f'max(V({n}t),{.99*r:.12g})'; P = f'V({w[1]},{w[2]})'
+    power = np.log(R/g('cold', R/6.5))/np.log(T/300); c = g('lead', .1); C = T*g('heat', 2.6e-5*W/1.12*(I/.04)**(2/3)); rise, tau, lag = g('rise', 1.18e7), g('tau', .0024), g('lag', .00165); loss = lambda q: f'({q}*abs({q})*{rise*1e-9:.12g}/(1+{rise*tau*1e-6:.12g}*abs({q})))'   # abs: a conductance below zero must not count as an answer too
+    out = [f'B{n} {w[1]} {w[2]} I={P}*pwr({X},{-power:.12g})/{R:.12g}', f'C{n}t {n}t 0 {C:.12g}', f'B{n}t 0 {n}t I={P}*{P}*pwr({X},{-power:.12g})/{R:.12g}-{W:.12g}*({1-c:g}*({X}*{X}*{X}*{X}-{r**4:.12g})+{c:g}*({X}-{r:.12g}))', f'.nodeset V({n}t)={(.25+r**4)**.25:.12g}']; dark = 1e6/g('dark', 1e7)
+    for k in range(1, len(w)//2-1):
+        a, b, q = w[2*k+1], w[2*k+2], f'{n}{k}'; lit = 1e6*g(f's{k}', 1)/g('ohms', 5000); boost = g('gamma', .7)*23980/T; start = dark+lit*np.exp(boost*(1-1/.71)); out += [f'B{q}s {q}s 0 V={dark:.12g}+{lit:.12g}*exp({boost:.12g}*(1-1/{X}))',
+            f'C{q}l {q}l 0 1u', f'B{q}l 0 {q}l I={1e-6/lag:.12g}*({loss(f"V({q}s)")}-V({q}l))', f'C{q}g {q}g 0 1u', f'R{q}g {q}g 0 1e10', f'B{q}g 0 {q}g I=1e-3*(V({q}l)-{loss(f"V({q}g)")})', f'.nodeset V({q}s)={start:.12g} V({q}g)={start:.12g}', f'R{q}c {a} {b} {1e6/dark:.12g}', f'B{q}c {a} {b} I=V({a},{b})*(V({q}g)-{dark:.12g})*1e-6']
+    return out
+
 def ota(w, models):
     """An LM13700 with the engine's equations: junctions as diodes, the currents of the pair and its mirrors as B sources."""
     n = w[0]; m = {a.lower(): old.dk.num(b) for a, b in (q.split('=') for q in models[w[-1]][1])}; g = lambda q, d: m.get(q, d); IS = g('is', 4e-16); VT = 8.617333262e-5*300.15; two = f'.model {n}m D(IS={IS:g} N=2)'
@@ -127,13 +137,13 @@ def deck(file, **knobs):
         elif k == 'A' and w[5].lower().startswith('delay='): out += line(w, old.dk.num(w[5].split('=')[1]))
         elif k == 'L' and tubes and n not in cored: out += [f'R{n}s {w[1]} {n}_s .001', f'{n} {n}_s {w[2]} {w[3]}']   # as in native()
         elif k == 'A': m, q = models[w[5]][1], old.dk.num(w[6].split('=')[1]); out += buckets(w, int(m[0].split('=')[1]), q, 1/(4*SR))
-        elif k == 'O': out += cell(w)
+        elif k == 'O': out += lamp(w, models) if models[w[-1]][0] == 'LAMP' else cell(w)
         elif k == 'Y': out += ota(w, models)
         elif k == 'N': out.append(f'V{n} {w[1]} 0 0')                       # logic stands still: check.py logic has its own reference
         elif k == 'K': out += core(w, coils, models) if w[-1] in models else [f'{n}{a}{b} {w[a]} {w[b]} {w[-1]}' for a in range(1, len(w)-1) for b in range(1, a)]
         elif n in cored: pass
         else: out.append(' '.join(w))
-    return out+[f'.model {a} {t}({" ".join(q)})' for a, (t, q) in models.items() if t not in ('TRIODE', 'DZTRIODE', 'CLTRIODE', 'PENTODE', 'BBD', 'OPTO', 'CORE', 'OTA', 'COUNTER', 'VCO', 'PHASE')]+([] if name == 'OUT' else [f'EOUT OUT 0 {name} 0 1'])
+    return out+[f'.model {a} {t}({" ".join(q)})' for a, (t, q) in models.items() if t not in ('TRIODE', 'DZTRIODE', 'CLTRIODE', 'PENTODE', 'BBD', 'OPTO', 'LAMP', 'CORE', 'OTA', 'COUNTER', 'VCO', 'PHASE')]+([] if name == 'OUT' else [f'EOUT OUT 0 {name} 0 1'])
 
 DIPS = [f'{g} {k}' for g in ('Input', 'Clip 1', 'Clip 2') for k in ('Input', 'Depth', 'Comp', 'Range', 'Gain')]+['Tone High R', 'Tone High C', 'Tone Depth', 'Tone Low R', 'Tone Low C']   # the Muffin Factory's
 TESTS = {'jfet': [dict(Gain=1), dict(Gain=.4)], 'tube': [dict(Gain=1), dict(Gain=.5)], 'pnp': [dict(Boost=1)], 'diodes': [dict(Sustain=1), dict(Sustain=.4)], 'lm13700': [dict(Drive=1), dict(Drive=.6, Gain=1), dict(Drive=1, Gain=.3)],
@@ -269,17 +279,17 @@ DELAYS = {'robine-analog-delay': [dict(), dict(Time=0, Repeat=.8)], 'robine-chor
 
 def delay_truth(a):
     n, k, u = a
-    if n in ('chip', 'opto'): return old.cached(f'box_{n}_'+'_'.join(map(str, k.values())), u, {}, deck=deck(HERE/f'tests/{n}.txt', **k), step=5e-6 if n == 'chip' else 2e-6, reltol=1e-4)
+    if n in ('chip', 'opto', 'lamp'): return (kept if n == 'lamp' else lambda *a, **kw: old.cached(*a[:2], {}, deck=a[2], **kw))(f'box_{n}_'+'_'.join(map(str, k.values())), u, deck(HERE/f'tests/{n}.txt', **k), step=5e-6 if n == 'chip' else 2e-6, reltol=1e-4)
     return old.cached('box_delay_'+n+'_'+'_'.join(f'{q}{v}' for q, v in k.items()), u, {}, deck=native(next((HERE/'pedals').glob(f'*/*/{n}.cir')), **k), step=4e-6, reltol=1e-4)
 
 def delays():
-    """Delay lines, oscillators, a bucket brigade and a photocell against ngspice. The brigade is built there from switches and capacitors."""
+    """Delay lines, oscillators, a bucket brigade, a photocell and a lamp with two of them against ngspice. The brigade is built there from switches and capacitors."""
     from scipy.signal import resample_poly
-    guitar = feed(SPANS[SPAN]); jobs = [(n, k, guitar[int(1.1*SR):int(2.3*SR)]) for n, l in DELAYS.items() for k in l]+[('chip', {}, guitar[int(1.1*SR):int(1.8*SR)])]+[('opto', dict(Light=x), guitar[int(1.1*SR):int(2.3*SR)]) for x in (1, .6)]; out = {}
+    guitar = feed(SPANS[SPAN]); jobs = [(n, k, guitar[int(1.1*SR):int(2.3*SR)]) for n, l in DELAYS.items() for k in l]+[('chip', {}, guitar[int(1.1*SR):int(1.8*SR)])]+[('opto', dict(Light=x), guitar[int(1.1*SR):int(2.3*SR)]) for x in (1, .6)]+[('lamp', dict(Drive=x), guitar[int(1.1*SR):int(2.3*SR)]) for x in (.5, .3)]; out = {}
     with ProcessPoolExecutor(6) as ex: refs = list(ex.map(delay_truth, jobs))
     for (n, k, u), (y0, took) in zip(jobs, refs):
         if n == 'chip': y, s = play(HERE/'tests/chip.txt', resample_poly(u, 4, 1), 'delay', 4*SR); y = resample_poly(y, 1, 4)   # one solve for each sample, so that both clocks tick at the same moments
-        else: y, s = play(HERE/f'tests/{n}.txt' if n == 'opto' else next((HERE/'pedals').glob(f'*/*/{n}.cir')), u, 'delay', **k)
+        else: y, s = play(HERE/f'tests/{n}.txt' if n in ('opto', 'lamp') else next((HERE/'pedals').glob(f'*/*/{n}.cir')), u, 'delay', **k)
         r = dict(esr=esr(y0, y), band=worst(y0, y), load=s['load'], ngspice_load=took/(len(u)/SR), stuck=s['stuck'], worst_iterations=s['worst'], iterations=s['iterations']); out[f'{n}, {k or "start"}'] = r
         print(f"{n:22s} {str(k or 'start'):28s} ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB  peak {abs(y).max():.2f} V (ngspice {abs(y0).max():.2f})  load {100*s['load']:.1f} %  (ngspice {100*r['ngspice_load']:.0f} %)  worst {s['worst']}, stuck {s['stuck']}")
     save('delays', out)

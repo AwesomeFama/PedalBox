@@ -97,5 +97,23 @@
   "stuck": 0,
   "worst_iterations": 3,
   "iterations": 1.03
+ },
+ "lamp, {'Drive': 0.5}": {
+  "esr": 4.632827981084007e-07,
+  "band": 0.014878118348092273,
+  "load": 0.06979,
+  "ngspice_load": 12.63939901734646,
+  "stuck": 0,
+  "worst_iterations": 2,
+  "iterations": 1.018
+ },
+ "lamp, {'Drive': 0.3}": {
+  "esr": 8.869015617963072e-06,
+  "band": 0.017636541356754767,
+  "load": 0.07683,
+  "ngspice_load": 12.644770443930701,
+  "stuck": 0,
+  "worst_iterations": 2,
+  "iterations": 1.025
  }
 }
