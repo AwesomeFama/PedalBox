@@ -3,6 +3,7 @@
 #include "engine.h"
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 #include <fstream>
 using clk = std::chrono::steady_clock;
 static double secs(clk::time_point a) { return std::chrono::duration<double>(clk::now()-a).count(); }

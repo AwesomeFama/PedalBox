@@ -5,6 +5,7 @@
 #include "live.h"
 #include <chrono>
 #include <cstdio>
+#include <cstdlib>
 
 #ifdef _WIN32
 #define CLAP_EXPORT __declspec(dllexport)

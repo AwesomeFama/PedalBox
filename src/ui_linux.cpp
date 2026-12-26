@@ -47,7 +47,7 @@ static void drawPangoText(cairo_t* cr, const std::string& s, double x, double y,
     pango_layout_set_single_paragraph_mode(layout, TRUE);
     pango_layout_set_text(layout, s.data(), (int)s.size());
     int tw = 0, th = 0; pango_layout_get_pixel_size(layout, &tw, &th);
-    if (!align && tw > w && size > 2.) {
+    if (!align && tw > w && w > 1. && size > 2.) {
         g_object_unref(layout);
         drawPangoText(cr, s, x, y, w, h, size*std::min(.97, w/tw), c, 0, bold);
         return;
@@ -339,8 +339,8 @@ public:
         std::vector<MenuWin> stack;
         stack.push_back(openMenuLevel(items, rx, ry, alignRight, alignBottom));
         drawMenuLevel(stack[0]);
-        XGrabPointer(dpy, stack[0].w, True, PointerMotionMask|ButtonPressMask|ButtonReleaseMask, GrabModeAsync, GrabModeAsync, None, None, CurrentTime);
-        XGrabKeyboard(dpy, stack[0].w, True, GrabModeAsync, GrabModeAsync, CurrentTime);
+        XGrabPointer(dpy, win, True, PointerMotionMask|ButtonPressMask|ButtonReleaseMask, GrabModeAsync, GrabModeAsync, None, None, CurrentTime);
+        XGrabKeyboard(dpy, win, True, GrabModeAsync, GrabModeAsync, CurrentTime);
 
         auto hitAt = [&](int rootX, int rootY, int& level, int& row) {
             level = row = -1;

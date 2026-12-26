@@ -5,19 +5,22 @@ Plays guitar pedals and amps from their schematics. Each pedal is a text file in
 
 WHAT IT NEEDS
 
-- 64-bit Windows and a program that loads CLAP plugins. Tested in REAPER.
-- A processor with AVX2: Intel Core since 2013 (Haswell), AMD Ryzen. On an older one the plugin does not load.
+- 64-bit Windows (10 1607+), macOS (11+, Apple Silicon or Intel), or Linux (x86-64 or ARM64 with X11, Cairo and Pango), and a program that loads CLAP plugins.
+- On x86-64: a processor with AVX2 (Intel Core since 2013 / Haswell, AMD Ryzen). On an older one the plugin does not load.
 
 
 INSTALL
 
 1. Close your music program.
-2. Copy this whole "Pedal Box" folder to
-       C:\Program Files\Common Files\CLAP
+2. Copy this whole "Pedal Box" folder to your CLAP folder:
+       Windows: C:\Program Files\Common Files\CLAP
+       macOS:   ~/Library/Audio/Plug-Ins/CLAP  (or /Library/Audio/Plug-Ins/CLAP)
+       Linux:   ~/.clap                        (or /usr/lib/clap)
    Make the CLAP folder if it is not there. Keep "Pedal Box.clap" and "pedals" beside each other.
 3. Start the program and scan for new plugins.
 
-To remove it, delete the folder. One small file with your choices is in %APPDATA%\Pedal Box.
+To remove it, delete the folder. One small file with your choices is in %APPDATA%\Pedal Box (Windows),
+~/Library/Application Support/Pedal Box (macOS), or ~/.config/pedal-box (Linux).
 
 
 USE

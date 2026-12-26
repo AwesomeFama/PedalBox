@@ -116,7 +116,7 @@ struct MacCanvas : Canvas {
             NSDictionary* attrs = @{NSFontAttributeName: font, NSForegroundColorAttributeName: col, NSParagraphStyleAttributeName: para};
             NSAttributedString* attr = [[NSAttributedString alloc] initWithString:ns attributes:attrs];
             const NSSize sz = [attr size];
-            if (!align && sz.width > w && size > 2.) { drawText(s, x, y, w, h, size*std::min(.97, w/sz.width), c, 0, bold); return; }
+            if (!align && sz.width > w && w > 1. && size > 2.) { drawText(s, x, y, w, h, size*std::min(.97, w/sz.width), c, 0, bold); return; }
             NSGraphicsContext* ngc = [NSGraphicsContext graphicsContextWithCGContext:ctx flipped:YES];
             [NSGraphicsContext saveGraphicsState]; [NSGraphicsContext setCurrentContext:ngc];
             [attr drawInRect:NSMakeRect(x, y+(h-sz.height)*.5, w, sz.height+2)];
