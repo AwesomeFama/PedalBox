@@ -14,10 +14,10 @@
 * - The feedback comes from the 4 ohm tap, here 0.707 of the voltage on the 8 ohm load.
 * - A chart measured in an amp of May 1983 (mhuss.com/MyJCM/JCM800_2204.gif) has one 10k more, between the phase inverter and V2, so its first tubes run
 *   on 334 and 348 V, not 377 and 389.
-* - The load is a resistor, not a speaker: it needs a cabinet after it.
+* - The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
 .pedal "Marshall JCM800 2204"
 .version 1
-.about "Whole 50 W master volume amp, into an 8 ohm load; needs a cabinet after it"
+.about "Whole 50 W master volume amp, into an 8 ohm speaker or resistor; needs a cabinet after it"
 .size 119 94
 .led 0 -9
 .foot 0 -36
@@ -29,6 +29,7 @@
 .knob Master        28.5 26 0.4
 .knob Gain          47.5 26 0.5
 .switch Input       28.5 -10.5 "High" "Low" "High"
+.switch Load         -28.5 -10.5   "Speaker"  "Speaker" "Resistor"
 .in in
 .out spk
 
@@ -132,7 +133,18 @@ VTB tbb ntb 0
 ETB ht tbb nlk 0 10.308
 FTB nlk 0 VTB -10.308
 LLK nlk spk 47u
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 6.7 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
+.only Load "Speaker"
+RSP1 spk spa 6.7
+LSP1 spa spb 600u
+RSP2 spa spb 24
+RSP3 spb 0 35
+LSP2 spb 0 15m
+CSP1 spb 0 187u
+.only Load "Resistor"
 RLOAD spk 0 8
+.always
 
 * ---- supplies: ht feeds the output transformer, a the screens, b2 the phase inverter and V2, b1 V1 ----
 VHT src 0 480

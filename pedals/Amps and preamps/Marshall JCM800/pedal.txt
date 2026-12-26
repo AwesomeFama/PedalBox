@@ -1,7 +1,7 @@
 * The circuit is the file marshall-jcm800-2203.cir from robine-spice, unchanged. See ../../robine-spice licence.txt.
 .pedal "Marshall JCM800"
 .version 1
-.about "Whole 2203 into a 4 ohm load; needs a cabinet after it"
+.about "Whole 2203 into a 4 ohm speaker or resistor; needs a cabinet after it"
 .size 119 94
 .led 0 -9
 .foot 0 -36
@@ -12,4 +12,18 @@
 .knob Treble            9.5    24
 .knob Master           28.5    24
 .knob Gain             47.5    24
+.switch Load          28.5 -10.5   "Speaker"  "Speaker" "Resistor"
 .circuit "marshall-jcm800-2203.cir"
+
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 3.35 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
+* The .cir has a 4 ohm resistor there. GLOAD takes its current away again, so that file can stay as it is.
+.only Load "Speaker"
+GLOAD 0 nsec nsec 0 0.25
+RSP1 nsec spa 3.35
+LSP1 spa spb 300u
+RSP2 spa spb 12
+RSP3 spb 0 17.5
+LSP2 spb 0 7.5m
+CSP1 spb 0 374u
+.always

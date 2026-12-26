@@ -1,7 +1,7 @@
 * The circuit is the file vox-ac30-top-boost.cir from robine-spice, unchanged. See ../../robine-spice licence.txt.
 .pedal "Vox AC30"
 .version 1
-.about "Whole AC30C2, Top Boost channel, into an 8 ohm load; needs a cabinet after it"
+.about "Whole AC30C2, Top Boost channel, into an 8 ohm speaker or resistor; needs a cabinet after it"
 .size 119 94
 .led 0 -9
 .foot 0 -36
@@ -11,4 +11,18 @@
 .knob Bass                0    24
 .knob Cut                22    24
 .knob Master             44    24
+.switch Load            44 -10.5   "Speaker"  "Speaker" "Resistor"
 .circuit "vox-ac30-top-boost.cir"
+
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 6.7 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
+* The .cir has an 8 ohm resistor there. GLOAD takes its current away again, so that file can stay as it is.
+.only Load "Speaker"
+GLOAD 0 out out 0 0.125
+RSP1 out spa 6.7
+LSP1 spa spb 600u
+RSP2 spa spb 24
+RSP3 spb 0 35
+LSP2 spb 0 15m
+CSP1 spb 0 187u
+.always

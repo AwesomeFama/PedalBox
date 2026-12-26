@@ -11,11 +11,11 @@
 * Known differences from the real amp:
 * - The supply for the output transformer and the screens is ideal: no rectifier, no choke, no sag, so a fully squared tone gives 75 W, more than the real amp could. The preamp's droppers and capacitors are all there.
 * - The effects loop is wired straight through.
-* - The load is a resistor, not a speaker. It needs a cabinet after it.
+* - The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
 * - The interelectrode capacitances of the output tubes, V5-B and V7-A are left out: they act far above the audible.
 .pedal "Orange Rockerverb 50"
 .version 1
-.about "Whole amp, both channels and spring reverb, into an 8 ohm load; needs a cabinet after it"
+.about "Whole amp, both channels and spring reverb, into an 8 ohm speaker or resistor; needs a cabinet after it"
 .size 119 100
 .led 0 -9
 .foot 0 -39
@@ -32,6 +32,7 @@
 .switch Channel       -44   -10.5  "Dirty"  "Clean" "Dirty"
 .switch Springs       -22   -10.5  "On"     "Off" "On"
 .switch Feedback       44   -10.5  "More"   "Less" "More"
+.switch Load            22 -10.5   "Speaker"  "Speaker" "Resistor"
 .in in
 .out spk
 
@@ -284,7 +285,18 @@ VTB tbb ntb 0
 ETB b tbb nlk 0 11.18
 FTB nlk 0 VTB -11.18
 LLK nlk spk 40u
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 6.7 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
+.only Load "Speaker"
+RSP1 spk spa 6.7
+LSP1 spa spb 600u
+RSP2 spa spb 24
+RSP3 spb 0 35
+LSP2 spb 0 15m
+CSP1 spb 0 187u
+.only Load "Resistor"
 RLOAD spk 0 8
+.always
 * Feedback from the 8 ohm tap: 10k on the power board, shorted by its slide switch, then 4k7
 RP6 spk nfb 10k
 SW2 spk nfb Feedback "More"

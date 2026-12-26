@@ -1,6 +1,6 @@
 .pedal "Sunn Model T"
 .version 1
-.about "Whole amp into a 4 ohm load, both channels at once; needs a cabinet after it"
+.about "Whole amp into a 4 ohm speaker or resistor, both channels at once; needs a cabinet after it"
 .size 138 94
 .led 0 -9
 .foot 0 -36
@@ -12,4 +12,18 @@
 .knob Treble           19      24
 .knob Volume           38      24
 .knob Presence         57      24
+.switch Load            57 -10.5   "Speaker"  "Speaker" "Resistor"
 .circuit "sunn-model-t.cir"
+
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 3.35 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
+* The .cir has a 4 ohm resistor there. GLOAD takes its current away again, so that file can stay as it is.
+.only Load "Speaker"
+GLOAD 0 out out 0 0.25
+RSP1 out spa 3.35
+LSP1 spa spb 300u
+RSP2 spa spb 12
+RSP3 spb 0 17.5
+LSP2 spb 0 7.5m
+CSP1 spb 0 374u
+.always

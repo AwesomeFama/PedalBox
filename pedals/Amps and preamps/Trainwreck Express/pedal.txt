@@ -15,10 +15,10 @@
 * - The Off position of Bright. The drawing shows 100 pF and 500 pF.
 * Known differences from the real amp:
 * - The drawing ties the shield of the input cable to the first plate. How long that cable is nobody says, so its capacitance is left out.
-* - The load is a resistor, not a speaker: it needs a cabinet after it.
+* - The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
 .pedal "Trainwreck Express"
 .version 1
-.about "Whole amp with EL34 or 6V6, into an 8 ohm load; needs a cabinet after it"
+.about "Whole amp with EL34 or 6V6, into an 8 ohm speaker or resistor; needs a cabinet after it"
 .size 119 94
 .led 0 -9
 .foot 0 -36
@@ -30,6 +30,7 @@
 .knob Presence  44 26 0.5
 .switch Bright -28.5 -10.5 "100p" "Off" "100p" "500p"
 .switch Tubes   28.5 -10.5 "EL34" "EL34" "6V6"
+.switch Load          47.5 -10.5   "Speaker"  "Speaker" "Resistor"
 .in in
 .out spk
 
@@ -126,7 +127,18 @@ VTB tbb ntb 0
 ETB b1 tbb nlk 0 14.361
 FTB nlk 0 VTB -14.361
 LLK nlk spk 24u
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 6.7 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
+.only Load "Speaker"
+RSP1 spk spa 6.7
+LSP1 spa spb 600u
+RSP2 spa spb 24
+RSP3 spb 0 35
+LSP2 spb 0 15m
+CSP1 spb 0 187u
+.only Load "Resistor"
 RLOAD spk 0 8
+.always
 
 * ---- supplies: b1 feeds the output transformer, b2 the screens, b3 the phase inverter, b4 V2A, b5 V1 ----
 VHT src 0 420

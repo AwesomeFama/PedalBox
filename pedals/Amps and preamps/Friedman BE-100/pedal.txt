@@ -14,10 +14,10 @@
 * Known differences from the real amp:
 * - The effects loop is switched to bypass, as its switch can do. Its two transistors only draw their current, 2.1 mA.
 * - In HBE the clean controls load V1A, as they do in the amp, but the grid of V1B and the Bright switch do not.
-* - The line output is left out. The load is a resistor, not a speaker: it needs a cabinet after it.
+* - The line output is left out. The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
 .pedal "Friedman BE-100"
 .version 1
-.about "Whole amp with its three channels, into an 8 ohm load; needs a cabinet after it"
+.about "Whole amp with its three channels, into an 8 ohm speaker or resistor; needs a cabinet after it"
 .size 119 100
 .led 0 -9
 .foot 0 -39
@@ -37,6 +37,7 @@
 .switch Sat             9.5 -10.5  "Off"  "Off" "On"
 .switch Voice          28.5 -10.5  "Off"  "500p" "Off" "470u"
 .switch Bright         47.5 -10.5  "Off"  "100p" "Off" "220p"
+.switch Load            40   -35   "Speaker"  "Speaker" "Resistor"
 .in in
 .out spk
 
@@ -220,7 +221,18 @@ VTB tbb ntb 0
 ETB ht tbb nlk 0 7.289
 FTB nlk 0 VTB -7.289
 LLK nlk spk 94u
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 6.7 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
+.only Load "Speaker"
+RSP1 spk spa 6.7
+LSP1 spa spb 600u
+RSP2 spa spb 24
+RSP3 spb 0 35
+LSP2 spb 0 15m
+CSP1 spb 0 187u
+.only Load "Resistor"
 RLOAD spk 0 8
+.always
 * feedback from the tap in use
 R51 spk nfb 220k
 C36 spk nfb 4.7n

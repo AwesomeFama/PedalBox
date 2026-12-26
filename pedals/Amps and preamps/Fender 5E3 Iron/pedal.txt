@@ -11,6 +11,7 @@
 .knob Volume              0    24
 .knob Tone               30    24
 .switch Iron            30    -4   "Small"  "Perfect" "Large" "Small"
+.switch Load           -30    -4   "Speaker"  "Speaker" "Resistor"
 .circuit "fender-5e3-iron.cir"
 
 * A core at its knee when the amp gives its 15 W (15.5 V at the load, 178 V across half the primary) at this many hertz, with half of the magnetising current there from hysteresis. Estimates: no data sheet gives them.
@@ -22,4 +23,17 @@ K1 L2 L1 LS 1
 K1 L2 L1 LS 1 LARGE
 .only Iron "Small"
 K1 L2 L1 LS 1 SMALL
+.always
+
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 13.4 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
+* The .cir has a 16 ohm resistor there. GLOAD takes its current away again, so that file can stay as it is.
+.only Load "Speaker"
+GLOAD 0 out out 0 0.0625
+RSP1 out spa 13.4
+LSP1 spa spb 1.2m
+RSP2 spa spb 48
+RSP3 spb 0 70
+LSP2 spb 0 30m
+CSP1 spb 0 93.5u
 .always

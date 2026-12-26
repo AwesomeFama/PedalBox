@@ -1,7 +1,7 @@
 * The circuit is the file dumble-ods-1997.cir from robine-spice, unchanged. See ../../robine-spice licence.txt.
 .pedal "Dumble ODS"
 .version 1
-.about "Whole Overdrive Special into an 8 ohm load; Channel up is overdrive; needs a cabinet after it"
+.about "Whole Overdrive Special into an 8 ohm speaker or resistor; Channel up is overdrive; needs a cabinet after it"
 .size 119 94
 .led 0 -9
 .foot 0 -36
@@ -25,4 +25,18 @@
 .knob "OD bass"        28.5  11.5
 .knob "OD level"       47.5  11.5
 .knob Channel         -47.5 -10.5
+.switch Load          47.5 -10.5   "Speaker"  "Speaker" "Resistor"
 .circuit "dumble-ods-1997.cir"
+
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 6.7 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
+* The .cir has an 8 ohm resistor there. GLOAD takes its current away again, so that file can stay as it is.
+.only Load "Speaker"
+GLOAD 0 spk spk 0 0.125
+RSP1 spk spa 6.7
+LSP1 spa spb 600u
+RSP2 spa spb 24
+RSP3 spb 0 35
+LSP2 spb 0 15m
+CSP1 spb 0 187u
+.always

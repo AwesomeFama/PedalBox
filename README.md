@@ -177,11 +177,46 @@ These also play robine-spice's files and models unchanged, except the 6V6 of the
 | Marshall JCM800 | whole amp (2203), EL34, 100 W | 0.07 % | 0.18 dB | 12 / 17 % | 0 of 7 settings close |
 
 - **None of these is shown to sound like the real thing.** robine-spice's own comparisons with captures of the real devices mostly found them different, and we have made none.
-- **The preamps and amps need a cabinet after them**, as an impulse response in the next plugin. The four whole amps play into a fixed resistor, not a speaker.
+- **The preamps and amps need a cabinet after them**, as an impulse response in the next plugin. The whole amps have a **Load** switch, see [Speaker or resistor](#speaker-or-resistor).
 - **Volts out differ.** Each of these files says how many volts are digital full scale, chosen so that every amp starts about 6 dB louder than the dry guitar. An amp's own volume knobs start where they sound right, so turning them up still gets loud. Resting the mouse on **Out** shows the volts.
 - **The pedals start at a similar level**, between 3 dB quieter and 8 dB louder than the guitar, through their own volume knobs. At 5 V to full scale both ways they keep their real volts, so one can follow another.
 - **Extreme input costs more.** With 5 V noise or a 5 V tone at 15 kHz the whole amps can need more than a core. With the guitar 20 times louder they do not.
 - ngspice itself stops on some of the whole amps' settings unless each node gets 0.1 pF to ground. Those were compared that way.
+
+## Speaker or resistor
+
+The whole amps have a **Load** switch. **Speaker**, where they start, gives the output transformer the impedance of a 12 inch guitar speaker in its cabinet. **Resistor** gives it a plain resistor, as before. It changes what the amp puts out, not the sound of a cabinet, so an impulse response still has to follow.
+
+A speaker's impedance rises at its resonance and in the treble, and a tube amp gives more voltage where it does. With the knobs as they start and a chord, against Resistor:
+
+| | 80–125 Hz | 250–1000 Hz | 2–4 kHz | 4–10 kHz |
+|---|---|---|---|---|
+| Without feedback: 5E3, 5E3 Iron, AC30 | +5 to +6 dB | -1 dB | +2 to +3 dB | +6 dB |
+| Rockerverb, BE-100, Super Lead, JCM800s, Trainwreck, Dumble | +3 to +6 dB | -0.5 dB | +1.5 to +3 dB | +2 to +5 dB |
+| Bluesbreaker, Sunn | +1.5 dB | 0 dB | +1 dB | +2 dB |
+
+- **Pick Resistor if the impulse response was recorded through a tube amp.** Such a recording holds the same lift already, and it would count twice. One made with a solid-state amp does not. Neither holds what the amp's clipping does with it.
+- **Estimated:** the impedance itself: 6.7 ohm of voice coil, 0.6 mH with losses, and a resonance at 95 Hz that reaches five times the nominal value. The coil's resistance is that of an [8 ohm Celestion G12M](https://celestion.com/), the height of the peak that of [Aiken's reactive load](https://aikenamps.com/index.php/designing-a-reactive-speaker-load-emulator). No speaker was measured.
+- **The peaks get higher.** When an output tube cuts off, the coil answers with a spike of up to about 2.5 times the resistor's peak, as a real one does.
+- **CPU:** 1 to 13 % less than with Resistor in the 5E3, AC30 and Super Lead. Resistor takes what the amps took before.
+- Resistor sounds exactly as the amps did before the switch. The errors and powers in the amps' own sections were measured with it.
+- **Against ngspice with Speaker**, 34 settings of ten amps differ by 0.14 % at most, and by 0.6 dB at most in any band, both with the knobs at full. ngspice stops on the Rockerverb with its springs, with either load. Not compared yet: the Trainwreck, two settings of the Super Lead, its start among them, and two of the Bluesbreaker.
+- In the Super Lead, two samples of the test chord do not settle with Speaker.
+- The JC-120 has no such switch. A speaker changes it by 0.25 dB at most, because its output barely gives way.
+
+**A more detailed speaker was tried and left out.** What each step changes, with the same chord, in the Super Lead, Trainwreck, 5E3, JCM800 and AC30. Difference is the share of the signal that changes. Going from Resistor to Speaker changes 28 to 44 %.
+
+| Step | Difference | Largest band | CPU |
+|---|---|---|---|
+| Voice coil whose losses rise with frequency, as [Leach](https://leachlegacy.ece.gatech.edu/papers/vcinduc.html) measured | 7 to 13 % | 1.3 dB | +3 to 12 % |
+| Two resonances, 70 and 125 Hz, as in a closed cabinet | 7 to 30 % | 4.3 dB | +1 to 5 % |
+| Suspension that stiffens, twice as stiff at 2 mm, in a 4x12 | 0.4 to 5 % | 0.7 dB | +3 to 18 % |
+| The same in a 1x12 | 1.5 to 19 % | 3.5 dB | +3 to 18 % |
+| Voice coil 100 °C hotter | 10 to 20 % | 1.8 dB | none |
+| All but the heat | 8 to 29 % | 4.1 dB | +15 to 21 % |
+| For comparison: another speaker, 120 Hz and 0.34 mH | 12 to 33 % | 3.0 dB | none |
+
+So the details matter about as much as which speaker it is, and mostly less. A better step would be a choice of measured speakers.
 
 ## Figment Preamp
 
@@ -257,7 +292,7 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 - **Supply A is no test.** The supply was set to give those two voltages.
 - **Estimated, because the drawing does not say:** the output transformer (2.2k from a maker of replacements, the rest typical values), and which way the Presence knob turns.
 - **One value is a reading of handwriting:** the capacitor across R13, 22 µF. If it is 2.2 µF, the amp is 3 dB quieter at 30 and 60 Hz.
-- It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
+- It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
 ## Orange Rockerverb 50
 
@@ -279,7 +314,7 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 - **The springs are a model of a tank, not a measured one:** two springs, 33 and 41 ms long, with about 2.2 s of decay.
 - The effects loop is wired straight through.
 - With the springs on and the clean channel's reverb high, ngspice stops after about half a second. The first 0.4 s of that agree to 0.004 %.
-- It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
+- It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
 ## Friedman BE-100
 
@@ -303,7 +338,7 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 - **Voice at 500p changes nothing you can hear.** The drawing puts that capacitor on a cathode follower, which hardly notices it.
 - Sat is a clipper, so it only acts on loud signals.
 - The effects loop is bypassed and the line output is left out. In HBE the clean controls load the first tube, as in the amp, but the clean tube's grid and Bright do not.
-- It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
+- It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
 ## Trainwreck Express
 
@@ -333,7 +368,7 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 - **The 6V6 is fitted to [Tung-Sol's data sheet](https://tubedata.jp/sheets/127/6/6V6GTA.pdf).** The 5E3 and the Orange Rockerverb 50 use the same one.
 - **Another bias would not make it less harsh.** From -44 to -30 V the highs of a hard chord change by 0.3 dB, and the tones folded back by the sample rate by at most 1.5 dB with EL34 and 3.5 dB with 6V6 (2x off). At -44 V a clean tone distorts over 5 times as much with EL34 as at -36 V, and at -30 V both kinds of tube run hotter than their limit (28 W of 25, 18 W of 14).
 - **Estimated, because the drawing does not say:** the bias (-36 V; the two published figures are -30 and -40 V), the output transformer beyond its 6.6k, how much the supply sags, the taper of Treble, which way Presence turns, and the Off position of Bright.
-- It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
+- It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
 ## Marshall 1959 Super Lead
 
@@ -354,7 +389,7 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 - The stereo loads of these three amps are with the same signal on both sides. Different playing on each side takes up to 1.4 times as much.
 - **Estimated, because the drawing does not say:** the output transformer (1.7k, as in the 2203), the supply (468 V at idle, as measured in a JCM800) and how much it sags, the bias (-44 V, about 37 mA in each EL34) and the tapers of the knobs.
 - It is one version of many. A drawing of 1988 has less feedback.
-- It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
+- It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
 ## Marshall JCM800 2204
 
@@ -380,7 +415,7 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 
 - **Estimated, because the drawings do not say:** the output transformer (3.4k), the supply (468 V at idle, as measured in an amp of May 1983) and how much it sags, the bias (-44 V, about 37 mA in each EL34) and the tapers of the knobs.
 - That amp has one resistor more in the supply than the drawings. Its first tubes run on about 40 V less than here.
-- It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
+- It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
 ## Marshall 1962 Bluesbreaker
 
@@ -401,7 +436,7 @@ With the knobs as they start it gives 41 W at 1 kHz up to 5 % distortion, and ab
 - **The voltages fit the chart on Marshall's drawing.** All the plates and supplies compared are within 5 % of it.
 - The KT66 is fitted to GEC's data sheet of April 1977, its screen current included.
 - **Estimated, because the drawing does not say:** the output transformer (6.6k), how much the supply sags, the tapers of the knobs, and the small capacitor across the second channel's mixing resistor, which is hard to read (56 pF). No data sheet was found for the tremolo's transistor, a 2G374, so the Fuzz Face's germanium one stands in for it. It only works as a switch.
-- It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
+- It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
 ## Roland JC-120
 
@@ -435,7 +470,7 @@ With the knobs as they start it gives 41 W at 1 kHz up to 5 % distortion, and ab
 - **Simplified:** each power amp is an amplifier with the real parts around it, within 0.3 % of all its 12 transistors in ngspice. The clock of the bucket brigade is a formula, within 2 % of a calculation of the real one. `pedal.txt` lists the rest.
 - **Estimated:** the springs, because no data for Roland's Z-3F tank has been found, and the FETs' spread. The reverb is as loud as with the Accutronics 8AB2D1A, which Roland fitted in the later JC-120UT.
 - **Left out:** channel 1, the detector that stops the vibrato when nobody plays, and the sag of the supply.
-- It plays into fixed resistors, not speakers, needs a cabinet on each side after it, and has not been compared with a real one.
+- It plays into fixed resistors, which a speaker would change by 0.25 dB at most, needs a cabinet on each side after it, and has not been compared with a real one.
 
 ## TTTSNB Preamp and TTTSNB EQ
 
