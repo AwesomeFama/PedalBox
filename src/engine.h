@@ -410,28 +410,28 @@ inline void device(const Device& d, const double* v, double* i, double* G, doubl
 struct alignas(32) Quad { double x[4]; Quad(double a = 0) : x{a, a, a, a} {} operator V() const { return V::load(x); } void set(int l, int sides, double a) { for (int s = 0; s < sides; s++) x[l*sides+s] = a; } };
 
 struct Depletion {                                                         // the charge of four pn junctions; above fc*vj it is a parabola a+b*u+c*u*u
-    Quad vj = 1, m = -.5, e = .5, q0, c0, a, b, c; bool any = false;
+    Quad vj = 1, m = -.5, e = .5, q0, c0, a, b, c; bool any = false, half = true;
     void set(int l, int n, const Junction& s, double kq) {
-        if (s.c0 == 0) return; any = true;
+        if (s.c0 == 0) return; any = true; half &= s.m == .5;
         const double x = s.fc*s.vj, k = kq*s.c0; vj.set(l, n, 1/s.vj); m.set(l, n, -s.m); e.set(l, n, x); q0.set(l, n, s.vj*k/(1-s.m)); c0.set(l, n, k);
         a.set(l, n, k*(s.f1-(s.f3*x+s.m/(2*s.vj)*x*x)/s.f2)); b.set(l, n, k*s.f3/s.f2); c.set(l, n, k*s.m/(2*s.vj)/s.f2);
     }
     PEDAL_INLINE void at(V u, V& q, V& dq) const {
         if (!any) { q = dq = 0.; return; }
-        const V x = vmax(V(1.)-u*vj, 1e-3), s = vexp(m*vlog(x)), low = less(u, e);
+        const V x = vmax(V(1.)-u*vj, 1e-3), s = half ? V(1.)/vsqrt(x) : vexp(m*vlog(x)), low = less(u, e);
         q = pick(low, q0*(V(1.)-x*s), fma(fma(c, u, b), u, a)); dq = pick(low, c0*s, fma(V(c)+c, u, b));
     }
 };
 
 // What answers to the junction voltages: w[0..count) are the slopes of one current against the voltages from vector `from` on. The current flows in junction `drive`,
 // and h times as much in the next one.
-struct Pack { int at = 0, n = 0; template<class F> PEDAL_INLINE void twos(F&&) const {} };
+struct Pack { int at = 0, n = 0, active = 0; template<class F> PEDAL_INLINE void twos(F&&) const {} };
 
 struct alignas(32) Diodes : Pack {
     Quad is, k = 1/VT, tt, leak = GMIN; Depletion c; V G, H; bool plain = true;           // plain: no charges, as in the limits of an op-amp
     void add(const Device& d, int l, int n, double kq) { plain &= d.plain(); is.set(l, n, d.is); leak.set(l, n, d.twin ? d.spare+GMIN : d.spare); k.set(l, n, 1/d.nf); tt.set(l, n, kq*d.tf); c.set(l, n, d.ja, kq); }
     void run(const V* v, const V* past, V* i, V* q) {
-        const V u = v[at]; if (plain && !bits(less(-45., u*k))) { i[at] = fma(leak, u, -V(is)); G = leak; return; }   // far from conducting
+        const V u = v[at]; if (plain && !(bits(less(-45., u*k)) & active)) { i[at] = fma(leak, u, -V(is)); G = leak; return; }   // far from conducting
         const V e = V(is)*vexp(vmin(u*k, 100.)), f = e-is, g = e*k; if (plain) { i[at] = fma(leak, u, f); G = g+leak; return; } V Q, D; c.at(u, Q, D); H = fma(tt, g, D); q[at] = Q = fma(tt, f, Q); i[at] = fma(leak, u, f)+Q-past[at]; G = g+leak+H;
     }
     PEDAL_INLINE void carry(const V* dv, V* i, V* q) const { i[at] = fma(G, dv[at], i[at]); q[at] = fma(H, dv[at], q[at]); }
@@ -465,8 +465,9 @@ struct alignas(32) Bipolars : Coupled {
         ise.set(l, n, d.ise); ne.set(l, n, 1/d.ne); isc.set(l, n, d.isc); nc.set(l, n, 1/d.nc); tf.set(l, n, kq*d.tf); tr.set(l, n, kq*d.tr); leak |= d.ise != 0 || d.isc != 0; ja.set(l, n, d.ja, kq); jb.set(l, n, d.jb, kq);
     }
     void run(const V* v, const V* past, V* i, V* q) {
-        const V v0 = v[at], v1 = v[at+1], one = 1., g = GMIN, Is = is, kf = nf, kr = nr;
-        const V ef = vexp(vmin(v0*kf, 60.)), er = vexp(vmin(v1*kr, 60.)), f = Is*(ef-one), r = Is*(er-one), gf = Is*ef*kf, gr = Is*er*kr;
+        const V v0 = v[at], v1 = v[at+1], one = 1., g = GMIN, Is = is, kf = nf, kr = nr, u1 = v1*kr;
+        const V ef = vexp(vmin(v0*kf, 60.)), er = (bits(less(-45., u1)) & active) ? vexp(vmin(u1, 60.)) : V(0.);
+        const V f = Is*(ef-one), r = Is*(er-one), gf = Is*ef*kf, gr = Is*er*kr;
         const V inv_q1 = one-v1*ivaf-v0*ivar, q1 = one/inv_q1, qq = q1*q1, w = vsqrt(vmax(one+V(4.)*(f*ikf+r*ikr), 1e-12)), y = (one+w)*V(.5), k = q1/w;
         const V da = qq*ivar*y+k*gf*ikf, db = qq*ivaf*y+k*gr*ikr, iqb = inv_q1/y, t = (f-r)*iqb, ta = (gf-t*da)*iqb, tb = -(gr+t*db)*iqb;
         V be = f*bf, gbe = gf*bf, bc = r*br, gbc = gr*br;
@@ -482,7 +483,7 @@ struct alignas(32) Jfets : Coupled {
     void add(const Device& d, int l, int n, double kq) { is.set(l, n, d.is); k.set(l, n, 1/d.nf); beta.set(l, n, d.beta); vto.set(l, n, d.vto); lambda.set(l, n, d.lambda); ja.set(l, n, d.ja, kq); jb.set(l, n, d.jb, kq); }
     void run(const V* v, const V* past, V* i, V* q) {
         const V v0 = v[at], v1 = v[at+1], g = GMIN, u0 = v0*k, u1 = v1*k, back = less(v0, v1);
-        const V es = bits(less(-45., u0)) ? V(is)*vexp(vmin(u0, 100.)) : V(0.), ed = bits(less(-45., u1)) ? V(is)*vexp(vmin(u1, 100.)) : V(0.);
+        const V es = (bits(less(-45., u0)) & active) ? V(is)*vexp(vmin(u0, 100.)) : V(0.), ed = (bits(less(-45., u1)) & active) ? V(is)*vexp(vmin(u1, 100.)) : V(0.);
         const V u = vabs(v0-v1), x = vmax(vmax(v0, v1)-vto, 0.), y = vmin(x, u), b = V(beta)*fma(lambda, u, 1.), z = y*(x+x-y), gm = V(2.)*b*y, gds = V(2.)*b*(x-y)+V(lambda)*beta*z, id = b*z, all = gm+gds;
         const V a = pick(back, gds, all), c = pick(back, all, gds), s = pick(back, -id, id); V Q[2]; ja.at(v0, Q[0], H[0]); jb.at(v1, Q[1], H[2]); H[1] = 0.; q[at] = Q[0]; q[at+1] = Q[1];
         i[at] = s+es-is+g*v0+Q[0]-past[at]; i[at+1] = ed-is-s+g*v1+Q[1]-past[at+1]; G[0] = a+es*k+g+H[0]; G[1] = -c; G[2] = -a; G[3] = c+ed*k+g+H[2]; split();
@@ -496,7 +497,7 @@ struct alignas(32) Mosfets : Pack {                                        // SP
         const V v0 = v[at], v1 = v[at+1], g = GMIN, none = 0., rev = less(none, v1), u = vabs(v1);
         const V x = vmax(pick(rev, v0+v1, v0)-vto, none), y = vmin(x, u), b = V(beta)*fma(lambda, u, 1.), z = y*(x+x-y);
         const V gm = V(2.)*b*y, gds = V(2.)*b*(x-y)+V(lambda)*beta*z, id = b*z;
-        const V u1 = v1*k, e = body && bits(less(-45., u1)) ? V(is)*vexp(vmin(u1, 100.)) : none;
+        const V u1 = v1*k, e = body && (bits(less(-45., u1)) & active) ? V(is)*vexp(vmin(u1, 100.)) : none;
         V Q; jb.at(v1, Q, H); q[at+1] = Q;
         i[at] = g*v0; G[0] = g; i[at+1] = pick(rev, id, -id)+e-is+g*v1+Q-past[at+1]; G[1] = pick(rev, gm, -gm); G[2] = pick(rev, gm+gds, gds)+e*k+g+H;
     }
@@ -515,7 +516,7 @@ struct alignas(32) Triodes : Pack {
     }
     void run(const V* v, const V*, V* i, V*) {
         const V v0 = v[at], v1 = v[at+1], leak = GMIN, zg = v0*cg; V sg = 0., sk;
-        const V ig = (bits(less(-28., zg)) ? power(zg, cg, xgm1, xg, gg, sg) : V(0.))+ig0, ik = power(V(c)*fma(v1, mu, v0), c, exm1, ex, g, sk);
+        const V ig = ((bits(less(-18., zg)) & active) ? power(zg, cg, xgm1, xg, gg, sg) : V(0.))+ig0, ik = power(V(c)*fma(v1, mu, v0), c, exm1, ex, g, sk);
         i[at] = fma(leak, v0, ig); i[at+1] = fma(leak, v1, ik-ig); G[0] = sg+leak; G[1] = sk-sg; G[2] = fma(sk, mu, leak);
     }
     PEDAL_INLINE void carry(const V* dv, V* i, V*) const { const V a = dv[at], b = dv[at+1]; i[at] = i[at]+G[0]*a; i[at+1] = i[at+1]+G[1]*a+G[2]*b; }
@@ -529,7 +530,7 @@ struct alignas(32) Korens : Triodes {                                      // Ko
     void add(const Device& d, int l, int n, double) { cg.set(l, n, d.cg); xg.set(l, n, d.xg); xgm1.set(l, n, d.xg-1); gg.set(l, n, d.gg/std::pow(d.cg, d.xg)); c.set(l, n, d.kp); ic.set(l, n, 1/d.kp); ex.set(l, n, d.ex); exm1.set(l, n, d.ex-1); g.set(l, n, 2/d.kg1); mu.set(l, n, 1/d.mu); kvb.set(l, n, d.kvb); }
     void run(const V* v, const V*, V* i, V*) {
         const V v0 = v[at], v1 = v[at+1], one = 1., none = 0., leak = GMIN, vp = vmax(v1, 0.), w = one/vsqrt(fma(vp, vp, kvb)), t = v0*w, z = V(c)*(t+mu), zg = v0*cg;
-        V sg = 0.; const V ig = bits(less(-28., zg)) ? power(zg, cg, xgm1, xg, gg, sg) : V(0.);
+        V sg = 0.; const V ig = (bits(less(-18., zg)) & active) ? power(zg, cg, xgm1, xg, gg, sg) : V(0.);
         const V e = vexp(vmin(z, 40.)), sp = pick(less(40., z), z, vlog(one+e))*ic, on = e/(one+e)*vp*w, y = vmax(vp*sp, 1e-30);
         const V pm = pick(less(none, v1), V(g)*vexp(V(exm1)*vlog(y)), none), ip = pm*y, s = V(ex)*pm;
         i[at] = fma(leak, v0, ig); i[at+1] = fma(leak, v1, ip); G[0] = sg+leak; G[1] = s*on; G[2] = fma(s, sp-on*t*vp*w, leak);
@@ -543,7 +544,7 @@ struct alignas(32) Pentodes : Pack {                                       // Ko
         const V u0 = v[at], u1 = v[at+1], u2 = v[at+2], one = 1., none = 0., leak = GMIN, m = mu, p = ex, pm1 = exm1, r = rgk, w = kn;
         const V a = u0-vg, b = vmax(a+w, 0.), h = b*r2w, on = less(w, a), ig = pick(on, a*r, V(.5)*b*h), gg = pick(on, r, h);
         const V x = fma(u1, m, u0); V is = 0., gs = 0.;
-        if (bits(less(none, x))) { const V xs = vmax(x, 1e-30), pm = pick(less(none, x), V(k2)*vexp(pm1*vlog(xs)), none); is = pm*xs; gs = p*pm; }
+        if (bits(less(none, x)) & active) { const V xs = vmax(x, 1e-30), pm = pick(less(none, x), V(k2)*vexp(pm1*vlog(xs)), none); is = pm*xs; gs = p*pm; }
         const V vs = vmax(u1, 1e-9), vp = vmax(u2, 0.), t = u0/vs, z = V(kp)*(m+t), e = vexp(vmin(z, 40.)), sp = pick(less(40., z), z, vlog(one+e))*ikp, sg = e/(one+e);
         const V y = vmax(vs*sp, 1e-30), pm = pick(less(none, u1), k1, none)*vexp(pm1*vlog(y)), all = pm*y, s = vp*kvb, shape = vatan(s), high = less(none, u2);
         const V f = one/fma(fma(near2, vp, near1), vp, one), share = f*turned, it = all*share, dg = p*pm*sg, ds = p*pm*(sp-sg*t);
@@ -753,7 +754,11 @@ public:
         auto inner = [&](const string& s) { index[s] = (int)index.size(); nodeNames.push_back(s); return index[s]; };
         vector<Source> sources; vector<Link> currents, taps; vector<string> setters; vector<Controlled> controlled; std::map<string, int> named;
         auto held = [&](const string& s, int a, double volts) { const int k = inner(s); sources.push_back({k, a, volts, false}); return k; };   // a node that stays so many volts above another
-        auto cap = [&](int a, int b, double c) { if (a != b && c > 0) { caps.push_back({a, b, c}); coil.push_back(-1); } };
+        auto cap = [&](int a, int b, double c) {
+            if (a == b || c <= 0) return; if (a > b) std::swap(a, b);
+            for (size_t k = 0; k < caps.size(); k++) if (coil[k] < 0 && caps[k].a == a && caps[k].b == b) { caps[k].v += c; return; }
+            caps.push_back({a, b, c}); coil.push_back(-1);
+        };
         std::map<string, int> wound; for (const Part* q : parts) for (const string& c : q->coils) wound[c] = -1;   // coils that share a core
         for (const Part* q : parts) {
             if (q->kind == 'S' || q->kind == 'K') continue;
@@ -831,7 +836,7 @@ public:
         vector<int> devOrd = reorder(W);
         auto place = [&](auto& list, const Device& d) {                    // into the first free place of a pack
             if (list.empty() || list.back().n == W) { list.emplace_back(); list.back().at = nv; nv += d.size(); }
-            auto& p = list.back(); const int l = p.n++; p.add(d, l, C, 2*rate); for (int k = 0; k < d.size(); k++) { slot[d.port+k] = (p.at+k)*W+l; portAt[slot[d.port+k]] = d.port+k; }
+            auto& p = list.back(); const int l = p.n++; for (int s = 0; s < C; s++) p.active |= 1 << (l*C+s); p.add(d, l, C, 2*rate); for (int k = 0; k < d.size(); k++) { slot[d.port+k] = (p.at+k)*W+l; portAt[slot[d.port+k]] = d.port+k; }
         };
         for (int idx : devOrd) { const Device& d = devices[idx]; if (d.kind == 'Q') place(bipolars, d); else if (d.kind == 'J') place(jfets, d); else if (d.kind == 'M') place(mosfets, d); else if (d.kind == 'Z') place(triodes, d); else if (d.kind == 'T') place(korens, d); else if (d.kind == 'N') place(pentodes, d); else if (d.kind == 'A') place(amplifiers, d); else if (d.size() == 1 && d.kind != 'D') place(lone, d); else if (d.kind != 'D') place(pairs, d); }
         for (bool plain : {true, false}) for (int idx : devOrd) { const Device& d = devices[idx]; if (d.kind == 'D' && d.plain() == plain) { if (d.twin) place(twins, d); else place(diodes, d); } }
@@ -856,9 +861,9 @@ public:
         flips = bipolars.size() && std::count_if(devices.begin(), devices.end(), [](const Device& d) { return d.kind == 'Q'; }) > 1 && !NF && !NT && cells.empty() && cores.empty() && mosfets.empty() && triodes.empty() && korens.empty() && pentodes.empty() && amplifiers.empty() && lone.empty() && pairs.empty() && std::all_of(windings.begin(), windings.end(), [](const Winding& w) { return w.z.empty(); });
         if (flips) {
             fine.A = A; fine.B = B; fine.K = K; fine.a4 = a4; fine.b4 = b4; fine.k4 = k4; fine.gc = gc; for (int k = 0; k < NX; k++) fine.gc[k] *= coil[k] < 0 ? SLOW : 1./SLOW;
-            auto places = [&](auto& list, auto& to) { to = list; for (auto& p : to) p.n = 0; };
+            auto places = [&](auto& list, auto& to) { to = list; for (auto& p : to) { p.n = 0; p.active = 0; } };
             places(bipolars, fine.bipolars); places(jfets, fine.jfets); places(twins, fine.twins); places(diodes, fine.diodes);
-            auto again = [&](auto& list, const Device& d) { for (auto& p : list) if (const int l = slot[d.port]-p.at*W; l >= 0 && l < W) { p.n = std::max(p.n, l+1); p.add(d, l, C, 2*rate*SLOW); } };
+            auto again = [&](auto& list, const Device& d) { for (auto& p : list) if (const int l = slot[d.port]-p.at*W; l >= 0 && l < W) { p.n = std::max(p.n, l+1); for (int s = 0; s < C; s++) p.active |= 1 << (l*C+s); p.add(d, l, C, 2*rate*SLOW); } };
             for (const Device& d : devices) if (d.kind == 'Q') again(fine.bipolars, d); else if (d.kind == 'J') again(fine.jfets, d); else if (d.twin) again(fine.twins, d); else again(fine.diodes, d);
         }
         filters(); sizes(std::make_integer_sequence<int, MAXP>()); values = knobs; values.push_back(guitar.volume); values.push_back(guitar.tone); base(); if (flips) { zoom(); base(); zoom(); } fold(); calm(); rest();
