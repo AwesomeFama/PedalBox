@@ -1,11 +1,11 @@
 * PedalPCB's War Scythe, revised 06.07.19: https://docs.pedalpcb.com/project/WarScythe.pdf
 * Three pedals in one box, each with its own footswitch: Scythe, a silicon and germanium fuzz, then Squidward, an octave up, then Ungula, a germanium Big Muff. Part names and values as in its schematic and parts list, places as on its drill template.
 * The order is that of the real pedal as the owner of this project knows it. The document does not say it. Its board picture seems to show Scythe feeding Ungula directly.
-* A circuit that is off is left out and its supply current is kept (the I lines), so the plugin only works on what is heard. The real one grounds its input and leaves it powered.
+* A circuit that is off is left out, so the plugin only works on what is heard. The real one grounds its input and leaves it powered.
 * Not in the drawing: how much Q2, a germanium AC176, amplifies and leaks. The leakage is its whole bias, so it is set to put Q2's collector near half the supply, as a picked transistor would. Q2 amplifies 130 times. An estimate.
 * Not in the drawing: how much Q4 and Q5, germanium 2N1308s, amplify and leak. Here 100 times and 0.6 uA, which puts their collectors at 2.5 V, where builders of the similar Hoof want 2.5 to 3.5 V. An estimate.
 * The three footswitches are drawn as toggles, and the one in the middle at the top switches the whole pedal.
-* All three share the supply behind D100 and C100. With Scythe and Ungula both on it can whistle by itself when their Fuzz and Scythe Level are near full. With Squidward before Scythe it would whistle at 300 Hz from Fuzz 0.3.
+* Changed on purpose: each circuit has its own D100 and C100. In the drawing all three share one of each, and then Scythe into Ungula whistles by itself with Fuzz and Scythe Level near full.
 .pedal "War Scythe"
 .version 1
 .face face.png 137.3 113.2
@@ -38,8 +38,6 @@
 
 * Supply. The lamps sit before D100 and change nothing
 V9 JACK 0 9
-D100 JACK VCC 1N5817
-C100 VCC 0 100u
 
 * Input: a low-impedance source, as from an interface or a buffer
 RSOURCE SRC IN 1k
@@ -47,16 +45,17 @@ RSOURCE SRC IN 1k
 * ---- Scythe
 .only Scythe "Off"
 SScythe IN MID1 Scythe "Off"
-IScythe VCC 0 1.0056m
 .only Scythe "On"
+D100_SCYTHE JACK VCC_SCYTHE 1N5817
+C100_SCYTHE VCC_SCYTHE 0 100u
 * Input stage: Q1 silicon
 R1 IN 0 1Meg
 C1 IN 0 100p
 C2 IN Q1_B 1u
-R4 VCC Q1_B 470k
+R4 VCC_SCYTHE Q1_B 470k
 R2 Q1_B 0 47k
 C3 Q1_B Q1_C 47p
-R5 VCC Q1_C 10k
+R5 VCC_SCYTHE Q1_C 10k
 Q1 Q1_C Q1_B Q1_E MPSA18
 R3 Q1_E 0 330
 C4 Q1_E 0 10u
@@ -69,7 +68,7 @@ C6 FUZZ1_W FUZZ1_X 1u
 R7 FUZZ1_X Q2_B 1k
 D1 0 Q2_B 1N4148
 Q2 Q2_C Q2_B Q2_E AC176
-R9 VCC Q2_C 10k
+R9 VCC_SCYTHE Q2_C 10k
 R8 Q2_E 0 1k
 C7 Q2_E 0 22u
 
@@ -86,19 +85,20 @@ PLEVEL1 0 MID1 LEVEL1_H 100k 15A "Scythe Level"
 * ---- Squidward
 .only Squidward "Off"
 SSquidward MID1 MID2 Squidward "Off"
-ISquidward VCC 0 1.0775m
 .only Squidward "On"
+D100_SQUIDWARD JACK VCC_SQUIDWARD 1N5817
+C100_SQUIDWARD VCC_SQUIDWARD 0 100u
 * Q7 amplifies, Q8 makes two copies in opposite phase
 R47 MID1 0 2.2Meg
 C28 MID1 0 100p
 C24 MID1 Q7_B 47n
-R35 VCC Q7_B 560k
+R35 VCC_SQUIDWARD Q7_B 560k
 R36 Q7_B 0 160k
 Q7 Q7_C Q7_B Q7_E 2N5089
-R38 VCC Q7_C 18k
+R38 VCC_SQUIDWARD Q7_C 18k
 R37 Q7_E 0 6.2k
 Q8 Q8_C Q7_C Q8_E 2N3906
-R40 VCC Q8_E 10k
+R40 VCC_SQUIDWARD Q8_E 10k
 R39 Q8_C 0 10k
 
 * D6 and D7 pass whichever copy is higher, which doubles the pitch; Q9 buffers
@@ -106,11 +106,11 @@ C25 Q8_E XA 47n
 C26 Q8_C XB 47n
 R41 XA MID 68k
 R42 MID XB 68k
-R44 VCC MID 22k
+R44 VCC_SQUIDWARD MID 22k
 R45 MID 0 22k
 D6 XA Q9_B 1N4148
 D7 XB Q9_B 1N4148
-Q9 VCC Q9_B Q9_E 2N5089
+Q9 VCC_SQUIDWARD Q9_B Q9_E 2N5089
 R43 Q9_E 0 10k
 C27 Q9_E MID2 100n
 R46 MID2 0 47k
@@ -119,8 +119,9 @@ R46 MID2 0 47k
 * ---- Ungula
 .only Ungula "Off"
 SUngula MID2 OUT Ungula "Off"
-IUngula VCC 0 1.6226m
 .only Ungula "On"
+D100_UNGULA JACK VCC_UNGULA 1N5817
+C100_UNGULA VCC_UNGULA 0 100u
 * Input stage: Q3 silicon
 R23 MID2 0 1Meg
 R12 MID2 Q3_X 39k
@@ -129,7 +130,7 @@ R13 Q3_B 0 100k
 R14 Q3_B Q3_C 470k
 C12 Q3_B Q3_C 470p
 Q3 Q3_C Q3_B Q3_E 2N3904
-R15 VCC Q3_C 15k
+R15 VCC_UNGULA Q3_C 15k
 R16 Q3_E 0 100
 
 * Fuzz, then Q4 germanium with red LEDs around it
@@ -145,7 +146,7 @@ C15 Q4_C Q4_D 100n
 D3 Q4_D Q4_B red
 D4 Q4_B Q4_D red
 Q4 Q4_C Q4_B Q4_E 2N1308
-R21 VCC Q4_C 15k
+R21 VCC_UNGULA Q4_C 15k
 R22 Q4_E 0 100
 
 * Q5, the same again
@@ -158,7 +159,7 @@ C18 Q5_C Q5_D 100n
 D2 Q5_D Q5_B red
 D5 Q5_B Q5_D red
 Q5 Q5_C Q5_B Q5_E 2N1308
-R27 VCC Q5_C 15k
+R27 VCC_UNGULA Q5_C 15k
 R28 Q5_E 0 100
 
 * Tone and Shift
@@ -171,10 +172,10 @@ PTONE2 TONE2_L TONE2_W TONE2_H 100k B "Ungula Tone"
 
 * Output stage and level
 C22 TONE2_W Q6_B 100n
-R32 VCC Q6_B 390k
+R32 VCC_UNGULA Q6_B 390k
 R31 Q6_B 0 100k
 Q6 Q6_C Q6_B Q6_E 2N3904
-R33 VCC Q6_C 10k
+R33 VCC_UNGULA Q6_C 10k
 R34 Q6_E 0 2.2k
 C23 Q6_C LEVEL2_H 100n
 PLEVEL2 0 OUT LEVEL2_H 1Meg 15A "Ungula Level"
