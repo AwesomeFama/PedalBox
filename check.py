@@ -610,7 +610,7 @@ def pickup_truth(a):
     n, k, g, at = a; f = OUT/f'wired {n} {g} {at}.txt'; t = wired(where(n)/'pedal.txt', GUITARS.get(g, MEASURED), *at); u = feed(SPANS[SPAN])[int(1.1*SR):int(2.3*SR)]
     f.write_text(t if re.search(r'(?m)^\.out OUT\b', t) else re.sub(r'\bOUT\b', 'OUT_', t), encoding='utf-8')   # deck() calls the output OUT, so no other node may have that name
     d = deck(f, **k); d[1] += ' rshunt=1e12' if n == 'Argus R1' else ''      # a capacitor at an open switch
-    return old.cached(f'box_guitar_{n}_{g}_'+'_'.join(map(str, [*at, *k.values()])), u, {}, deck=d, step=2e-6, reltol=1e-4)
+    return kept(f'box_guitar_{n}_{g}_'+'_'.join(map(str, [*at, *k.values()])), u, d, step=2e-6, reltol=1e-4)
 
 def pickup():
     """Pickup loading: what an interface heard from a guitar with both pots full up, played with the setting on, against the guitar wired straight into the pedal, its pots where they are said to be. In ngspice for the pedals that load it most, in the engine for all."""
