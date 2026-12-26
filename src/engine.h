@@ -907,6 +907,7 @@ private:
     // steady: it always follows the bend. top: where a volt more starts to matter more than the circuit around it, then in steps of `tight`; mirror: the same on the other side; far: the most in one step.
     V reach[MAXP], sharp[MAXP], lead[MAXP], steady[MAXP], idle[MAXP], both[MAXP], sink[MAXP], top[MAXP], tight[MAXP], far[MAXP], mirror[MAXP];
     alignas(32) double KU[MAXP*(4*MAXP)], J[(MAXP+1)*(2*MAXP+4)+4], hist[2][2*TAPS+4] = {}, lowbuf[2][2*OVER*TAPS+4] = {}; Filter filter; int hp = 0, lp = 0;
+    alignas(32) double S[MAXP*(4*MAXP)]; bool ready = false; int uses = 0, lull = 0, pause = 0;   // the kept inverse; how often it served; steps to wait before the next one, now and from the start
     void (Circuit::*run)(const double*, double*) = nullptr;
 
     void settle(int s) {                                                   // one side to the resting point
@@ -1214,6 +1215,35 @@ private:
     template<class F> void each(F f) { for (auto& p : bipolars) f(p); for (auto& p : jfets) f(p); for (auto& p : twins) f(p); for (auto& p : diodes) f(p); for (auto& p : triodes) f(p); for (auto& p : korens) f(p); for (auto& p : pentodes) f(p); for (auto& p : amplifiers) f(p); for (auto& p : lone) f(p); for (auto& p : pairs) f(p); }
     void junctions() { each([&](auto& p) { p.run(v, past, i, q); }); }
 
+    // The slopes G change little from one sample to the next, so one inverse S of 1-K*G serves for many: it turns f into a step at a fraction of the cost of an elimination.
+    // What such a step leaves of f is worked out with the slopes of now and goes through S again, until what is left is far below what Newton's method leaves anyway.
+    // That takes one or two rounds. When it does not work out, the step is solved the ordinary way and followed by a new inverse; when inverses do not last, that waits longer and longer.
+    static constexpr int ENOUGH = 8, ROUNDS = 3; static constexpr double REST = 1e-5;   // unknowns from which on it pays; rounds at most; the part of the tolerance that may be left
+    static __forceinline double most(V a) { alignas(32) double b[4]; a.store(b); return std::max(std::max(b[0], b[1]), std::max(b[2], b[3])); }
+    template<int C> void gather(const double* from, double* to) const { for (int k = 0; k < NP; k++) for (int s = 0; s < C; s++) to[k*C+s] = from[slot[k]*C+s]; }
+    template<int C> bool reuse(const double* f, V* dv) {
+        const int wide4 = 4*nv; alignas(32) double c[MAXP*C+4], r[4*MAXP]; static const double none[4*MAXP] = {}; V now[MAXP], charge[MAXP], big = 0.; auto column = [&](int k) { return S+k*wide4; };
+        gather<C>(f, c); mul<C>(column, NP, nv, c, none, (double*)dv); for (int g = 0; g < nv; g++) big = vmax(big, vabs(dv[g])*sharp[g]);
+        double was = most(big);
+        for (int n = 0; n < ROUNDS; n++) {
+            for (int g = 0; g < nv; g++) now[g] = charge[g] = 0.; each([&](auto& p) { p.carry(dv, now, charge); }); gather<C>((const double*)now, c);
+            for (int g = 0; g < nv; g++) (V::load(f+4*g)-dv[g]).store(r+4*g); mul<C>(k4, K.data(), c, r, r);
+            gather<C>(r, c); mul<C>(column, NP, nv, c, none, r); big = 0.; for (int g = 0; g < nv; g++) { const V e = V::load(r+4*g); big = vmax(big, vabs(e)*sharp[g]); dv[g] = dv[g]+e; }
+            const double m = most(big); if (m < 1e-6) return true; if (!(m < .3*was)) return false; if (m*m < REST*was) return true; was = m;   // each round shrinks it by as much as the last one did
+        }
+        return false;
+    }
+    // S from 1-K*G by Gauss and Jordan, in place. Without looking for better pivots: a bad inverse only is of no use.
+    template<int C> bool invert() {
+        const int wide4 = 4*nv; alignas(32) double c[4*MAXP]; V least = 1.;
+        for (int k = 0; k < NP; k++) {
+            double* p = S+k*wide4; const int at = slot[k]*C; memcpy(c, p, wide4*sizeof(double)); const V pivot = wide<C>(p+at), one = V(1.)/pivot; least = vmin(vabs(pivot), least); if (bits(less(1e-9, least)) != 15) return false;
+            for (int s = 0; s < C; s++) c[at+s] -= 1; memset(p, 0, wide4*sizeof(double)); for (int s = 0; s < C; s++) p[at+s] = 1;
+            for (int j = 0; j < NP; j++) { double* q = S+j*wide4; const V t = wide<C>(q+at)*one; if (!bits(less(0., vabs(t)))) continue; for (int g = 0; g < wide4; g += 4) fnma(t, V::load(c+g), V::load(q+g)).store(q+g); }
+        }
+        return true;
+    }
+
     // One step of Newton's method on v = p+K*i(v), from a system no larger than needed. A device has fewer currents that answer to its voltages than it has junctions:
     // a tube without grid current one, a diode that blocks none. Its slopes are G = U*W with a narrow U, and (1-W*K*U)*y = W*f, dv = f+K*U*y needs one unknown per
     // answering current. Slopes too small to move any junction by more than `small` are left out: that only makes the step a little less direct, since f = p-v+K*i is exact.
@@ -1223,6 +1253,7 @@ private:
         for (int k = 0; k < NP; k++) for (int s = 0; s < C; s++) c[k*C+s] = now[slot[k]*C+s];
         for (int g = 0; g < nv; g++) (p[g]-v[g]).store(base+4*g);
         mul<C>(k4, k0, c, base, f);
+        if (ready && !slow && !floating) { if (reuse<C>(f, dv)) { uses++; return; } ready = false; pause = uses < 8 ? std::min(2*pause+8, 1024) : 0; lull = pause; }
         auto take = [&](const V* w, auto count, int from, int drive, const V* h) {
             V m = vabs(w[0]); for (int k = 1; k < count; k++) m = m+vabs(w[k]); V r = reach[drive]; if (h) r = vmax(r, reach[drive+1]*vabs(*h));
             int on = bits(less(small, m*r)); if (C == 2) on |= (on>>1&5)|(on<<1&10); if (!on) return;
@@ -1260,6 +1291,12 @@ private:
         if (!(C == 1 ? quick1 : quick2)[n](J, y)) { build(); for (int s = 0; s < C; s++) careful(J+s, stride, C, n, y+s); }
         for (int g = 0; g < stride; g += 4) (-V::load(y+g)).store(y+g);
         mul<C>([&](int k) { return ku[k]; }, n, nv, y, f, (double*)dv);
+        if (n < ENOUGH || slow) return; if (lull) { lull--; return; }
+        memset(S, 0, NP*wide4*sizeof(double)); for (int k = 0; k < NP; k++) for (int s = 0; s < C; s++) S[k*wide4+slot[k]*C+s] = 1; int m = 0;
+        for (int e = 0; e < 3; e++) for (int k = 0; k < have[e]; k++) for (int l = 0; l < W; l++) if (const Row& o = rows[e][k]; bits(V(o.keep))>>l*C&1) {
+            const double* a = ku[m++]; for (int z = 0; z <= e; z++) { double* to = S+portAt[(o.from+z)*W+l]*wide4; const V t = wide<C>((const double*)(o.w+z)+l*C); for (int g = 0; g < wide4; g += 4) fnma(t, V::any(a+g), V::load(to+g)).store(to+g); }
+        }
+        ready = invert<C>(); uses = 0;
     }
 
     // An amplifier that feeds itself, as in a Schmitt trigger, has a stretch where Newton's method walks away from the solution. The determinant is negative there. Without its slope the amplifier walks the way the circuit would.
