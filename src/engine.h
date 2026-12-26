@@ -307,6 +307,7 @@ struct Device {
     double is = 0, nf = VT, nr = VT, bf = 1, br = 1, ivaf = 0, ivar = 0, ikf = 0, ikr = 0, ise = 0, ne = VT, isc = 0, nc = VT, tf = 0, tr = 0, beta = 0, vto = 0, lambda = 0;
     double mu = 0, ex = 1.5, kg1 = 1, kp = 1, kvb = 1, gg = 0, cg = 1, xg = 1.5, g = 0, c = 1, ig0 = 0, kg2 = 1, rgk = 1, vg = 0, kn = 1;
     double blunt = 1;                                                      // how many times wider than it is a transconductance amplifier is taken, on the way to the resting point
+    double spare = GMIN;                                                   // a diode: the conductance across it that keeps the sums finite, less what the circuit has there in its place
     double ra = 1, pa = 1, rb = 0, pb = 1, dark = 0; bool held = false;     // a core: pa half its power less one, ra what the air keeps; a cell: g its conductance; held: it stays during a sample and Cell moves it
     Junction ja, jb; const Friction* friction = nullptr; bool twin = false; // twin: a diode with another just like it across it, the other way round
     double lit(double amps, double& slope) const {                         // conductance after a long time in the light of a steady current
@@ -388,7 +389,7 @@ inline void device(const Device& d, const double* v, double* i, double* G, doubl
         const double c = softplus(d.cg*v[0])/d.cg, pg = std::pow(c, d.xg-1);
         i[0] = d.gg*pg*c+GMIN*v[0]; i[1] = ip+GMIN*v[1]; G[0] = d.gg*d.xg*pg*sigmoid(d.cg*v[0])+GMIN; G[1] = 0; G[2] = s*dg; G[3] = s*dp+GMIN; q[0] = 0;
     } else {
-        const double e = ex(v[0]/d.nf), f = d.twin ? ex(-v[0]/d.nf) : 1, g = d.is*(d.twin ? e+f : e)/d.nf, leak = d.twin ? 2*GMIN : GMIN; i[0] = d.is*(e-f)+leak*v[0]; G[0] = g+leak;
+        const double e = ex(v[0]/d.nf), f = d.twin ? ex(-v[0]/d.nf) : 1, g = d.is*(d.twin ? e+f : e)/d.nf, leak = d.twin ? d.spare+GMIN : d.spare; i[0] = d.is*(e-f)+leak*v[0]; G[0] = g+leak;
         d.ja.at(v[0], q[0], H[0]); if (d.twin) { double p, c; d.ja.at(-v[0], p, c); q[0] -= p; H[0] += c; } if (d.tf != 0) { q[0] += d.tf*d.is*(e-f); H[0] += d.tf*g; }
     }
 }
@@ -416,11 +417,11 @@ struct Depletion {                                                         // th
 struct Pack { int at = 0, n = 0; template<class F> void twos(F) const {} };
 
 struct alignas(32) Diodes : Pack {
-    Quad is, k = 1/VT, tt; Depletion c; V G, H; bool plain = true;           // plain: no charges, as in the limits of an op-amp
-    void add(const Device& d, int l, int n, double kq) { plain &= d.plain(); is.set(l, n, d.is); k.set(l, n, 1/d.nf); tt.set(l, n, kq*d.tf); c.set(l, n, d.ja, kq); }
+    Quad is, k = 1/VT, tt, leak = GMIN; Depletion c; V G, H; bool plain = true;           // plain: no charges, as in the limits of an op-amp
+    void add(const Device& d, int l, int n, double kq) { plain &= d.plain(); is.set(l, n, d.is); leak.set(l, n, d.twin ? d.spare+GMIN : d.spare); k.set(l, n, 1/d.nf); tt.set(l, n, kq*d.tf); c.set(l, n, d.ja, kq); }
     void run(const V* v, const V* past, V* i, V* q) {
-        const V u = v[at]; if (plain && !bits(less(-45., u*k))) { i[at] = fma(GMIN, u, -V(is)); G = GMIN; return; }   // far from conducting
-        const V e = V(is)*vexp(vmin(u*k, 100.)), f = e-is, g = e*k; if (plain) { i[at] = fma(GMIN, u, f); G = g+V(GMIN); return; } V Q, D; c.at(u, Q, D); H = fma(tt, g, D); q[at] = Q = fma(tt, f, Q); i[at] = fma(GMIN, u, f)+Q-past[at]; G = g+V(GMIN)+H;
+        const V u = v[at]; if (plain && !bits(less(-45., u*k))) { i[at] = fma(leak, u, -V(is)); G = leak; return; }   // far from conducting
+        const V e = V(is)*vexp(vmin(u*k, 100.)), f = e-is, g = e*k; if (plain) { i[at] = fma(leak, u, f); G = g+leak; return; } V Q, D; c.at(u, Q, D); H = fma(tt, g, D); q[at] = Q = fma(tt, f, Q); i[at] = fma(leak, u, f)+Q-past[at]; G = g+leak+H;
     }
     void carry(const V* dv, V* i, V* q) const { i[at] = fma(G, dv[at], i[at]); q[at] = fma(H, dv[at], q[at]); }
     template<class F> void ones(F f) const { f(&G, 1, at, at, nullptr); }
@@ -428,8 +429,8 @@ struct alignas(32) Diodes : Pack {
 
 struct alignas(32) Twins : Diodes {                                        // two equal diodes back to back, as in a clipper
     void run(const V* v, const V* past, V* i, V* q) {
-        const V u = v[at], e = vexp(vmax(vmin(u*k, 100.), -100.)), b = V(1.)/e, f = V(is)*(e-b), g = V(is)*k*(e+b); if (plain) { i[at] = fma(2*GMIN, u, f); G = g+V(2*GMIN); return; } V Q, D, P, E; c.at(u, Q, D); c.at(-u, P, E);
-        H = fma(tt, g, D+E); q[at] = Q = fma(tt, f, Q-P); i[at] = fma(2*GMIN, u, f)+Q-past[at]; G = g+V(2*GMIN)+H;
+        const V u = v[at], e = vexp(vmax(vmin(u*k, 100.), -100.)), b = V(1.)/e, f = V(is)*(e-b), g = V(is)*k*(e+b); if (plain) { i[at] = fma(leak, u, f); G = g+leak; return; } V Q, D, P, E; c.at(u, Q, D); c.at(-u, P, E);
+        H = fma(tt, g, D+E); q[at] = Q = fma(tt, f, Q-P); i[at] = fma(leak, u, f)+Q-past[at]; G = g+leak+H;
     }
 };
 
@@ -737,6 +738,13 @@ public:
             if (int& r = coil[k]; r >= 0) { r += N-coils; gc.push_back(windings[k].z.empty() ? 1/(2*rate*caps[k].v) : 1); put(r, windings[k].core, -windings[k].n); put(windings[k].core, r, -windings[k].n); put(caps[k].a, r, 1); put(caps[k].b, r, -1); put(r, caps[k].a, 1); put(r, caps[k].b, -1); put(r, r, -1e-9); }
             else gc.push_back(2*rate*caps[k].v);
         }
+        // A node that only diodes reach, like the middle of two in a row, would hang on a million megohms, and the volts there would drown in rounding. So the circuit gets a resistor across one of them, and the
+        // diode has as much less.
+        vector<int> group(nodes+1); for (int k = 0; k <= nodes; k++) group[k] = k;   // nodes that something other than a junction joins; the last is ground
+        auto root = [&](int k) { if (k < 0) k = nodes; while (group[k] != k) k = group[k] = group[group[k]]; return k; }; auto join = [&](int a, int b) { group[root(a)] = root(b); };
+        for (const Link& r : fixed) if (std::abs(r.v) > 1e-10) join(r.a, r.b); for (const auto& x : sources) join(x.a, x.b); for (const Link& c : caps) join(c.a, c.b); for (const Pot& p : pots) { join(p.a, p.w); join(p.w, p.b); }
+        for (const Device& d : devices) if (d.kind == 'D' && d.plain()) alone[d.port] = root(ports[d.port].a) != root(-1) || root(ports[d.port].b) != root(-1);
+        for (Device& d : devices) if (d.kind == 'D') { const int a = ports[d.port].a, b = ports[d.port].b, g = root(-1); if (root(a) != root(b) && (root(a) != g || root(b) != g)) { stamp(S0, a, b, SPARE); d.spare -= SPARE; join(a, b); } }
         for (const auto& [port, k] : cores) ports[port].a = coil[k];
         if (sides < 1 || sides > 2) throw Error("one side or two"); const int C = sides, W = 4/C;
         auto place = [&](auto& list, const Device& d) {                    // into the first free place of a pack
@@ -881,6 +889,7 @@ private:
     // flips: transistors that may feed each other, and nothing here that flip() could not follow; last: the state one step ago, or its change within a short step
     static constexpr int HARD = 30, SLOW = 16; bool flips = false, slow = false; double last[2*(MAXX+2*MAXF+12)] = {}; V flow[MAXP];
     struct Fine { Matrix A, B, K; Packed a4, b4, k4; Ease ease; vector<double> gc; vector<Bipolars> bipolars; vector<Jfets> jfets; vector<Twins> twins; vector<Diodes> diodes; V reach[MAXP]; bool floating = false, stale = true; } fine;
+    bool alone[MAXP] = {};                                                 // a diode without charge at a node that only diodes reach: even its smallest slope counts
     bool floating = false;                                                 // a node that only devices reach, like the middle of two diodes in a row
     int nv = 0, slot[MAXP] = {}, portAt[4*MAXP] = {}; vector<int> plates, inputs;   // vectors of junctions; the place of every port among them, counted in numbers of one side, and back; the vectors with plates of pentodes and with inputs of transconductance amplifiers
     V v[MAXP], vold[MAXP], dold[MAXP], i[MAXP], q[MAXP], past[MAXP];       // voltages, those of the last step and their change; currents; charges as currents
@@ -1128,7 +1137,7 @@ private:
     void bounds() {
         const int C = sides, first = nv*4/C; for (int k = 0; k < NF; k++) for (int s = 0; s < sides; s++) for (Logic& l : logic[s]) if (l.self >= 0 && l.source == known[k]) l.slope = A.data()[(2+NX+k)*strideA+first+NX+1+l.self];
         floating = false;
-        for (int c = 0; c < NP; c++) { const double* k = K.data()+c*4*nv; double most = 0; for (int r = 0; r < 4*nv; r++) most = std::max(most, std::abs(k[r])); for (int s = 0; s < C; s++) ((double*)reach)[slot[c]*C+s] = most; floating |= most > 1e9; }
+        for (int c = 0; c < NP; c++) { const double* k = K.data()+c*4*nv; double most = 0; for (int r = 0; r < 4*nv; r++) most = std::max(most, std::abs(k[r])); for (int s = 0; s < C; s++) ((double*)reach)[slot[c]*C+s] = most; floating |= most > 1e9; if (alone[c]) for (int s = 0; s < C; s++) ((double*)reach)[slot[c]*C+s] = 1/GMIN; }
     }
 
     static bool finite(double x) { return (std::bit_cast<unsigned long long>(x)>>52&2047) != 2047; }   // std::isfinite may be left out under /fp:fast
@@ -1399,7 +1408,7 @@ private:
     // The drain of a MOSFET may have only a gate and capacitors around it, as in a logic gate that amplifies. Without its transistors it would hang on gigaohms, and rounding would hide the volts.
     // So the circuit gets 100 kilohms from drain to source here, and `balance` takes them off the transistor again.
     // The same goes for the junctions of bipolar transistors that hang in the air, as between the two of a Darlington pair.
-    static constexpr double HOLD = 1e-5;
+    static constexpr double HOLD = 1e-5, SPARE = 1e-8;
     double held[MAXP] = {};                                                // what the circuit got across each junction
     void around(double pace) {
         memset(held, 0, sizeof held); for (const Device& d : devices) if (d.kind == 'M') held[d.port+1] = HOLD;
