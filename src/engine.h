@@ -284,10 +284,10 @@ struct Friction {
         auto slope = [&](int k) { return k < COUNT ? (y[k+1]-y[k])/(x[k+1]-x[k]) : 0; }; for (int k = 0; k < COUNT; k++) { stiff[k] = slope(k)-slope(k+1); limit[k] = stiff[k]*x[k+1]; }
     }
     double at(double x, double& slope) const {                             // what they add to a straight line that includes their share
-        __m256d sum = _mm256_setzero_pd(), hold = sum; const __m256d d = _mm256_set1_pd(x-was), minus = _mm256_set1_pd(-0.);
+        V sum, hold; const V d(x-was);
         for (int k = 0; k < COUNT; k += 4) {
-            const __m256d e = _mm256_load_pd(stiff+k), c = _mm256_load_pd(limit+k), f = _mm256_fmadd_pd(e, d, _mm256_load_pd(push+k)), g = _mm256_max_pd(_mm256_xor_pd(c, minus), _mm256_min_pd(c, f));
-            sum = _mm256_add_pd(sum, g); hold = _mm256_add_pd(hold, _mm256_and_pd(e, _mm256_cmp_pd(f, g, _CMP_EQ_OQ)));
+            const V e = V::load(stiff+k), c = V::load(limit+k), f = fma(e, d, V::load(push+k)), g = vmax(-c, vmin(c, f));
+            sum = sum+g; hold = hold+(e&equal(f, g));
         }
         slope = hsum(hold)-share; return hsum(sum)-share*x;
     }
@@ -406,7 +406,7 @@ struct Depletion {                                                         // th
         const double x = s.fc*s.vj, k = kq*s.c0; vj.set(l, n, 1/s.vj); m.set(l, n, -s.m); e.set(l, n, x); q0.set(l, n, s.vj*k/(1-s.m)); c0.set(l, n, k);
         a.set(l, n, k*(s.f1-(s.f3*x+s.m/(2*s.vj)*x*x)/s.f2)); b.set(l, n, k*s.f3/s.f2); c.set(l, n, k*s.m/(2*s.vj)/s.f2);
     }
-    __forceinline void at(V u, V& q, V& dq) const {
+    PEDAL_INLINE void at(V u, V& q, V& dq) const {
         if (!any) { q = dq = 0.; return; }
         const V x = vmax(V(1.)-u*vj, 1e-3), s = vexp(m*vlog(x)), low = less(u, e);
         q = pick(low, q0*(V(1.)-x*s), fma(fma(c, u, b), u, a)); dq = pick(low, c0*s, fma(V(c)+c, u, b));
@@ -439,7 +439,7 @@ struct alignas(32) Twins : Diodes {                                        // tw
 // Two junctions that feel each other: G = (1 h)'*(G0 G1)+(0 1)'*(0 s). The second current of its own is only there when both junctions conduct.
 struct alignas(32) Coupled : Pack {
     V G[4], H[3], h, s;
-    __forceinline void split() { h = G[2]/G[0]; s = G[3]-G[1]*h; }
+    PEDAL_INLINE void split() { h = G[2]/G[0]; s = G[3]-G[1]*h; }
     void carry(const V* dv, V* i, V* q) const {
         const V a = dv[at], b = dv[at+1]; i[at] = i[at]+G[0]*a+G[1]*b; i[at+1] = i[at+1]+G[2]*a+G[3]*b; q[at] = q[at]+H[0]*a+H[1]*b; q[at+1] = q[at+1]+H[2]*b;
     }
@@ -483,7 +483,7 @@ struct alignas(32) Jfets : Coupled {
 struct alignas(32) Triodes : Pack {
     Quad cg = 1, xg = 1, xgm1, gg, ig0, c = 1, ex = 1, exm1, g, mu = 1; V G[3];   // the grid against itself; the plate against the grid and itself
     void add(const Device& d, int l, int n, double) { cg.set(l, n, d.cg); xg.set(l, n, d.xg); xgm1.set(l, n, d.xg-1); gg.set(l, n, d.gg/std::pow(d.cg, d.xg)); ig0.set(l, n, d.ig0); c.set(l, n, d.c); ex.set(l, n, d.ex); exm1.set(l, n, d.ex-1); g.set(l, n, d.g/std::pow(d.c, d.ex)); mu.set(l, n, 1/d.mu); }
-    static __forceinline V power(V z, V c, V pm1, V p, V k, V& slope) {    // k*(log(1+exp(z)))^p (with k already divided by c^p) and its slope against z/c
+    static PEDAL_INLINE V power(V z, V c, V pm1, V p, V k, V& slope) {    // k*(log(1+exp(z)))^p (with k already divided by c^p) and its slope against z/c
         const V one = 1., e = vexp(vmin(z, 40.)), sp = vmax(pick(less(40., z), z, vlog(one+e)), 1e-30), pm = k*vexp(pm1*vlog(sp)); slope = (p*c*pm*e)/(one+e); return pm*sp;
     }
     void run(const V* v, const V*, V* i, V*) {
@@ -1278,7 +1278,7 @@ private:
     // it with one of each. The junctions lie as in the packs, 4/C to a vector; a matrix that is the same for both sides is stored with every row C times.
 
     // y = base + the columns times x, up to eight vectors of rows at a time so that the processor's two multipliers never wait for a sum
-    template<int C, int R, class At> static __forceinline void strip(At column, int cols, const double* x, const double* base, double* y, int from) {
+    template<int C, int R, class At> static PEDAL_INLINE void strip(At column, int cols, const double* x, const double* base, double* y, int from) {
         V a = V::any(base+from), b, c, d, e, f, g, h; if constexpr (R > 1) b = V::any(base+from+4); if constexpr (R > 2) c = V::any(base+from+8); if constexpr (R > 3) d = V::any(base+from+12);
         if constexpr (R <= 4) {
             V a2, b2, c2, d2; int k = 0;
@@ -1303,7 +1303,7 @@ private:
             y += from; a.put(y); b.put(y+4); c.put(y+8); d.put(y+12); e.put(y+16); if constexpr (R > 5) f.put(y+20); if constexpr (R > 6) g.put(y+24); if constexpr (R > 7) h.put(y+28);
         }
     }
-    template<int C, class At> static __forceinline void mul(At column, int cols, int groups, const double* x, const double* base, double* y) {
+    template<int C, class At> static PEDAL_INLINE void mul(At column, int cols, int groups, const double* x, const double* base, double* y) {
         for (int g = 0, left = (groups+7)/8; left; left--) {
             const int r = (groups-g+left-1)/left, from = 4*g; g += r;
             switch (r) {
@@ -1313,7 +1313,7 @@ private:
         }
     }
     // The same with a packed matrix, two columns at a time. TWICE: two sides, with every row stored once, so one look at the matrix serves both.
-    template<int C, bool TWICE, int R, bool ADD = true> static __forceinline void strip(const Packed::Strip& p, const V* m, const int* column, const double* x, const double* base, double* y) {
+    template<int C, bool TWICE, int R, bool ADD = true> static PEDAL_INLINE void strip(const Packed::Strip& p, const V* m, const int* column, const double* x, const double* base, double* y) {
         V a, b, c, d, e, f, g, h, i, j, k, l; const int n = p.count; const int* to = column+n;
         if constexpr (TWICE) {
             if constexpr (R <= 3) {
@@ -1372,7 +1372,7 @@ private:
     // What such a step leaves of f is worked out with the slopes of now and goes through S again, until what is left is far below what Newton's method leaves anyway.
     // That takes one or two rounds. When it does not work out, the step is solved the ordinary way and followed by a new inverse; when inverses do not last, that waits longer and longer.
     static constexpr int ENOUGH = 8, ROUNDS = 3; static constexpr double REST = 1e-5;   // unknowns from which on it pays; rounds at most; the part of the tolerance that may be left
-    static __forceinline double most(V a) { return hmax(a); }
+    static PEDAL_INLINE double most(V a) { return hmax(a); }
     template<int C> void gather(const double* from, double* to) const { for (int k = 0; k < NP; k++) for (int s = 0; s < C; s++) to[k*C+s] = from[slot[k]*C+s]; }
     template<int C> void applyS(const double* in, double* out) const {
         if (!s4.full) { mul<C>(s4, S, in, in, out); return; }
@@ -1418,7 +1418,7 @@ private:
     // a tube without grid current one, a diode that blocks none. Its slopes are G = U*W with a narrow U, and (1-W*K*U)*y = W*f, dv = f+K*U*y needs one unknown per
     // answering current. Slopes too small to move any junction by more than `small` are left out: that only makes the step a little less direct, since f = p-v+K*i is exact.
     template<int C> void newton(const V* p, V* dv, double small) {
-        constexpr int W = 4/C; struct Row { const V* w; int from, count, on; __m256i front; }; Row rows[3][MAXP]; int have[3] = {}, n = 0; const double* ku[MAXP]; const int wide4 = 4*nv; const double* k0 = K.data();
+        constexpr int W = 4/C; struct Row { const V* w; int from, count, on; Front front; }; Row rows[3][MAXP]; int have[3] = {}, n = 0; const double* ku[MAXP]; const int wide4 = 4*nv; const double* k0 = K.data();
         alignas(32) double c[MAXP*C+4], f[4*MAXP+4], base[4*MAXP]; const double* now = (const double*)i;
         if (k4.full) { gather<C>(now, c); now = c; }
         for (int g = 0; g < nv; g++) (p[g]-v[g]).store(base+4*g);
@@ -1450,7 +1450,7 @@ private:
         auto build = [&] {                                                 // W*K*U-1 column by column, then W*f
             for (int c = 0; c <= n; c++) {
                 const double* x = c < n ? ku[c] : f; double *o = J+c*stride, *d = o+c*C;
-                auto put = [&](const Row& r, V t) { V(_mm256_castsi256_pd(_mm256_permutevar8x32_epi32(_mm256_castpd_si256(t.x), r.front))).put(o); o += r.count; };
+                auto put = [&](const Row& r, V t) { compress(t, r.front).put(o); o += r.count; };
                 for (int k = 0; k < have[0]; k++) { const Row& r = rows[0][k]; const double* a = x+4*r.from; put(r, r.w[0]*V::load(a)); }
                 for (int k = 0; k < have[1]; k++) { const Row& r = rows[1][k]; const double* a = x+4*r.from; put(r, fma(r.w[0], V::load(a), r.w[1]*V::load(a+4))); }
                 for (int k = 0; k < have[2]; k++) { const Row& r = rows[2][k]; const double* a = x+4*r.from; put(r, fma(r.w[0], V::load(a), fma(r.w[1], V::load(a+4), r.w[2]*V::load(a+8)))); }
@@ -1498,14 +1498,14 @@ private:
     using Quick = bool (*)(double*, double*); static inline Quick quick1[MAXP+1] = {}, quick2[MAXP+1] = {};
     template<int... N> static void sizes(std::integer_sequence<int, N...>) { ((quick1[N+1] = &Circuit::quick<1, N+1>, quick2[N+1] = &Circuit::quick<2, N+1>), ...); }
     template<int C, int N> static bool quick(double* J, double* x) {
-        constexpr int st = (N*C+3)&~3; alignas(32) double l[2][st+4]; __m256d turn[MAXP/2+1][4]; V size[st/4]; const V half = mask(12);
+        constexpr int st = (N*C+3)&~3; alignas(32) double l[2][st+4]; V turn[MAXP/2+1][4]; V size[st/4]; const V half = mask(12);
         alignas(32) double own[st+4]; for (int r = 0; r < st; r++) own[r] = 1; for (int c = 0; c < N; c++) for (int k = 0; k < C; k++) own[c*C+k] += std::abs(J[c*st+c*C+k]);
         for (int c = 0; c+1 < N; c += 2) {
             const double *s = J+c*st, *t = s+st; const V a = wide<C>(s+c*C), b = wide<C>(t+c*C), d = wide<C>(s+(c+1)*C), e = wide<C>(t+(c+1)*C);
             V m;
             if constexpr (C == 1) m = V(1./(s[c]*t[c+1]-t[c]*s[c+1]));
-            else { const __m128d a2 = _mm_loadu_pd(s+2*c), b2 = _mm_loadu_pd(t+2*c), d2 = _mm_loadu_pd(s+2*c+2), e2 = _mm_loadu_pd(t+2*c+2), m2 = _mm_div_pd(_mm_set1_pd(1.), _mm_fmsub_pd(a2, e2, _mm_mul_pd(b2, d2))); m = _mm256_set_m128d(m2, m2); }
-            const V z[4] = {e*m, -b*m, -d*m, a*m}; for (int k = 0; k < 4; k++) turn[c/2][k] = z[k].x;   // the inverse of the two by two block
+            else m = invDet2(s+2*c, t+2*c, s+2*c+2, t+2*c+2);
+            const V z[4] = {e*m, -b*m, -d*m, a*m}; for (int k = 0; k < 4; k++) turn[c/2][k] = z[k];   // the inverse of the two by two block
             const int from = (c+2)*C&~3; for (int r = from; r < st; r += 4) { const V u = V::load(s+r), v = V::load(t+r); fma(u, z[0], v*z[2]).store(l[0]+r); fma(u, z[1], v*z[3]).store(l[1]+r); }
             if constexpr (C == 1) if (!(c&3)) for (int k = 0; k < 2; k++) (V::load(l[k]+from)&half).store(l[k]+from);
             V most = vmax(vabs(a), vabs(b)), more = vmax(vabs(d), vabs(e));
@@ -1524,15 +1524,15 @@ private:
         V fine = less(0., 1.); for (int r = 0; r < st; r += 4) fine = fine&less(size[r/4], V(1e6)*V::load(own+r));
         if (bits(fine) != 15) return false;                     // also when it is no number at all
         double* b = J+N*st; int c = N;
-        auto put = [&](int k, V t) { if constexpr (C == 1) _mm_store_sd(x+k, _mm256_castpd256_pd128(t.x)); else _mm_store_pd(x+2*k, _mm256_castpd256_pd128(t.x)); };
+        auto put = [&](int k, V t) { storeLow<C>(x+k*C, t); };
         if (N&1) {
             c--; V t;
             if constexpr (C == 1) t = V(b[c]/J[c*st+c]);
-            else { const __m128d t2 = _mm_div_pd(_mm_loadu_pd(b+2*c), _mm_loadu_pd(J+c*st+2*c)); t = _mm256_set_m128d(t2, t2); }
+            else t = divPair(b+2*c, J+c*st+2*c);
             put(c, t); for (int r = 0; r < c*C; r += 4) fnma(t, V::load(J+c*st+r), V::load(b+r)).store(b+r);
         }
         while (c) {
-            c -= 2; const __m256d* z = turn[c/2]; const V g = wide<C>(b+c*C), h = wide<C>(b+(c+1)*C), s = fma(z[0], g, V(z[1])*h), t = fma(z[2], g, V(z[3])*h); put(c, s); put(c+1, t);
+            c -= 2; const V* z = turn[c/2]; const V g = wide<C>(b+c*C), h = wide<C>(b+(c+1)*C), s = fma(z[0], g, z[1]*h), t = fma(z[2], g, z[3]*h); put(c, s); put(c+1, t);
             const double *p = J+c*st, *q = p+st; for (int r = 0; r < c*C; r += 4) fnma(t, V::load(q+r), fnma(s, V::load(p+r), V::load(b+r))).store(b+r);
         }
         return true;

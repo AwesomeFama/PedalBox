@@ -64,4 +64,11 @@ struct clap_plugin_gui {
     void (*suggest_title)(const clap_plugin*, const char*); bool (*show)(const clap_plugin*); bool (*hide)(const clap_plugin*);
 };
 struct clap_host_gui { void (*resize_hints_changed)(const clap_host*); bool (*request_resize)(const clap_host*, uint32_t, uint32_t); bool (*request_show)(const clap_host*); bool (*request_hide)(const clap_host*); void (*closed)(const clap_host*, bool); };
+
+enum { CLAP_POSIX_FD_READ = 1 << 0, CLAP_POSIX_FD_WRITE = 1 << 1, CLAP_POSIX_FD_ERROR = 1 << 2 };
+struct clap_plugin_posix_fd_support { void (*on_fd)(const clap_plugin*, int, uint32_t); };
+struct clap_host_posix_fd_support { bool (*register_fd)(const clap_host*, int, uint32_t); bool (*modify_fd)(const clap_host*, int, uint32_t); bool (*unregister_fd)(const clap_host*, int); };
+
+struct clap_plugin_timer_support { void (*on_timer)(const clap_plugin*, uint32_t); };
+struct clap_host_timer_support { bool (*register_timer)(const clap_host*, uint32_t, uint32_t*); bool (*unregister_timer)(const clap_host*, uint32_t); };
 }
