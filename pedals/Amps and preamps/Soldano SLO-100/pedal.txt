@@ -32,8 +32,9 @@
 .knob "OD master"      33     11.5  0.4
 .switch Channel       -44    -10.5  "Overdrive" "Normal" "Overdrive"
 .switch Crunch        -22    -10.5  "Clean" "Clean" "Crunch"
-.switch Bright         22    -10.5  "Off" "Off" "On"
-.switch Load           44    -10.5  "Speaker" "Speaker" "Resistor"
+.switch Bright 33 -10.5 "Off" "Off" "On"
+.switch Load -40 -35 "Speaker" "Speaker" "Resistor" "Green Beret" "Veteran 30" "Jensen P12R" "Jensen C12N"
+.switch Cabinet 40 -35 "Closed back" "Open back" "Closed back"
 .in in
 .out spk
 
@@ -208,6 +209,55 @@ LSP2 spb 0 15m
 CSP1 spb 0 187u
 .only Load "Resistor"
 RLOAD spk 0 8
+* Four speakers from their makers' data, in a cabinet of two, 38 litres each. LSP3 is the spring of the air in it, CSP2 the mass of the air in the open back, which SCAB closes.
+.only Load "Green Beret"
+RSP1 spk spa 8.05
+LSP1 spa spb 340u
+RSP2 spa spb 13.6
+RSP3 spb 0 56.8
+LSP2 spb 0 7.57m
+CSP1 spb 0 232u
+LSP3 spb box 15.3m
+RSP4 spb box 212
+CSP2 box 0 120u
+RSP5 box 0 56.5
+SCAB box 0 Cabinet "Closed back"
+.only Load "Veteran 30"
+RSP1 spk spa 7.99
+LSP1 spa spb 350u
+RSP2 spa spb 14
+RSP3 spb 0 124
+LSP2 spb 0 17.2m
+CSP1 spb 0 178u
+LSP3 spb box 19.7m
+RSP4 spb box 231
+CSP2 box 0 93.4u
+RSP5 box 0 72.7
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen P12R"
+RSP1 spk spa 6.05
+LSP1 spa spb 500u
+RSP2 spa spb 20
+RSP3 spb 0 31.6
+LSP2 spb 0 4.81m
+CSP1 spb 0 906u
+LSP3 spb box 3.43m
+RSP4 spb box 38.2
+CSP2 box 0 537u
+RSP5 box 0 12.6
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen C12N"
+RSP1 spk spa 6.05
+LSP1 spa spb 900u
+RSP2 spa spb 36
+RSP3 spb 0 38.6
+LSP2 spb 0 7.22m
+CSP1 spb 0 298u
+LSP3 spb box 12.2m
+RSP4 spb box 157
+CSP2 box 0 151u
+RSP5 box 0 44.9
+SCAB box 0 Cabinet "Closed back"
 .always
 
 * ---- supplies: ht feeds the output transformer, a the screens, b2 V3 to V5, b4 V1, b3 V2 ----

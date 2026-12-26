@@ -200,7 +200,7 @@ These also play robine-spice's files and models unchanged, except the JCM800 Pre
 
 ## Speaker or resistor
 
-The whole amps have a **Load** switch. **Speaker**, where they start, gives the output transformer the impedance of a 12 inch guitar speaker in its cabinet. **Resistor** gives it a plain resistor, as before. It changes what the amp puts out, not the sound of a cabinet, so an impulse response still has to follow.
+The whole amps have a **Load** switch. **Speaker**, where they start, gives the output transformer the impedance of a 12 inch guitar speaker in its cabinet. **Resistor** gives it a plain resistor, as before. Four more positions are real speakers, and with those the **Cabinet** switch sets an open or a closed back. All of it changes what the amp puts out, not the sound of a cabinet, so an impulse response still has to follow.
 
 A speaker's impedance rises at its resonance and in the treble, and a tube amp gives more voltage where it does. With the knobs as they start and a chord, against Resistor:
 
@@ -213,9 +213,9 @@ A speaker's impedance rises at its resonance and in the treble, and a tube amp g
 - **Pick Resistor if the impulse response was recorded through a tube amp.** Such a recording holds the same lift already, and it would count twice. One made with a solid-state amp does not. Neither holds what the amp's clipping does with it.
 - **Estimated:** the impedance itself: 6.7 ohm of voice coil, 0.6 mH with losses, and a resonance at 95 Hz that reaches five times the nominal value. The coil's resistance is that of an [8 ohm Celestion G12M](https://celestion.com/), the height of the peak that of [Aiken's reactive load](https://aikenamps.com/index.php/designing-a-reactive-speaker-load-emulator). No speaker was measured.
 - **The peaks get higher.** When an output tube cuts off, the coil answers with a spike of up to about 2.5 times the resistor's peak, as a real one does.
-- **CPU:** 1 to 13 % less than with Resistor in the 5E3, AC30 and Super Lead. Resistor takes what the amps took before.
+- **CPU:** 1 to 13 % less than with Resistor in the 5E3, AC30 and Super Lead. Resistor takes what the amps took before. The four real speakers take 1 to 5 % more than Speaker, and 9 % more at worst, in the AC30. A load that is not picked takes nothing.
 - Resistor sounds exactly as the amps did before the switch. The errors and powers in the amps' own sections were measured with it.
-- **Against ngspice with Speaker**, 34 settings of ten amps differ by 0.14 % at most, and by 0.6 dB at most in any band, both with the knobs at full. ngspice stops on the Rockerverb with its springs, with either load. Not compared yet: the Trainwreck, two settings of the Super Lead, its start among them, and two of the Bluesbreaker.
+- **Against ngspice with Speaker**, 40 settings of eleven amps differ by 0.14 % at most, and by 0.6 dB at most in any band, both with the knobs at full. ngspice stops on the Rockerverb with its springs, with either load. Not compared yet: two settings of the Trainwreck and one of the Super Lead.
 - In the Super Lead, two samples of the test chord do not settle with Speaker.
 - The JC-120 has no such switch. A speaker changes it by 0.25 dB at most, because its output barely gives way.
 
@@ -231,7 +231,25 @@ A speaker's impedance rises at its resonance and in the treble, and a tube amp g
 | All but the heat | 8 to 29 % | 4.1 dB | +15 to 21 % |
 | For comparison: another speaker, 120 Hz and 0.34 mH | 12 to 33 % | 3.0 dB | none |
 
-So the details matter about as much as which speaker it is, and mostly less. A better step would be a choice of measured speakers.
+So the details matter about as much as which speaker it is, and mostly less. That is why there is a choice of speakers instead.
+
+### The four speakers and the cabinet
+
+| Load | Resonance in free air | Voice coil | Stands for |
+|---|---|---|---|
+| Green Beret | 125 Hz | 8.05 ohm, 0.34 mH | [WGS Green Beret](https://wgsusa.com/products/12-green-beret-25-watts), in the manner of a Celestion Greenback |
+| Veteran 30 | 95 Hz | 7.99 ohm, 0.35 mH | [WGS Veteran 30](https://wgsusa.com/products/12-veteran-30-60-watts), in the manner of a Celestion Vintage 30 |
+| Jensen P12R | 80 Hz | 6.05 ohm, 0.50 mH | [Jensen P12R](https://cdn.shopify.com/s/files/1/0543/2003/8061/files/Specification_Sheet_-_P12R___Jensen_Loudspeakers.pdf), an alnico speaker as in tweed amps |
+| Jensen C12N | 113 Hz | 6.05 ohm, 0.90 mH | [Jensen C12N](https://cdn.shopify.com/s/files/1/0543/2003/8061/files/Specification_Sheet_-_C12N___Jensen_Loudspeakers.pdf), a ceramic speaker as in blackface amps |
+
+- **The speakers come from their makers' data sheets**, not from a measurement. The WGS ones are there because Celestion does not publish the numbers that this takes.
+- **The cabinet is calculated**, from an estimated size: two speakers with 38 litres each, or one with 45 litres in the 5E3s. A closed back stiffens the cone and raises its resonance. An open one adds a second, lower resonance, where the air in the opening moves. A 4x12 with the same air for each speaker loads the amp the same way.
+- **Cabinet does nothing with Speaker and Resistor.** It starts as the amp's usual cabinet has it.
+- **How much it changes**, on average over five amps, in the share of the signal: another speaker 26 %, up to 5 dB between 4 and 10 kHz. A cabinet 12 %, up to 4.4 dB between 80 and 125 Hz. Both 28 %. Closed cabinets of different sizes differ by only 4 %.
+- **Match them to the impulse response**, for example Veteran 30 and Closed back for a closed 4x12 with Vintage 30s. The response holds how the speaker sounds, not how it loads this amp, unless a tube amp drove it.
+- **Against ngspice**, nine settings of the new loads, in the 5E3, both JCM800s, both AC30s, SLO-100, Mark IIC+ and 100W Power Amp, differ by 0.002 % at most, and by 0.2 dB at most in any band. The other combinations were only checked to play.
+- **In the Mark IIC+ with the Jensen C12N, some samples of a loud chord do not settle**: 57 in 1.5 seconds with an open back, 34 with a closed one. A few of them leave a click of up to 2.5 times the wave's height. The other loads do not have this. In the Super Lead up to two samples do not settle, as with Speaker.
+- **Opening a pedal takes a little longer and more memory**, because every switch position is built then: 0.25 seconds and 80 MB at most, for the Rockerverb, SLO-100 and Dual Rectifier. The BE-100 now has more than 128 circuits, like the Mark IIC+, so it builds each one when you flip to it.
 
 ## Figment Preamp
 
