@@ -20,6 +20,8 @@ all three sleeves joined
 - Use a metal box, joined to the sleeves. Mount the resistor right at the GUITAR and INPUT tips and keep the lead to the TONE jack away from them: 1 pF across the resistor already matters at 20 kHz.
 - The box can sit at either end of the guitar's cable. At the interface's end it measures guitar and cable together, which is what a pedal sees.
 
+[`box.html`](box.html) shows a layout of the box in 3D; open it in a browser with an internet connection. It goes further than the circuit above: a small capacitor across the resistor, and a copper-covered wall between INPUT and TONE with a hole for the two. The capacitor has no value yet.
+
 ## Connections
 
 | | From | To |

@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Impedance box in 3D</title>
+<meta name="claude:search" content="A 3D model of a small open aluminium project box with three guitar jacks, a copper-covered shield wall and point-to-point wiring, on a wooden workbench with two test plugs. Orbit and zoom it, jump to set views, tap a part to read about it, trace one connection at a time, or push plugs into the jacks to check the fit. Also: impedance detector, enclosure layout, wiring viewer.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap">
+<style>
+:root{color-scheme:light;--ink:#221a12;--soft:#5d4c3b;--paper:#fffdf9;--line:#d8c7b0;--copper:#a34a1c}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:#e6d9c5;color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif;overflow:hidden}
+#stage{position:fixed;inset:0}
+canvas{display:block;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header{position:fixed;top:16px;left:16px;width:min(340px,calc(100vw - 32px));background:var(--paper);padding:14px 18px 16px;border-radius:4px;box-shadow:0 2px 14px #3a240c33}
+h1{font:700 32px/1.05 "Barlow Semi Condensed",Barlow,sans-serif;margin:0 0 6px}
+h2{font:600 18px/1.2 "Barlow Semi Condensed",Barlow,sans-serif;margin:0 0 2px;color:var(--copper)}
+p{margin:0}
+footer{position:fixed;left:16px;right:16px;bottom:16px;display:flex;flex-wrap:wrap;gap:8px;justify-content:center;pointer-events:none}
+fieldset{pointer-events:auto;display:flex;align-items:center;margin:0;border:0;padding:4px;background:var(--paper);border-radius:4px;box-shadow:0 2px 14px #3a240c33;overflow-x:auto}
+fieldset>span{padding:0 6px 0 10px;color:var(--soft);font-size:14px;white-space:nowrap}
+button{font:500 16px/1 Barlow,system-ui,sans-serif;color:var(--ink);cursor:pointer;border:0;background:none}
+fieldset button{height:44px;padding:0 12px;border-radius:3px;white-space:nowrap}
+fieldset button:hover{background:#f1e6d6}
+button[aria-pressed=true],button[aria-pressed=true]:hover{background:var(--ink);color:#fff}
+button:focus-visible{outline:3px solid var(--copper);outline-offset:1px}
+#tags button{position:absolute;left:0;top:0;padding:6px 9px;background:var(--paper);border-radius:3px;font-weight:600;font-size:14px;white-space:nowrap;box-shadow:0 1px 5px #3a240c55;will-change:transform}
+#tags button::after{content:"";position:absolute;left:50%;top:100%;width:2px;height:14px;margin-left:-1px;background:var(--paper)}
+#tags button.on{background:var(--copper);color:#fff}
+@media(max-width:700px){header{padding:10px 14px 12px}h1{font-size:26px}footer{left:8px;right:8px;bottom:8px;gap:6px;justify-content:flex-start}header{left:8px;top:8px;width:calc(100vw - 16px)}fieldset{max-width:100%}p{font-size:15px}}
+</style>
+</head>
+<body>
+<div id="stage"><div id="tags"></div></div>
+<header>
+  <h1>Impedance box</h1>
+  <div aria-live="polite"><h2 id="name" hidden></h2><p id="info">Loading the 3D model…</p></div>
+</header>
+<footer>
+  <fieldset id="views"><span>View</span></fieldset>
+  <fieldset id="trace"><span>Trace</span></fieldset>
+  <fieldset id="show"><span>Show</span></fieldset>
+</footer>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"}}</script>
+<script>
+const LOAD = setTimeout(() => { document.getElementById('info').textContent = 'The 3D library has not loaded. It comes from cdn.jsdelivr.net, so this page needs an internet connection.' }, 12000)
+</script>
+<script type="module">
+import * as THREE from 'three'
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js'
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'
+
+// Millimetres. x: right, y: up, z: towards the viewer. The bench is y = 0.
+const L = 122, W = 66, TALL = 39.5, SKIN = 2          // the box, outside
+const H = 18.75                                       // height of the jacks and of the hole
+const WALL = { x: 14, thick: 2, top: 35.5, hole: 5 }  // the shield; its hole is a radius
+const INPUT_X = -14
+
+const $ = id => document.getElementById(id), V = (x, y, z) => new THREE.Vector3(x, y, z)
+const still = matchMedia('(prefers-reduced-motion: reduce)').matches
+let dirty = true
+
+const renderer = new THREE.WebGLRenderer({ antialias: true })
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2))
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = .92
+$('stage').prepend(renderer.domElement)
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(30, 1, 5, 3000)
+scene.background = new THREE.Color('#e6d9c5'); scene.fog = new THREE.Fog('#e6d9c5', 1250, 2300)
+scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .03).texture
+scene.environmentIntensity = .62
+const sun = new THREE.DirectionalLight('#fff3e2', 2.3)
+sun.position.set(-130, 270, 90); sun.castShadow = true; sun.shadow.mapSize.set(4096, 4096); sun.shadow.radius = 5; sun.shadow.normalBias = .25; sun.shadow.bias = -.0004
+Object.assign(sun.shadow.camera, { left: -170, right: 170, top: 170, bottom: -170, near: 50, far: 600 }); scene.add(sun)
+const fill = new THREE.DirectionalLight('#dfeaff', .5); fill.position.set(200, 160, 120); scene.add(fill)
+const controls = new OrbitControls(camera, renderer.domElement)
+Object.assign(controls, { enableDamping: !still, dampingFactor: .09, minDistance: 32, maxDistance: 1300, maxPolarAngle: 1.5 })
+
+// Textures, all drawn here. A seeded generator keeps them the same every time.
+let seed = 7; const rnd = () => (seed = seed * 16807 % 2147483647) / 2147483647
+function paint(w, h, draw, repeat, colour) {
+  const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h)
+  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8
+  if (repeat) t.repeat.set(...repeat); if (colour) t.colorSpace = THREE.SRGBColorSpace; return t
+}
+const wood = paint(2048, 2048, (g, w, h) => {
+  const n = 6, p = h / n
+  for (let i = 0; i < n; i++) {
+    g.save(); g.beginPath(); g.rect(0, i * p, w, p); g.clip()
+    g.fillStyle = `hsl(${32 + rnd() * 3} ${44 + rnd() * 8}% ${69 + rnd() * 5}%)`; g.fillRect(0, i * p, w, p)
+    const bend = rnd() * 6, amp = 8 + rnd() * 16
+    for (let k = 0; k < 90; k++) {
+      const y0 = (i + rnd()) * p; g.strokeStyle = `hsla(${24 + rnd() * 8},48%,${36 + rnd() * 18}%,${.05 + rnd() * .17})`; g.lineWidth = .6 + rnd() * 3; g.beginPath()
+      for (let x = 0; x <= w; x += 32) g.lineTo(x, y0 + amp * Math.sin(2 * Math.PI * x / w + bend) + 3 * Math.sin(6 * Math.PI * x / w + k))   // whole periods, so it tiles
+      g.stroke()
+    }
+    g.restore(); g.fillStyle = '#5a3a1c'; g.fillRect(0, i * p, w, 2.5)
+  }
+}, [4, 4], true)
+const cast = paint(512, 512, (g, w, h) => {
+  g.fillStyle = '#808080'; g.fillRect(0, 0, w, h)
+  for (let i = 0; i < 16000; i++) { g.fillStyle = `rgba(${rnd() < .5 ? '0,0,0' : '255,255,255'},${rnd() * .2})`; g.beginPath(); g.arc(rnd() * w, rnd() * h, .5 + rnd() * 2, 0, 7); g.fill() }
+}, [1 / 45, 1 / 45])
+const creases = paint(1024, 1024, (g, w, h) => {
+  g.fillStyle = '#808080'; g.fillRect(0, 0, w, h)
+  for (let i = 0; i < 60; i++) {                        // the cardboard under it is not quite flat
+    const x = rnd() * w, y = rnd() * h, q = 90 + rnd() * 170, c = rnd() < .5 ? '0,0,0' : '255,255,255', f = g.createRadialGradient(x, y, 0, x, y, q); f.addColorStop(0, `rgba(${c},.34)`); f.addColorStop(1, `rgba(${c},0)`); g.fillStyle = f; g.fillRect(x - q, y - q, 2 * q, 2 * q)
+  }
+  for (let i = 0; i < 170; i++) {                       // rubbed-down wrinkles
+    const x = rnd() * w, y = rnd() * h, a = rnd() * 6.3, l = 30 + rnd() * 160; g.strokeStyle = `rgba(${rnd() < .5 ? '40,40,40' : '220,220,220'},${.08 + rnd() * .22})`; g.lineWidth = 1 + rnd() * 5
+    g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x + l * Math.cos(a) + rnd() * 30, y + l * Math.sin(a), x + 2 * l * Math.cos(a), y + 2 * l * Math.sin(a) + rnd() * 40); g.stroke()
+  }
+  for (const y of [.31, .64]) { g.fillStyle = '#d8d8d8'; g.fillRect(0, y * h, w, 7); g.fillStyle = '#303030'; g.fillRect(0, y * h + 7, w, 4) }   // where two strips of tape overlap
+}, [1 / 36, 1 / 36])
+
+const M = (color, metalness, roughness, more) => new THREE.MeshStandardMaterial({ color, metalness, roughness, ...more })
+const mat = {
+  alu: M('#c3c6c8', .92, .47, { bumpMap: cast, bumpScale: 1.1 }), nickel: M('#d6d4cd', 1, .2), spring: M('#cfcac0', 1, .3, { side: THREE.DoubleSide }), tin: M('#e8e8ea', 1, .16),
+  copper: M('#f2a06c', 1, .2, { bumpMap: creases, bumpScale: 3.6, envMapIntensity: 1.9 }), card: M('#9a7146', 0, .95, { side: THREE.BackSide }), fibre: M('#6d3a20', 0, .75), dark: M('#0d0d0d', 0, .9),
+  blue: M('#1b56c8', 0, .42), black: M('#18181a', 0, .45), yellow: M('#f0b71c', 0, .34), film: M('#fff', 0, .36, { vertexColors: true }), shell: M('#26272a', .3, .4),
+}
+const ghost = new THREE.MeshStandardMaterial({ color: '#a59683', transparent: true, opacity: .13, depthWrite: false })
+
+// Every mesh knows its part (for a tap) and its net (for the trace).
+const meshes = [], root = new THREE.Group(); scene.add(root)
+function add(parent, geometry, material, part, net) {
+  const m = new THREE.Mesh(geometry, material); m.castShadow = m.receiveShadow = true; Object.assign(m.userData, { part, net, own: material }); parent.add(m); meshes.push(m); return m
+}
+const group = (parent = root) => { const g = new THREE.Group(); parent.add(g); return g }
+
+// A lathe around the x axis: rows of [x, radius].
+const lathe = (rows, n = 48) => new THREE.LatheGeometry(rows.map(([x, r]) => new THREE.Vector2(r, x)), n).rotateZ(-Math.PI / 2)
+const thread = (a, b, r, pitch = .8, deep = .4) => { const o = []; for (let x = a; x < b - 1e-6; x += pitch) o.push([x, r - deep], [Math.min(x + pitch / 2, b), r]); o.push([b, r - deep]); return o }
+// Sheet metal: a path in x and y, given a thickness, as wide as told in z.
+function strip(points, width, thick = .7, smooth = 0) {
+  let p = points.map(q => new THREE.Vector2(...q)); if (smooth) p = new THREE.SplineCurve(p).getPoints(smooth)
+  const side = s => p.map((q, i) => { const d = p[Math.min(i + 1, p.length - 1)].clone().sub(p[Math.max(i - 1, 0)]).normalize(); return new THREE.Vector2(q.x - s * d.y * thick / 2, q.y + s * d.x * thick / 2) })
+  return new THREE.ExtrudeGeometry(new THREE.Shape([...side(1), ...side(-1).reverse()]), { depth: width, bevelEnabled: false }).translate(0, 0, -width / 2)
+}
+const tube = (points, r, tension = .5) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points, false, 'catmullrom', tension), 160, r, 14)
+const bent = (points, r) => { const c = new THREE.CurvePath(); points.slice(1).forEach((p, i) => c.add(new THREE.LineCurve3(points[i], p))); return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(c.getSpacedPoints(60), false, 'centripetal'), 200, r, 12) }
+function solder(parent, at, r, part, net, squash = [1, .75, 1]) { const m = add(parent, new THREE.SphereGeometry(r, 28, 18).scale(...squash), mat.tin, part, net); m.position.copy(at); return m }
+function rounded(w, h, r, at = () => new THREE.Shape()) {
+  const s = at(), x = w / 2, y = h / 2; s.moveTo(-x + r, -y); s.lineTo(x - r, -y); s.absarc(x - r, -y + r, r, -Math.PI / 2, 0); s.lineTo(x, y - r); s.absarc(x - r, y - r, r, 0, Math.PI / 2); s.lineTo(-x + r, y); s.absarc(-x + r, y - r, r, Math.PI / 2, Math.PI); s.lineTo(-x, -y + r); s.absarc(-x + r, -y + r, r, Math.PI, Math.PI * 1.5); return s
+}
+
+// The bench
+{ const m = new THREE.Mesh(new THREE.PlaneGeometry(2600, 2600).rotateX(-Math.PI / 2), M('#fff', 0, .62, { map: wood })); m.receiveShadow = true; scene.add(m) }
+
+// The box: four walls, a floor and the posts for the lid's screws
+{
+  const up = g => g.rotateX(-Math.PI / 2), shape = rounded(L - .8, W - .8, 5.6), e = .4; shape.holes.push(rounded(L - 2 * SKIN + .8, W - 2 * SKIN + .8, 4, () => new THREE.Path()))
+  add(root, up(new THREE.ExtrudeGeometry(shape, { depth: TALL - 2 * e, bevelThickness: e, bevelSize: e, bevelSegments: 3, curveSegments: 16 })).translate(0, e, 0), mat.alu, 'box', 'ground')
+  add(root, up(new THREE.ExtrudeGeometry(rounded(L - 2, W - 2, 5), { depth: SKIN, bevelEnabled: false })).translate(0, .1, 0), mat.alu, 'box', 'ground')
+  for (const x of [-1, 1]) for (const z of [-1, 1]) {
+    const at = [x * (L / 2 - 5.6), 0, z * (W / 2 - 5.6)]
+    add(root, new THREE.CylinderGeometry(3.9, 4.3, TALL - 1, 28).translate(at[0], TALL / 2 - .1, at[2]), mat.alu, 'box', 'ground')
+    add(root, new THREE.CylinderGeometry(1.5, 1.5, .1, 20).translate(at[0], TALL - .55, at[2]), mat.dark, 'box', 'ground')
+  }
+}
+
+// A plug, along x: its shoulder is at 0 and its tip at 30.5
+function plug(parent, part, sleeve, tip) {
+  add(parent, lathe([[0, 0], [0, 3.17], [20.4, 3.17], [20.6, 2.9], [20.6, 0]]), mat.nickel, part, sleeve)
+  add(parent, lathe([[20.6, 0], [20.6, 3.1], [22.1, 3.1], [22.1, 0]]), mat.black, part, null)
+  add(parent, lathe([[22.1, 0], [22.1, 3], [22.6, 3.1], [24.2, 3], [25.4, 2.4], [26.2, 2.25], [27, 2.75], [27.7, 2.95], [28.6, 2.6], [29.8, 1.5], [30.3, .8], [30.5, 0]]), mat.nickel, part, tip)
+}
+
+// An open-frame jack. Its own axes: x into the box from the outer face of the wall, y towards the side with the lugs.
+const cables = group(); cables.visible = false
+function jack(part, net, at, into, side) {
+  const g = group(); g.matrixAutoUpdate = false; g.matrix.makeBasis(into, side, into.clone().cross(side)).setPosition(at); g.updateMatrixWorld(true)
+  add(g, lathe([[-6, 3.3], [-6, 4.3], ...thread(-5.7, SKIN, 4.75), [SKIN, 6], [3.4, 6], [3.4, 3.3], [-6, 3.3]]), mat.nickel, part, 'ground')
+  for (const x of [-1, 3.2]) add(g, lathe([[x, 0], [x, 3.3]]), M('#0d0d0d', 0, .9, { side: THREE.DoubleSide }), part, 'ground')     // the bore's shade
+  add(g, lathe([[-.7, 4.7], [-.7, 7.6], [0, 7.6]]), mat.nickel, part, 'ground')                          // washer
+  add(g, new THREE.CylinderGeometry(7.3, 7.3, 2.2, 6).rotateZ(Math.PI / 2).translate(-1.8, 0, 0), mat.nickel, part, 'ground')
+  const plate = rounded(16, 16, 2.5); plate.holes.push(new THREE.Path().absarc(0, 0, 4.7, 0, 7)); add(g, new THREE.ExtrudeGeometry(plate, { depth: 1.1, bevelEnabled: false }).rotateY(Math.PI / 2).translate(SKIN, 0, 0), mat.nickel, part, 'ground')
+  add(g, strip([[2.6, 7.4], [3.4, 8], [16, 8]], 9, 1.1), mat.nickel, part, 'ground')                          // the frame's arm
+  add(g, strip([[10, 11.8], [12, 12], [12.6, 13.4], [13, 18]], 3.4, .7), mat.spring, part, 'ground')            // sleeve lug
+  for (const y of [9.1, 10.9]) add(g, new THREE.BoxGeometry(6, .8, 8.4).translate(12.6, y, 0), mat.fibre, part, null)
+  add(g, new THREE.CylinderGeometry(1.5, 1.5, 5, 20).translate(12.6, 10, 0), mat.nickel, part, 'ground')              // rivet
+  add(g, strip([[10, 10], [16, 10], [18, 8], [20, 2.7], [20.9, 2.9], [23.5, 6]], 5, .6, 60), mat.spring, part, net)   // tip spring
+  add(g, strip([[14, 10], [18, 10.6], [25, 11.5]], 3.4, .6), mat.spring, part, net)                         // tip lug
+  const world = (x, y, z = 0) => g.localToWorld(V(x, y, z))
+  // the same jack with a cable in it
+  const c = group(cables); c.matrixAutoUpdate = false; c.matrix.copy(g.matrix).multiply(new THREE.Matrix4().makeTranslation(-6, 0, 0)); plug(c, part, 'ground', net)
+  add(c, lathe([[0, 0], [0, 6.6], [-2, 7], [-34, 7], [-37, 5.4], [-50, 3.6], [-50, 0]].reverse()), mat.shell, part, null)
+  const o = at.clone().addScaledVector(into, -54), away = into.clone().negate(), q = (d, y) => o.clone().addScaledVector(away, d).setY(y)
+  add(cables, tube([q(-2, H), q(12, H - 1), q(45, 6), q(80, 3), q(700, 3)], 3), mat.black, part, null)
+  return { tip: world(23.4, 11.4), sleeve: world(12.9, 16.6) }
+}
+const X = V(1, 0, 0), Z = V(0, 0, 1), minus = v => v.clone().negate()
+const guitar = jack('guitar', 'signal', V(-L / 2, H, 0), X, minus(Z)), input = jack('input', 'signal', V(INPUT_X, H, -W / 2), Z, X), tone = jack('tone', 'tone', V(L / 2, H, 0), minus(X), minus(Z))
+
+// The shield: cardboard in copper tape
+const shield = group()
+{
+  const s = new THREE.Shape(), w = W / 2 - SKIN - .1, e = .25; s.moveTo(-w, SKIN + .1); s.lineTo(w, SKIN + .1); s.lineTo(w, WALL.top); s.lineTo(-w, WALL.top); s.closePath(); s.holes.push(new THREE.Path().absarc(0, H, WALL.hole + e, 0, 2 * Math.PI))
+  add(shield, new THREE.ExtrudeGeometry(s, { depth: WALL.thick - 2 * e, bevelThickness: e, bevelSize: e, bevelOffset: 0, bevelSegments: 2, curveSegments: 48 }).rotateY(-Math.PI / 2).translate(WALL.x + WALL.thick / 2 - e, 0, 0), mat.copper, 'shield', 'ground')
+  add(shield, new THREE.CylinderGeometry(WALL.hole - .03, WALL.hole - .03, 1.1, 48, 1, true).rotateZ(Math.PI / 2).translate(WALL.x, H, 0), mat.card, 'shield', null)
+}
+
+// A quarter-watt metal-film resistor, 6.4 mm long, along x. The bands are vertex colours.
+const BANDS = { black: '#151515', brown: '#6b3410', red: '#c8201c', yellow: '#f5d020', violet: '#6b3fa0' }
+function resistor(parent, at, bands, part) {
+  const n = 160, rows = []; for (let i = 0; i <= n; i++) { const x = -3.2 + 6.4 * i / n, a = Math.abs(x), end = Math.max(0, (a - 2.8) / .4); rows.push([x, (1 + .2 * THREE.MathUtils.smoothstep(a, 1.5, 2.1)) * Math.sqrt(Math.max(1 - end * end, .06))]) }
+  const g = lathe(rows, 32), p = g.attributes.position, places = [-2.3, -1.2, -.4, .4, 2.2], c = new THREE.Color(), colours = []
+  for (let i = 0; i < p.count; i++) { const k = places.findIndex(q => Math.abs(p.getX(i) - q) < .24); c.set(k < 0 ? '#58a9da' : BANDS[bands[k]]); colours.push(c.r, c.g, c.b) }
+  g.setAttribute('color', new THREE.Float32BufferAttribute(colours, 3)); const m = add(parent, g, mat.film, part, 'bridge'); m.position.copy(at); return m
+}
+
+// Resistor and capacitor in the hole. Both stay inside a circle of 3.7 mm; the hole's radius is 5.
+{
+  const y = H - 2, x = WALL.x, a = V(x - 3, y, 0), b = V(x + 3, y, 0)
+  resistor(root, V(x, y, 0), ['yellow', 'violet', 'black', 'yellow', 'brown'], 'resistor')
+  add(root, bent([a, V(4.5, y, 0), V(-.5, H - .3, -7), input.tip], .32), mat.tin, 'resistor', 'signal')
+  add(root, bent([b, V(28, y, 0), V(34, H - .3, -8), tone.tip], .32), mat.tin, 'resistor', 'tone')
+  add(root, new THREE.SphereGeometry(1, 32, 24).scale(2, 2, .8).translate(x, H + 1.65, 0), mat.yellow, 'capacitor', 'bridge')
+  for (const [s, net] of [[-1, 'signal'], [1, 'tone']]) {
+    add(root, tube([V(x + s * 1.2, H + .6, 0), V(x + s * 2.6, H + .1, 0), V(x + s * 4.4, H - .5, 0), V(x + s * 4.9, y, 0)], .25), mat.tin, 'capacitor', net)
+    solder(root, V(x + s * 4.9, y, 0), .62, 'capacitor', net, [1.4, .85, .85])
+  }
+}
+
+// The two wires, each with a stripped end at every joint
+{
+  const lift = (p, x, y, z) => V(p.x + x, p.y + y, p.z + z)
+  add(root, tube([lift(guitar.tip, .6, .6, 0), lift(guitar.tip, 4, 5.5, 1), V(INPUT_X - 1, H + 8, -8.5), lift(input.tip, -3.5, 5.5, 0), lift(input.tip, -.4, .6, 0)], .85), mat.blue, 'signal', 'signal')
+  const dot = V(WALL.x - WALL.thick / 2, 27.5, -20)
+  const runs = [
+    [lift(guitar.sleeve, 0, .4, 0), lift(guitar.sleeve, 4, -3, -2), V(-37, 6, -20), V(-14, 4, -20), V(-1, 7, -21), lift(input.sleeve, -.6, -4, .5), lift(input.sleeve, 0, -.4, 0)],
+    [lift(input.sleeve, 0, .4, 0), lift(input.sleeve, 2, 4.5, 0), lift(dot, -3.6, -1, 0), lift(dot, -.7, 0, 0)],
+    [lift(dot, -.7, 0, 0), lift(dot, -1.4, 5, 0), V(WALL.x, WALL.top + 1.3, -20), V(WALL.x + 3.6, 31, -20), V(30, 22, -21), lift(tone.sleeve, -4, 3, -1), lift(tone.sleeve, 0, .4, 0)],
+  ]
+  for (const r of runs) add(root, tube(r, .85), mat.black, 'earth', 'ground')
+  solder(root, dot, 2.3, 'earth', 'ground', [.55, 1, 1])
+  for (const [j, net] of [[guitar, 'signal'], [input, 'signal'], [tone, 'tone']]) { solder(root, j.tip, 1.35, net === 'tone' ? 'resistor' : 'signal', net); solder(root, j.sleeve, 1.4, 'earth', 'ground') }
+}
+
+// Test plugs: unscrewed, with the barrel next to them
+function tester(part, x, z, turn, resist) {
+  const g = group(); g.position.set(x, 6.3, z); g.rotation.set(0, turn, -.095, 'YXZ'); plug(g, part, 'test', 'test')
+  add(g, lathe([[-10.5, 0], [-10.5, 4.6], ...thread(-10.2, -2.6, 5.1), [-2.6, 6.3], [-.4, 6.3], [0, 5.8], [0, 3]]), mat.nickel, part, 'test')
+  add(g, lathe([[-12, 0], [-12, 3.2], [-10.5, 3.2]]), mat.fibre, part, 'test')
+  add(g, strip([[-10, .6], [-13, .6], [-18, 1]], 3.6, .7), mat.nickel, part, 'test')
+  add(g, strip([[-10, -4.2], [-32, -4.2]], 5.5, .8), mat.nickel, part, 'test')
+  for (const s of [-1, 1]) add(g, new THREE.BoxGeometry(5, 4.6, .8).translate(-29.4, -2.2, s * 2.7), mat.nickel, part, 'test')   // cable clamp
+  const a = V(-15.6, 1.4, 0), b = V(-26, -3.6, 0)
+  if (resist) { resistor(g, V(-20.7, 4.4, 0), ['brown', 'black', 'black', 'red', 'brown'], part).rotation.y = Math.PI; add(g, bent([a, V(-15.9, 4.4, 0), V(-17.7, 4.4, 0)], .32), mat.tin, part, 'test'); add(g, bent([V(-23.6, 4.4, 0), V(-25.9, 4.4, 0), b], .32), mat.tin, part, 'test') }
+  else add(g, tube([a, V(-16.6, 4.2, 0), V(-21, 5.2, 0), V(-25.4, 3, 0), b], .8), M('#d99a66', 1, .25), part, 'test')
+  solder(g, a, 1.5, part, 'test'); solder(g, b, 1.6, part, 'test')
+  const s = group(); s.position.set(x - 14, 7.4, z + 21); s.rotation.y = turn + .22
+  add(s, lathe([[-19, 5.9], [-19, 6.9], [-18.4, 7.4], [12, 7.4], [17, 5], [19, 4.4], [19, 3.4], [16, 3.9], [11, 6], [-19, 5.9]]), M('#cfcdc6', 1, .24, { side: THREE.DoubleSide }), part, 'test')
+}
+tester('short', -32, 62, .1, false); tester('ten', 52, 64, -.07, true)
+
+// Printed labels: on the walls over the jacks, and on the bench beside the plugs
+await Promise.race([document.fonts.load('700 90px "Barlow Semi Condensed"').catch(() => 0), new Promise(r => setTimeout(r, 2500))])
+function sticker(text, w, h, part) {
+  const t = paint(512, Math.round(512 * h / w), (g, a, b) => { g.fillStyle = '#fbf9f3'; g.fillRect(0, 0, a, b); g.fillStyle = '#1b1713'; g.font = `700 ${b * .72}px "Barlow Semi Condensed",Arial,sans-serif`; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, a / 2, b * .54) }, null, true)
+  const m = add(root, new THREE.PlaneGeometry(w, h), M('#fff', 0, .7, { map: t }), part, 'paper'); m.castShadow = false; return m
+}
+{
+  let m = sticker('GUITAR', 25, 7, 'guitar'); m.position.set(-L / 2 - .12, 32, 0); m.rotation.y = -Math.PI / 2
+  m = sticker('TONE', 19, 7, 'tone'); m.position.set(L / 2 + .12, 32, 0); m.rotation.y = Math.PI / 2
+  m = sticker('INPUT', 21, 7, 'input'); m.position.set(INPUT_X, 32, -W / 2 - .12); m.rotation.y = Math.PI
+  for (const [t, x, w, part] of [['SHORT', -9, 26, 'short'], ['10k', 73, 18, 'ten']]) { m = sticker(t, w, 9, part); m.position.set(x, .15, 82); m.rotation.set(-Math.PI / 2, 0, .05) }
+}
+
+// What each part is. `at` is where its label points; the order decides which label stays when two would overlap.
+const PARTS = {
+  guitar: ['GUITAR', V(-L / 2 + 3, H + 8, 0), 'Open-frame mono jack in the middle of the left wall. The guitar plugs in here. Its tip goes straight to INPUT.'],
+  input: ['INPUT', V(INPUT_X, H + 8, -W / 2 + 3), 'Open-frame mono jack in the long wall, left of the middle. It goes to the interface’s input 1.'],
+  tone: ['TONE', V(L / 2 - 3, H + 8, 0), 'Open-frame mono jack in the middle of the right wall. The interface’s output 3 sends the measuring tones in here.'],
+  resistor: ['Resistor', V(WALL.x - 8, H - 2, 0), 'Quarter-watt metal film, from the INPUT tip to the TONE tip, through the middle of the hole. Drawn as 4.7 MΩ, the value in the project’s README.'],
+  capacitor: ['Capacitor', V(WALL.x, H + 3.6, 0), 'Small ceramic disc soldered across the resistor. Its value is not decided in the description, and the README’s circuit does not have it yet.'],
+  shield: ['Copper shield', V(WALL.x, WALL.top, 18), 'Stiff cardboard wrapped in copper tape, joined to ground. The hole is 10 mm wide; the parts in it are drawn with more than 1 mm of air on every side.'],
+  signal: ['Blue wire', V(INPUT_X - 6, H + 8, -9), 'Joins the GUITAR tip to the INPUT tip. It passes over the end of the INPUT jack.'],
+  earth: ['Ground wire', V(29, 22.5, -21), 'Black. Joins the three sleeves and is soldered to the copper on its way. It crosses the shield over the top edge.'],
+  box: ['Box, 122 × 66 mm', V(-32, 20, W / 2), 'Raw die-cast aluminium, lid off. The description gives no depth: 39.5 mm is assumed here, as in the common 125B size.'],
+  short: ['SHORT plug', V(-20, 9, 62), 'Tip and sleeve joined with thick bare wire.'],
+  ten: ['10k plug', V(64, 9, 64), 'A 10 kΩ resistor from tip to sleeve: the known resistor for calibration. Measure it with a multimeter and type in the real value.'],
+}
+const HINT = 'Drag to turn, scroll or pinch to zoom. Tap a part or its label to read about it.'
+let picked = null
+function pick(k) {
+  picked = k === picked ? null : k; $('name').hidden = !picked; $('name').textContent = picked ? PARTS[picked][0] : ''; $('info').textContent = picked ? PARTS[picked][2] : HINT
+  for (const [q, b] of tags) b.classList.toggle('on', q === picked); dirty = true
+}
+const tags = Object.entries(PARTS).map(([k, p]) => { const b = document.createElement('button'); b.type = 'button'; b.id = 'tag-' + k; b.textContent = p[0]; b.onclick = () => pick(k); $('tags').append(b); return [k, b] })
+let labels = true, faded = new Set()    // faded: parts that the trace leaves out
+function place() {
+  const w = innerWidth, h = innerHeight, head = document.querySelector('header').getBoundingClientRect(), foot = document.querySelector('footer').getBoundingClientRect(), taken = [head, { left: 0, right: w, top: foot.top, bottom: h }]
+  for (const [k, b] of [...tags].sort((p, q) => (q[0] === picked) - (p[0] === picked))) {
+    const p = PARTS[k][1].clone().project(camera), x = (p.x + 1) / 2 * w, y = (1 - p.y) / 2 * h, bw = b.offsetWidth || 90, bh = b.offsetHeight || 30
+    const r = { left: x - bw / 2 - 3, right: x + bw / 2 + 3, top: y - bh - 17, bottom: y - 11 }
+    const ok = labels && !faded.has(k) && p.z < 1 && r.left > 0 && r.right < w && r.top > 0 && (k !== 'shield' || shield.visible) && !taken.some(q => r.left < q.right && r.right > q.left && r.top < q.bottom && r.bottom > q.top)
+    b.style.visibility = ok ? 'visible' : 'hidden'; if (ok) { taken.push(r); b.style.transform = `translate(${Math.round(x - bw / 2)}px,${Math.round(y - bh - 14)}px)` }
+  }
+}
+
+// Views: where the camera is, and what it looks at
+const VIEWS = {
+  bench: ['Bench', V(-28, 262, 246), V(7, 0, 27)], above: ['Above', V(0, 400, 22), V(0, 0, 21.5)], wiring: ['Wiring', V(-6, 150, 62), V(0, H, -5)],
+  hole: ['Hole', V(-24, 70, 40), V(WALL.x - 1, H, -1)], plugs: ['Test plugs', V(8, 190, 232), V(8, 0, 74)],
+}
+let flight = null
+function go(k, now) {
+  const [, p, t] = VIEWS[k], tight = Math.max(1, 1.35 / camera.aspect), to = p.clone().sub(t).multiplyScalar(tight).add(t); mark('views', k)
+  if (now || still) { camera.position.copy(to); controls.target.copy(t); controls.update(); dirty = true } else flight = { t0: performance.now(), p0: camera.position.clone(), q0: controls.target.clone(), to, t }
+}
+const mark = (id, k) => { for (const b of $(id).querySelectorAll('button')) b.setAttribute('aria-pressed', b.id === id + '-' + k) }
+function buttons(id, list, press) { for (const [k, text, on] of list) { const b = document.createElement('button'); b.type = 'button'; b.id = id + '-' + k; b.textContent = text; b.setAttribute('aria-pressed', !!on); b.onclick = () => press(k, b); $(id).append(b) } }
+buttons('views', Object.entries(VIEWS).map(([k, v]) => [k, v[0]]), k => go(k))
+buttons('trace', [['all', 'Everything', 1], ['signal', 'Guitar to input'], ['tone', 'Tone'], ['ground', 'Ground']], k => {
+  mark('trace', k); faded = new Set(Object.keys(PARTS))
+  for (const m of meshes) { const n = m.userData.net, on = k === 'all' || n === k || n === 'paper' || n === 'bridge' && k !== 'ground'; m.material = on ? m.userData.own : ghost; m.castShadow = on && n !== 'paper'; if (on && n !== 'paper') faded.delete(m.userData.part) }
+  dirty = true
+})
+buttons('show', [['labels', 'Labels', 1], ['shield', 'Shield', 1], ['cables', 'Cables']], (k, b) => {
+  const on = b.getAttribute('aria-pressed') !== 'true'; b.setAttribute('aria-pressed', on); if (k === 'labels') labels = on; else (k === 'shield' ? shield : cables).visible = on; dirty = true
+})
+
+// A tap picks a part; a drag does not.
+let down = null; const ray = new THREE.Raycaster()
+renderer.domElement.addEventListener('pointerdown', e => { down = [e.clientX, e.clientY]; flight = null })
+renderer.domElement.addEventListener('pointerup', e => {
+  if (!down || Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return
+  ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera)
+  const seen = o => { for (; o; o = o.parent) if (!o.visible) return false; return true }, hit = ray.intersectObjects(meshes, false).find(h => seen(h.object) && h.object.material !== ghost), k = hit?.object.userData.part
+  if (k !== picked && (k || picked)) pick(k || picked)
+})
+controls.addEventListener('start', () => { flight = null; mark('views', '') }); controls.addEventListener('change', () => dirty = true)
+function size() { const w = innerWidth, h = innerHeight; camera.aspect = w / h; camera.updateProjectionMatrix(); renderer.setSize(w, h); dirty = true }
+addEventListener('resize', size)
+const named = () => VIEWS[location.hash.slice(1)] ? location.hash.slice(1) : 'bench'
+addEventListener('hashchange', () => go(named()))
+size(); go(named(), true); clearTimeout(LOAD); $('info').textContent = HINT
+renderer.setAnimationLoop(now => {
+  if (flight) { const u = Math.min((now - flight.t0) / 700, 1), s = u * u * (3 - 2 * u); camera.position.lerpVectors(flight.p0, flight.to, Math.max(s, 0)); controls.target.lerpVectors(flight.q0, flight.t, Math.max(s, 0)); dirty = true; if (u >= 1) flight = null }
+  controls.update(); if (dirty) { dirty = false; renderer.render(scene, camera); place() }
+})
+</script>
+</body>
+</html>
