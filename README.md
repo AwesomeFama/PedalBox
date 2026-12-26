@@ -361,12 +361,14 @@ With the knobs as they start it gives 153 W at 1 kHz up to 5 % distortion, and 2
 
 **Input** picks the jack. High goes through the whole preamp, Low skips the first tube. Gain is what Marshall calls Preamp Volume.
 
-| Every knob full, 1 kHz | [Marshall's figures](https://www.drtube.com/schematics/marshall/2204specs.gif) | Here |
-|---|---|---|
-| Low | 90 W at 10 % distortion with 17 mV | 96 W at 9 % with 17 mV |
-| High | the same with 0.1 mV | 16 W with 0.1 mV, 73 W at 6 % with 0.2 mV |
+| Input needed, every knob full, 1 kHz | High | Low | Low / High |
+|---|---|---|---|
+| Here, for 50 W | 0.16 mV | 10.3 mV | 63 |
+| [Marshall's sheet for the 2203](https://www.drtube.com/schematics/marshall/2203specs.gif) | 0.15 mV | 10 mV | 67 |
+| [Marshall's sheet for the 2204](https://www.drtube.com/schematics/marshall/2204specs.gif) | 0.1 mV | 17 mV | 170 |
 
-- **High is about 6 dB less sensitive than Marshall says.** The reason was not found.
+- **Marshall's two figures for the 2204 do not fit its own circuit.** High has one tube more than Low, so Low / High is the gain of that tube. A 12AX7 cannot reach 170: its amplification factor is about 100. The 2203 has the same [preamp](https://www.drtube.com/schematics/marshall/2203prem.gif), and its sheet agrees with the amp here. The sheets do not say at which power they measured; 50 W is an assumption.
+- **Power:** 96 W at 9 % distortion, with 17 mV into Low. Marshall says 90 W at 10 %.
 
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|
