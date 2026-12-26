@@ -9,7 +9,7 @@
 .led 0 25.4
 .foot 0 -45.1
 *       name     x mm    y mm  start
-.knob   Volume  -16.5    38.1  0.5
+.knob   Volume  -16.5    38.1  0.38
 .knob   Fuzz     16.5    38.1  0.7
 .knob   Bias    -16.5    12.7  0.3
 .knob   Input    16.5    12.7  0.7

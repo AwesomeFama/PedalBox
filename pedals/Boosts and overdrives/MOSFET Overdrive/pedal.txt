@@ -5,5 +5,5 @@
 .led 0 12.7
 .foot 0 -45.1
 .knob Gain              -15  38.1
-.knob Volume             15  38.1
+.knob Volume             15  38.1  0.6
 .circuit "robine-mosfet-overdrive.cir"

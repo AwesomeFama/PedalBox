@@ -22,7 +22,7 @@
 .size 119 94
 .led 0 -9
 .foot 0 -36
-.volts 5 55
+.volts 5 980
 .knob Volume   -44 26 0.5
 .knob Treble   -22 26 0.5
 .knob Middle     0 26 0.5

@@ -178,7 +178,8 @@ These also play robine-spice's files and models unchanged, except the 6V6 of the
 
 - **None of these is shown to sound like the real thing.** robine-spice's own comparisons with captures of the real devices mostly found them different, and we have made none.
 - **The preamps and amps need a cabinet after them**, as an impulse response in the next plugin. The four whole amps play into a fixed resistor, not a speaker.
-- **Volts out differ.** An amp puts out tens of volts, so each of these files says how many volts are digital full scale. Resting the mouse on **Out** shows it.
+- **Volts out differ.** Each of these files says how many volts are digital full scale, chosen so that every amp starts about 6 dB louder than the dry guitar. An amp's own volume knobs start where they sound right, so turning them up still gets loud. Resting the mouse on **Out** shows the volts.
+- **The pedals start at a similar level**, between 3 dB quieter and 8 dB louder than the guitar, through their own volume knobs. At 5 V to full scale both ways they keep their real volts, so one can follow another.
 - **Extreme input costs more.** With 5 V noise or a 5 V tone at 15 kHz the whole amps can need more than a core. With the guitar 20 times louder they do not.
 - ngspice itself stops on some of the whole amps' settings unless each node gets 0.1 pF to ground. Those were compared that way.
 
@@ -625,7 +626,7 @@ ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a 
 | Input | how much of the guitar reaches the first stage. Fully down the pedal is nearly clean |
 | Fuzz | how hard the last JFET is driven. It does not go down to silence |
 | Bias | the voltage at the last JFET's drain, 7.7 V fully down and 0.2 V fully up. A chord is loudest from about 0.15 to 0.3. Fully down it is 10 dB quieter, and fully up 29 dB |
-| Volume | as loud as the guitar at about 0.3, and 9 dB louder where it starts |
+| Volume | as loud as the guitar at about 0.3, 4 dB louder where it starts, 0.38, and 9 dB louder at 0.5 |
 
 - **The J201s are fitted to the readings printed on the schematic**, a model for each: the gate voltage at 5 µA and at 1.2 mA, and the current with gate and source joined. The models agree with them to 0.01 V and 0.01 mA. Their capacitances are estimates.
 - **Another J201 in the last stage needs another Bias.** At the strong end of the data sheet, -1.5 V and 1 mA, a chord is 21 dB quieter where Bias starts, and 4 dB quieter with Bias at 0.15.
@@ -762,7 +763,7 @@ Three versions, each from Kit Rae's drawings: the [Triangle](pedals/Fuzzes/Big%2
 
 | Knob | What it does |
 |---|---|
-| Volume | already 18 dB louder than the guitar at 0.3, where it starts |
+| Volume | as loud as the guitar at about 0.05, 6 dB louder at 0.09, where it starts, and already 16 dB louder at 0.3 |
 | Gate | right stops squeals and cuts notes off |
 | Comp | right takes the attack away. Fully right the sound gets thin and 9 dB quieter |
 | Drive | the amount of fuzz. It also sets whether a squeal is a growl or a whistle |

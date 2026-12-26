@@ -5,7 +5,7 @@
 .size 119 94
 .led 0 -9
 .foot 0 -36
-.volts 5 100
+.volts 5 460
 .knob Volume            -36    24
 .knob Treble            -12    24
 .knob Bass               12    24

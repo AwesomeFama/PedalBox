@@ -4,7 +4,7 @@
 .size 138 94
 .led 0 -9
 .foot 0 -36
-.volts 5 50
+.volts 5 960
 .knob Brite           -57      24
 .knob Normal          -38      24
 .knob Bass            -19      24

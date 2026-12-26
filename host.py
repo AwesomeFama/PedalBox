@@ -97,15 +97,19 @@ def pedal(folder):
     """The project data of a freshly chosen pedal: what the plugin would have saved."""
     return f'PEDALBOX 1\nfile {folder}\nbypass 0\ninput 0\noutput 0\ntext\n'.encode()+re.sub(rb'(?m)^\.circuit "(.+?)"\r?\n', lambda m: b'.spice "'+m[1]+b'"\n'+(where(folder)/m[1].decode()).read_bytes()+b'.endspice\n', (where(folder)/'pedal.txt').read_bytes())
 
+def top(folder):
+    """Volts that come out as digital full scale."""
+    m = re.search(r'(?m)^\.volts\s+(\S+)(?:[ \t]+(\S+))?', (where(folder)/'pedal.txt').read_text(encoding='utf-8')); return float(m[2] or m[1]) if m else 5.
+
 def diff(a, b): return float(np.sum((a-b)**2)/np.sum(b**2))
 
 def sound():
     sys.path.insert(0, str(HERE)); from check import play, feed, SPANS, BENDER, BOARD
     u = feed(SPANS['second chord'])[:96000]; x = (u/5).astype(np.float32); fine = lambda ok: 'ok ' if ok else 'BAD'
-    def same(label, file, folder, rate=48000, block=512, full=5, **k):
+    def same(label, file, folder, rate=48000, block=512, **k):
         b = Box(); assert b.load(pedal(folder)); b.start(rate, block)
         n = b.names(); b.put(**{q: (v/2 if q == 'Mode' else v) for q, v in k.items()}); b.v.reset(b.p); b.run(np.zeros(rate//5, np.float32), block); y = b.run(x, block)
-        ref, s = play(file, np.concatenate([np.zeros(rate//5), x.astype(float)*5]), 'host', rate=rate, **k); ref = ref[rate//5:]; late = b.latency.get(b.p); e = diff(y[0][late:], ref[:len(x)-late]/full)
+        ref, s = play(file, np.concatenate([np.zeros(rate//5), x.astype(float)*5]), 'host', rate=rate, **k); ref = ref[rate//5:]; late = b.latency.get(b.p); e = diff(y[0][late:], ref[:len(x)-late]/top(folder))
         print(fine(e < 1e-9 and np.array_equal(y[0], y[1]) and not s['stuck']), f'{label}: differs from the test program by {e:.1e}, {s["stuck"]} samples unsolved, delay {late}, load {100*b.took/(len(x)/rate):.1f} %, slowest block {100*b.peak/(block/rate):.0f} %'); b.close()
     for m in range(3): same(f'Silicon Bender mode {m}', BENDER, 'Silicon Bender', Mode=m, Attack=.5, Bias=.5, Tone=1, Input=1, Level=.7)
     same('breadboard, blocks of 37', BOARD, 'Silicon Bender breadboard', block=37, Attack=1, Bias=.2, Level=.5); same('96 kHz', BENDER, 'Silicon Bender', rate=96000, Mode=2, Attack=.3, Bias=.6, Tone=.5, Input=1, Level=.7)
@@ -113,8 +117,8 @@ def sound():
     box = lambda n: next(where(n).glob('*.cir'))                    # op-amp pedals: the plugin's pedal.txt against the bare netlist
     same('Tube Screamer TS9', box('Tube Screamer TS9'), 'Tube Screamer TS9', Drive=.8, Tone=.3, Level=.6); same('Klon Centaur', box('Klon Centaur'), 'Klon Centaur', Gain=.7, Treble=.6, Output=.4)
     same('Orange Squeezer, knobs renamed', where('Orange Squeezer')/'pedal.txt', 'Orange Squeezer', Bias=.3, Volume=.8); same('MXR Phase 90', box('MXR Phase 90'), 'MXR Phase 90', Speed=.9, Trimmer=.56)
-    tube = lambda n, full=5, **k: same(n, where(n)/'pedal.txt', n, full=full, **k)   # tubes, MOSFETs and coils
-    tube('Dunlop Cry Baby', Pedal=.8); tube('Fulltone OCD', Drive=.9); tube('JCM800 Preamp', 75, Gain=.8); tube('Fender 5E3', 30, Volume=.6); tube('Fender 5E3 Iron', 30, Volume=1); tube('Dumble ODS', 55, Channel=1); tube('Vox AC30', 30, Cut=.7); tube('Marshall JCM800', 55, Master=.4); tube('Orange Rockerverb 50', 55, Reverb=.6); tube('Friedman BE-100', 55, Gain=.8); tube('Trainwreck Express', 55, Tubes=1); tube('Marshall 1959 Super Lead', 55, Input=2); tube('Marshall JCM800 2204', 55, Gain=.8); tube('Marshall 1962 Bluesbreaker', 55, Tremolo=1)
+    tube = lambda n, **k: same(n, where(n)/'pedal.txt', n, **k)   # tubes, MOSFETs and coils
+    tube('Dunlop Cry Baby', Pedal=.8); tube('Fulltone OCD', Drive=.9); tube('JCM800 Preamp', Gain=.8); tube('Fender 5E3', Volume=.6); tube('Fender 5E3 Iron', Volume=1); tube('Dumble ODS', Channel=1); tube('Vox AC30', Cut=.7); tube('Marshall JCM800', Master=.4); tube('Orange Rockerverb 50', Reverb=.6); tube('Friedman BE-100', Gain=.8); tube('Trainwreck Express', Tubes=1); tube('Marshall 1959 Super Lead', Input=2); tube('Marshall JCM800 2204', Gain=.8); tube('Marshall 1962 Bluesbreaker', Tremolo=1)
     for n, k in {'Analog Delay': dict(Time=.3), 'Chorus': {}, 'Tape Echo': {}, 'Ambient Reverb': dict(Mod=1), 'PT2399 Echo': dict(Time=.2), 'Optical Tremolo': {}, 'Optical Compressor': {}, 'Transformer Octave': dict(Boost=.9), 'Ring Modulator': dict(Mix=1)}.items(): same(n, where(n)/'pedal.txt', n, **k)   # delay lines, chips, oscillators, photocells, transformers
     for n in ('Arkaim R1', 'Percolator R1'): same(n, where(n)/'pedal.txt', n)   # nodes that only transistors and capacitors reach
     for n, k in {'TTTSNB Preamp': {'Volume 1': .9, 'L-Bright': 1}, 'TTTSNB EQ': {'Low': .6, '80 Hz': .9, '750 Hz': .1}}.items(): same(n, where(n)/'pedal.txt', n, **k)   # knob names with spaces
@@ -247,10 +251,10 @@ def live():
     n = 'Kewpie Fuzz'; plain, bare = one(n, x)[0], one(n, x, guitar=0)[0]
     line.tell(link.PLAYING, **numbers, volume=1, tone=1); ok(diff(one(n, x, guitar=0)[0], bare) < 1e-12, 'with Pickup loading off the measured guitar changes nothing')
     dry = one(n, x, Bypass=1)[0][31:]; print(f'    the filter alone changes this chord by {diff(dry, x[:-31]):.1e}')
-    for q, top in ((n, 5), ('Silicon Bender', 5), ('Fender 5E3', 30), ('Tube Screamer TS9', 5)):   # top: volts that come out as full scale
+    for q in (n, 'Silicon Bender', 'Fender 5E3', 'Tube Screamer TS9'):
         for at in ((1, 1), (.6, .3)):
             line.tell(link.PLAYING, volume=at[0], tone=at[1]); y = one(q, x)[0]; u = one(q, np.append(x, np.zeros(31, np.float32)), Bypass=1)[0][31:]
-            r, s = play(where(q)/'pedal.txt', np.concatenate([np.zeros(9600), u.astype(float)*5]), 'host live', extra=['pickup='+':'.join(map(repr, (*MEASURED[:4], *at))), 'live='+':'.join(map(repr, (*rich, *LOAD)))]); late = s['latency']; r = r[9600:][:len(x)-late]/top; e = diff(y[late:], r); ok(e < 1e-6 and not s['stuck'], f'{q}, volume {at[0]:.0%}, tone {at[1]:.0%}: differs from the test program by {e:.1e}')
+            r, s = play(where(q)/'pedal.txt', np.concatenate([np.zeros(9600), u.astype(float)*5]), 'host live', extra=['pickup='+':'.join(map(repr, (*MEASURED[:4], *at))), 'live='+':'.join(map(repr, (*rich, *LOAD)))]); late = s['latency']; r = r[9600:][:len(x)-late]/top(q); e = diff(y[late:], r); ok(e < 1e-6 and not s['stuck'], f'{q}, volume {at[0]:.0%}, tone {at[1]:.0%}: differs from the test program by {e:.1e}')
     down = one(n, x)[0]; line.tell(link.PLAYING, volume=1, tone=1); up = one(n, x)[0]; ok(diff(up, down) > .01, f'volume and tone matter: {diff(up, down):.1e}')
     both = one(n, x, z, two=1); e = max(diff(both[0], up), diff(both[1], one(n, z)[0])); ok(e < 1e-9, f'in stereo both sides have the guitar: {e:.1e}')
 

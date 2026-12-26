@@ -24,6 +24,7 @@
 .switch L-Bright      22    11.5  "Bright"  "Bright" "Dark"
 .in SRC
 .out OUT
+.volts 5 3
 
 * The guitar side as a buffered pedal or an interface, the supplies, and the next input
 RSOURCE SRC I 1k

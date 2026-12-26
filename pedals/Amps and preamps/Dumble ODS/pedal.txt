@@ -5,7 +5,7 @@
 .size 119 94
 .led 0 -9
 .foot 0 -36
-.volts 5 55
+.volts 5 170
 .rename CleanMaster "Clean master"
 .rename ODTrim "OD trim"
 .rename ODTreble "OD treble"

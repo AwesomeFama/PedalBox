@@ -13,7 +13,7 @@
 .out OUT
 
 *       name        x mm   y mm   start
-.knob   Output      -20.32   38.1   0.1
+.knob   Output      -20.32   38.1   0.05
 .knob   Slope            0   38.1   0.5
 .knob   Input        20.32   38.1   1
 .knob   Notch       -20.32   12.7   0.5

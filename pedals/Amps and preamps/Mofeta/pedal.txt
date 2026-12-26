@@ -16,6 +16,7 @@
 .foot 0 -45.1
 .in SRC
 .out OUT
+.volts 5 16
 
 *       name        x mm   y mm   start
 .knob   Brite       -20.32   38.1   0.5

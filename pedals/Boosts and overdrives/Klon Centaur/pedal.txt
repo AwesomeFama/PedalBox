@@ -6,5 +6,5 @@
 .foot 0 -45.1
 .knob Gain       -20.32  38.1  0.5
 .knob Treble          0  38.1  0.5
-.knob Output      20.32  38.1  0.5
+.knob Output      20.32  38.1  0.2
 .circuit "klon-centaur.cir"

@@ -7,7 +7,7 @@
 .led 0 -27.3
 .foot 0 -45.1
 *      name      x mm   y mm  start
-.knob  Volume   -22.86  38.1  0.3
+.knob  Volume   -22.86  38.1  0.09
 .knob  Gate     -11.43  12.7  0.8
 .knob  Comp       0     38.1  0.2
 .knob  Drive     11.43  12.7  1

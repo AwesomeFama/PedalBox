@@ -13,7 +13,7 @@
 .out TOUT
 
 *       name        x mm   y mm   start
-.knob   Volume      -20.32   38.1   1
+.knob   Volume      -20.32   38.1   0.9
 .knob   Gain         20.32   38.1   1
 .knob   Tilt        -20.32   12.7   0.5
 .knob   Mid          20.32   12.7   0.5
