@@ -16,7 +16,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 
 | Category | Pedals | What goes in |
 |---|---|---|
-| Amps and preamps | 18 | anything that needs a cabinet after it |
+| Amps and preamps | 21 | anything that needs a cabinet after it |
 | Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 4 | compressors, wahs, EQs, and later envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
@@ -33,7 +33,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 - The sides never mix. Each one is what the pedal gives in mono with that side's signal.
 - Chorus, phaser and tremolo swing in step on both sides, so they do not widen a mono signal.
-- It takes about 1.4 times the processor load of mono, 1.9 times at most. The heaviest in stereo, in % of one core as they start and with every knob full: the Friedman BE-100 (18 and 73), the JCM800 (26 and 64), the Orange Rockerverb 50 (35 and 56, and 22 as it starts without its springs), the Roland JC-120 (41 and 49), the Dumble ODS (18 and 42), the Sunn Model T (21 and 37), the Trainwreck Express (27 and 34), the Uni-Vibe (31 and 33), the AC30 (23 and 32), the Desolate Fuzz (19 and 23) and Muff-TS R4 (19 and 22).
+- It takes about 1.4 times the processor load of mono, 1.9 times at most. The heaviest in stereo, in % of one core as they start and with every knob full: the Friedman BE-100 (18 and 73), the JCM800 (26 and 64), the Orange Rockerverb 50 (35 and 56, and 22 as it starts without its springs), the Roland JC-120 (41 and 49), the Dumble ODS (18 and 42), the Sunn Model T (21 and 37), the Trainwreck Express (27 and 34), the Uni-Vibe (31 and 33), the AC30 (23 and 32), the Desolate Fuzz (19 and 23) and Muff-TS R4 (19 and 22). The Marshall 1959, 2204 and 1962 take 18 to 25 as they start, and up to 47 with every knob full and different playing on each side.
 - **Muff-TS R4 and a whole amp fit on one track in stereo**, though REAPER runs a track's effects on one core. At 48 kHz with blocks of 128 samples, one after the other:
 
   | Muff-TS R4 into | Average, one core | Slowest block |
@@ -332,6 +332,72 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 - **The 6V6 is fitted to [Tung-Sol's data sheet](https://tubedata.jp/sheets/127/6/6V6GTA.pdf).** The 5E3 and the Orange Rockerverb 50 use the same one.
 - **Another bias would not make it less harsh.** From -44 to -30 V the highs of a hard chord change by 0.3 dB, and the tones folded back by the sample rate by at most 1.5 dB with EL34 and 3.5 dB with 6V6 (2x off). At -44 V a clean tone distorts over 5 times as much with EL34 as at -36 V, and at -30 V both kinds of tube run hotter than their limit (28 W of 25, 18 W of 14).
 - **Estimated, because the drawing does not say:** the bias (-36 V; the two published figures are -30 and -40 V), the output transformer beyond its 6.6k, how much the supply sags, the taper of Treble, which way Presence turns, and the Off position of Bright.
+- It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
+
+## Marshall 1959 Super Lead
+
+[This whole amp](pedals/Amps%20and%20preamps/Marshall%201959%20Super%20Lead/pedal.txt) is the 100 W JMP head of [a drawing by Unicord](https://www.drtube.com/schematics/marshall/1959u.gif), Marshall's American importer, dated July 1970. 12AX7s and four EL34s into 8 ohm.
+
+**Input** picks the jack: I is the bright channel, II the normal one, and Linked plays both, as with a cable between the channels. There is no master volume, so the power tubes distort along with the rest.
+
+With the knobs as they start it gives 153 W at 1 kHz up to 5 % distortion, and 220 W fully squared.
+
+| Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
+|---|---|---|---|
+| I (as it starts) | 0.04 % | 0.58 dB | about 19 / 25 % |
+| I, Volume and Presence full, Treble 0.8 | 0.03 % | 0.57 dB | about 24 / 31 % |
+| Linked, both volumes 0.7 | 0.03 % | 0.51 dB | about 19 / 24 % |
+| I, Volume 0.2 | 0.02 % | 0.41 dB | about 17 / 22 % |
+
+- The error is that of the solver. It says nothing about how well the drawing or the tube models match a real amp. That goes for the next two amps as well.
+- The stereo loads of these three amps are with the same signal on both sides. Different playing on each side takes up to 1.4 times as much.
+- **Estimated, because the drawing does not say:** the output transformer (1.7k, as in the 2203), the supply (468 V at idle, as measured in a JCM800) and how much it sags, the bias (-44 V, about 37 mA in each EL34) and the tapers of the knobs.
+- It is one version of many. A drawing of 1988 has less feedback.
+- It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
+
+## Marshall JCM800 2204
+
+[This whole amp](pedals/Amps%20and%20preamps/Marshall%20JCM800%202204/pedal.txt) is the 50 W master volume amp of Marshall's drawings of 1988 and 1989, [preamp](https://www.drtube.com/schematics/marshall/2204prem.gif) and [power amp](https://www.drtube.com/schematics/marshall/2204pwrm.gif). 12AX7s and two EL34s into 8 ohm. **Marshall JCM800** in the same menu is the 100 W model, the 2203.
+
+**Input** picks the jack. High goes through the whole preamp, Low skips the first tube. Gain is what Marshall calls Preamp Volume.
+
+| Every knob full, 1 kHz | [Marshall's figures](https://www.drtube.com/schematics/marshall/2204specs.gif) | Here |
+|---|---|---|
+| Low | 90 W at 10 % distortion with 17 mV | 96 W at 9 % with 17 mV |
+| High | the same with 0.1 mV | 16 W with 0.1 mV, 73 W at 6 % with 0.2 mV |
+
+- **High is about 6 dB less sensitive than Marshall says.** The reason was not found.
+
+| Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
+|---|---|---|---|
+| High (as it starts) | 0.002 % | 0.11 dB | about 16 / 21 % |
+| High, Gain, Master and Presence full | 0.02 % | 0.31 dB | about 27 / 34 % |
+| High, Master 0.2 | 0.0002 % | 0.02 dB | about 16 / 21 % |
+| Low, Master full | 0.0001 % | 0.03 dB | about 14 / 19 % |
+
+- **Estimated, because the drawings do not say:** the output transformer (3.4k), the supply (468 V at idle, as measured in an amp of May 1983) and how much it sags, the bias (-44 V, about 37 mA in each EL34) and the tapers of the knobs.
+- That amp has one resistor more in the supply than the drawings. Its first tubes run on about 40 V less than here.
+- It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
+
+## Marshall 1962 Bluesbreaker
+
+[This whole amp](pedals/Amps%20and%20preamps/Marshall%201962%20Bluesbreaker/pedal.txt) is the JTM45 combo with tremolo, from [Marshall's hand-drawn schematic](https://www.drtube.com/schematics/marshall/jtm45tr.gif) for the types 1961, 1962 and 1987/T. 12AX7s and two KT66s into 8 ohm.
+
+**Input** picks the jack: I is the channel with the tremolo, II the brighter one, and Linked plays both. **Tremolo acts on I only.** Speed goes from 4 to 10 swings a second, and at full Intensity the volume falls by about 12 dB in each.
+
+With the knobs as they start it gives 45 W at 1 kHz up to 5 % distortion, and about 61 W fully squared.
+
+| Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
+|---|---|---|---|
+| I (as it starts) | under 0.0001 % | 0.03 dB | about 13 / 18 % |
+| I, Volume and Presence full, Treble 0.8 | 0.002 % | 0.13 dB | about 18 / 29 % |
+| II, Volume 0.8 | 0.0001 % | 0.01 dB | about 15 / 23 % |
+| I with Tremolo | 0.01 % | 0.13 dB | about 18 / 26 % |
+| Linked, Volume I 0.8, Tremolo with Speed and Intensity full | 0.007 % | 0.08 dB | about 21 / 28 % |
+
+- **The voltages fit the chart on Marshall's drawing.** All the plates and supplies compared are within 5 % of it.
+- The KT66 is fitted to GEC's data sheet of April 1977.
+- **Estimated, because the drawing does not say:** the output transformer (6.6k), how much the supply sags, the tapers of the knobs, and the small capacitor across the second channel's mixing resistor, which is hard to read (56 pF). No data sheet was found for the tremolo's transistor, a 2G374, so the Fuzz Face's germanium one stands in for it. It only works as a switch.
 - It plays into a fixed resistor, not a speaker, needs a cabinet after it, and has not been compared with a real one.
 
 ## Roland JC-120
