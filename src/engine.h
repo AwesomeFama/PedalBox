@@ -415,7 +415,7 @@ struct Depletion {                                                         // th
 
 // What answers to the junction voltages: w[0..count) are the slopes of one current against the voltages from vector `from` on. The current flows in junction `drive`,
 // and h times as much in the next one.
-struct Pack { int at = 0, n = 0; template<class F> void twos(F) const {} };
+struct Pack { int at = 0, n = 0; template<class F> __forceinline void twos(F&&) const {} };
 
 struct alignas(32) Diodes : Pack {
     Quad is, k = 1/VT, tt, leak = GMIN; Depletion c; V G, H; bool plain = true;           // plain: no charges, as in the limits of an op-amp
@@ -424,9 +424,9 @@ struct alignas(32) Diodes : Pack {
         const V u = v[at]; if (plain && !bits(less(-45., u*k))) { i[at] = fma(leak, u, -V(is)); G = leak; return; }   // far from conducting
         const V e = V(is)*vexp(vmin(u*k, 100.)), f = e-is, g = e*k; if (plain) { i[at] = fma(leak, u, f); G = g+leak; return; } V Q, D; c.at(u, Q, D); H = fma(tt, g, D); q[at] = Q = fma(tt, f, Q); i[at] = fma(leak, u, f)+Q-past[at]; G = g+leak+H;
     }
-    void carry(const V* dv, V* i, V* q) const { i[at] = fma(G, dv[at], i[at]); q[at] = fma(H, dv[at], q[at]); }
-    void slope(const V* dv, V* o) const { o[at] = G*dv[at]; }
-    template<class F> void ones(F f) const { f(&G, 1, at, at, nullptr); }
+    __forceinline void carry(const V* dv, V* i, V* q) const { i[at] = fma(G, dv[at], i[at]); q[at] = fma(H, dv[at], q[at]); }
+    __forceinline void slope(const V* dv, V* o) const { o[at] = G*dv[at]; }
+    template<class F> __forceinline void ones(F&& f) const { f(&G, std::integral_constant<int, 1>{}, at, at, nullptr); }
 };
 
 struct alignas(32) Twins : Diodes {                                        // two equal diodes back to back, as in a clipper
@@ -440,12 +440,12 @@ struct alignas(32) Twins : Diodes {                                        // tw
 struct alignas(32) Coupled : Pack {
     V G[4], H[3], h, s;
     __forceinline void split() { h = G[2]/G[0]; s = G[3]-G[1]*h; }
-    void carry(const V* dv, V* i, V* q) const {
+    __forceinline void carry(const V* dv, V* i, V* q) const {
         const V a = dv[at], b = dv[at+1]; i[at] = i[at]+G[0]*a+G[1]*b; i[at+1] = i[at+1]+G[2]*a+G[3]*b; q[at] = q[at]+H[0]*a+H[1]*b; q[at+1] = q[at+1]+H[2]*b;
     }
-    void slope(const V* dv, V* o) const { const V a = dv[at], b = dv[at+1]; o[at] = fma(G[0], a, G[1]*b); o[at+1] = fma(G[2], a, G[3]*b); }
-    template<class F> void ones(F f) const { f(&s, 1, at+1, at+1, nullptr); }
-    template<class F> void twos(F f) const { f(G, 2, at, at, &h); }
+    __forceinline void slope(const V* dv, V* o) const { const V a = dv[at], b = dv[at+1]; o[at] = fma(G[0], a, G[1]*b); o[at+1] = fma(G[2], a, G[3]*b); }
+    template<class F> __forceinline void ones(F&& f) const { f(&s, std::integral_constant<int, 1>{}, at+1, at+1, nullptr); }
+    template<class F> __forceinline void twos(F&& f) const { f(G, std::integral_constant<int, 2>{}, at, at, &h); }
 };
 
 struct alignas(32) Bipolars : Coupled {
@@ -491,10 +491,10 @@ struct alignas(32) Triodes : Pack {
         const V ig = (bits(less(-28., zg)) ? power(zg, cg, xgm1, xg, gg, sg) : V(0.))+ig0, ik = power(V(c)*fma(v1, mu, v0), c, exm1, ex, g, sk);
         i[at] = fma(leak, v0, ig); i[at+1] = fma(leak, v1, ik-ig); G[0] = sg+leak; G[1] = sk-sg; G[2] = fma(sk, mu, leak);
     }
-    void carry(const V* dv, V* i, V*) const { const V a = dv[at], b = dv[at+1]; i[at] = i[at]+G[0]*a; i[at+1] = i[at+1]+G[1]*a+G[2]*b; }
-    void slope(const V* dv, V* o) const { const V a = dv[at], b = dv[at+1]; o[at] = G[0]*a; o[at+1] = fma(G[1], a, G[2]*b); }
-    template<class F> void ones(F f) const { f(G, 1, at, at, nullptr); }
-    template<class F> void twos(F f) const { f(G+1, 2, at, at+1, nullptr); }
+    __forceinline void carry(const V* dv, V* i, V*) const { const V a = dv[at], b = dv[at+1]; i[at] = i[at]+G[0]*a; i[at+1] = i[at+1]+G[1]*a+G[2]*b; }
+    __forceinline void slope(const V* dv, V* o) const { const V a = dv[at], b = dv[at+1]; o[at] = G[0]*a; o[at+1] = fma(G[1], a, G[2]*b); }
+    template<class F> __forceinline void ones(F&& f) const { f(G, std::integral_constant<int, 1>{}, at, at, nullptr); }
+    template<class F> __forceinline void twos(F&& f) const { f(G+1, std::integral_constant<int, 2>{}, at, at+1, nullptr); }
 };
 
 struct alignas(32) Korens : Triodes {                                      // Koren's: c is his kp, g is 2/kg1
@@ -522,11 +522,11 @@ struct alignas(32) Pentodes : Pack {                                       // Ko
         i[at] = fma(leak, u0, ig); i[at+1] = fma(leak, u1, is); i[at+2] = fma(leak, u2, all*shape);
         G[0] = gg+leak; G[1] = gs; G[2] = fma(gs, m, leak); G[3] = g*sg; G[4] = g*(sp-sg*t); G[5] = fma(all*kvb, one/fma(s, s, one), leak);
     }
-    void carry(const V* dv, V* i, V*) const { const V a = dv[at], b = dv[at+1], c = dv[at+2]; i[at] = i[at]+G[0]*a; i[at+1] = i[at+1]+G[1]*a+G[2]*b; i[at+2] = i[at+2]+G[3]*a+G[4]*b+G[5]*c; }
-    void slope(const V* dv, V* o) const { const V a = dv[at], b = dv[at+1], c = dv[at+2]; o[at] = G[0]*a; o[at+1] = fma(G[1], a, G[2]*b); o[at+2] = fma(G[3], a, fma(G[4], b, G[5]*c)); }
-    template<class F> void ones(F f) const { f(G, 1, at, at, nullptr); }
-    template<class F> void twos(F f) const { f(G+1, 2, at, at+1, nullptr); }
-    template<class F> void threes(F f) const { f(G+3, 3, at, at+2, nullptr); }
+    __forceinline void carry(const V* dv, V* i, V*) const { const V a = dv[at], b = dv[at+1], c = dv[at+2]; i[at] = i[at]+G[0]*a; i[at+1] = i[at+1]+G[1]*a+G[2]*b; i[at+2] = i[at+2]+G[3]*a+G[4]*b+G[5]*c; }
+    __forceinline void slope(const V* dv, V* o) const { const V a = dv[at], b = dv[at+1], c = dv[at+2]; o[at] = G[0]*a; o[at+1] = fma(G[1], a, G[2]*b); o[at+2] = fma(G[3], a, fma(G[4], b, G[5]*c)); }
+    template<class F> __forceinline void ones(F&& f) const { f(G, std::integral_constant<int, 1>{}, at, at, nullptr); }
+    template<class F> __forceinline void twos(F&& f) const { f(G+1, std::integral_constant<int, 2>{}, at, at+1, nullptr); }
+    template<class F> __forceinline void threes(F&& f) const { f(G+3, std::integral_constant<int, 3>{}, at, at+2, nullptr); }
 };
 
 struct alignas(32) Amplifiers : Pack {                                     // transconductance amplifiers: the bias pin; the output against the bias and the inputs
@@ -536,10 +536,10 @@ struct alignas(32) Amplifiers : Pack {                                     // tr
         const V v0 = v[at], one = 1., w = 1/(2*VT), e = V(is)*vexp(vmin(v0*k, 100.)), a = e-is, g = e*k, y = vexp(vmax(vmin(v[at+1]*(w+w), 100.), -100.)), t = (y-one)/(y+one);
         i[at] = fma(GMIN, v0, a); i[at+1] = a*t; G[0] = g+V(GMIN); G[1] = g*t; G[2] = a*w*(one-t*t);
     }
-    void carry(const V* dv, V* i, V*) const { const V a = dv[at], b = dv[at+1]; i[at] = i[at]+G[0]*a; i[at+1] = i[at+1]+G[1]*a+G[2]*b; }
-    void slope(const V* dv, V* o) const { const V a = dv[at], b = dv[at+1]; o[at] = G[0]*a; o[at+1] = fma(G[1], a, G[2]*b); }
-    template<class F> void ones(F f) const { f(G, 1, at, at, nullptr); }
-    template<class F> void twos(F f) const { f(G+1, 2, at, at+1, nullptr); }
+    __forceinline void carry(const V* dv, V* i, V*) const { const V a = dv[at], b = dv[at+1]; i[at] = i[at]+G[0]*a; i[at+1] = i[at+1]+G[1]*a+G[2]*b; }
+    __forceinline void slope(const V* dv, V* o) const { const V a = dv[at], b = dv[at+1]; o[at] = G[0]*a; o[at+1] = fma(G[1], a, G[2]*b); }
+    template<class F> __forceinline void ones(F&& f) const { f(G, std::integral_constant<int, 1>{}, at, at, nullptr); }
+    template<class F> __forceinline void twos(F&& f) const { f(G+1, std::integral_constant<int, 2>{}, at, at+1, nullptr); }
 };
 
 // Whatever is rare is worked out one by one: cores, filaments and their photocells, or else MOSFETs, Child and Langmuir's triodes and photocells, whose first current does not mind the second voltage.
@@ -555,10 +555,10 @@ struct alignas(32) Others : Pack {
         }
         i[at] = I[0]; G[0] = g[0]; if (size > 1) { i[at+1] = V(I[1])-past[at+1]; q[at+1] = Q; G[1] = g[1]; G[2] = g[2]; H = h; }
     }
-    void carry(const V* dv, V* i, V* q) const { i[at] = i[at]+G[0]*dv[at]; if (size > 1) { i[at+1] = i[at+1]+G[1]*dv[at]+G[2]*dv[at+1]; q[at+1] = q[at+1]+H*dv[at+1]; } }
-    void slope(const V* dv, V* o) const { o[at] = G[0]*dv[at]; if (size > 1) o[at+1] = fma(G[1], dv[at], G[2]*dv[at+1]); }
-    template<class F> void ones(F f) const { f(G, 1, at, at, nullptr); }
-    template<class F> void twos(F f) const { if (size > 1) f(G+1, 2, at, at+1, nullptr); }
+    __forceinline void carry(const V* dv, V* i, V* q) const { i[at] = i[at]+G[0]*dv[at]; if (size > 1) { i[at+1] = i[at+1]+G[1]*dv[at]+G[2]*dv[at+1]; q[at+1] = q[at+1]+H*dv[at+1]; } }
+    __forceinline void slope(const V* dv, V* o) const { o[at] = G[0]*dv[at]; if (size > 1) o[at+1] = fma(G[1], dv[at], G[2]*dv[at+1]); }
+    template<class F> __forceinline void ones(F&& f) const { f(G, std::integral_constant<int, 1>{}, at, at, nullptr); }
+    template<class F> __forceinline void twos(F&& f) const { if (size > 1) f(G+1, std::integral_constant<int, 2>{}, at, at+1, nullptr); }
 };
 
 // --- Delay lines, delay chips and oscillators: voltages known before the circuit is solved ---------
@@ -779,6 +779,7 @@ public:
         for (int idx : devOrd) { const Device& d = devices[idx]; if (d.kind == 'Q') place(bipolars, d); else if (d.kind == 'J') place(jfets, d); else if (d.kind == 'Z') place(triodes, d); else if (d.kind == 'T') place(korens, d); else if (d.kind == 'N') place(pentodes, d); else if (d.kind == 'A') place(amplifiers, d); else if (d.size() == 1 && d.kind != 'D') place(lone, d); else if (d.kind != 'D') place(pairs, d); }
         for (bool plain : {true, false}) for (int idx : devOrd) { const Device& d = devices[idx]; if (d.kind == 'D' && d.plain() == plain) { if (d.twin) place(twins, d); else place(diodes, d); } }
         rowsA = nv*W+NX+1+NT+two; strideA = (rowsA+3)&~3; colsA = NX+2+NF; strideB = ((NX+1+NT+two)*C+3)&~3;
+        for (int k = 0; k < nv*W; k++) portOff[k] = portAt[k]*4*nv;
         A.size(strideA*colsA); B.size(strideB*NP); K.size(4*nv*NP); a4.size(strideA/4, colsA); b4.size(strideB/4, NP); k4.size(nv, NP); s4.size(nv, NP); state.size((NX+2+NF)*C); run = C == 1 ? &Circuit::step<1> : &Circuit::step<2>;
         auto set = [&](V* x, int r, double a) { for (int s = 0; s < C; s++) ((double*)x)[slot[r]*C+s] = a; };
         for (const Device& d : devices) for (int r = d.port; r < d.port+d.size(); r++) {
@@ -921,7 +922,7 @@ private:
     struct Fine { Matrix A, B, K; Packed a4, b4, k4; Ease ease; vector<double> gc; vector<Bipolars> bipolars; vector<Jfets> jfets; vector<Twins> twins; vector<Diodes> diodes; V reach[MAXP]; bool floating = false, stale = true; } fine;
     bool alone[MAXP] = {};                                                 // a diode without charge at a node that only diodes reach: even its smallest slope counts
     bool floating = false;                                                 // a node that only devices reach, like the middle of two diodes in a row
-    int nv = 0, slot[MAXP] = {}, portAt[4*MAXP] = {}; vector<int> plates, inputs;   // vectors of junctions; the place of every port among them, counted in numbers of one side, and back; the vectors with plates of pentodes and with inputs of transconductance amplifiers
+    int nv = 0, slot[MAXP] = {}, portAt[4*MAXP] = {}, portOff[4*MAXP] = {}; vector<int> plates, inputs;   // vectors of junctions; the place of every port among them, counted in numbers of one side, and back; the vectors with plates of pentodes and with inputs of transconductance amplifiers
     V v[MAXP], vold[MAXP], dold[MAXP], i[MAXP], q[MAXP], past[MAXP];       // voltages, those of the last step and their change; currents; charges as currents
     // reach: the most a junction's current moves any junction. sharp: one over what is good enough. lead: how far the first guess may go, and farther below `idle`, or between -both and both; sink: how far down then.
     // steady: it always follows the bend. top: where a volt more starts to matter more than the circuit around it, then in steps of `tight`; mirror: the same on the other side; far: the most in one step.
@@ -1365,7 +1366,7 @@ private:
         }
     }
 
-    template<class F> void each(F f) { for (auto& p : bipolars) f(p); for (auto& p : jfets) f(p); for (auto& p : twins) f(p); for (auto& p : diodes) f(p); for (auto& p : triodes) f(p); for (auto& p : korens) f(p); for (auto& p : pentodes) f(p); for (auto& p : amplifiers) f(p); for (auto& p : lone) f(p); for (auto& p : pairs) f(p); }
+    template<class F> __forceinline void each(F&& f) { for (auto& p : bipolars) f(p); for (auto& p : jfets) f(p); for (auto& p : twins) f(p); for (auto& p : diodes) f(p); for (auto& p : triodes) f(p); for (auto& p : korens) f(p); for (auto& p : pentodes) f(p); for (auto& p : amplifiers) f(p); for (auto& p : lone) f(p); for (auto& p : pairs) f(p); }
     void junctions() { each([&](auto& p) { p.run(v, past, i, q); }); }
 
     // The slopes G change little from one sample to the next, so one inverse S of 1-K*G serves for many: it turns f into a step at a fraction of the cost of an elimination.
@@ -1417,23 +1418,40 @@ private:
     // One step of Newton's method on v = p+K*i(v), from a system no larger than needed. A device has fewer currents that answer to its voltages than it has junctions:
     // a tube without grid current one, a diode that blocks none. Its slopes are G = U*W with a narrow U, and (1-W*K*U)*y = W*f, dv = f+K*U*y needs one unknown per
     // answering current. Slopes too small to move any junction by more than `small` are left out: that only makes the step a little less direct, since f = p-v+K*i is exact.
+    struct Row { const V* w; int16_t from, count, on; };
+    template<int C> struct Take {
+        static constexpr int W = 4/C;
+        const V* reach; const int* portOff; const double* k0; double* KU; Row (*rows)[MAXP]; int* have; const double** ku; int& n; int wide4; double small;
+        template<int K, class H> __forceinline void operator()(const V* w, std::integral_constant<int, K>, int from, int drive, H h) const {
+            constexpr bool hasH = !std::is_null_pointer_v<H>;
+            V m = vabs(w[0]); if constexpr (K > 1) m = m+vabs(w[1]); if constexpr (K > 2) m = m+vabs(w[2]);
+            V r = reach[drive]; if constexpr (hasH) r = vmax(r, reach[drive+1]*vabs(*h));
+            int on = bits(less(small, m*r)); if constexpr (C == 2) on |= (on>>1&5)|(on<<1&10); if (!on) return;
+            rows[K-1][have[K-1]++] = {w, (int16_t)from, (int16_t)std::popcount((unsigned)on), (int16_t)on};
+            const int* po = portOff+drive*W;
+            if constexpr (!hasH) {
+                if (on == 15) {
+                    for (int l = 0; l < W; l++) ku[n+l] = k0+po[l];
+                    n += W; return;
+                }
+                for (int l = 0; l < W; l++) if (on>>l*C&1) ku[n++] = k0+po[l];
+            } else {
+                for (int l = 0; l < W; l++) if (on>>l*C&1) {
+                    const double *a = k0+po[l], *b = k0+po[W+l]; const V t = wide<C>((const double*)h+l*C); double* to = KU+n*wide4;
+                    for (int g = 0; g < wide4; g += 4) fma(V::load(b+g), t, V::load(a+g)).store(to+g);
+                    ku[n++] = to;
+                }
+            }
+        }
+    };
     template<int C> void newton(const V* p, V* dv, double small) {
-        constexpr int W = 4/C; struct Row { const V* w; int16_t from, count, on; }; Row rows[3][MAXP]; int have[3] = {}, n = 0; const double* ku[MAXP+1]; const int wide4 = 4*nv; const double* k0 = K.data();
+        constexpr int W = 4/C; Row rows[3][MAXP]; int have[3] = {}, n = 0; const double* ku[MAXP+1]; const int wide4 = 4*nv; const double* k0 = K.data();
         alignas(32) double c[MAXP*C+4], f[4*MAXP+4], base[4*MAXP]; const double* now = (const double*)i;
         if (k4.full) { gather<C>(now, c); now = c; }
         for (int g = 0; g < nv; g++) (p[g]-v[g]).store(base+4*g);
         mul<C>(k4, k0, now, base, f);
         if (ready && !slow && !floating) { if (reuse<C>(f, dv)) { uses++; return; } ready = false; pause = uses < 8 ? std::min(2*pause+8, 1024) : 0; lull = pause; }
-        auto take = [&](const V* w, auto count, int from, int drive, const V* h) {
-            V m = vabs(w[0]); for (int k = 1; k < count; k++) m = m+vabs(w[k]); V r = reach[drive]; if (h) r = vmax(r, reach[drive+1]*vabs(*h));
-            int on = bits(less(small, m*r)); if (C == 2) on |= (on>>1&5)|(on<<1&10); if (!on) return;
-            rows[count-1][have[count-1]++] = {w, (int16_t)from, (int16_t)std::popcount((unsigned)on), (int16_t)on};
-            for (int l = 0; l < W; l++) if (on>>l*C&1) {
-                const double* a = k0+portAt[drive*W+l]*wide4;
-                if (h) { const double* b = k0+portAt[(drive+1)*W+l]*wide4; const V t = wide<C>((const double*)h+l*C); double* to = KU+n*wide4; for (int g = 0; g < wide4; g += 4) fma(V::load(b+g), t, V::load(a+g)).store(to+g); a = to; }
-                ku[n++] = a;
-            }
-        };
+        Take<C> take{reach, portOff, k0, KU, rows, have, ku, n, wide4, small};
         each([&](auto& p) { p.ones(take); }); each([&](auto& p) { p.twos(take); }); for (Pentodes& o : pentodes) o.threes(take);
         if (!n) { for (int g = 0; g < nv; g++) dv[g] = V::load(f+4*g); return; }
         if (floating) {                                                    // K is so large that K*U*y would lose its digits: solve (1-K*G)*dv = f as it stands
