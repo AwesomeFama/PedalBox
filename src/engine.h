@@ -489,6 +489,23 @@ struct alignas(32) Jfets : Coupled {
     }
 };
 
+struct alignas(32) Mosfets : Pack {                                        // SPICE level 1; drain and source trade places when the voltage reverses
+    Quad is, k = 1/VT, beta, vto, lambda; Depletion jb; V G[3], H; bool body = false;
+    void add(const Device& d, int l, int n, double kq) { is.set(l, n, d.is); k.set(l, n, 1/d.nf); beta.set(l, n, d.beta); vto.set(l, n, d.vto); lambda.set(l, n, d.lambda); body |= d.is != 0; jb.set(l, n, d.jb, kq); }
+    void run(const V* v, const V* past, V* i, V* q) {
+        const V v0 = v[at], v1 = v[at+1], g = GMIN, none = 0., rev = less(none, v1), u = vabs(v1);
+        const V x = vmax(pick(rev, v0+v1, v0)-vto, none), y = vmin(x, u), b = V(beta)*fma(lambda, u, 1.), z = y*(x+x-y);
+        const V gm = V(2.)*b*y, gds = V(2.)*b*(x-y)+V(lambda)*beta*z, id = b*z;
+        const V u1 = v1*k, e = body && bits(less(-45., u1)) ? V(is)*vexp(vmin(u1, 100.)) : none;
+        V Q; jb.at(v1, Q, H); q[at+1] = Q;
+        i[at] = g*v0; G[0] = g; i[at+1] = pick(rev, id, -id)+e-is+g*v1+Q-past[at+1]; G[1] = pick(rev, gm, -gm); G[2] = pick(rev, gm+gds, gds)+e*k+g+H;
+    }
+    PEDAL_INLINE void carry(const V* dv, V* i, V* q) const { const V a = dv[at], b = dv[at+1]; i[at] = i[at]+G[0]*a; i[at+1] = i[at+1]+G[1]*a+G[2]*b; q[at+1] = q[at+1]+H*b; }
+    PEDAL_INLINE void slope(const V* dv, V* o) const { const V a = dv[at], b = dv[at+1]; o[at] = G[0]*a; o[at+1] = fma(G[1], a, G[2]*b); }
+    template<class F> PEDAL_INLINE void ones(F&& f) const { f(G, std::integral_constant<int, 1>{}, at, at, nullptr); }
+    template<class F> PEDAL_INLINE void twos(F&& f) const { f(G+1, std::integral_constant<int, 2>{}, at, at+1, nullptr); }
+};
+
 // Triodes of Dempwolf and Zoelzer. No charges: the capacitances of a tube are ordinary capacitors.
 struct alignas(32) Triodes : Pack {
     Quad cg = 1, xg = 1, xgm1, gg, ig0, c = 1, ex = 1, exm1, g, mu = 1; V G[3];   // the grid against itself; the plate against the grid and itself
@@ -552,7 +569,7 @@ struct alignas(32) Amplifiers : Pack {                                     // tr
     template<class F> PEDAL_INLINE void twos(F&& f) const { f(G+1, std::integral_constant<int, 2>{}, at, at+1, nullptr); }
 };
 
-// Whatever is rare is worked out one by one: cores, filaments and their photocells, or else MOSFETs, Child and Langmuir's triodes and photocells, whose first current does not mind the second voltage.
+// Whatever is rare is worked out one by one: cores, filaments and their photocells, or else Child and Langmuir's triodes and photocells, whose first current does not mind the second voltage.
 struct alignas(32) Others : Pack {
     Device d[4] = {}; int size = 0; double kq = 0; V G[3] = {}, H = 0.; bool resistors = true;
     void add(const Device& x, int l, int n, double k) { size = x.size(); kq = k; resistors &= x.kind == 'R'; for (int s = 0; s < n; s++) { d[l*n+s] = x; d[l*n+s].held = x.kind == 'O'; } }
@@ -816,7 +833,7 @@ public:
             if (list.empty() || list.back().n == W) { list.emplace_back(); list.back().at = nv; nv += d.size(); }
             auto& p = list.back(); const int l = p.n++; p.add(d, l, C, 2*rate); for (int k = 0; k < d.size(); k++) { slot[d.port+k] = (p.at+k)*W+l; portAt[slot[d.port+k]] = d.port+k; }
         };
-        for (int idx : devOrd) { const Device& d = devices[idx]; if (d.kind == 'Q') place(bipolars, d); else if (d.kind == 'J') place(jfets, d); else if (d.kind == 'Z') place(triodes, d); else if (d.kind == 'T') place(korens, d); else if (d.kind == 'N') place(pentodes, d); else if (d.kind == 'A') place(amplifiers, d); else if (d.size() == 1 && d.kind != 'D') place(lone, d); else if (d.kind != 'D') place(pairs, d); }
+        for (int idx : devOrd) { const Device& d = devices[idx]; if (d.kind == 'Q') place(bipolars, d); else if (d.kind == 'J') place(jfets, d); else if (d.kind == 'M') place(mosfets, d); else if (d.kind == 'Z') place(triodes, d); else if (d.kind == 'T') place(korens, d); else if (d.kind == 'N') place(pentodes, d); else if (d.kind == 'A') place(amplifiers, d); else if (d.size() == 1 && d.kind != 'D') place(lone, d); else if (d.kind != 'D') place(pairs, d); }
         for (bool plain : {true, false}) for (int idx : devOrd) { const Device& d = devices[idx]; if (d.kind == 'D' && d.plain() == plain) { if (d.twin) place(twins, d); else place(diodes, d); } }
         rowsA = nv*W+NX+1+NT+two; strideA = (rowsA+3)&~3; colsA = NX+2+NF; strideB = ((NX+1+NT+two)*C+3)&~3;
         for (int k = 0; k < nv*W; k++) portOff[k] = portAt[k]*4*nv;
@@ -836,7 +853,7 @@ public:
             for (const auto& [port, f] : frictions) { drags.push_back({port, slot[port]*C+s, std::make_unique<Friction>(*f)}); moving(port, s).friction = drags.back().friction.get(); }
         }
         if (C == 2) { lines[1] = lines[0]; logic[1] = logic[0]; }
-        flips = bipolars.size() && std::count_if(devices.begin(), devices.end(), [](const Device& d) { return d.kind == 'Q'; }) > 1 && !NF && !NT && cells.empty() && cores.empty() && triodes.empty() && korens.empty() && pentodes.empty() && amplifiers.empty() && lone.empty() && pairs.empty() && std::all_of(windings.begin(), windings.end(), [](const Winding& w) { return w.z.empty(); });
+        flips = bipolars.size() && std::count_if(devices.begin(), devices.end(), [](const Device& d) { return d.kind == 'Q'; }) > 1 && !NF && !NT && cells.empty() && cores.empty() && mosfets.empty() && triodes.empty() && korens.empty() && pentodes.empty() && amplifiers.empty() && lone.empty() && pairs.empty() && std::all_of(windings.begin(), windings.end(), [](const Winding& w) { return w.z.empty(); });
         if (flips) {
             fine.A = A; fine.B = B; fine.K = K; fine.a4 = a4; fine.b4 = b4; fine.k4 = k4; fine.gc = gc; for (int k = 0; k < NX; k++) fine.gc[k] *= coil[k] < 0 ? SLOW : 1./SLOW;
             auto places = [&](auto& list, auto& to) { to = list; for (auto& p : to) p.n = 0; };
@@ -956,7 +973,7 @@ private:
     Matrix A, B, K, state; Packed a4, b4, k4; int sides, nodes = 0, outs[2] = {}, rowsA, strideA, colsA, strideB; bool two = false;   // outs: the nodes heard, the second only if there are two
     // What moves by itself on every side: photocells, the filaments that light them, and the friction in cores
     struct Bulb { Filament wire; Device* device; int lane; }; vector<Bulb> bulbs; struct Glow { Cell cell; Device* device; int lane, bulb; }; struct Drag { int port, lane; std::unique_ptr<Friction> friction; }; vector<Glow> glows; vector<Drag> drags;
-    vector<Bipolars> bipolars; vector<Jfets> jfets; vector<Twins> twins; vector<Diodes> diodes; vector<Triodes> triodes; vector<Korens> korens; vector<Pentodes> pentodes; vector<Amplifiers> amplifiers; vector<Others> lone, pairs;
+    vector<Bipolars> bipolars; vector<Jfets> jfets; vector<Mosfets> mosfets; vector<Twins> twins; vector<Diodes> diodes; vector<Triodes> triodes; vector<Korens> korens; vector<Pentodes> pentodes; vector<Amplifiers> amplifiers; vector<Others> lone, pairs;
     // flips: transistors that may feed each other, and nothing here that flip() could not follow; last: the state one step ago, or its change within a short step
     static constexpr int HARD = 30, SLOW = 16; bool flips = false, slow = false; double last[2*(MAXX+2*MAXF+12)] = {}; V flow[MAXP];
     struct Fine { Matrix A, B, K; Packed a4, b4, k4; Ease ease; vector<double> gc; vector<Bipolars> bipolars; vector<Jfets> jfets; vector<Twins> twins; vector<Diodes> diodes; V reach[MAXP]; bool floating = false, stale = true; } fine;
@@ -1224,7 +1241,7 @@ private:
                 for (int c = 0; c < nA; c++) if (std::abs(pick(ports[r], colA(c)))*sizeA(c) > thrA) devM[k][c>>6] |= 1ull << (c&63);
             }
         }
-        auto bucket = [](const Device& d) { return d.kind == 'D' ? (d.twin ? 10 : 12)+d.plain() : d.kind == 'Q' ? 0 : d.kind == 'J' ? 1 : d.kind == 'Z' ? 2 : d.kind == 'T' ? 3 : d.kind == 'N' ? 4 : d.kind == 'A' ? 5 : d.size() == 1 ? 6 : 7; };
+        auto bucket = [](const Device& d) { return d.kind == 'D' ? (d.twin ? 10 : 12)+d.plain() : d.kind == 'Q' ? 0 : d.kind == 'J' ? 1 : d.kind == 'Z' ? 2 : d.kind == 'T' ? 3 : d.kind == 'N' ? 4 : d.kind == 'A' ? 5 : d.kind == 'M' ? 6 : d.size() == 1 ? 7 : 8; };
         vector<int> byKind[14]; for (size_t k = 0; k < devices.size(); k++) byKind[bucket(devices[k])].push_back((int)k);
         devOrd.clear();
         for (auto& grp : byKind) {
@@ -1430,9 +1447,9 @@ private:
         }
     }
 
-    template<class F> PEDAL_INLINE void each(F&& f) { for (auto& p : bipolars) f(p); for (auto& p : jfets) f(p); for (auto& p : twins) f(p); for (auto& p : diodes) f(p); for (auto& p : triodes) f(p); for (auto& p : korens) f(p); for (auto& p : pentodes) f(p); for (auto& p : amplifiers) f(p); for (auto& p : lone) f(p); for (auto& p : pairs) f(p); }
-    template<class F> PEDAL_INLINE void eachOnes(F& f) const { for (const auto& p : bipolars) p.ones(f); for (const auto& p : jfets) p.ones(f); for (const auto& p : twins) p.ones(f); for (const auto& p : diodes) p.ones(f); for (const auto& p : triodes) p.ones(f); for (const auto& p : korens) p.ones(f); for (const auto& p : pentodes) p.ones(f); for (const auto& p : amplifiers) p.ones(f); for (const auto& p : lone) p.ones(f); for (const auto& p : pairs) p.ones(f); }
-    template<class F> PEDAL_INLINE void eachTwos(F& f) const { for (const auto& p : bipolars) p.twos(f); for (const auto& p : jfets) p.twos(f); for (const auto& p : triodes) p.twos(f); for (const auto& p : korens) p.twos(f); for (const auto& p : pentodes) p.twos(f); for (const auto& p : amplifiers) p.twos(f); for (const auto& p : lone) p.twos(f); for (const auto& p : pairs) p.twos(f); }
+    template<class F> PEDAL_INLINE void each(F&& f) { for (auto& p : bipolars) f(p); for (auto& p : jfets) f(p); for (auto& p : mosfets) f(p); for (auto& p : twins) f(p); for (auto& p : diodes) f(p); for (auto& p : triodes) f(p); for (auto& p : korens) f(p); for (auto& p : pentodes) f(p); for (auto& p : amplifiers) f(p); for (auto& p : lone) f(p); for (auto& p : pairs) f(p); }
+    template<class F> PEDAL_INLINE void eachOnes(F& f) const { for (const auto& p : bipolars) p.ones(f); for (const auto& p : jfets) p.ones(f); for (const auto& p : mosfets) p.ones(f); for (const auto& p : twins) p.ones(f); for (const auto& p : diodes) p.ones(f); for (const auto& p : triodes) p.ones(f); for (const auto& p : korens) p.ones(f); for (const auto& p : pentodes) p.ones(f); for (const auto& p : amplifiers) p.ones(f); for (const auto& p : lone) p.ones(f); for (const auto& p : pairs) p.ones(f); }
+    template<class F> PEDAL_INLINE void eachTwos(F& f) const { for (const auto& p : bipolars) p.twos(f); for (const auto& p : jfets) p.twos(f); for (const auto& p : mosfets) p.twos(f); for (const auto& p : triodes) p.twos(f); for (const auto& p : korens) p.twos(f); for (const auto& p : pentodes) p.twos(f); for (const auto& p : amplifiers) p.twos(f); for (const auto& p : lone) p.twos(f); for (const auto& p : pairs) p.twos(f); }
     void junctions() { each([&](auto& p) { p.run(v, past, i, q); }); }
 
     // The slopes G change little from one sample to the next, so one inverse S of 1-K*G serves for many: it turns f into a step at a fraction of the cost of an elimination.
