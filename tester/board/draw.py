@@ -16,7 +16,7 @@ SOD123, SMB, SOT23, SOIC14 = 'Diode_SMD:D_SOD-123', 'Diode_SMD:D_SMB', 'Package_
 STOCK = {'100k': 'C25803', '10k': 'C25804', '15k': 'C22809', '1M': 'C22935', '33k': 'C4216', '47': 'C23182', '2.2k': 'C4190',
          '100n': 'C14663', '100p': 'C14858', '10n': 'C57112', '22u': 'C12891'}
 EXACT = {'10k': 'C95204', '15k': 'C326733'}
-SPARE = {'C23182': 'C114623'}          # LCSC had none of the first on 2026-12-26; the second is Yageo's RC0603FR-0747RL
+SPARE = {'C23182': 'C114623'}          # C23182 is Basic and in stock at JLCPCB (826k on 2026-12-26); C114623 is an Extended fallback if it runs out
 # rails are joined by name; the rest of a net's name is what the drawing says beside its port
 SIGNALS = ('+5V', '+12V', 'V12', 'SDA', 'SCL', 'SYNC', 'K1_ON', 'K2_ON', 'K3_ON', 'K4_ON', 'D7', 'D8', 'RDY_B', 'RDY_C', 'DAC_A', 'DAC_B', 'DAC_C', 'DAC_D',
            'PIN_C', 'PIN_B', 'PIN_E', 'E_SENSE', 'S_CD', 'S_CF', 'S_BD', 'S_BF', 'S_EC', 'S_EB', 'S_T', 'S_V', 'A6', 'A7')
@@ -33,10 +33,10 @@ def parts():
 
     # 12 V in: fuse, diode against a reversed plug, then a jumper that keeps the op-amps off until the voltage is checked
     p['J1'] = dict(kind='JACK_12V', value='12 V in', note='centre +', pins={'1': 'IN', '2': 'GND'}, fp='Connector_BarrelJack:BarrelJack_Horizontal', desc='2.1 mm DC socket')
-    two('F1', 'FUSE', '0.2 A', 'IN', 'FUSED', 'Fuse:Fuse_1206_3216Metric', 'C69680', note='resets itself')
+    two('F1', 'FUSE', '0.2 A', 'IN', 'FUSED', 'Fuse:Fuse_1206_3216Metric', 'C69680', note='resets itself', hand=True)     # hand-soldered with K1-K4 to avoid an Extended feeder fee
     two('D1', 'D', 'B5819W', 'V12', 'FUSED', SOD123, 'C8598')
     two('JP1', 'JUMPER', 'POWER', 'V12', '+12V', 'Jumper:SolderJumper-2_P1.3mm_Open_Pad1.0x1.5mm', note='solder last')
-    two('D6', 'ZENER', 'SMBJ12A', 'V12', 'GND', SMB, 'C353398', note='13.3-14.7 V')        # holds a supply that is too high under the op-amps' 16 V until F1 lets go
+    two('D6', 'ZENER', 'SMBJ12A', 'V12', 'GND', SMB, 'C19077565', note='13.3-14.7 V')      # JLCPCB Preferred ($0 fee); holds a supply that is too high under the op-amps' 16 V until F1 lets go
     r(43, '100k', 'V12', 'S_V'); r(44, '33k', 'S_V', 'GND'); c(19, '100n', 'S_V')          # tells the Nano the voltage before JP1 is closed. It reads DAC_D too, which IC3 knows exactly, because its own 5 V is no reference
     c(1, '22u', 'V12'); c(2, '22u', '+12V'); c(3, '22u', '+5V')
     for n, rail in ((4, '+12V'), (5, '+12V'), (6, '+5V'), (7, '+5V'), (8, '+5V')): c(n, '100n', rail)

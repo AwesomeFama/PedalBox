@@ -3051,7 +3051,7 @@
 (property "Footprint" "Diode_SMD:D_SMB" (at 50.8 25.4 0) (effects (font (size 1.27 1.27)) (hide yes)))
 (property "Datasheet" "~" (at 50.8 25.4 0) (effects (font (size 1.27 1.27)) (hide yes)))
 (property "Description" "" (at 50.8 25.4 0) (effects (font (size 1.27 1.27)) (hide yes)))
-(property "LCSC" "C353398" (at 50.8 25.4 0) (effects (font (size 1.27 1.27)) (hide yes)))
+(property "LCSC" "C19077565" (at 50.8 25.4 0) (effects (font (size 1.27 1.27)) (hide yes)))
 (pin "1" (uuid "ed7d2109-3aa2-5de9-92fb-bcdc84e5f6d0"))
 (pin "2" (uuid "348b3354-ae1d-5cae-a0e8-fc7e2bc47d41"))
 (instances (project "pedal-box-tester" (path "/26fcc4dc-2853-56a3-b033-39bbb159a0ae" (reference "D6") (unit 1)))))

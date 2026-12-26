@@ -8,7 +8,7 @@ schematic parity -> gerbers, BOM and CPL. SCORE=1 stops after the placement, TRI
 WORK= puts everything in another folder, so that several seeds can run at once (four; six ran out of memory).
 
 Coordinates are mm from the board's top left corner. Cables leave at the top edge, the part under test sits at the bottom edge.
-JLCPCB fits the surface-mount parts except the relays, all on the top side. The relays, the Nano's strips, the sockets, the
+JLCPCB fits the surface-mount parts except the relays and F1, all on the top side. The relays, F1, the Nano's strips, the sockets, the
 jack, the add-on headers and the thermistor's connector are soldered by hand.
 """
 import os, re, sys, json, math, random, subprocess as sp, zipfile, csv, shutil
@@ -346,8 +346,9 @@ print('nearest to the lines of C and B: '+', '.join(f'{k} {v:.2f} mm' for k, v i
 close = min(near.values()) < FAR-.1
 def copper(names, layer): return [t.GetEffectiveShape(layer) for t in [*board.GetTracks(), *(pd for f in F.values() for pd in f.Pads())] if t.GetNetname() in {NETNAME[n] for n in names} and t.IsOnLayer(layer)]
 aside = min(apart(a, b) for layer in (K.F_Cu, K.B_Cu) for a in copper(CLASSES['Bus'][2], layer) for b in copper(CLASSES['Taps'][2]+CLASSES['Emitter'][2], layer)); print(f'nearest the bus comes to what the converters read: {aside:.2f} mm')
-# expected: the relays' pads have no paste, and two connectors reach the edge of the board
-odd = [(typ, [i['description'] for i in v['items']]) for (_, sev, typ), vs in found.items() if sev != 'error' for v in vs if typ != 'silk_edge_clearance' and not (typ == 'lib_footprint_mismatch' and re.fullmatch('Footprint K[1-4]', v['items'][0]['description']))]
+# expected: hand-soldered SMD pads (relays and F1) have no paste, and two connectors reach the edge of the board
+hand_fps = {f'Footprint {r_}' for r_, p in P.items() if p.get('hand')}
+odd = [(typ, [i['description'] for i in v['items']]) for (_, sev, typ), vs in found.items() if sev != 'error' for v in vs if typ != 'silk_edge_clearance' and not (typ == 'lib_footprint_mismatch' and v['items'][0]['description'] in hand_fps)]
 for o in odd: print('unexpected warning:', *o)
 if os.environ.get('TRIAL'): raise SystemExit(0)
 if errors or odd or drilled or close or aside < ASIDE-.1: raise SystemExit('no order files: see the errors, warnings, vias in pads and distances above')
@@ -364,8 +365,8 @@ with zipfile.ZipFile(jlc/f'{STEM}-gerbers.zip', 'w', zipfile.ZIP_DEFLATED) as z:
 shutil.rmtree(gb)
 natural = lambda r_: (re.sub(r'\d', '', r_), int(re.sub(r'\D', '', r_)))
 # KiCad's zero against that of the footprints EasyEDA draws for these LCSC part numbers (pads compared on 2026-12-26). Keyed by LCSC part,
-# not package: IC5's MSOP-10 (C108207) needs no turn, ADS1115's VSSOP-10 (C37593) does. Verify C353398 (D6) and all diodes in JLCPCB's placement preview.
-TURN = {'C8545': 180, 'C67713': 270, 'C37593': 270, 'C108207': 0, 'C8598': 0, 'C81598': 0, 'C353398': 0}
+# not package: IC5's MSOP-10 (C108207) needs no turn, ADS1115's VSSOP-10 (C37593) does. Verify C19077565 (D6) and all diodes in JLCPCB's placement preview.
+TURN = {'C8545': 180, 'C67713': 270, 'C37593': 270, 'C108207': 0, 'C8598': 0, 'C81598': 0, 'C19077565': 0}
 for r_ in FITTED:
     if P[r_]['kind'] not in ('R', 'C', 'FUSE'): assert P[r_]['lcsc'] in TURN, (r_, P[r_]['lcsc'])
 pack = lambda r_: P[r_]['fp'].split(':')[1]
