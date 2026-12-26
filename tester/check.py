@@ -16,12 +16,13 @@ def protection():
     board = circuit.schematic()
     # There must be no contact or driver on the socket side of either limiter.
     row = ''.join(net[-1] for net in board['J2']['pins'].values()); assert {row[i:i+3][::d] for i in range(len(row)-2) for d in (1, -1)} >= {'CBE', 'CEB', 'BCE', 'BEC', 'ECB', 'EBC'}, 'an order of legs does not fit the socket'
-    for pin, ref, expected in (('C', 'R7', {'R7','IC2','J2','J3','C11'}), ('B', 'R14', {'R14','IC2','J2','J3','C10'})):
+    limiters = {'B': ('R14',), 'C': ('R7', 'R40')}                        # those of C are in parallel
+    for pin, refs in limiters.items():
         net = 'PIN_'+pin
-        assert {k for k, item in board.items() if net in item['pins'].values()} == expected
-        assert set(board[ref]['pins'].values()) == {pin+'L', net}
-    fixed = [parts.number(board[ref]['value']) for ref in ('R14','R7')]
-    assert fixed == [r[-1] for r in tester.OHMS]
+        assert {k for k, item in board.items() if net in item['pins'].values()} == {*refs, 'IC2', 'J2', 'J3', 'C10' if pin == 'B' else 'C11'}
+        assert all(set(board[ref]['pins'].values()) == {pin+'L', net} for ref in refs)
+    fixed = [1/sum(1/parts.number(board[ref]['value']) for ref in refs) for refs in limiters.values()]
+    assert np.allclose(fixed, [r[-1] for r in tester.OHMS])
     assert sum(12.6/(.99*r) for r in fixed) < .009
     assert board['IC3']['pins']['7'] != board['IC4']['pins']['7']
     w = tester.Wire(sim=(1, 23))

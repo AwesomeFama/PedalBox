@@ -47,12 +47,13 @@ def parts():
     chip('A1', 'NANO', 'Module:Arduino_Nano', '', NANO, 30); p['A1']['value'] = 'Arduino Nano'
     for ref, address in (('IC3', '0x48'), ('IC4', '0x49'), ('IC5', '0x60')): p[ref]['note'] = 'address '+address
 
-    # No relay can bypass R7/R14, even with both coils driven or a welded contact.
+    # No relay can bypass R7 and R40 or R14, even with both coils driven or a welded contact. R7 and R40 share the heat: JLCPCB has no 1.5k in its basic range that takes 250 mW.
     for n, dac, s, k in ((1, 'DAC_A', 'C', 1), (8, 'DAC_B', 'B', 3)):
         r(n, '100k', dac, 'GND'); r(n+1, '10k', dac, s+'P'); r(n+2, '10k', s+'M', 'GND'); r(n+3, '15k', s+'M', s+'D')
         r(n+4, '1M', s+'D', s+'L')
         r(n+5, '10k' if s == 'C' else '100k', s+'MID', s+'L')
-        if s == 'C': two('R7', 'R', '1.5k', 'CL', 'PIN_C', 'Resistor_SMD:R_1206_3216Metric', 'C26030', note='250 mW')
+        if s == 'C':
+            for ref in ('R7', 'R40'): two(ref, 'R', '3k', 'CL', 'PIN_C', 'Resistor_SMD:R_0805_2012Metric', 'C17661', note='125 mW')
         else: r(14, '33k', 'BL', 'PIN_B')
         for j, at in ((k, s+'MID'), (k+1, s+'L')):
             p[f'K{j}'] = dict(kind='RELAY', value='G6K-2F-Y', note='5 V', pins={'1': '+5V', '8': f'L{j}', '3': s+'D', '6': s+'D', '4': at, '5': at, '2': 'NC', '7': 'NC'},
@@ -181,7 +182,8 @@ def build():
             if j == 0:
                 L.w((X+28, Y+y), (X+30, Y+y)); L.h(f'R{r5+1}', X+30, Y+y); L.w((X+33, Y+y), (X+34, Y+y))
             else: L.w((X+28, Y+y), (X+34, Y+y))
-        L.w((X+34, Y), (X+34, Y+6), (X+34, Y+18))
+        L.w((X+34, Y), (X+34, Y+3), (X+34, Y+6), (X+34, Y+18))
+        if s == 'C': L.w((X+34, Y+3), (X+35, Y+3)); L.h('R40', X+35, Y+3, lab='b'); L.w((X+38, Y+3), (X+38, Y))
         L.w((X+34, Y), (X+35, Y)); L.h(f'R{r5+2}', X+35, Y)
         port('PIN_'+s, (X+39, Y)); L.w((X+38, Y), (X+39, Y), (X+39, Y+1), (X+42, Y+1)); L.place(icf, X+45, Y, unit=uf, lab='b')
         L.w((X+42, Y-1), (X+41, Y-1), (X+41, Y-3), (X+49, Y-3), (X+49, Y), (X+48, Y)); L.w((X+49, Y), (X+50.5, Y), (X+53, Y)); L.place(tps[1], X+50.5, Y, lab='t')

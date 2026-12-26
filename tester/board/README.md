@@ -42,7 +42,7 @@ The [12-board results](../README.md#how-exact-it-should-be) include the worst fi
 
 ## Current and power limits
 
-R7 (1.5 kΩ, 1 %, 250 mW) and R14 (33 kΩ, 1 %) are always in series with C and B respectively. Only the resistance upstream of them can be bypassed. With the relays open the extra resistance is 1 MΩ. K1 or K3 parallels it with 10 kΩ or 100 kΩ respectively. K2 or K4 shorts the extra resistance. This still leaves R7 or R14 in circuit even with both contacts welded closed.
+C always has 1.5 kΩ in series: R7 and R40, each 3 kΩ, 1 % and 125 mW, side by side. B always has R14 (33 kΩ, 1 %). Only the resistance upstream of them can be bypassed. With the relays open the extra resistance is 1 MΩ. K1 or K3 parallels it with 10 kΩ or 100 kΩ respectively. K2 or K4 shorts the extra resistance. This still leaves the fixed resistors in circuit even with both contacts welded closed.
 
 For an unpowered part connected only to J2's C, B and E pins, with a regulated 12 V ±5 % supply and drivers within the rails, the worst DC return through E is bounded by
 
@@ -50,7 +50,7 @@ For an unpowered part connected only to J2's C, B and E pins, with a regulated 1
 12.6 V / (1.5 kΩ × 0.99) + 12.6 V / (33 kΩ × 0.99) = 8.87 mA
 ```
 
-This assumes the resistors stay within 1 %. R7 can dissipate up to 107 mW under these conditions. The bound excludes switching transients, external connections to ground or power, a CAL link left installed and powered add-ons. E is actively driven through only 47 Ω. Never short E to a supply or ground.
+This assumes the resistors stay within 1 %. R7 and R40 can each dissipate up to 54 mW under these conditions. If one of them opens, less current flows, and the other one's share does not grow. The bound excludes switching transients, external connections to ground or power, a CAL link left installed and powered add-ons. E is actively driven through only 47 Ω. Never short E to a supply or ground.
 
 For each trial the PC bounds power in a passive part by summing the two terms `(drive − E)² / (4 × range resistance)`. It scales the drives if needed, checks measured current and power and allows cooling time for intermediate attempts too. The normal targets are 9 mA and 20 mW, or 4.5 mA and 7 mW for germanium. The program finds out which it is, with at most 1 mA and 1 mW, before the sweep. These power budgets depend on the program running. Fixed resistors alone allow up to about 28 mW at the worst supply voltage. Check the part's voltage ratings too, particularly for reverse sweeps.
 
@@ -58,13 +58,13 @@ The Nano commands zero before moving relays, allows 15 ms each for release and o
 
 **The board is protected from a wrong supply.** The 12 V input has a fuse that resets itself and a diode against reversed polarity. The jumper JP1 keeps 12 V from the op-amps until it is soldered, so the voltage can be measured first. They break above 16 V, so the supply must be a regulated 12 V one with plus in the centre.
 
-The R2 schematic contains 97 parts including 13 test points. The jack, Nano strips, test and CAL sockets, keyed headers and the thermistor's connector J6 are intended for hand assembly.
+The R2 schematic contains 98 parts including 13 test points. The jack, Nano strips, test and CAL sockets, keyed headers and the thermistor's connector J6 are intended for hand assembly.
 
 The thermistor is not on the board. It hangs on soft leads from J6, a 2-pin JST XH, because a part can sit in any three of the five holes and can be a small plastic body, a tall metal can or a glass diode. [How to make and hold it](../README.md#measure).
 
 ## First-board checks
 
-1. With power off and no part fitted, check R7 and R14, and verify that neither socket pin has a direct path around its fixed resistor. Confirm both ADC A3 inputs go to separate divider taps.
+1. With power off and no part fitted, check that C has 1.5 kΩ (R7 and R40 together) and B 33 kΩ (R14) in series, and verify that neither socket pin has a direct path around its fixed resistor. Confirm both ADC A3 inputs go to separate divider taps.
 2. Leave J3 disconnected. Check supply polarity and voltage before bridging JP1 with power off. Run `check`, then `calibrate` with a wire from CAL to the requested pin for each resistor step. Remove that wire afterwards.
 3. Use a scope and sacrificial resistive loads to verify zero drive through relay travel and bounce, the 47 Ω emitter servo's settling, peak current on range changes and the timeout. Verify both drive polarities. Check that B–E still reads zero with B linked to E as C changes.
 4. Compare measured currents with an independent meter before trying a known transistor. Verify thermal drift on inexpensive parts first.
@@ -104,9 +104,10 @@ No add-on is designed yet, and the measuring program knows only transistors, JFE
 |---|---|
 | Measuring and fitting program | works against a simulated board, which is compared with the schematic |
 | Nano's program | runs in the simulation. Native Nano compilation and real relay timing remain unverified |
-| [Schematic](Easily-readable.pdf) | R2, 97 parts and 54 nets. KiCad netlist matches and ERC has zero errors and warnings |
-| Board layout | trial only. [board.py](board.py) places and routes R2 on 100 × 80 mm, and its default placement passes KiCad's design-rule check without errors. Nobody has reviewed the layout yet |
+| [Schematic](Easily-readable.pdf) | R2, 98 parts and 54 nets. KiCad netlist matches and ERC has zero errors and warnings |
+| Board layout | trial only. [board.py](board.py) places and routes R2 on 100 × 80 mm, and its default placement passes KiCad's design-rule check without errors. One warning needs a look: two vias on the E line have only 0.27 mm between their holes, against the 0.5 mm set. Nobody has reviewed the layout yet |
 | JLCPCB files | `board.py` makes them, but none are kept here. On 2026-12-26 all 22 part types were in stock and the rotations matched EasyEDA's footprints for them; JLCPCB's own placement preview has not been seen |
+| JLCPCB's Economic assembly | the board and all 22 part types qualify by JLCPCB's published limits, with a green 1.6 mm board and 2 to 50 pieces. No quote has been made. Its oven is set to 255 ± 5 °C, but [Omron](https://datasheet.octopart.com/G6K-2F-YDC12-Omron-datasheet-5395161.pdf) allows the relays 250 °C at the terminals and 255 °C on top of the case. Solder K1 to K4 by hand, or order Standard assembly (240 ± 5 °C) |
 | Real hardware | nothing ordered, built or measured |
 
 The accuracy figures are therefore a forecast. The first real test is a part that is already well known, such as a 2N3904.

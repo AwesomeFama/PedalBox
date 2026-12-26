@@ -25,7 +25,7 @@ FREEROUTING = draw.TOOLS.parent/'freerouting'/'freerouting-2.6.0.jar'
 STEM = draw.STEM
 OX, OY, W, H = 50.0, 50.0, 100.0, 80.0         # the board's corner on the page, and its size: up to 100 x 100 mm is JLCPCB's cheapest class
 PITCH = 2.54
-SEED = int(os.environ.get('SEED', '3'))
+SEED = int(os.environ.get('SEED', '1'))
 WORK = Path(os.environ.get('WORK', HERE)).resolve()
 if WORK != HERE:
     WORK.mkdir(parents=True, exist_ok=True)
