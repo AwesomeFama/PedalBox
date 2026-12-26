@@ -185,10 +185,10 @@ These also play robine-spice's files and models unchanged, except the JCM800 Pre
 | JCM800 Preamp | 12AX7 | 0.001 % | 0.04 dB | 5 / 7 % | not compared |
 | JCM2000 Preamp | 12AX7 | 0.01 % | 0.05 dB | 5 / 7 % | not compared |
 | Rockerverb Preamp | 12AX7 | 0.01 % | 0.02 dB | 5 / 8 % | 0 of 12 settings close |
-| Fender 5E3 | whole amp, 6V6, 15 W | 0.0005 % | 0.15 dB | 8 / 10 % | 0 of 9 settings close, with the old 6V6 |
-| Dumble ODS | whole amp, EL34, 50 W | 0.02 % | 0.26 dB | 15 / 19 % | not compared |
-| Vox AC30 | whole amp, EL84, 30 W | 0.0002 % | 0.03 dB | 20 / 25 % | 0 of 11 settings close |
-| Marshall JCM800 | whole amp (2203), EL34, 100 W | 0.07 % | 0.18 dB | 12 / 17 % | 0 of 7 settings close |
+| Fender 5E3 | whole amp, 6V6, 15 W | 0.0007 % | 0.16 dB | 8 / 10 % | 0 of 9 settings close, with the old 6V6 |
+| Dumble ODS | whole amp, EL34, 50 W | 0.02 % | 0.32 dB | 15 / 19 % | not compared |
+| Vox AC30 | whole amp, EL84, 30 W | 0.0003 % | 0.03 dB | 20 / 25 % | 0 of 11 settings close |
+| Marshall JCM800 | whole amp (2203), EL34, 100 W | 0.04 % | 0.08 dB | 12 / 17 % | 0 of 7 settings close |
 
 - **The JCM800 Preamp is corrected after Marshall's drawings** since 2026-12-26. robine-spice's file had two resistors that are not in the amp (47k and 68k), a linear Master and two smaller supply capacitors. Its [circuit file](pedals/Amps%20and%20preamps/JCM800%20Preamp/marshall-jcm800-2203-preamp.cir) lists the changes. The load is from before them.
 - **None of these is shown to sound like the real thing.** robine-spice's own comparisons with captures of the real devices mostly found them different, and we have made none.
@@ -305,8 +305,8 @@ So the details matter about as much as which speaker it is, and mostly less. Tha
 
 | | |
 |---|---|
-| Worst error against ngspice, three settings | 0.001 % |
-| Worst 1/3-octave band | 0.03 dB |
+| Worst error against ngspice, three settings | 0.002 % |
+| Worst 1/3-octave band | 0.04 dB |
 | Load, mono / stereo | about 11 / 15 % |
 
 The drawing lists the voltages it should have at idle and at 150 W, and the model is within about 5 % of nearly all of them:
@@ -357,14 +357,14 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|
-| BE (as it starts) | 0.0002 % | 0.10 dB | about 14 / 17 % |
+| BE (as it starts) | 0.0001 % | 0.08 dB | about 14 / 17 % |
 | HBE | 0.0004 % | 0.11 dB | about 16 / 23 % |
 | Clean | under 0.0001 % | 0.02 dB | about 10 / 13 % |
-| Clean, Clean volume and Presence full, Clean treble 0.9, Bright 220p | 0.003 % | 0.13 dB | not measured |
-| HBE, Gain full, Sat on, Voice 470u, Treble 0.8 | 0.02 % | 0.04 dB | about 27 / 45 % |
-| BE, Gain full, Fat and C45 on, Master 0.8 | 0.02 % | 0.68 dB | about 29 / 37 % |
+| Clean, Clean volume and Presence full, Clean treble 0.9, Bright 220p | 0.001 % | 0.11 dB | not measured |
+| HBE, Gain full, Sat on, Voice 470u, Treble 0.8 | 0.02 % | 0.05 dB | about 27 / 45 % |
+| BE, Gain full, Fat and C45 on, Master 0.8 | 0.01 % | 0.53 dB | about 29 / 37 % |
 
-- **The 0.68 dB is not explained.** It sits in the steep edges of the squared wave. Finer time steps do not change it, and it builds up from stage to stage as a delay of under 1 µs.
+- **The 0.53 dB is not explained.** It is the band at 16 kHz; up to 8 kHz no band is off by more than 0.1 dB. It sits in the steep edges of the squared wave. Finer time steps do not change it, and it builds up from stage to stage as a delay of under 1 µs.
 - **In stereo with every knob full it takes about 73 %, and single blocks of 128 samples can take longer than they last.** Use a larger block if it crackles.
 - **Estimated, because the drawing does not say:** the output transformer (1.7k, as for four EL34s in a Marshall), the supply (468 V at idle, as measured in a JCM800), the bias (37 mA in each EL34), the clean volume pot (1M log), the taper of Gain, the voltage at which Sat clips (8 V), and which way Presence and C45 turn. There are no test voltages to check against.
 - With these estimates Clean gives 117 W at 1 kHz up to 5 % distortion. A fully squared tone gives 165 W, and 210 W in the JCM800 here.
@@ -391,8 +391,8 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 |---|---|---|---|
 | EL34 (as it starts) | 0.04 % | 0.26 dB | about 21 / 24 % |
 | 6V6 | 0.01 % | 0.05 dB | about 22 / 25 % |
-| EL34, Volume 0.15 | 0.002 % | 0.02 dB | about 15 / 17 % |
-| EL34, Volume and Presence full, Treble 0.8 | 0.12 % | 0.55 dB | about 26 / 31 % |
+| EL34, Volume 0.15 | 0.001 % | 0.05 dB | about 15 / 17 % |
+| EL34, Volume and Presence full, Treble 0.8 | 0.05 % | 0.18 dB | about 26 / 31 % |
 | 6V6, Volume full, Bright 500p | 0.03 % | 0.07 dB | about 25 / 29 % |
 
 - The error is that of the solver. It says nothing about how well the drawing or the tube models match a real Express.
@@ -413,12 +413,13 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|
-| I (as it starts) | 0.04 % | 0.58 dB | about 19 / 25 % |
-| I, Volume and Presence full, Treble 0.8 | 0.03 % | 0.57 dB | about 24 / 31 % |
-| Linked, both volumes 0.7 | 0.03 % | 0.51 dB | about 19 / 24 % |
-| I, Volume 0.2 | 0.02 % | 0.41 dB | about 17 / 22 % |
+| I (as it starts) | 0.04 % | 0.78 dB | about 19 / 25 % |
+| I, Volume and Presence full, Treble 0.8 | 0.04 % | 0.87 dB | about 24 / 31 % |
+| Linked, both volumes 0.7 | 0.04 % | 0.78 dB | about 19 / 24 % |
+| I, Volume 0.2 | 0.02 % | 0.48 dB | about 17 / 22 % |
 
 - The error is that of the solver. It says nothing about how well the drawing or the tube models match a real amp. That goes for the next two amps as well.
+- The largest band differences are at 16 kHz; up to 8 kHz none is over 0.2 dB. It is the same small delay as in the Friedman BE-100, and not explained either.
 - The stereo loads of these three amps are with the same signal on both sides. Different playing on each side takes up to 1.4 times as much.
 - **Estimated, because the drawing does not say:** the output transformer (1.7k, as in the 2203), the supply (468 V at idle, as measured in a JCM800) and how much it sags, the bias (-44 V, about 37 mA in each EL34) and the tapers of the knobs.
 - It is one version of many. A drawing of 1988 has less feedback.
@@ -441,10 +442,10 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|
-| High (as it starts) | 0.002 % | 0.11 dB | about 16 / 21 % |
+| High (as it starts) | 0.0008 % | 0.08 dB | about 16 / 21 % |
 | High, Gain, Master and Presence full | 0.02 % | 0.31 dB | about 27 / 34 % |
-| High, Master 0.2 | 0.0002 % | 0.02 dB | about 16 / 21 % |
-| Low, Master full | 0.0001 % | 0.03 dB | about 14 / 19 % |
+| High, Master 0.2 | 0.0002 % | 0.01 dB | about 16 / 21 % |
+| Low, Master full | 0.0001 % | 0.02 dB | about 14 / 19 % |
 
 - **Estimated, because the drawings do not say:** the output transformer (3.4k), the supply (468 V at idle, as measured in an amp of May 1983) and how much it sags, the bias (-44 V, about 37 mA in each EL34) and the tapers of the knobs.
 - That amp has one resistor more in the supply than the drawings. Its first tubes run on about 40 V less than here.
@@ -494,11 +495,11 @@ With the knobs as they start it gives 41 W at 1 kHz up to 5 % distortion, and ab
 
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|
-| I (as it starts) | under 0.0001 % | 0.03 dB | about 13 / 18 % |
+| I (as it starts) | under 0.0001 % | 0.04 dB | about 13 / 18 % |
 | I, Volume and Presence full, Treble 0.8 | 0.002 % | 0.13 dB | about 18 / 29 % |
-| II, Volume 0.8 | 0.0001 % | 0.01 dB | about 15 / 23 % |
-| I with Tremolo | 0.01 % | 0.13 dB | about 18 / 26 % |
-| Linked, Volume I 0.8, Tremolo with Speed and Intensity full | 0.007 % | 0.08 dB | about 21 / 28 % |
+| II, Volume 0.8 | under 0.0001 % | 0.01 dB | about 15 / 23 % |
+| I with Tremolo | 0.009 % | 0.13 dB | about 18 / 26 % |
+| Linked, Volume I 0.8, Tremolo with Speed and Intensity full | 0.003 % | 0.04 dB | about 21 / 28 % |
 
 - **The voltages fit the chart on Marshall's drawing.** All the plates and supplies compared are within 5 % of it.
 - The KT66 is fitted to GEC's data sheet of April 1977, its screen current included.
@@ -1203,7 +1204,7 @@ robine-spice has no coupled coils and no core that saturates or has hysteresis: 
 |---|---|---|---|---|---|
 | Transformer Octave | the [Octavia schematic at Fuzz Central](http://fuzzcentral.ssguitar.com/octavia.php) | coupled coils with a centre tap | 0.01 % | 0.06 dB | 6 / 9 % |
 | Ring Modulator | our own, never built | two, with a ring of four diodes between them | 0.0006 % | 0.04 dB | 5 / 5 % |
-| Fender 5E3 Iron | robine-spice's 5E3 with our 6V6 | output transformer that saturates and has hysteresis | 0.0002 % | 0.05 dB | 10 / 13 % |
+| Fender 5E3 Iron | robine-spice's 5E3 with our 6V6 | output transformer that saturates and has hysteresis | 0.0002 % | 0.04 dB | 10 / 13 % |
 
 The **Iron** switch on the 5E3 picks the transformer. The largest change in a 1/3-octave band against Perfect, with a chord of the test guitar; it is always a loss between 50 and 80 Hz:
 

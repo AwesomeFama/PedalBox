@@ -291,8 +291,18 @@ def kept(tag, u, deck, **kw):
     """ngspice's answer, kept on disk until the netlist changes."""
     return old.cached(f'{tag}_{hashlib.sha256(chr(10).join(deck).encode()).hexdigest()[:10]}', u, {}, deck=deck, **kw)
 
+def load(n):
+    """The whole amps are compared with the resistor as their load."""
+    return dict(Load=1) if re.search(r'(?m)^\.switch Load ', netlist(n).read_text(encoding='utf-8')) else {}
+
+def still(n):
+    """The pedal's file with a silent spring tank, because ngspice has none: the tank's driver and everything after it are compared, the springs are not."""
+    f = netlist(n); s = f.read_text(encoding='utf-8'); t = re.sub(r'(?m)^(\.model \S+ SPRING .*\bGAIN=)\S+', r'\g<1>0', s)
+    if t == s: return f
+    OUT.mkdir(parents=True, exist_ok=True); g = OUT/f'still {n}.txt'; g.write_text(t, encoding='utf-8'); return g
+
 def tube_truth(a):
-    n, k = a; f = netlist(n); d = native(f, **k) if f.suffix == '.cir' else deck(f, **k)
+    n, k = a; f = netlist(n); d = native(f, **k) if f.suffix == '.cir' else deck(f, **k, **load(n))
     if (n, TUBED[n].index(k)) in SHUNT: d[1] = '.options reltol=.001 method=trap cshunt=1e-13' if n != 'Orange Rockerverb 50' else '.options reltol=1e-4 abstol=1e-9 vntol=1e-6 itl4=200 method=gear cshunt=1e-13'   # that one stops with trap even so
     if n == 'Orange Rockerverb 50' and k == {'Channel': 0}: d[1] = d[1].replace('reltol=1e-4', 'reltol=2e-4')   # and here with 1e-4
     if n == 'Marshall 100W Power Amp' and k == {'Preamp': 1, 'Presence': 1}: d[1] = '.options reltol=1e-4 abstol=1e-9 vntol=1e-6 itl4=200 method=gear cshunt=1e-13'   # trap crawls here
@@ -310,7 +320,7 @@ def tubes():
     jobs = [(n, k) for n, l in TUBED.items() for k in l]; out = {}; preamps()
     with ProcessPoolExecutor(6) as ex: refs = list(ex.map(tube_truth, jobs[::-1]))[::-1]
     for (n, k), (y0, took) in zip(jobs, refs):
-        u = tube_feed(n); y, s = play(netlist(n), u, 'tube', **k)
+        u = tube_feed(n); y, s = play(still(n), u, 'tube', **k, **load(n))
         r = dict(esr=esr(y0, y), band=worst(y0, y), load=s['load'], ngspice_load=took/(len(u)/SR), stuck=s['stuck'], worst_iterations=s['worst'], iterations=s['iterations']); out[f'{n}, {k or "start"}'] = r
         print(f"{n:18s} {str(k or 'start'):48s} ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB  peak {abs(y).max():.2f} V (ngspice {abs(y0).max():.2f})  load {100*s['load']:.1f} %  (ngspice {100*r['ngspice_load']:.0f} %)  {s['iterations']:.2f} iterations, worst {s['worst']}, stuck {s['stuck']}, {s['junctions']} junctions")
     save('tubes', out)
