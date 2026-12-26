@@ -583,5 +583,122 @@
   "stuck": 0,
   "worst_iterations": 5,
   "iterations": 1.036
+ },
+ "Scythe, 0.7": {
+  "esr": 9.259526755732998e-07,
+  "band": 0.056703705502256195,
+  "load": 0.06586,
+  "ngspice_load": 3.8284648955226683,
+  "stuck": 0,
+  "worst_iterations": 30,
+  "iterations": 1.225
+ },
+ "Scythe, 1": {
+  "esr": 8.532858684346417e-06,
+  "band": 0.05543697791108501,
+  "load": 0.07811,
+  "ngspice_load": 4.733798000000464,
+  "stuck": 0,
+  "worst_iterations": 30,
+  "iterations": 1.453
+ },
+ "Scythe, 0.3": {
+  "esr": 2.2908804030553358e-07,
+  "band": 0.006098522004980388,
+  "load": 0.0626,
+  "ngspice_load": 3.775913970149209,
+  "stuck": 0,
+  "worst_iterations": 9,
+  "iterations": 1.184
+ },
+ "Scythe, 0": {
+  "esr": 1.1935388670704011e-07,
+  "band": 0.04754482332449052,
+  "load": 0.06838,
+  "ngspice_load": 4.653048686567631,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 1.137
+ },
+ "Ungula, 0.7": {
+  "esr": 3.472651370090155e-07,
+  "band": 0.01999849386862869,
+  "load": 0.09904,
+  "ngspice_load": 5.3532095223875045,
+  "stuck": 0,
+  "worst_iterations": 16,
+  "iterations": 1.168
+ },
+ "Ungula, 1": {
+  "esr": 1.0264947026764008e-05,
+  "band": 0.024577070225746248,
+  "load": 0.11456,
+  "ngspice_load": 6.747537611940495,
+  "stuck": 0,
+  "worst_iterations": 30,
+  "iterations": 1.375
+ },
+ "Ungula, 0.3": {
+  "esr": 2.71030484366572e-07,
+  "band": 0.10138122913479453,
+  "load": 0.08629,
+  "ngspice_load": 5.2246924776126935,
+  "stuck": 0,
+  "worst_iterations": 23,
+  "iterations": 1.112
+ },
+ "Ungula, 0": {
+  "esr": 9.160907151854029e-07,
+  "band": 0.006679845215342862,
+  "load": 0.07742,
+  "ngspice_load": 8.209081194030142,
+  "stuck": 0,
+  "worst_iterations": 7,
+  "iterations": 1.085
+ },
+ "War Scythe, 0.7": {
+  "esr": 1.898896272704296e-06,
+  "band": 0.05945093071166801,
+  "load": 0.14997,
+  "ngspice_load": 5.6465600000000675,
+  "stuck": 0,
+  "worst_iterations": 30,
+  "iterations": 1.412
+ },
+ "War Scythe, 1": {
+  "esr": 0.0001836868875416728,
+  "band": 0.016156334060606133,
+  "load": 0.31048,
+  "ngspice_load": 6.781761074625911,
+  "stuck": 0,
+  "worst_iterations": 30,
+  "iterations": 1.951
+ },
+ "War Scythe, 0": {
+  "esr": 8.314253566559673e-07,
+  "band": 0.04085121598670637,
+  "load": 0.29483,
+  "ngspice_load": 8.212429671641699,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 1.328
+ },
+ "War Scythe, 0.9": {
+  "esr": 4.943225735577789e-07,
+  "band": 0.0372526153033377,
+  "load": 0.1882,
+  "ngspice_load": 6.234739820896205,
+  "stuck": 0,
+  "worst_iterations": 27,
+  "iterations": 1.305
+ },
+ "War Scythe, 0.3": {
+  "esr": 3.830463621704128e-09,
+  "band": 0.020324866803374406,
+  "load": 0.05162,
+  "ngspice_load": 6.7505735820891255,
+  "stuck": 0,
+  "worst_iterations": 3,
+  "iterations": 1.017
  }
 }

@@ -173,7 +173,11 @@ TESTS = {'jfet': [dict(Gain=1), dict(Gain=.4)], 'tube': [dict(Gain=1), dict(Gain
          **{'Big Muff '+n: [dict(Sustain=1), dict(Sustain=.3, Tone=1, Volume=1), dict(Sustain=0, Tone=0)] for n in ('Triangle', "Ram's Head", 'Green Russian')},
          'Fuzz Factory': [dict(Volume=.3), dict(Volume=1, Gate=.75, Comp=0, Drive=0), dict(Volume=1, Gate=0, Comp=.25, Stab=.3), dict(Volume=1, Gate=0, Comp=1, Stab=.65)],   # the last two squeal
          'Special Porpoise': [dict(Volume=.8), dict(Volume=1, Space=0), dict(Volume=.9, Space=1)],   # where it is silent; the rest is in porpoise()
-         'Pyrocumulus Fuzz': [dict(Sustain=.5), dict(Sustain=1, Volume=1), dict(Sustain=.7, Treble=1, Bass=1), dict(Sustain=.3, Treble=0, Bass=0, Volume=.8), dict(Sustain=0, Treble=.8, Bass=.2, Volume=1)]}
+         'Pyrocumulus Fuzz': [dict(Sustain=.5), dict(Sustain=1, Volume=1), dict(Sustain=.7, Treble=1, Bass=1), dict(Sustain=.3, Treble=0, Bass=0, Volume=.8), dict(Sustain=0, Treble=.8, Bass=.2, Volume=1)],
+         'Scythe': [dict(Fuzz=.7), dict(Fuzz=1, Tone=1, Level=1), dict(Fuzz=.3, Tone=0), dict(Fuzz=0, Tone=.2, Level=.8)],
+         'Ungula': [dict(Fuzz=.7), dict(Fuzz=1, Tone=1, Shift=1, Level=1), dict(Fuzz=.3, Tone=0, Shift=0), dict(Fuzz=0, Tone=.8, Shift=.2, Level=.8)],
+         'War Scythe': [{'Scythe Fuzz': .7, 'Scythe': 0, 'Squidward': 0, 'Ungula': 1}, {'Scythe Fuzz': 1, 'Scythe': 0, 'Scythe Level': 1, 'Ungula Tone': 1, 'Ungula Shift': 1}, {'Scythe Fuzz': 0, 'Scythe': 0, 'Squidward': 0, 'Ungula Fuzz': 0},
+                        {'Ungula Fuzz': .9, 'Squidward': 0, 'Ungula Tone': .1}, {'Ungula Fuzz': .3, 'Squidward': 0, 'Ungula': 1}]}   # it whistles with all three on and Fuzz up: two runs of that are never in step
 tested = lambda n: q if (q := HERE/f'tests/{n}.txt').exists() else where(n)/'pedal.txt'
 
 def device_truth(a):

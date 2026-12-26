@@ -21,7 +21,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Compressors and filters | 5 | compressors, wahs, EQs and envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
 | Distortions | 3 | hard clipping |
-| Fuzzes | 23 | fuzzes, octave fuzzes and the Big Muff family |
+| Fuzzes | 27 | fuzzes, octave fuzzes and the Big Muff family |
 | Modulation | 7 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
 | Testing circuits | 1 | breadboards and experiments |
 
@@ -848,6 +848,39 @@ ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a 
 - **The transistors and diodes are typical models**, not measured parts. The BC549C is the BC847C of our own designs, the same type in another case. With one that amplifies 420 or 800 times in place of 600, the level changes by 0.2 dB and no 1/3-octave band by more than 0.6 dB.
 - It has not been compared with a built pedal.
 
+## War Scythe, Squidward, Scythe and Ungula
+
+[The War Scythe](pedals/Fuzzes/War%20Scythe/pedal.txt) is three pedals in one box, read from [PedalPCB's build document](https://docs.pedalpcb.com/project/WarScythe.pdf), revised 06.07.19. The guitar goes through [Squidward](pedals/Fuzzes/Squidward/pedal.txt), an octave up, then [Scythe](pedals/Fuzzes/Scythe/pedal.txt), a fuzz with a silicon and a germanium transistor, then [Ungula](pedals/Fuzzes/Ungula/pedal.txt), a Big Muff with two germanium transistors. Each has its own switch, and only Ungula is on at the start. Each is also a pedal of its own.
+
+The War Scythe's knobs, switches and lamp are where its drill template has them. Its three footswitches are drawn as toggles, and the footswitch in the middle at the top turns the whole pedal on and off. The faces of the other three are laid out here.
+
+| | Worst error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
+|---|---|---|---|
+| Squidward | below 0.000001 % | 0.02 dB | about 5 / 8 % |
+| Scythe, four knob settings | 0.0009 % | 0.06 dB | about 6 / 7 % |
+| Ungula, four knob settings | 0.001 % | 0.10 dB | about 8 / 11 % |
+| War Scythe, every combination that does not whistle | 0.02 % | 0.06 dB | about 8 / 12 % as it starts, 32 / 50 % with all three on |
+
+The loads were measured in turns with Muff-TS R4 and Percolator R1 and scaled to their figures. ngspice also read netlists typed separately from the drawing, so a slip in typing would have shown. A misread drawing would not.
+
+| Knob | What it does |
+|---|---|
+| Scythe Fuzz | hardly changes a chord: 3 dB from one end to the other, with less treble at 0. Notes a hundred times quieter gain 20 dB |
+| Scythe Tone | thinner at 0, with 6 dB less at 60 Hz, and fuller at 1, with 5 dB more |
+| Scythe Level | as loud as the guitar at about 0.27, 6 dB louder where it starts, 0.38, and 24 dB louder fully up |
+| Ungula Fuzz | the same: 2.5 dB on a chord, 21 dB on notes a hundred times quieter |
+| Ungula Tone | at 0 up to 5 dB more below 1 kHz and 9 dB less at 8 kHz, at 1 up to 10 dB less bass and 4 dB more at 2 kHz |
+| Ungula Shift | the mids: up to 3 dB more from 1 to 2 kHz at 0, 11 dB less at 2 kHz and 12 dB less at 4 kHz fully up |
+| Ungula Level | as loud as the guitar at 0.25, 6 dB louder where it starts, 0.35, and 26 dB louder fully up |
+
+- **With all three on, it whistles by itself between notes**, at about 300 Hz, once both Fuzz knobs are above about 0.25, or sooner on one if the other is higher. They share one supply behind a diode, and what the later circuits draw from it gets back into the first. ngspice whistles too, within 1 % of the pitch and the level. Squidward with Scythe does it only with Fuzz fully up, and the other combinations stay silent. All three stay silent with both Fuzz knobs at 0.25, or with Ungula Fuzz at 0 and Scythe Fuzz up to 0.7. The gate does not help, because it silences only the input.
+- **How soon a real one whistles depends on its germanium transistors.** With an AC176 that amplifies 60 times it begins between 0.4 and 0.5, with one of 220 times between 0.15 and 0.2.
+- **Squidward has no knobs.** The octave of a plain 220 Hz tone comes out over 20 times as strong as the note itself. A chord comes out 4 dB louder than it went in, and notes a hundred times quieter are 17 dB weaker, so they die away sooner.
+- **Squidward's place at the front is inferred** from where its switch is connected. The document does not say the order, only its board picture shows Scythe feeding Ungula.
+- **The germanium transistors are estimates.** Scythe's AC176 is biased by nothing but its own leakage, so that is set to put its collector near half the supply, as a picked one would. A gain of 60 to 220 or a leakage of 0.7 to 10 µA changes the level by up to 0.7 dB and a 1/3-octave band by up to 3.6 dB. Ungula's 2N1308s have the typical gain of their data sheet. There a gain of 70 to 250 changes a band by up to 1.6 dB.
+- **A circuit that is off is left out**, and only the current it draws is kept. The real one grounds its input and leaves it powered.
+- They have not been compared with a built pedal.
+
 ## Insurgent
 
 [This octave fuzz made of logic chips](pedals/Fuzzes/Insurgent/pedal.txt) is read from [PedalPCB's build document](https://docs.pedalpcb.com/project/Insurgent-PedalPCB.pdf), revised 12/18/23. Knobs, toggle and lamp are where its drill template has them. Three CMOS inverters turn the guitar into a square wave. That switches an oscillator on and off, and the oscillator is what you hear.
@@ -1219,7 +1252,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the Boss FZ-2, the Fuzz Face, the Big Muffs, the Fuzz Factory, the Pyrocumulus Fuzz and the Special Porpoise where it is silent, the op-amp pedals with the Intersound IVP, the Protolith and the part of the Flock without logic, and the tube, MOSFET and coil ones |
+| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the Boss FZ-2, the Fuzz Face, the Big Muffs, the Fuzz Factory, the Pyrocumulus Fuzz, the Scythe, the Ungula, the War Scythe and the Special Porpoise where it is silent, the op-amp pedals with the Intersound IVP, the Protolith and the part of the Flock without logic, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell, two on one LED, the filament lamp |
 | `check.py flanger` | the Boss BF-2: sound path and sweep against ngspice, how far the delay goes, that Res does not whistle |
 | `check.py vibe` | the Uni-Vibe: the whole pedal against ngspice, and a photocell against resistances measured in an original |

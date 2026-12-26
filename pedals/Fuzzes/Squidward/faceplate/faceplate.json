@@ -1,0 +1,47 @@
+{
+ "name": "Squidward",
+ "enclosure": "125B",
+ "layout": {
+  "pots": [],
+  "toggles": [],
+  "led": [
+   0,
+   12.7
+  ]
+ },
+ "knob_d": 20.0,
+ "notes": "For the plugin. PedalPCB has no template for this part alone; positions as in ../pedal.txt.",
+ "labels": {},
+ "front": {
+  "background": {
+   "gradient": [
+    "#5fb3ad",
+    "#1d4f5c"
+   ],
+   "direction": "vertical"
+  },
+  "grain": 6,
+  "label_color": "#f1f4e4",
+  "items": [
+   {
+    "text": "SQUIDWARD",
+    "at": [
+     0,
+     -10
+    ],
+    "cap": 6,
+    "color": "#f1f4e4"
+   },
+   {
+    "text": "OCTAVE UP",
+    "at": [
+     0,
+     -20
+    ],
+    "cap": 3.2,
+    "color": "#f1f4e4"
+   }
+  ],
+  "shadow": true
+ }
+}

@@ -1,0 +1,183 @@
+* PedalPCB's War Scythe, revised 06.07.19: https://docs.pedalpcb.com/project/WarScythe.pdf
+* Three pedals in one box, each with its own footswitch: Squidward, an octave up, then Scythe, a silicon and germanium fuzz, then Ungula, a germanium Big Muff. Part names and values as in its schematic and parts list, places as on its drill template.
+* The document does not say the order. Its board picture shows Scythe feeding Ungula; that Squidward comes first is inferred from where its switch is connected.
+* A circuit that is off is left out and its supply current is kept (the I lines), so the plugin only works on what is heard. The real one grounds its input and leaves it powered.
+* Not in the drawing: how much Q2, a germanium AC176, amplifies and leaks. The leakage is its whole bias, so it is set to put Q2's collector near half the supply, as a picked transistor would. Q2 amplifies 130 times. An estimate.
+* Not in the drawing: how much Q4 and Q5, germanium 2N1308s, amplify and leak. Here 140 times, the typical figure of the data sheet, and 1.5 uA, a quarter of its maximum. An estimate.
+* The three footswitches are drawn as toggles, and the one in the middle at the top switches the whole pedal.
+* With all three on it whistles by itself between notes, because they share the supply behind D100 and C100. ngspice gives the same pitch and level. How far up Fuzz has to be for that depends on the germanium transistors.
+.pedal "War Scythe"
+.version 1
+.face face.png 137.3 113.2
+.about "Octave, germanium fuzz and germanium Muff, each with a switch, from PedalPCB"
+.led 0 40.6
+.foot 0 22
+*       name            x mm    y mm  start
+.knob   "Ungula Level"  -54     40.6  0.35
+.knob   "Ungula Fuzz"   -20.95  40.6  0.7
+.knob   "Ungula Tone"   -54     15.2  0.5
+.knob   "Ungula Shift"  -20.95  15.2  0.5
+.knob   "Scythe Level"  20.95   40.6  0.38
+.knob   "Scythe Fuzz"   54      40.6  0.7
+.knob   "Scythe Tone"   37.5    15.2  0.5
+.switch Ungula    -52.1 -45.7  "On"   "On" "Off"
+.switch Squidward  0    -45.7  "Off"  "On" "Off"
+.switch Scythe     52.1 -45.7  "Off"  "On" "Off"
+.in SRC
+.out OUT
+
+.model MPSA18 NPN IS=3.358e-14 BF=900 BR=5.774 VAF=100
+.model AC176 NPN IS=5u BF=130 BR=15 NF=1.1 NR=1.1 ISC=2.7u NC=1.4 VAF=40 IKF=.46 RB=20 RE=.3 RC=.3 CJE=100p CJC=100p TF=60n TR=1u
+.model 2N5089 NPN IS=5.911f VAF=62.37 BF=1122 NE=1.394 ISE=5.911f IKF=14.92m BR=1.262 NC=2 RC=1.61 CJC=4.017p MJC=.3174 VJC=.75 CJE=4.973p MJE=.4146 VJE=.75 TR=4.673n TF=821.7p RB=10
+.model 2N3906 PNP IS=1.4f BF=200 VAF=19 IKF=80m RB=10 RC=2.5 CJE=8p CJC=9.7p TF=.18n TR=34n
+.model 2N3904 NPN IS=6.734f VAF=74.03 BF=416.4 NE=1.259 ISE=6.734f IKF=66.78m BR=.7371 NC=2 RC=1 CJC=3.638p MJC=.3085 VJC=.75 CJE=4.493p MJE=.2593 VJE=.75 TR=239.5n TF=301.2p RB=10
+.model 2N1308 NPN IS=1u BF=140 BR=10 ISC=1.4u NC=1.5 VAF=20 IKF=.15 RB=30 RE=.5 RC=2 CJE=20p CJC=20p TF=8n TR=100n
+.model red D IS=1.5e-19 N=1.84 RS=3 CJO=30p
+.model 1N4148 D IS=2.52n N=1.752 RS=.568 CJO=4p M=.4 TT=20n
+.model 1N5817 D IS=3.2u N=1.04 RS=.05 CJO=190p
+
+* Supply. The lamps sit before D100 and change nothing
+V9 JACK 0 9
+D100 JACK VCC 1N5817
+C100 VCC 0 100u
+
+* Input: a low-impedance source, as from an interface or a buffer
+RSOURCE SRC IN 1k
+
+* ---- Squidward
+.only Squidward "Off"
+SSquidward IN MID1 Squidward "Off"
+ISquidward VCC 0 1.0775m
+.only Squidward "On"
+* Q7 amplifies, Q8 makes two copies in opposite phase
+R47 IN 0 2.2Meg
+C28 IN 0 100p
+C24 IN Q7_B 47n
+R35 VCC Q7_B 560k
+R36 Q7_B 0 160k
+Q7 Q7_C Q7_B Q7_E 2N5089
+R38 VCC Q7_C 18k
+R37 Q7_E 0 6.2k
+Q8 Q8_C Q7_C Q8_E 2N3906
+R40 VCC Q8_E 10k
+R39 Q8_C 0 10k
+
+* D6 and D7 pass whichever copy is higher, which doubles the pitch; Q9 buffers
+C25 Q8_E XA 47n
+C26 Q8_C XB 47n
+R41 XA MID 68k
+R42 MID XB 68k
+R44 VCC MID 22k
+R45 MID 0 22k
+D6 XA Q9_B 1N4148
+D7 XB Q9_B 1N4148
+Q9 VCC Q9_B Q9_E 2N5089
+R43 Q9_E 0 10k
+C27 Q9_E MID1 100n
+R46 MID1 0 47k
+.always
+
+* ---- Scythe
+.only Scythe "Off"
+SScythe MID1 MID2 Scythe "Off"
+IScythe VCC 0 1.0056m
+.only Scythe "On"
+* Input stage: Q1 silicon
+R1 MID1 0 1Meg
+C1 MID1 0 100p
+C2 MID1 Q1_B 1u
+R4 VCC Q1_B 470k
+R2 Q1_B 0 47k
+C3 Q1_B Q1_C 47p
+R5 VCC Q1_C 10k
+Q1 Q1_C Q1_B Q1_E MPSA18
+R3 Q1_E 0 330
+C4 Q1_E 0 10u
+
+* Fuzz, then Q2 germanium. No resistor feeds Q2's base: its own leakage biases it
+C5 Q1_C FUZZ1_H 1u
+PFUZZ1 FUZZ1_L FUZZ1_W FUZZ1_H 250k B "Scythe Fuzz"
+R6 FUZZ1_L 0 10k
+C6 FUZZ1_W FUZZ1_X 1u
+R7 FUZZ1_X Q2_B 1k
+D1 0 Q2_B 1N4148
+Q2 Q2_C Q2_B Q2_E AC176
+R9 VCC Q2_C 10k
+R8 Q2_E 0 1k
+C7 Q2_E 0 22u
+
+* Tone and level
+R10 Q2_C TONE1_H 33k
+C9 TONE1_H 0 470p
+C8 Q2_C TONE1_L 10n
+R11 TONE1_L 0 33k
+PTONE1 TONE1_L TONE1_W TONE1_H 100k B "Scythe Tone"
+C10 TONE1_W LEVEL1_H 1u
+PLEVEL1 0 MID2 LEVEL1_H 100k 15A "Scythe Level"
+.always
+
+* ---- Ungula
+.only Ungula "Off"
+SUngula MID2 OUT Ungula "Off"
+IUngula VCC 0 1.6226m
+.only Ungula "On"
+* Input stage: Q3 silicon
+R23 MID2 0 1Meg
+R12 MID2 Q3_X 39k
+C11 Q3_X Q3_B 100n
+R13 Q3_B 0 100k
+R14 Q3_B Q3_C 470k
+C12 Q3_B Q3_C 470p
+Q3 Q3_C Q3_B Q3_E 2N3904
+R15 VCC Q3_C 15k
+R16 Q3_E 0 100
+
+* Fuzz, then Q4 germanium with red LEDs around it
+C13 Q3_C FUZZ2_H 100n
+PFUZZ2 FUZZ2_L FUZZ2_W FUZZ2_H 50k B "Ungula Fuzz"
+R17 FUZZ2_L 0 2.2k
+C14 FUZZ2_W Q4_X 100n
+R18 Q4_X Q4_B 8.2k
+R19 Q4_B 0 100k
+R20 Q4_B Q4_C 470k
+C16 Q4_B Q4_C 470p
+C15 Q4_C Q4_D 100n
+D3 Q4_D Q4_B red
+D4 Q4_B Q4_D red
+Q4 Q4_C Q4_B Q4_E 2N1308
+R21 VCC Q4_C 15k
+R22 Q4_E 0 100
+
+* Q5, the same again
+C17 Q4_C Q5_X 100n
+R24 Q5_X Q5_B 8.2k
+R25 Q5_B 0 100k
+R26 Q5_B Q5_C 470k
+C19 Q5_B Q5_C 470p
+C18 Q5_C Q5_D 100n
+D2 Q5_D Q5_B red
+D5 Q5_B Q5_D red
+Q5 Q5_C Q5_B Q5_E 2N1308
+R27 VCC Q5_C 15k
+R28 Q5_E 0 100
+
+* Tone and Shift
+C20 Q5_C TONE2_H 6.8n
+PSHIFT SHIFT_L SHIFT_L TONE2_H 25k B "Ungula Shift"
+R30 SHIFT_L 0 2.2k
+R29 Q5_C TONE2_L 39k
+C21 TONE2_L 0 6.8n
+PTONE2 TONE2_L TONE2_W TONE2_H 100k B "Ungula Tone"
+
+* Output stage and level
+C22 TONE2_W Q6_B 100n
+R32 VCC Q6_B 390k
+R31 Q6_B 0 100k
+Q6 Q6_C Q6_B Q6_E 2N3904
+R33 VCC Q6_C 10k
+R34 Q6_E 0 2.2k
+C23 Q6_C LEVEL2_H 100n
+PLEVEL2 0 OUT LEVEL2_H 1Meg 15A "Ungula Level"
+.always
+
+RLOAD OUT 0 1Meg

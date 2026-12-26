@@ -1,0 +1,51 @@
+* The Squidward part of PedalPCB's War Scythe, revised 06.07.19: https://docs.pedalpcb.com/project/WarScythe.pdf
+* An octave up without a control. Part names and values as in its schematic and parts list. The face is laid out here; the whole pedal is the War Scythe.
+.pedal "Squidward"
+.version 1
+.face face.png 56 111
+.about "Octave up, a third of the War Scythe"
+.led 0 12.7
+.foot 0 -45.1
+.in SRC
+.out OUT
+
+.model 2N5089 NPN IS=5.911f VAF=62.37 BF=1122 NE=1.394 ISE=5.911f IKF=14.92m BR=1.262 NC=2 RC=1.61 CJC=4.017p MJC=.3174 VJC=.75 CJE=4.973p MJE=.4146 VJE=.75 TR=4.673n TF=821.7p RB=10
+.model 2N3906 PNP IS=1.4f BF=200 VAF=19 IKF=80m RB=10 RC=2.5 CJE=8p CJC=9.7p TF=.18n TR=34n
+.model 1N4148 D IS=2.52n N=1.752 RS=.568 CJO=4p M=.4 TT=20n
+.model 1N5817 D IS=3.2u N=1.04 RS=.05 CJO=190p
+
+* Supply. The lamps sit before D100 and change nothing
+V9 JACK 0 9
+D100 JACK VCC 1N5817
+C100 VCC 0 100u
+
+* Input: a low-impedance source, as from an interface or a buffer
+RSOURCE SRC IN 1k
+
+* Q7 amplifies, Q8 makes two copies in opposite phase
+R47 IN 0 2.2Meg
+C28 IN 0 100p
+C24 IN Q7_B 47n
+R35 VCC Q7_B 560k
+R36 Q7_B 0 160k
+Q7 Q7_C Q7_B Q7_E 2N5089
+R38 VCC Q7_C 18k
+R37 Q7_E 0 6.2k
+Q8 Q8_C Q7_C Q8_E 2N3906
+R40 VCC Q8_E 10k
+R39 Q8_C 0 10k
+
+* D6 and D7 pass whichever copy is higher, which doubles the pitch; Q9 buffers
+C25 Q8_E XA 47n
+C26 Q8_C XB 47n
+R41 XA MID 68k
+R42 MID XB 68k
+R44 VCC MID 22k
+R45 MID 0 22k
+D6 XA Q9_B 1N4148
+D7 XB Q9_B 1N4148
+Q9 VCC Q9_B Q9_E 2N5089
+R43 Q9_E 0 10k
+C27 Q9_E OUT 100n
+R46 OUT 0 47k
+RLOAD OUT 0 1Meg

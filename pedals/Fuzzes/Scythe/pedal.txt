@@ -1,0 +1,62 @@
+* The Scythe part of PedalPCB's War Scythe, revised 06.07.19: https://docs.pedalpcb.com/project/WarScythe.pdf
+* A silicon and a germanium transistor in the manner of a Tone Bender. Part names and values as in its schematic and parts list. The face is laid out here; the whole pedal is the War Scythe.
+* Not in the drawing: how much Q2, a germanium AC176, amplifies and leaks. The leakage is its whole bias, so it is set to put Q2's collector near half the supply, as a picked transistor would. Q2 amplifies 130 times. An estimate.
+.pedal "Scythe"
+.version 1
+.face face.png 56 111
+.about "Silicon and germanium fuzz, a third of the War Scythe"
+.led 0 12.7
+.foot 0 -45.1
+*       name     x mm    y mm  start
+.knob   Level    -16.5   38.1  0.38
+.knob   Fuzz     16.5    38.1  0.7
+.knob   Tone     0       12.7  0.5
+.in SRC
+.out OUT
+
+.model MPSA18 NPN IS=3.358e-14 BF=900 BR=5.774 VAF=100
+.model AC176 NPN IS=5u BF=130 BR=15 NF=1.1 NR=1.1 ISC=2.7u NC=1.4 VAF=40 IKF=.46 RB=20 RE=.3 RC=.3 CJE=100p CJC=100p TF=60n TR=1u
+.model 1N4148 D IS=2.52n N=1.752 RS=.568 CJO=4p M=.4 TT=20n
+.model 1N5817 D IS=3.2u N=1.04 RS=.05 CJO=190p
+
+* Supply. The lamps sit before D100 and change nothing
+V9 JACK 0 9
+D100 JACK VCC 1N5817
+C100 VCC 0 100u
+
+* Input: a low-impedance source, as from an interface or a buffer
+RSOURCE SRC IN 1k
+
+* Input stage: Q1 silicon
+R1 IN 0 1Meg
+C1 IN 0 100p
+C2 IN Q1_B 1u
+R4 VCC Q1_B 470k
+R2 Q1_B 0 47k
+C3 Q1_B Q1_C 47p
+R5 VCC Q1_C 10k
+Q1 Q1_C Q1_B Q1_E MPSA18
+R3 Q1_E 0 330
+C4 Q1_E 0 10u
+
+* Fuzz, then Q2 germanium. No resistor feeds Q2's base: its own leakage biases it
+C5 Q1_C FUZZ1_H 1u
+PFUZZ1 FUZZ1_L FUZZ1_W FUZZ1_H 250k B Fuzz
+R6 FUZZ1_L 0 10k
+C6 FUZZ1_W FUZZ1_X 1u
+R7 FUZZ1_X Q2_B 1k
+D1 0 Q2_B 1N4148
+Q2 Q2_C Q2_B Q2_E AC176
+R9 VCC Q2_C 10k
+R8 Q2_E 0 1k
+C7 Q2_E 0 22u
+
+* Tone and level
+R10 Q2_C TONE1_H 33k
+C9 TONE1_H 0 470p
+C8 Q2_C TONE1_L 10n
+R11 TONE1_L 0 33k
+PTONE1 TONE1_L TONE1_W TONE1_H 100k B Tone
+C10 TONE1_W LEVEL1_H 1u
+PLEVEL1 0 OUT LEVEL1_H 100k 15A Level
+RLOAD OUT 0 1Meg

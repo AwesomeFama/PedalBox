@@ -1,0 +1,135 @@
+{
+ "name": "War-Scythe",
+ "enclosure": "1590DD",
+ "plate": [
+  137.3,
+  113.2
+ ],
+ "layout": {
+  "pots": [
+   [
+    -54,
+    40.6
+   ],
+   [
+    -20.95,
+    40.6
+   ],
+   [
+    -54,
+    15.2
+   ],
+   [
+    -20.95,
+    15.2
+   ],
+   [
+    20.95,
+    40.6
+   ],
+   [
+    54,
+    40.6
+   ],
+   [
+    37.5,
+    15.2
+   ]
+  ],
+  "toggles": [
+   [
+    -52.1,
+    -45.7
+   ],
+   [
+    0,
+    -45.7
+   ],
+   [
+    52.1,
+    -45.7
+   ]
+  ],
+  "led": [
+   0,
+   40.6
+  ],
+  "footswitch": [
+   0,
+   22
+  ]
+ },
+ "knob_d": 20.0,
+ "notes": "For the plugin. Controls as on PedalPCB's drill template, positions as in ../pedal.txt. The three footswitches are toggles here; the footswitch in the middle at the top is the plugin's own.",
+ "labels": {
+  "K1": "LEVEL",
+  "K2": "FUZZ",
+  "K3": "LEVEL",
+  "K4": "FUZZ",
+  "K5": "TONE",
+  "K6": "SHIFT",
+  "K7": "TONE",
+  "T1": [
+   "ON",
+   "OFF"
+  ],
+  "T2": [
+   "ON",
+   "OFF"
+  ],
+  "T3": [
+   "ON",
+   "OFF"
+  ]
+ },
+ "front": {
+  "background": {
+   "gradient": [
+    "#4a4f55",
+    "#15171a"
+   ],
+   "direction": "vertical"
+  },
+  "grain": 6,
+  "label_color": "#efe6d2",
+  "shadow": true,
+  "items": [
+   {
+    "text": "WAR SCYTHE",
+    "at": [
+     0,
+     -13
+    ],
+    "cap": 10,
+    "color": "#d8453a"
+   },
+   {
+    "text": "UNGULA",
+    "at": [
+     -52.1,
+     -29.5
+    ],
+    "cap": 3.6,
+    "color": "#efe6d2"
+   },
+   {
+    "text": "SQUIDWARD",
+    "at": [
+     0,
+     -29.5
+    ],
+    "cap": 3.6,
+    "color": "#efe6d2"
+   },
+   {
+    "text": "SCYTHE",
+    "at": [
+     52.1,
+     -29.5
+    ],
+    "cap": 3.6,
+    "color": "#efe6d2"
+   }
+  ]
+ }
+}

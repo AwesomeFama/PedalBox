@@ -1,0 +1,55 @@
+{
+ "name": "Scythe",
+ "enclosure": "125B",
+ "layout": {
+  "pots": [
+   [
+    -16.5,
+    38.1
+   ],
+   [
+    16.5,
+    38.1
+   ],
+   [
+    0,
+    12.7
+   ]
+  ],
+  "toggles": [],
+  "led": [
+   0,
+   38.1
+  ]
+ },
+ "knob_d": 20.0,
+ "notes": "For the plugin. PedalPCB has no template for this part alone; positions as in ../pedal.txt.",
+ "labels": {
+  "K1": "LEVEL",
+  "K2": "FUZZ",
+  "K3": "TONE"
+ },
+ "front": {
+  "background": {
+   "gradient": [
+    "#a33227",
+    "#3d1210"
+   ],
+   "direction": "vertical"
+  },
+  "grain": 6,
+  "label_color": "#f3e6cf",
+  "items": [
+   {
+    "text": "SCYTHE",
+    "at": [
+     0,
+     -14
+    ],
+    "cap": 8,
+    "color": "#f3e6cf"
+   }
+  ],
+  "shadow": true
+ }
+}

@@ -1,0 +1,88 @@
+* The Ungula part of PedalPCB's War Scythe, revised 06.07.19: https://docs.pedalpcb.com/project/WarScythe.pdf
+* A Big Muff with germanium transistors and red LEDs in its middle stages, and Shift for its mids. Part names and values as in its schematic and parts list. The face is laid out here; the whole pedal is the War Scythe.
+* Not in the drawing: how much Q4 and Q5, germanium 2N1308s, amplify and leak. Here 140 times, the typical figure of the data sheet, and 1.5 uA, a quarter of its maximum. An estimate.
+.pedal "Ungula"
+.version 1
+.face face.png 56 111
+.about "Germanium Big Muff with a mid control, a third of the War Scythe"
+.led 0 25.4
+.foot 0 -45.1
+*       name     x mm    y mm  start
+.knob   Level    -16.5   38.1  0.35
+.knob   Fuzz     16.5    38.1  0.7
+.knob   Tone     -16.5   12.7  0.5
+.knob   Shift    16.5    12.7  0.5
+.in SRC
+.out OUT
+
+.model 2N3904 NPN IS=6.734f VAF=74.03 BF=416.4 NE=1.259 ISE=6.734f IKF=66.78m BR=.7371 NC=2 RC=1 CJC=3.638p MJC=.3085 VJC=.75 CJE=4.493p MJE=.2593 VJE=.75 TR=239.5n TF=301.2p RB=10
+.model 2N1308 NPN IS=1u BF=140 BR=10 ISC=1.4u NC=1.5 VAF=20 IKF=.15 RB=30 RE=.5 RC=2 CJE=20p CJC=20p TF=8n TR=100n
+.model red D IS=1.5e-19 N=1.84 RS=3 CJO=30p
+.model 1N5817 D IS=3.2u N=1.04 RS=.05 CJO=190p
+
+* Supply. The lamps sit before D100 and change nothing
+V9 JACK 0 9
+D100 JACK VCC 1N5817
+C100 VCC 0 100u
+
+* Input: a low-impedance source, as from an interface or a buffer
+RSOURCE SRC IN 1k
+
+* Input stage: Q3 silicon
+R23 IN 0 1Meg
+R12 IN Q3_X 39k
+C11 Q3_X Q3_B 100n
+R13 Q3_B 0 100k
+R14 Q3_B Q3_C 470k
+C12 Q3_B Q3_C 470p
+Q3 Q3_C Q3_B Q3_E 2N3904
+R15 VCC Q3_C 15k
+R16 Q3_E 0 100
+
+* Fuzz, then Q4 germanium with red LEDs around it
+C13 Q3_C FUZZ2_H 100n
+PFUZZ2 FUZZ2_L FUZZ2_W FUZZ2_H 50k B Fuzz
+R17 FUZZ2_L 0 2.2k
+C14 FUZZ2_W Q4_X 100n
+R18 Q4_X Q4_B 8.2k
+R19 Q4_B 0 100k
+R20 Q4_B Q4_C 470k
+C16 Q4_B Q4_C 470p
+C15 Q4_C Q4_D 100n
+D3 Q4_D Q4_B red
+D4 Q4_B Q4_D red
+Q4 Q4_C Q4_B Q4_E 2N1308
+R21 VCC Q4_C 15k
+R22 Q4_E 0 100
+
+* Q5, the same again
+C17 Q4_C Q5_X 100n
+R24 Q5_X Q5_B 8.2k
+R25 Q5_B 0 100k
+R26 Q5_B Q5_C 470k
+C19 Q5_B Q5_C 470p
+C18 Q5_C Q5_D 100n
+D2 Q5_D Q5_B red
+D5 Q5_B Q5_D red
+Q5 Q5_C Q5_B Q5_E 2N1308
+R27 VCC Q5_C 15k
+R28 Q5_E 0 100
+
+* Tone and Shift
+C20 Q5_C TONE2_H 6.8n
+PSHIFT SHIFT_L SHIFT_L TONE2_H 25k B Shift
+R30 SHIFT_L 0 2.2k
+R29 Q5_C TONE2_L 39k
+C21 TONE2_L 0 6.8n
+PTONE2 TONE2_L TONE2_W TONE2_H 100k B Tone
+
+* Output stage and level
+C22 TONE2_W Q6_B 100n
+R32 VCC Q6_B 390k
+R31 Q6_B 0 100k
+Q6 Q6_C Q6_B Q6_E 2N3904
+R33 VCC Q6_C 10k
+R34 Q6_E 0 2.2k
+C23 Q6_C LEVEL2_H 100n
+PLEVEL2 0 OUT LEVEL2_H 1Meg 15A Level
+RLOAD OUT 0 1Meg
