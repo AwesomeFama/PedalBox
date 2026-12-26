@@ -1,0 +1,91 @@
+* PedalPCB's Pyrocumulus Fuzz, revised 1/16/22: https://docs.pedalpcb.com/project/Pyrocumulus-PedalPCB.pdf
+* A Big Muff with a bass and a treble knob around its last transistor in place of the tone control. Part names and values as in its schematic and parts list, places as on its drill template.
+* Not in the document: how much the transistors amplify. They are the BC847C of our own designs, the same type in another case, which amplifies about 600 times at most.
+.pedal "Pyrocumulus Fuzz"
+.version 1
+.face face.png 56 111
+.about "Big Muff with bass and treble knobs"
+.led 0 25.4
+.foot 0 -45.1
+*       name     x mm    y mm  start
+.knob   Volume   -16.5   38.1  0.6
+.knob   Sustain   16.5   38.1  0.5
+.knob   Treble   -16.5   12.7  0.5
+.knob   Bass      16.5   12.7  0.5
+.in SRC
+.out OUT
+
+.model BC549C NPN IS=1.822E-14 BF=600 NF=.9932 ISE=2.894E-16 NE=1.4 IKF=.1357 VAF=82 NR=.9931 ISC=1.784E-14 NC=1.4 BR=10.04 IKR=.105 VAR=17 RB=10 RE=.649 RC=.7014 CJE=1.244E-11 VJE=.7579 MJE=.3656 TF=4.908E-10 CJC=3.347E-12 VJC=.5463 MJC=.391
+.model 1N4148 D IS=2.52n N=1.752 RS=.568 CJO=4p M=.4 TT=20n
+.model 1N5817 D IS=3.2u N=1.04 RS=.05 CJO=190p
+
+* Supply. The lamp and R100 sit before D100 and change nothing
+V9 JACK 0 9
+D100 JACK VCC 1N5817
+C100 VCC 0 100u
+
+* Input stage
+RSOURCE SRC IN 1k
+R1 IN 0 1Meg
+R2 IN IN_C 3.3k
+C1 IN_C B1 100n
+R4 B1 0 82k
+R5 B1 C1 390k
+R6 VCC C1 22k
+R3 E1 0 820
+Q1 C1 B1 E1 BC549C
+C2 C1 SUS_H 100n
+PSUSTAIN SUS_L SUS_W SUS_H 100k B Sustain
+R7 SUS_L 0 1k
+
+* First clipping stage. No resistor from its base to ground, unlike a Big Muff
+C3 SUS_W CPL2 100n
+R8 CPL2 B2 8.2k
+R9 B2 C2 390k
+C4 B2 C2 560p
+D1 X2 B2 1N4148
+D2 B2 X2 1N4148
+C5 X2 C2 47n
+R13 VCC C2 12k
+R10 E2 0 150
+Q2 C2 B2 E2 BC549C
+
+* Second clipping stage
+C6 C2 CPL3 100n
+R12 CPL3 B3 8.2k
+R16 B3 0 82k
+R11 B3 C3 390k
+C7 B3 C3 560p
+D3 X3 B3 1N4148
+D4 B3 X3 1N4148
+C8 X3 C3 47n
+R14 VCC C3 22k
+R15 E3 0 820
+Q3 C3 B3 E3 BC549C
+
+* Bass and treble. Each knob turns from cut, on the output's side, to boost on the input's side
+C14 C3 TONE_IN 4.7u
+C9 TONE_IN TREB_H 2.2n
+PTREBLE TREB_L TREB_W TREB_H 100k B Treble
+C10 TREB_L TONE_FB 2.2n
+R17 TREB_W B4 10k
+R23 TONE_IN BASS_H 10k
+PBASS BASS_L BASS_W BASS_H 100k B Bass
+C13 BASS_H BASS_L 22n
+R22 BASS_L TONE_FB 10k
+R24 BASS_W B4 33k
+C11 FB TONE_FB 4.7u
+
+* Output stage
+R20 VCC FB 4.7k
+R19 FB C4 150
+R18 B4 C4 2.2Meg
+Q4 C4 B4 E4 BC549C
+R25 E4 0 330
+C15 E4 0 47u
+D5 0 C4 1N4148
+D6 C4 VCC 1N4148
+C12 C4 CX 1u
+R21 CX VOL_H 150
+PVOLUME 0 OUT VOL_H 100k 15A Volume
+RLOAD OUT 0 1Meg

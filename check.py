@@ -165,7 +165,8 @@ TESTS = {'jfet': [dict(Gain=1), dict(Gain=.4)], 'tube': [dict(Gain=1), dict(Gain
          'Fuzz Face': [dict(Fuzz=1), dict(Fuzz=.5), dict(Fuzz=0, Volume=1)],
          **{'Big Muff '+n: [dict(Sustain=1), dict(Sustain=.3, Tone=1, Volume=1), dict(Sustain=0, Tone=0)] for n in ('Triangle', "Ram's Head", 'Green Russian')},
          'Fuzz Factory': [dict(Volume=.3), dict(Volume=1, Gate=.75, Comp=0, Drive=0), dict(Volume=1, Gate=0, Comp=.25, Stab=.3), dict(Volume=1, Gate=0, Comp=1, Stab=.65)],   # the last two squeal
-         'Special Porpoise': [dict(Volume=.8), dict(Volume=1, Space=0), dict(Volume=.9, Space=1)]}   # where it is silent; the rest is in porpoise()
+         'Special Porpoise': [dict(Volume=.8), dict(Volume=1, Space=0), dict(Volume=.9, Space=1)],   # where it is silent; the rest is in porpoise()
+         'Pyrocumulus Fuzz': [dict(Sustain=.5), dict(Sustain=1, Volume=1), dict(Sustain=.7, Treble=1, Bass=1), dict(Sustain=.3, Treble=0, Bass=0, Volume=.8), dict(Sustain=0, Treble=.8, Bass=.2, Volume=1)]}
 tested = lambda n: q if (q := HERE/f'tests/{n}.txt').exists() else where(n)/'pedal.txt'
 
 def device_truth(a):

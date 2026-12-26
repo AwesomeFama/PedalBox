@@ -21,7 +21,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Compressors and filters | 5 | compressors, wahs, EQs and envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
 | Distortions | 3 | hard clipping |
-| Fuzzes | 21 | fuzzes, octave fuzzes and the Big Muff family |
+| Fuzzes | 22 | fuzzes, octave fuzzes and the Big Muff family |
 | Modulation | 7 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
 | Testing circuits | 1 | breadboards and experiments |
 
@@ -825,6 +825,29 @@ With nothing played and Space at 0.5 it does this:
 - **Not modelled:** noise, drift with temperature, and a weak battery.
 - It has not been compared with a built pedal.
 
+## Pyrocumulus Fuzz
+
+[This Big Muff with a bass and a treble knob in place of the tone control](pedals/Fuzzes/Pyrocumulus%20Fuzz/pedal.txt) is read from [PedalPCB's build document](https://docs.pedalpcb.com/project/Pyrocumulus-PedalPCB.pdf), revised 1/16/22. Knobs and lamp are where its drill template has them.
+
+| | |
+|---|---|
+| Worst error against ngspice, five knob settings | 0.00006 % |
+| Worst 1/3-octave band | 0.11 dB |
+| Load, mono / stereo | about 8 / 13 %, measured in turns with Muff-TS R4 and Percolator R1 |
+
+ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a slip in typing would have shown. A misread drawing would not.
+
+| Knob | What it does |
+|---|---|
+| Sustain | how hard the clipping is driven. A chord changes by only 8 dB from one end to the other, because it is clipped nearly everywhere |
+| Treble | on quiet notes 7 dB up or 10 dB down at 5 kHz, and 1 dB at most from 700 Hz to 1 kHz |
+| Bass | on quiet notes 9 dB up or 12 dB down at 100 Hz, and hardly anything above 1 kHz. Fully up, a chord is 9 dB louder |
+| Volume | as loud as the guitar at a little over 0.5, 1.4 dB louder where it starts, 0.6, and 14.5 dB louder fully up |
+
+- **The second transistor rests nearly fully on**, with 1.2 V at its collector where the first and third have 4.4 V. The schematic gives it no resistor from base to ground, unlike those two, and it is modelled as drawn.
+- **The transistors and diodes are typical models**, not measured parts. The BC549C is the BC847C of our own designs, the same type in another case. With one that amplifies 420 or 800 times in place of 600, the level changes by 0.2 dB and no 1/3-octave band by more than 0.6 dB.
+- It has not been compared with a built pedal.
+
 ## Boss BF-2
 
 [The Boss BF-2 flanger of 1980](pedals/Modulation/Boss%20BF-2/pedal.txt), from the schematic of [madbean's Fraudhacker](https://www.madbeanpedals.com/projects/_folders/FilterMod/pdf/Fraudhacker24.pdf), a copy of it. That one switches with a relay, so the Boss's electronic switch and the buffer behind it are missing.
@@ -1165,7 +1188,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the Boss FZ-2, the Fuzz Face, the Big Muffs, the Fuzz Factory and the Special Porpoise where it is silent, the op-amp pedals with the Intersound IVP, the Protolith and the part of the Flock without logic, and the tube, MOSFET and coil ones |
+| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the Boss FZ-2, the Fuzz Face, the Big Muffs, the Fuzz Factory, the Pyrocumulus Fuzz and the Special Porpoise where it is silent, the op-amp pedals with the Intersound IVP, the Protolith and the part of the Flock without logic, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell, two on one LED, the filament lamp |
 | `check.py flanger` | the Boss BF-2: sound path and sweep against ngspice, how far the delay goes, that Res does not whistle |
 | `check.py vibe` | the Uni-Vibe: the whole pedal against ngspice, and a photocell against resistances measured in an original |

@@ -538,5 +538,50 @@
   "stuck": 0,
   "worst_iterations": 9,
   "iterations": 1.187
+ },
+ "Pyrocumulus Fuzz, 0.5": {
+  "esr": 1.558461480881908e-07,
+  "band": 0.049614415169479086,
+  "load": 0.12578,
+  "ngspice_load": 7.2766351940294065,
+  "stuck": 0,
+  "worst_iterations": 6,
+  "iterations": 1.084
+ },
+ "Pyrocumulus Fuzz, 1": {
+  "esr": 2.3275157848989217e-07,
+  "band": 0.05951434631235088,
+  "load": 0.12699,
+  "ngspice_load": 7.213099402985397,
+  "stuck": 0,
+  "worst_iterations": 7,
+  "iterations": 1.094
+ },
+ "Pyrocumulus Fuzz, 0.7": {
+  "esr": 6.199722365561364e-07,
+  "band": 0.01494064680042264,
+  "load": 0.14132,
+  "ngspice_load": 7.224577462685958,
+  "stuck": 0,
+  "worst_iterations": 7,
+  "iterations": 1.145
+ },
+ "Pyrocumulus Fuzz, 0.3": {
+  "esr": 7.426209771515029e-08,
+  "band": 0.11249233044832554,
+  "load": 0.10354,
+  "ngspice_load": 7.318574985075062,
+  "stuck": 0,
+  "worst_iterations": 6,
+  "iterations": 1.078
+ },
+ "Pyrocumulus Fuzz, 0": {
+  "esr": 6.077286424736998e-08,
+  "band": 0.033220354468973444,
+  "load": 0.07465,
+  "ngspice_load": 7.264905074625858,
+  "stuck": 0,
+  "worst_iterations": 5,
+  "iterations": 1.036
  }
 }
