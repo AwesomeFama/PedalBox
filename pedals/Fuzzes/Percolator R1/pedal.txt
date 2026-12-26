@@ -2,7 +2,7 @@
 * design Percolator-v1/build-r1/netlist.csv
 * revision R1
 * commit 9c72a1a 2026-12-23
-* circuit ab3cacc4
+* circuit d44a0641
 .pedal "Percolator R1"
 .version "R1 9c72a1a"
 .about "R1, 2026-12-23, 9c72a1a. Harmonic Percolator with a riff and a chord sound"

@@ -2,7 +2,7 @@
 * design Arkaim-Megalith-v1/build-r1/netlist.csv
 * revision R1
 * commit 7b6c642 2026-12-23
-* circuit 9fe05fa8
+* circuit 96f3c629
 .pedal "Arkaim R1"
 .version "R1 7b6c642"
 .about "R1, 2026-12-23, 7b6c642. Mountainking Megalith circuit, own board"
