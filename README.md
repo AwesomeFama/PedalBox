@@ -191,7 +191,7 @@ These also play robine-spice's files and models unchanged, except the JCM800 Pre
 
 - **The JCM800 Preamp is corrected after Marshall's drawings** since 2026-12-26. robine-spice's file had two resistors that are not in the amp (47k and 68k), a linear Master and two smaller supply capacitors. Its [circuit file](pedals/Amps%20and%20preamps/JCM800%20Preamp/marshall-jcm800-2203-preamp.cir) lists the changes. The load is from before them.
 - **None of these is shown to sound like the real thing.** robine-spice's own comparisons with captures of the real devices mostly found them different, and we have made none.
-- **The preamps and amps need a cabinet after them**, as an impulse response in the next plugin. The whole amps have a **Load** switch, see [Speaker or resistor](#speaker-or-resistor).
+- **The preamps and amps need a cabinet after them**, as an impulse response in the next plugin. A preamp can go through the [Marshall 100W Power Amp](#marshall-100w-power-amp) first. The whole amps have a **Load** switch, see [Speaker or resistor](#speaker-or-resistor).
 - **Volts out differ.** Each of these files says how many volts are digital full scale, chosen so that every amp starts about 6 dB louder than the dry guitar. An amp's own volume knobs start where they sound right, so turning them up still gets loud. Resting the mouse on **Out** shows the volts.
 - **The pedals start at a similar level**, between 3 dB quieter and 8 dB louder than the guitar, through their own volume knobs. At 5 V to full scale both ways they keep their real volts, so one can follow another.
 - **Extreme input costs more.** With 5 V noise or a 5 V tone at 15 kHz the whole amps can need more than a core. With the guitar 20 times louder they do not.
@@ -429,6 +429,40 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 
 - **Estimated, because the drawings do not say:** the output transformer (3.4k), the supply (468 V at idle, as measured in an amp of May 1983) and how much it sags, the bias (-44 V, about 37 mA in each EL34) and the tapers of the knobs.
 - That amp has one resistor more in the supply than the drawings. Its first tubes run on about 40 V less than here.
+- It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
+
+## Marshall 100W Power Amp
+
+[This power amp](pedals/Amps%20and%20preamps/Marshall%20100W%20Power%20Amp/pedal.txt) is everything behind the Master of the JCM800 2203, from [Marshall's drawing of 1988](https://www.drtube.com/schematics/marshall/2203pwrm.gif): a 12AX7, four EL34s and the output transformer, into 4 ohm. It turns a preamp into a whole amp: preamp, power amp, cabinet, each in its own Pedal Box or plugin.
+
+**Set Preamp to the preamp in front, and leave that one's Out and this one's In at 0 dB.** Each preamp puts out other volts at digital full scale, and this tells the power amp how many. **The preamp's own volume knob is then the amp's Master.** Volume here is one more, for when you would rather not touch the preamp's; at full, where it starts, it does nothing.
+
+| Preamp in front, as it starts | Its peak | Loudness against the dry guitar |
+|---|---|---|
+| JCM800 | 6 V | +6 dB |
+| JCM2000 | 26 V | +8 dB |
+| Rockerverb | 5 V | +5 dB |
+| Bassman | 53 V | +5 dB |
+| Figment | 4 V | +4 dB |
+| Mofeta | 1 V | -8 dB |
+| IVP | 0.9 V | -13 dB |
+| TTTSNB | 0.2 V | -22 dB |
+
+- **The last three are too weak for it**, as they would be for the real one, which needs 3 V for full power. Turn up their volume, or set Preamp to JCM800, which plays them as if they had more volts: they then come out 3 to 4 dB louder than the guitar.
+- **Pedal** takes digital full scale as 5 V, for a guitar or a pedal straight in.
+- **Power:** 122 W at 4.6 % distortion and 139 W at 10 %, at 1 kHz into the resistor. [Marshall's sheet](https://www.drtube.com/schematics/marshall/2203specs.gif) says 115 W at 4 % and 170 W at 10 %.
+- **JCM800 Preamp and this against the whole Marshall JCM800:** no 1/3-octave band differs by more than 2 dB, and it is about 1 dB quieter, 1.6 dB at most. Nearly all of that is the supply: here it sags, there it does not. On the same stiff supply 0.02 % of the energy differs as they start, and 0.7 % with Gain and Master full.
+
+| Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
+|---|---|---|---|
+| As it starts | under 0.0001 % | 0.05 dB | about 7 / 8 % |
+| JCM2000, Presence full | 0.002 % | 0.02 dB | about 10 / 11 % |
+| Volume 0.3 | under 0.0001 % | 0.01 dB | about 6 / 7 % |
+| Pedal, Presence 0 | under 0.0001 % | 0.01 dB | about 8 / 8 % |
+
+- The test chord went straight in, without a preamp. The loads were measured in turns with four of the pedals above on a busy computer and scaled to their figures.
+- **Estimated, because the drawing does not say:** the output transformer (1.7k), the supply (468 V at idle, as measured in a JCM800) and how much it sags, and the bias (-44 V, about 37 mA in each EL34).
+- The tone controls and the Master in front stand as 100k. They weaken when the first tube's grid draws current, and the preamps' files do not say how much.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
 ## Marshall 1962 Bluesbreaker

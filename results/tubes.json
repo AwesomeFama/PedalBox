@@ -538,5 +538,41 @@
   "stuck": 0,
   "worst_iterations": 10,
   "iterations": 1.056
+ },
+ "Marshall 100W Power Amp, start": {
+  "esr": 8.200909109959177e-08,
+  "band": 0.05397028860481327,
+  "load": 0.25508,
+  "ngspice_load": 77.21159300000181,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 1.154
+ },
+ "Marshall 100W Power Amp, {'Preamp': 1, 'Presence': 1}": {
+  "esr": 2.054264346163144e-05,
+  "band": 0.015456195809769662,
+  "load": 0.27896,
+  "ngspice_load": 73.28345324999646,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 1.247
+ },
+ "Marshall 100W Power Amp, {'Volume': 0.3}": {
+  "esr": 7.639386090430111e-08,
+  "band": 0.014892551299307465,
+  "load": 0.27481,
+  "ngspice_load": 72.48855374999948,
+  "stuck": 0,
+  "worst_iterations": 1,
+  "iterations": 1.0
+ },
+ "Marshall 100W Power Amp, {'Preamp': 8, 'Presence': 0}": {
+  "esr": 5.006465778710962e-08,
+  "band": 0.014034593561029938,
+  "load": 0.14678,
+  "ngspice_load": 72.83923937499821,
+  "stuck": 0,
+  "worst_iterations": 1,
+  "iterations": 1.0
  }
 }
