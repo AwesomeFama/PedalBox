@@ -584,7 +584,7 @@ ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a 
 - **To hear the drop**, play a note, let the harmony settle and mute the strings. With Track and Mod where they start, a harmony on E4 slides down for 0.8 s before it is below 40 Hz, on A3 for 0.6 s and on A2 for 0.3 s. Higher notes, a higher Harmony and Track further up make it longer. With Mod further up the pitch first falls at once, by an octave and more, and above about 0.3 a low note just stops. Base has no drop and goes silent with the guitar.
 - **Off pitch on low notes comes from the string, not from Track.** The square wave rises once for every time the guitar's wave crosses the middle, and overtones make it cross two or three times in a cycle. The harmony then follows the octave, or the octave and a fifth. In our recordings a high note gave one rise in a cycle 74 % of the time and an open low E 15 %. The neck pickup and a clean, single note help most.
 - **Turn Pickup on for this pedal.** Its input is only about 5 k, which takes much of the treble, and so of the overtones, from a guitar plugged straight in. An interface does not. With Pickup at Humbucker the high note above went from 74 to 93 %, and a riff kept to one steady octave 73 % of the time instead of 17 %.
-- **What decides the estimates:** `VTO` and `KP`, the threshold and the gain of the transistor before R1, `SWING`, how far the capacitor charges in a period, and `RPIN`, 1 k, the resistance left with Track at 0, which is a guess. To fit a built pedal, measure the highest pitch of Oct1 at a few settings of Track and change `RPIN` and `SWING` in `pedal.txt`.
+- **What decides the estimates:** `VTO` and `KP`, the threshold and the gain of the transistor before R1, `SWING`, how far the capacitor charges in a period, and `RPIN`, 1 k, the resistance left with Track at 0, which is a guess. [cd4046/](cd4046/README.md) says how to measure them on a breadboard with a multimeter and the audio interface. To fit a built pedal instead, measure the highest pitch of Oct1 at a few settings of Track and change `RPIN` and `SWING` in `pedal.txt`.
 - **The places of the controls are ours**, because we have no build document for it. So are the names of Harmony's positions, which the drawing calls A1 to A9.
 - It has not been compared with a built pedal.
 
@@ -1152,6 +1152,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `host.py processor` | that a processor without AVX2 is refused without a crash |
 | `host.py window "Name"` | makes a picture of the window |
 | `impedance/check.py` | the guitar impedance program on simulated guitars |
+| `cd4046/cd4046.py check` | the CD4046 program on simulated chips |
 
 ## Make a package to give out
 
@@ -1176,6 +1177,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `src/render.cpp` | the engine as a command-line program, for the checks |
 | [`tester/`](tester/README.md) | a component tester to build: measures transistors, JFETs and diodes and writes their `.model` lines. Tried on a simulated board only |
 | [`impedance/`](impedance/README.md) | measures a guitar's impedance live through a box with one resistor, and gives its values for the plugin, or tells the plugin while you play. Tried on simulated guitars only |
+| [`cd4046/`](cd4046/README.md) | measures the oscillator of a CD4046 on a breadboard, for the Flock. Tried on simulated chips only |
 | [`recordings/SF300/`](recordings/SF300/README.md) | what to record from a Behringer SF300, the test file for it, and a check of the takes. Nothing is recorded yet |
 
 ## Licence
