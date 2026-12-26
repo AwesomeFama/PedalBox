@@ -9,12 +9,12 @@
 .pedal "Mu-Tron III"
 .version 1
 .about "Musitronics, 1972. Envelope filter with two photocells. Gain sets how far your playing opens it. LED is the trimmer inside"
-.led 0 50.8
+.led 0 -30.5
 .foot 0 -45.1
 *       name     x mm   y mm  start
-.knob   Gain     -20.32  38.1  0.5
-.knob   Peak      20.32  38.1  0.5
-.knob   LED        0    -20.32 0.586
+.knob   Gain     -21     38.1  0.5
+.knob   Peak      21     38.1  0.5
+.knob   LED        0     38.1  0.586
 .switch Mode     -20.32  10    "Band"  "Low" "Band" "High"
 .switch Range      0     10    "Low"   "High" "Low"
 .switch Drive     20.32  10    "Up"    "Down" "Up"
