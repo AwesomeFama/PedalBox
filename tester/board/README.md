@@ -34,7 +34,7 @@ All three lines can go up and down, so NPN and PNP, and N and P channel, use the
 
 ## How each goal is met
 
-**Exactness comes from calibration.** The program measures an empty socket, then a wire link, then a 10k 0.1 % resistor. That takes out the errors of the amplifiers, the dividers and the 1 % resistors. The 10k is on the board: a wire from the separate one-hole socket marked CAL (J5) to C, then to B, connects it. The empty socket also shows what leaks between the pins, and the program takes that off every reading.
+**Exactness comes from calibration.** The program measures an empty socket, then a wire link, then a 10k 0.1 % resistor. That takes out the errors of the amplifiers, the dividers and the 1 % resistors. The 10k is on the board: a wire from the separate one-hole socket marked CAL (J5) to C, then to B, connects it. The empty socket also shows what leaks between the pins, and from C or B to ground or to 12 V. The program takes that off every reading, says so when it is below 1 GΩ and stops below 100 MΩ.
 
 IC3 and IC4 each have their own divider from E. R38/R39/C18 feed the base ADC and R28/R29/C16 feed the collector ADC. Sharing a divider lets one ADC's gain-dependent input current shift the other reading. R30 in the thermometer is also 0.1 %. The program samples temperature at the start, every 20 recorded points and at the end.
 
@@ -56,9 +56,13 @@ For each trial the PC bounds power in a passive part by summing the two terms `(
 
 The Nano commands zero before moving relays, allows 15 ms each for release and operation, rejects conflicting selections and attempts to zero after three seconds of inactivity. A stalled processor or bus can defeat the timeout. The fixed resistance remains in circuit.
 
-**The board is protected from a wrong supply.** The 12 V input has a fuse that resets itself and a diode against reversed polarity. The jumper JP1 keeps 12 V from the op-amps until it is soldered, so the voltage can be measured first. They break above 16 V, so the supply must be a regulated 12 V one with plus in the centre.
+**The board is protected from a wrong supply.** The 12 V input has a fuse that resets itself and a diode against reversed polarity. The jumper JP1 keeps 12 V from the op-amps until it is soldered, so the voltage can be measured first. The op-amps break above 16 V, so the supply must be a regulated 12 V one with plus in the centre.
 
-The R2 schematic contains 98 parts including 13 test points. The relays, jack, Nano strips, test and CAL sockets, keyed headers and the thermistor's connector J6 are intended for hand assembly.
+The Nano measures the voltage before JP1 (R43, R44 and C19 on A0). `check` says whether JP1 may be soldered, and every calibration and measurement refuses less than 10.8 V or more than 13 V behind D1. The Nano's own 5 V does not matter, because A1 reads a known voltage from IC5 beside it. D6, an [SMBJ12A](https://www.lcsc.com/product-detail/C353398.html), begins to conduct at 13.3 to 14.7 V and holds back short peaks. Whether F1 trips before D6 overheats on a wrong adapter has not been tested, so do not rely on it.
+
+**The socket is protected from the hand that uses it.** R41 and R42, 10k each, stand between C and B and the inputs of IC2. They limit what a static discharge or a powered add-on can push into it. They carry no measurable current, so they add no error.
+
+The R2 schematic contains 104 parts including 13 test points. The relays, jack, Nano strips, test and CAL sockets, keyed headers and the thermistor's connector J6 are intended for hand assembly.
 
 **The four relays, K1 to K4, are bought separately:** Omron G6K-2F-Y with a 5 V DC coil. JLCPCB's Economic oven is hotter than they allow, so the order files leave them out and their pads get no solder paste. The pads fit only one way round: the end with the stripe goes where the gap between the pads is wider.
 
@@ -67,7 +71,7 @@ The thermistor is not on the board. It hangs on soft leads from J6, a 2-pin JST 
 ## First-board checks
 
 1. With power off and no part fitted, check that C has 1.5 kΩ (R7 and R40 together) and B 33 kΩ (R14) in series, and verify that neither socket pin has a direct path around its fixed resistor. Confirm both ADC A3 inputs go to separate divider taps.
-2. Leave J3 disconnected. Check supply polarity and voltage before bridging JP1 with power off. Run `check`, then `calibrate` with a wire from CAL to the requested pin for each resistor step. Remove that wire afterwards.
+2. Leave J3 disconnected. Run `check` before bridging JP1; it approves or refuses the supply. Check the polarity with a meter, bridge JP1 with power off, then run `check` again and `calibrate` with a wire from CAL to the requested pin for each resistor step. Remove that wire afterwards.
 3. Use a scope and sacrificial resistive loads to verify zero drive through relay travel and bounce, the 47 Ω emitter servo's settling, peak current on range changes and the timeout. Verify both drive polarities. Check that B–E still reads zero with B linked to E as C changes.
 4. Compare measured currents with an independent meter before trying a known transistor. Verify thermal drift on inexpensive parts first.
 
@@ -106,10 +110,10 @@ No add-on is designed yet, and the measuring program knows only transistors, JFE
 |---|---|
 | Measuring and fitting program | works against a simulated board, which is compared with the schematic |
 | Nano's program | runs in the simulation. Native Nano compilation and real relay timing remain unverified |
-| [Schematic](Easily-readable.pdf) | R2, 98 parts and 54 nets. KiCad netlist matches and ERC has zero errors and warnings |
-| Board layout | trial only. [board.py](board.py) places and routes R2 on 100 × 80 mm, and its default placement passes KiCad's design-rule check without errors. It leaves nine warnings. Four are the relay pads without solder paste, which is intended, and four are print near the board's edge. One needs a look: two vias on the E line have only 0.27 mm between their holes, against the 0.5 mm set. Nobody has reviewed the layout yet |
-| JLCPCB files | `board.py` makes them, but none are kept here. They leave out the relays: 73 parts of 21 types. On 2026-12-26 all were in stock and the rotations matched EasyEDA's footprints for them; JLCPCB's own placement preview has not been seen |
-| JLCPCB's Economic assembly | the board and the 21 part types qualify by JLCPCB's published limits, with a green 1.6 mm board and 2 to 50 pieces. No quote has been made. Its oven is set to 255 ± 5 °C, but [Omron](https://datasheet.octopart.com/G6K-2F-YDC12-Omron-datasheet-5395161.pdf) allows the relays 250 °C at the terminals and 255 °C on top of the case. K1 to K4 are therefore soldered by hand |
+| [Schematic](Easily-readable.pdf) | R2, 104 parts and 57 nets. KiCad netlist matches and ERC has zero errors and warnings |
+| Board layout | trial only. [board.py](board.py) places and routes R2 on 100 × 80 mm, and its default placement passes KiCad's design-rule check without errors. It leaves eight warnings: four are the relay pads without solder paste, which is intended, and four are print near the board's edge. The script also keeps the 12 V and the ground pours 2 mm or more from the lines of C and B, because a leak there would spoil small currents, and makes no order files otherwise; in the default placement the 12 V is 2.75 mm away. Ground tracks do come as close as 0.5 mm. Nobody has reviewed the layout yet |
+| JLCPCB files | `board.py` makes them, but none are kept here. They leave out the relays: 79 parts of 22 types. On 2026-12-26 all but the later D6 were seen in stock, with rotations that matched EasyEDA's footprints for them. Check D6 when ordering; JLCPCB's own placement preview has not been seen |
+| JLCPCB's Economic assembly | the board and the part types qualify by JLCPCB's published limits (D6, which came later, has not been checked), with a green 1.6 mm board and 2 to 50 pieces. No quote has been made. Its oven is set to 255 ± 5 °C, but [Omron](https://datasheet.octopart.com/G6K-2F-YDC12-Omron-datasheet-5395161.pdf) allows the relays 250 °C at the terminals and 255 °C on top of the case. K1 to K4 are therefore soldered by hand |
 | Real hardware | nothing ordered, built or measured |
 
 The accuracy figures are therefore a forecast. The first real test is a part that is already well known, such as a 2N3904.

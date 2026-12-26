@@ -25,7 +25,7 @@ FREEROUTING = draw.TOOLS.parent/'freerouting'/'freerouting-2.6.0.jar'
 STEM = draw.STEM
 OX, OY, W, H = 50.0, 50.0, 100.0, 80.0         # the board's corner on the page, and its size: up to 100 x 100 mm is JLCPCB's cheapest class
 PITCH = 2.54
-SEED = int(os.environ.get('SEED', '1'))
+SEED = int(os.environ.get('SEED', '2'))
 WORK = Path(os.environ.get('WORK', HERE)).resolve()
 if WORK != HERE:
     WORK.mkdir(parents=True, exist_ok=True)
@@ -65,12 +65,14 @@ ds.m_TentViasFront = ds.m_TentViasBack = True
 ds.m_CopperEdgeClearance = mm(.3); ds.m_MinClearance = mm(.15); ds.m_TrackMinWidth = mm(.2)
 ds.m_ViasMinSize = mm(.5); ds.m_ViasMinAnnularWidth = mm(.15); ds.m_MinThroughDrill = mm(.3); ds.m_HoleClearance = mm(.25); ds.m_HoleToHoleMin = mm(.5)
 ds.SetBoardThickness(mm(1.6))
+ds.m_MinResolvedSpokes = 1          # every ground pad has a routed track as well, so one spoke of the pour is enough
 ns = ds.m_NetSettings
 def rules(c, track, gap): c.SetTrackWidth(mm(track)); c.SetClearance(mm(gap)); c.SetViaDiameter(mm(.6)); c.SetViaDrill(mm(.3))
 rules(ns.GetDefaultNetclass(), .25, .2)
-# The ADCs' pads are 0.2 mm apart and the DAC's 0.15 mm (its pads get a rule of their own below), so +5V and GND keep to the default. The lines to the part, and the range resistors'
-# far ends that hang on them when a relay is open, keep half a millimetre from everything: leakage.
-for name, track, gap, members_ in (('Power', .5, .25, ('IN', 'FUSED', 'V12', '+12V')), ('Pins', .25, .5, ('PIN_C', 'PIN_B', 'CL', 'BL', 'CMID', 'BMID'))):
+# The ADCs' pads are 0.2 mm apart and the DAC's 0.15 mm (its pads get a rule of their own below), so +5V and GND keep to the default. The lines to the part keep half a millimetre from
+# everything: leakage. What always has 12 V, and the ground pours, keep FAR from them. Only at IC2 are they closer: its inputs, behind R41 and R42, are the neighbours of its supply pin.
+FAR = 2.
+for name, track, gap, members_ in (('Power', .5, .25, ('IN', 'FUSED', 'V12', '+12V')), ('Pins', .25, .5, ('PIN_C', 'PIN_B', 'CL', 'BL')), ('Inputs', .25, .5, ('CI', 'BI'))):
     c = K.NETCLASS(name); rules(c, track, gap); ns.SetNetclass(name, c)
     for n in members_: ns.SetNetclassPatternAssignment(NETNAME[n], name)
 nets = {}
@@ -139,7 +141,7 @@ KEEP += [(x-3.6, y-3.6, x+3.6, y+3.6) for x, y in HOLES]+[ink_box(*l) for l in L
 LIM = (.8, .8, W-.8, H-.8)
 fixed_pin = {(ref, pd.GetNumber()): back(pd.GetPosition()) for ref in FIXED for pd in F[ref].Pads()}
 # Lines to the part and the op-amps' minus inputs stay short; the supplies are tied to the capacitors below instead.
-WEIGHT = {'GND': 0, '+5V': 0, '+12V': .1, 'V12': .3, 'IN': .5, 'FUSED': .5, 'PIN_C': 4, 'PIN_B': 4, 'PIN_E': 1.5, 'CL': 3, 'BL': 3, 'CMID': 2, 'BMID': 2, 'CM': 3, 'BM': 3, 'EM': 3, 'CP': 1.5, 'BP': 1.5, 'EP': 1.5, 'SDA': .3, 'SCL': .3,
+WEIGHT = {'GND': 0, '+5V': 0, '+12V': .1, 'V12': .3, 'IN': .5, 'FUSED': .5, 'PIN_C': 4, 'PIN_B': 4, 'PIN_E': 1.5, 'CL': 3, 'BL': 3, 'CI': 4, 'BI': 4, 'S_V': .3, 'CM': 3, 'BM': 3, 'EM': 3, 'CP': 1.5, 'BP': 1.5, 'EP': 1.5, 'SDA': .3, 'SCL': .3,
           'DAC_A': .5, 'DAC_B': .5, 'DAC_C': .5, 'DAC_D': .5, 'SYNC': .3, 'D7': .1, 'D8': .1, 'A6': .1, 'A7': .1, **{f'K{i}_ON': .4 for i in range(1, 5)}}
 members = {}
 for ref, p in P.items():
@@ -202,6 +204,7 @@ for r in movable: F[r].SetOrientationDegrees(rot[idx[r]]); F[r].SetPosition(V(*p
 K.SaveBoard(str(pcbfn), board)
 dsn, ses = OUT/'board.dsn', OUT/'board.ses'; ses.unlink(missing_ok=True)
 assert K.ExportSpecctraDSN(board, str(dsn))
+s = dsn.read_text(encoding='utf-8'); k = s.index('(class '); dsn.write_text(s[:k]+f'(class_class (classes Power Pins) (rule (clearance {FAR*1000:g})))\n    '+s[k:], encoding='utf-8')
 r = sp.run(['java', '-jar', str(FREEROUTING), '-de', str(dsn), '-do', str(ses), '-mp', os.environ.get('PASSES', '40'), '--gui.enabled=false', '--router.automatic_neckdown=true', '--router.neck_width_um=200', f'--router.optimizer.enabled={"false" if os.environ.get("TRIAL") else "true"}', '--usage_and_diagnostic_data.disable_analytics=true'], capture_output=True, text=True, timeout=1800)
 (OUT/'freerouting.log').write_text(r.stdout+r.stderr, encoding='utf-8'); assert ses.exists(), 'Freerouting wrote no session; see route/freerouting.log'
 assert K.ImportSpecctraSES(board, str(ses))
@@ -243,20 +246,32 @@ F = {f.GetReference(): f for f in board.GetFootprints() if f.GetReference() in P
 # ---- vias that tie the two ground pours together, 8 mm or more apart
 def segd(px, py, ax, ay, bx, by):
     dx, dy = bx-ax, by-ay; L = dx*dx+dy*dy; u = 0 if L == 0 else max(0., min(1., ((px-ax)*dx+(py-ay)*dy)/L)); return math.hypot(px-ax-u*dx, py-ay-u*dy)
-segs, gvias = [], []
+segs, gvias, lines = [], [], []
 for t in board.GetTracks():
     if t.GetClass() == 'PCB_VIA':
         x, y = back(t.GetPosition()); segs.append((x, y, x, y, K.ToMM(t.GetWidth(K.F_Cu))/2))
         if t.GetNetname() == 'GND': gvias.append((x, y))
     else: segs.append((*back(t.GetStart()), *back(t.GetEnd()), K.ToMM(t.GetWidth())/2))
+    if t.GetNetname() in {NETNAME[n] for n in ('PIN_C', 'PIN_B', 'CL', 'BL')}: lines.append(segs[-1])
 boxes = [(*box_of(pd), 1.0) for f in F.values() for pd in f.Pads()]+[(*b, .4) for b in bodies]+[(*ink_box(*l), .4) for l in LABELS]+[(x-3.3, y-3.3, x+3.3, y+3.3, .5) for x, y in HOLES]
 def clear(x, y, less=0): return not any(x0-m+less < x < x1+m-less and y0-m+less < y < y1+m-less for x0, y0, x1, y1, m in boxes)
-cand = [(x, y) for x in range(2, int(W)-1) for y in range(2, int(H)-1) if clear(x, y) and all(segd(x, y, *s[:4]) > s[4]+1.2 for s in segs)]
+cand = [(x, y) for x in range(2, int(W)-1) for y in range(2, int(H)-1) if clear(x, y) and all(segd(x, y, *s[:4]) > s[4]+1.2 for s in segs) and all(segd(x, y, *s[:4]) > s[4]+FAR+.4 for s in lines)]
 stitch = []
 while cand and len(stitch) < 40:
     best = max(cand, key=lambda c: min((math.dist(c, p) for p in stitch+gvias), default=0))
     if stitch+gvias and min(math.dist(best, p) for p in stitch+gvias) < 8: break
     stitch.append(best)
+# no pour within FAR of the lines to the part. Ground is routed as tracks too, so nothing hangs on the copper that this takes away
+SENSE = {NETNAME[n] for n in ('PIN_C', 'PIN_B', 'CL', 'BL')}
+def bare(item, layer):
+    q = K.SHAPE_POLY_SET(); item.TransformShapeToPolygon(q, layer, mm(FAR), mm(.02), K.ERROR_OUTSIDE); return q
+sense = {l: [t for t in [*board.GetTracks(), *(pd for f in F.values() for pd in f.Pads())] if t.GetNetname() in SENSE and t.IsOnLayer(l)] for l in (K.F_Cu, K.B_Cu)}
+for layer, items in sense.items():
+    q = K.SHAPE_POLY_SET()
+    for t in items: q.BooleanAdd(bare(t, layer))
+    for i in range(q.OutlineCount()):
+        z = K.ZONE(board); z.SetIsRuleArea(True); z.SetZoneName('no pour: leakage'); z.SetDoNotAllowCopperPour(True); z.SetDoNotAllowTracks(False); z.SetDoNotAllowVias(False); z.SetDoNotAllowPads(False); z.SetDoNotAllowFootprints(False)
+        z.SetLayer(layer); o = z.Outline(); o.AddOutline(q.Outline(i)); board.Add(z)
 def via(x, y, w, d): v = K.PCB_VIA(board); v.SetViaType(K.VIATYPE_THROUGH); v.SetPosition(V(x, y)); v.SetWidth(mm(w)); v.SetDrill(mm(d)); v.SetNet(nets['GND']); board.Add(v)
 for x, y in stitch: via(x, y, .8, .4)
 
@@ -303,7 +318,19 @@ for (key, sev, typ), vs in sorted(found.items()): print(f'DRC {key:18} {sev:8} {
 errors = sum(len(vs) for (key, sev, _), vs in found.items() if sev == 'error')
 length = {l: sum(K.ToMM(t.GetLength()) for t in board.GetTracks() if t.GetClass() == 'PCB_TRACK' and t.GetLayer() == l) for l in (K.F_Cu, K.B_Cu)}
 print(f'tracks {length[K.F_Cu]:.0f} mm on top, {length[K.B_Cu]:.0f} mm on the bottom, vias {sum(t.GetClass() == "PCB_VIA" for t in board.GetTracks())}, DRC errors {errors}')
+# KiCad knows no rule for two classes, so the distance that the router was given, and that of the pours, are measured here
+live = {NETNAME[n] for n in ('IN', 'FUSED', 'V12', '+12V')}; near = {'12 V': 99., 'the ground pour': 99.}
+def apart(shape, other):          # millimetres; far apart is far enough
+    return next((d/20 for d in range(80) if shape.Collide(other, mm(d/20))), 4.)
+for layer, items in sense.items():
+    powered = [t.GetEffectiveShape(layer) for t in [*board.GetTracks(), *(pd for f in F.values() for pd in f.Pads())] if t.GetNetname() in live and t.IsOnLayer(layer)]
+    for t in items:
+        own = t.GetEffectiveShape(layer)
+        near['12 V'] = min(near['12 V'], *(apart(p, own) for p in powered)); near['the ground pour'] = min(near['the ground pour'], *(apart(z.GetFilledPolysList(layer), own) for z in pours if z.GetLayer() == layer))
+print('nearest to the lines of C and B: '+', '.join(f'{k} {v:.2f} mm' for k, v in near.items()))
+close = min(near.values()) < FAR-.1
 if os.environ.get('TRIAL'): raise SystemExit(0)
+if errors or close: raise SystemExit('no order files: the design rules or the distance from the lines of C and B are not kept')
 
 # ---- order files and pictures
 jlc, gb = WORK/'jlc', WORK/'jlc'/'gerbers'; shutil.rmtree(jlc, ignore_errors=True); gb.mkdir(parents=True)

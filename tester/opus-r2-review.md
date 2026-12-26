@@ -18,6 +18,14 @@ Gaps and distances are from the seed 1 build. Another seed moves them, so the fi
 
 ## Before ordering
 
+**Fixed on 2026-12-26**, all three; the text below describes the board as reviewed.
+
+- **1:** R41 and R42, 10k, stand in front of IC2 pins 3 and 5.
+- **2:** R43, R44 and C19 bring the 12 V to Nano A0, measured against IC5's output D on A1. `check` judges it before JP1 is soldered, and nothing is measured below 10.8 V or above 13 V. D6 is an SMBJ12A. Not tested: whether F1 trips before D6 overheats.
+- **3:** The 12 V is now 2.75 mm and the pour 2.00 mm from the lines of C and B, and `board.py` makes no order files below 1.9 mm. Ground *tracks* still come as close as 0.5 mm. `calibrate` warns of a leak to ground or 12 V below 1 GΩ and stops below 100 MΩ; `check.py` tests it with 400 and 80 MΩ. R6 and R13 are on the driver side of their relays.
+
+The new layout also has no vias that nearly touch (point 7). The other points are open.
+
 ### 1. The socket goes straight into the op-amp
 
 `PIN_C` and `PIN_B` run from J2 and J3 to IC2 pins 3 and 5 with nothing in between ([draw.py:43](board/draw.py#L43)). These are the two nodes a person touches every time a part goes in, and J3 can take them out on a cable. A static discharge, or an add-on that is powered while the tester is not, goes directly into the LMC6484's protection diodes. The 100p capacitors C10 and C11 go to E, not to ground, so they help little.
