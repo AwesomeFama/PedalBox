@@ -1,0 +1,90 @@
+* PedalPCB's Insurgent Octave Fuzz, revised 12/18/23: https://docs.pedalpcb.com/project/Insurgent-PedalPCB.pdf
+* Three CMOS inverters turn the guitar into a square wave, which switches an oscillator on and off. Part names and values as in its schematic and parts list, places as on its drill template.
+* Not in the drawing: the models of the chips. They are fitted to the typical curves in TI's data sheets, see below. The protection diode D1 is an estimate.
+* The small arrows at the pots in the schematic show which way they turn: Flux takes away resistance as it is turned up, so the pitch rises.
+* CNEXT at the output is not in the drawing either.
+* Left out: the spare inverters and gates, whose inputs are grounded, the chips' input capacitances (5 to 15 pF), their other protection diodes, which conduct nothing worth mentioning even with a guitar three times as loud, and the lamp, which sits before D100.
+.pedal "Insurgent"
+.version 1
+.face face.png 56 111
+.about "Octave fuzz with a gated oscillator, from PedalPCB"
+.led 0 38.1
+.foot 0 -45.1
+*       name     x mm    y mm  start
+.knob   Volume  -16.5   38.1  0.2
+.knob   Flux     16.5   38.1  0.5
+.switch Octave    0     12.7  "Normal" "Normal" "Down"
+.in SRC
+.out OUT
+
+.model 1N5817 D IS=3.2u N=1.04 RS=.05 CJO=190p
+.model clamp D IS=10f N=1 RS=50
+
+* Supply
+V9 JACK 0 9
+D100 JACK VCC 1N5817
+C100 VCC 0 100u
+
+* Three inverters of a CD4049UBE as amplifiers
+RSOURCE SRC IN 1k
+R1 IN 0 1Meg
+R2 IN IN_R 100k
+C1 IN_R A_IN 100n
+XIC1A A_IN A_OUT VCC 0 cd4049ub
+C2 A_IN A_OUT 33p
+R3 A_IN A_OUT 1Meg
+C3 A_OUT B_IN 100n
+XIC1B B_IN B_OUT VCC 0 cd4049ub
+C4 B_IN B_OUT 33p
+R4 B_IN B_OUT 100k
+C5 B_OUT C_IN 100n
+XIC1C C_IN C_OUT VCC 0 cd4049ub
+C6 C_IN C_OUT 33p
+R5 C_IN C_OUT 100k
+C7 C_OUT GATE 100n
+R6 GATE 0 100k
+
+* The oscillator, a gate of a CD4093BE: it runs while the square wave is high and rests high otherwise. D1 is the protection diode in its input, which lifts the square wave until its bottom is at ground
+D1 0 GATE clamp
+N2 GATED GATE TIMER VCC 0 cd4093
+XOUT2 GATED PULSE limit
+R7 PULSE 0 100k
+PFLUX NC1 TIMER PULSE 50k B Flux
+C8 TIMER 0 100n
+
+* Half the pitch, from the first output of a CD4040BE. Its own limit is left out, since only the 1 Meg of Volume hangs on it
+N3 HALF PULSE 0 VCC 0 cd4040
+S1 PULSE TOP Octave "Normal"
+S2 HALF TOP Octave "Down"
+PVOLUME 0 WIPER TOP 1Meg 15A Volume
+
+* The pedal has no capacitor at its output, and its square wave stands on up to 8.7 V. This one stands for the next pedal or amp, which keeps the direct voltage out
+CNEXT WIPER OUT 100n
+RLOAD OUT 0 1Meg
+
+* Thresholds of the CD4093B at 8.7 V, between the typical ones at 5 and 10 V in TI's data sheet (SCHS115D), as shares of the supply
+.model cd4093 NAND VP=.59 VN=.39
+.model cd4040 COUNTER OF=2 AT=1 FALL=1
+
+* What a CD4093B's output can give: about 11 mA down and 14 mA up at 8.7 V, and some 220 ohms while the current is small. The transistors limit one direction each,
+* and RMID, which carries next to nothing, keeps the solver off its slow path.
+* Fitted to the typical curves of the same data sheet (figures 6 and 8). It decides how high the oscillator goes with Flux near the top
+.subckt limit in out
+MDOWN out mid mid mid cmosdown
+MUP in_r mid mid mid cmosup
+RL in in_r 65.6
+RMID mid out 100k
+.ends
+.model cmosdown NMOS(LEVEL=1 VTO=-1.757 KP=6.5m LAMBDA=.01)
+.model cmosup NMOS(LEVEL=1 VTO=-2.156 KP=5.63m LAMBDA=.01)
+
+* One of the six inverters of a CD4049UB. Two level 1 MOSFETs with a resistor at each source, fitted to the typical curves and transfer curves of TI's data sheet (SCHS046)
+* with 5 and 10 V of supply. At 8.7 V it rests at 3.8 V, draws 6.3 mA and amplifies 60 times.
+.subckt cd4049ub in out vdd vss
+MP out in sp sp cmosp
+RP vdd sp 117
+MN out in sn sn cmosn
+RN sn vss 13.1
+.ends
+.model cmosn NMOS(LEVEL=1 VTO=2.373 KP=6.84m LAMBDA=.013)
+.model cmosp PMOS(LEVEL=1 VTO=-2.23 KP=2.95m LAMBDA=.045)

@@ -21,7 +21,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Compressors and filters | 5 | compressors, wahs, EQs and envelope filters |
 | Delays and reverbs | 6 | echoes and reverbs |
 | Distortions | 3 | hard clipping |
-| Fuzzes | 22 | fuzzes, octave fuzzes and the Big Muff family |
+| Fuzzes | 23 | fuzzes, octave fuzzes and the Big Muff family |
 | Modulation | 7 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
 | Testing circuits | 1 | breadboards and experiments |
 
@@ -848,6 +848,35 @@ ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a 
 - **The transistors and diodes are typical models**, not measured parts. The BC549C is the BC847C of our own designs, the same type in another case. With one that amplifies 420 or 800 times in place of 600, the level changes by 0.2 dB and no 1/3-octave band by more than 0.6 dB.
 - It has not been compared with a built pedal.
 
+## Insurgent
+
+[This octave fuzz made of logic chips](pedals/Fuzzes/Insurgent/pedal.txt) is read from [PedalPCB's build document](https://docs.pedalpcb.com/project/Insurgent-PedalPCB.pdf), revised 12/18/23. Knobs, toggle and lamp are where its drill template has them. Three CMOS inverters turn the guitar into a square wave. That switches an oscillator on and off, and the oscillator is what you hear.
+
+| | |
+|---|---|
+| Error against ngspice, a chord and one a tenth as loud, five settings of Flux | 1.3 to 3 %, 9 % at Flux 0.95: edges that differ by microseconds |
+| Level | within 0.7 % |
+| Worst 1/3-octave band | 0.9 dB |
+| Load, mono / stereo | about 22 / 32 % as it starts, about 34 / 67 % with Flux fully up, measured in turns with Muff-TS R4 and Percolator R1 on a busy computer and scaled to their figures |
+
+ngspice read `pedal.txt`, so a misread drawing or a slip in typing would not have shown.
+
+| Control | What it does |
+|---|---|
+| Flux | the oscillator's pitch: 245 Hz at 0, 490 Hz at 0.5, 970 Hz at 0.75, 2.4 kHz at 0.9, 4.5 kHz at 0.95, 10 kHz at 0.98 and above hearing fully up |
+| Octave | Down halves the number of pulses |
+| Volume | as loud as the guitar at a little over 0.18, 2 dB louder where it starts, 0.2, and 33 dB louder fully up, with peaks of 9 V. Turn Out down there |
+
+- **Each cycle of the guitar starts the oscillator afresh**, so its pitch follows the note in steps, along the overtones. An open A string gives 1 pulse a cycle with Flux at 0, 2 at 0.5, 5 at 0.75 and 11 at 0.9. Where the oscillator is slower than the note there is 1 pulse a cycle, a plain square wave.
+- **Down is an octave below the guitar only with an odd number of pulses a cycle.** With an even number the pattern repeats at the guitar's own pitch.
+- **It is on or off.** The inverters amplify so much that 1 mV at 440 Hz sets it off, 3 mV at 220 Hz and 22 mV at 82 Hz. It is as loud with a soft note as with a hard one, and falls silent when the note has died away.
+- **Not modelled: noise.** With so much gain, hiss and hum may well set off a real one between notes.
+- **A real one is tuned differently.** The pitch depends on two thresholds of the CD4093, and chips differ a lot in them. Taken at 55 and 43 % of the supply instead of 59 and 39, the pitch at Flux 0 is 410 Hz, and 150 Hz at 65 and 33 %.
+- **The inverters and the gate's output are fitted to the typical curves in TI's data sheets.** The inverters' switching voltages agree to 0.13 V, their currents mostly to 25 %.
+- **One capacitor was added at the output.** The pedal has none, and up to 8.7 V of direct voltage stand there. The added one stands for the input of the next pedal or amp.
+- **With Flux above 0.98 the oscillator is too fast for the engine's steps.** Its pitch is off there, but above hearing. In Down the tones above 8 kHz are then up to 6 dB off.
+- It has not been compared with a built pedal.
+
 ## Boss BF-2
 
 [The Boss BF-2 flanger of 1980](pedals/Modulation/Boss%20BF-2/pedal.txt), from the schematic of [madbean's Fraudhacker](https://www.madbeanpedals.com/projects/_folders/FilterMod/pdf/Fraudhacker24.pdf), a copy of it. That one switches with a relay, so the Boss's electronic switch and the buffer behind it are missing.
@@ -1058,6 +1087,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `Y1 out in+ in- bias V+ V- model` | half an LM13700: an amplifier whose gain is set by the current into its bias pin. With its linearizing diodes, their pin goes before the model |
 | `Y2 in out V+ model` | the buffer beside it |
 | `N1 out clock reset V+ V- model` | a counter of CMOS logic, such as one output of a CD4017 or CD4024. A switch after the model moves the output along without a break: position 1 is the count in the model, position 2 the next |
+| `N1 out in in V+ V- model` | a NAND gate with Schmitt trigger inputs, such as the CD4093. The second input may hang on its own output through a resistor and a capacitor, which makes an oscillator |
 | `N1 out control r1 V+ V- model` | the oscillator of a CD4046; the resistor to ground at `r1` sets its range |
 | `N1 out signal compare V+ V- model` | phase comparator 2 of a CD4046 |
 | `X1 a b c name` | a block defined with `.subckt name x y z` … `.ends`, for example an op-amp |
@@ -1073,17 +1103,18 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | … `OHMS=5k GAMMA=.7 S2=1.8` | its photocells: the ohms of the first at the rated light, how strongly they follow the light, and how much better the second, third … conduct than the first. `DARK=10Meg` is the most they reach, `RISE`, `TAU` and `LAG` set how fast they follow |
 | `.model name OTA` | LM13700. `BF=125` sets the current its inputs draw, `BB=74` the buffer's, `HIGH=.8` and `LOW=.6` how near the output gets to the supplies, in volts |
 | `.model name COUNTER OF=10 AT=3 WIDTH=1` | counts to `OF` and starts over; the output is high from count `AT` on, for `WIDTH` counts. It counts rising edges, with `FALL=1` falling ones |
+| `.model name NAND VP=.59 VN=.39` | where its inputs switch on the way up and on the way down, as shares of the supply. The defaults are the typical ones of a CD4093B at 9 V |
 | `.model name VCO C=100n VTO=1.37 KP=150u SWING=.31` | the capacitor, the threshold and the gain (A/V²) of the transistor between the control pin and the pin `r1`, and how far the capacitor charges in a period, as a share of the supply. Hertz = current through `r1` / (C × SWING × supply). Below the threshold the current dies away by a factor of e every 39 mV. What is shown are the defaults, except C (1n), fitted to TI's data sheet of the CD4046B |
 | `.model name PHASE` | no values |
 | `.model name CORE VOLTS=178 HERTZ=40` | core: the RMS volts on the first coil, and the hertz, at which its magnetising current has doubled. `FLUX=` gives the same in volt-seconds |
 | … `POWER=7 AIR=.001` | how sharply it saturates, and how much inductance is left when it has |
 | … `HYST=.5 STEINMETZ=1.6` | hysteresis: its share of the magnetising current at the knee, 0 (none, the default) to .95, and the power of the flux that the losses grow with, 1.2 to 2. The coil's henries then hold just below the knee; at a hundredth of the knee's flux `HYST=.5` leaves about 27 % |
 
-`tests/` has a small working circuit for JFETs, tubes, a PNP transistor, diodes, delay chips, the photocell, two photocells on one LED, the filament lamp, the LM13700, logic, a Schmitt trigger, coupled coils, cores and hysteresis.
+`tests/` has a small working circuit for JFETs, tubes, a PNP transistor, diodes, delay chips, the photocell, two photocells on one LED, the filament lamp, the LM13700, logic, a Schmitt trigger, an oscillator made of a Schmitt gate, coupled coils, cores and hysteresis.
 
 **Limits:** 32 knobs and switches, 48 junctions (a transistor or triode has two, a pentode three, equal tubes in parallel no more than one of them, a diode one, an op-amp with supply limits two, a core one, half an LM13700 four, or six with its linearizing diodes, and its buffer one) and 96 capacitors and coils at a time (a core counts as one more). Delay lines, oscillators and logic outputs share 48 places; the oscillator of a CD4046 takes two.
 
-**Logic is ideal:** no resistance at its outputs, inputs that switch at half the supply, and an edge comes out 2 steps (10 µs at 48 kHz) after the one that caused it. Edges fall between the steps, so pitch is exact.
+**Logic is ideal:** no resistance at its outputs, inputs that switch at half the supply, and an edge comes out 2 steps (10 µs at 48 kHz) after the one that caused it. Edges fall between the steps, so pitch is exact. The second input of a NAND gate is looked at ahead of time, so that an oscillator made of it keeps its pitch: within 0.1 % up to 6 kHz and 0.3 % at 12 kHz.
 
 **Not possible yet:** programmable effect chips such as the FV-1.
 
@@ -1194,9 +1225,10 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `check.py vibe` | the Uni-Vibe: the whole pedal against ngspice, and a photocell against resistances measured in an original |
 | `check.py mutron` | the Mu-Tron III: the whole pedal against ngspice, and where its filter rests against the formula |
 | `check.py porpoise` | the Special Porpoise oscillating by itself against ngspice: how fast it pulses, pitch, level and octave bands |
+| `check.py insurgent` | the Insurgent against ngspice, and that Octave halves the pulses |
 | `check.py jazz` | the Roland JC-120: both speakers and the slow oscillator against ngspice |
 | `check.py chips` | the delay chips, the photocell and the LM13700 against their data sheets |
-| `check.py logic` | the logic against its formulas, the CD4046's oscillator against its data sheet, a phase-locked loop against one solved from edge to edge, a Schmitt trigger against its own thresholds |
+| `check.py logic` | the logic against its formulas, the CD4046's oscillator against its data sheet, a phase-locked loop against one solved from edge to edge, an oscillator made of a Schmitt gate against its formula, a Schmitt trigger against its own thresholds |
 | `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the three transformer pedals |
 | `check.py knobs`, `rates` | moving knobs, other sample rates |
 | `check.py pickup` | the pickup setting against the guitar wired into the pedal, fully up and turned down: in ngspice for seven fuzzes, in the engine for every pedal |

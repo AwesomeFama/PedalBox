@@ -1,0 +1,15 @@
+{
+  "name": "Insurgent",
+  "enclosure": "125B",
+  "layout": {"pots": [[-16.5, 38.1], [16.5, 38.1]], "toggles": [[0, 12.7]], "led": [0, 38.1]},
+  "knob_d": 19.0,
+  "notes": "For the plugin. Controls as on PedalPCB's drill template, positions as in ../pedal.txt. flag.png is our own drawing.",
+  "labels": {"K1": "VOLUME", "K2": "FLUX", "T1": ["NORMAL", "DOWN"]},
+  "front": {
+    "background": {"gradient": ["#2a0f12", "#8e1b1f", "#3a1114"], "direction": "vertical"},
+    "grain": 7,
+    "label_color": "#f3ead7",
+    "items": [{"image": "flag.png", "at": [0, -23.5], "width": 40, "opacity": 1}, {"text": "INSURGENT", "at": [0, -5.5], "cap": 6, "color": "#f3ead7"}],
+    "shadow": true
+  }
+}
