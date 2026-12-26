@@ -314,8 +314,9 @@ with zipfile.ZipFile(jlc/f'{STEM}-gerbers.zip', 'w', zipfile.ZIP_DEFLATED) as z:
     for f_ in sorted(gb.iterdir()): z.write(f_, f_.name)
 shutil.rmtree(gb)
 natural = lambda r_: (re.sub(r'\d', '', r_), int(re.sub(r'\D', '', r_)))
-# KiCad's zero against that of JLCPCB's part models, from the JLCKicadTools table; their placement preview has the last word
-TURN = {'SOT-23': 180, 'SOIC-14_3.9x8.7mm_P1.27mm': 270, 'VSSOP-10_3x3mm_P0.5mm': 270, 'MSOP-10_3x3mm_P0.5mm': 270, 'Relay_DPDT_Omron_G6K-2F-Y': 270}
+# KiCad's zero against that of the footprints EasyEDA draws for these part numbers (pads compared by number on 2026-12-26). It goes by the part,
+# not the package: IC5's MSOP-10 (C108207) needs no turn, the ADS1115's VSSOP-10 does. JLCPCB's placement preview has the last word
+TURN = {'SOT-23': 180, 'SOIC-14_3.9x8.7mm_P1.27mm': 270, 'VSSOP-10_3x3mm_P0.5mm': 270, 'Relay_DPDT_Omron_G6K-2F-Y': 270}
 pack = lambda r_: P[r_]['fp'].split(':')[1]
 groups = {}
 for r_ in FITTED: groups.setdefault((P[r_]['value'], pack(r_), P[r_]['lcsc']), []).append(r_)

@@ -106,7 +106,7 @@ No add-on is designed yet, and the measuring program knows only transistors, JFE
 | Nano's program | runs in the simulation. Native Nano compilation and real relay timing remain unverified |
 | [Schematic](Easily-readable.pdf) | R2, 97 parts and 54 nets. KiCad netlist matches and ERC has zero errors and warnings |
 | Board layout | trial only. [board.py](board.py) places and routes R2 on 100 × 80 mm, and its default placement passes KiCad's design-rule check without errors. Nobody has reviewed the layout yet |
-| JLCPCB files | `board.py` makes them, but none are kept here and none have been checked at JLCPCB |
+| JLCPCB files | `board.py` makes them, but none are kept here. On 2026-12-26 all 22 part types were in stock and the rotations matched EasyEDA's footprints for them; JLCPCB's own placement preview has not been seen |
 | Real hardware | nothing ordered, built or measured |
 
 The accuracy figures are therefore a forecast. The first real test is a part that is already well known, such as a 2N3904.
