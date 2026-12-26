@@ -91,7 +91,7 @@ def refused(f, *words):
     raise AssertionError(f'accepted, without a word about {words}')
 
 GE, SI, J201 = [PARTS[k][2] for k in ('germanium PNP', 'silicon NPN', 'J201')]
-OTHER = "each other's holes"
+OTHER = "each other's holes"; BLUE = dict(IS=1e-26, N=2, RS=8)       # a blue LED: 2.6 V at 40 uA
 MISTAKES = [[                                                              # what is asked for, --ge (True), --si (False) or neither, the part and its legs in C, B and E, and what the tester has to say. An empty list of words: it goes on
     ('pnp', None, 'PNP', 'cbe', GE, []), ('pnp', None, 'PNP', 'ebc', GE, [OTHER]), *[('pnp', None, 'PNP', p, GE, ['The base looks to be in']) for p in ('bce', 'bec', 'ceb', 'ecb')],
     ('pnp', True, 'PNP', 'cbe', GE, []), ('pnp', False, 'PNP', 'cbe', GE, ['not silicon']), ('npn', None, 'PNP', 'cbe', GE, ['This is a PNP', 'germanium']), ('pnp', None, 'PNP', 'cbe', {**GE, 'BR': 55, 'BF': 60, 'ISC': 2e-8}, []), ('pnp', None, 'PNP', 'cbe', {**GE, 'LEAK': 8e4}, [])], [
@@ -99,7 +99,7 @@ MISTAKES = [[                                                              # wha
     ('npn', True, 'NPN', 'cbe', SI, ['not germanium']), ('pnp', None, 'NPN', 'cbe', SI, ['This is an NPN', 'silicon']), ('njf', None, 'NPN', 'cbe', SI, ['This is an NPN']), ('npn', None, 'NPN', 'cbe', dict(IS=4e-14, NF=2, NR=2, BF=9000, BR=5, VAF=60), [])], [
     ('njf', None, 'NJF', 'cbe', J201, []), ('njf', None, 'NJF', 'ebc', J201, []), *[('njf', None, 'NJF', p, J201, ['gate in C or E']) for p in ('bce', 'bec', 'ceb', 'ecb')], ('npn', None, 'NJF', 'cbe', J201, ['This is an N channel']), ('pjf', None, 'NJF', 'cbe', J201, ['This is an N channel']),
     ('npn', None, 'NPN', 'cbe', dict(IS=1e-10, BF=80, BR=8, VAF=60), ['Not sure', '--ge']), ('npn', False, 'NPN', 'cbe', dict(IS=1e-10, BF=80, BR=8, VAF=60), [])], [
-    ('diode', None, 'D', 'cbe', PARTS['1N34A'][2], []), ('diode', None, 'D', 'ebc', PARTS['1N34A'][2], ['wrong way round']), ('diode', None, 'D', 'ceb', PARTS['1N34A'][2], ['connected to B']), ('diode', None, 'D', 'cbe', dict(IS=2.5e-9, N=1.75, RS=.6), []), ('diode', None, 'D', 'cbe', dict(IS=1.5e-19, N=1.84, RS=5), []), ('diode', None, 'D', 'ebc', dict(IS=1.5e-19, N=1.84, RS=5), ['wrong way round']),
+    ('diode', None, 'D', 'cbe', PARTS['1N34A'][2], []), ('diode', None, 'D', 'ebc', PARTS['1N34A'][2], ['wrong way round']), ('diode', None, 'D', 'ceb', PARTS['1N34A'][2], ['connected to B']), ('diode', None, 'D', 'cbe', dict(IS=2.5e-9, N=1.75, RS=.6), []), ('diode', None, 'D', 'cbe', dict(IS=1.5e-19, N=1.84, RS=5), []), ('diode', None, 'D', 'ebc', dict(IS=1.5e-19, N=1.84, RS=5), ['wrong way round']), ('diode', None, 'D', 'cbe', BLUE, []), ('diode', None, 'D', 'ebc', BLUE, ['wrong way round']),
     ('diode', None, 'NPN', 'cbe', SI, ['connected to B']), ('diode', None, 'link', '', {}, ['connected to B']), *[(k, None, 'link', '', {}, ['shorted']) for k in ('npn', 'pnp', 'njf')], *[(k, None, 'empty', '', {}, ['Is the part in the socket']) for k in ('npn', 'pjf')]]]
 
 def recognition(job):
@@ -114,6 +114,24 @@ def recognition(job):
             c, base, e, power, _, failed = map(float, b.w.ask('!stats').split()); assert not failed and max(c, base, e) < 1.05e-3 and power < 1.05e-3, (seed, part, pins, kind, c, base, e, power)
     finally: close(b)
     return f'board {seed}: {len(MISTAKES[cases])} parts, right and wrong, told apart below a milliwatt'
+
+def reverse(seed):
+    """--max-v holds from the first contact on, whichever way round the diode is, and a diode that cannot be told right from wrong is not swept with it."""
+    b = board(seed, 17+seed*7%16); own = b.set; most = [0.]
+    def spy(c, bb, e, *a, **k):                                            # the drives bound what the diode gets; where a sense resistor takes a part of them, the pin is read
+        own(c, bb, e, *a, **k); x = side*(e-c); most[0] = max(most[0], x if x < v else -side*b.read()[2])
+    try:
+        b.set = spy
+        for name, m, asked, words in (('silicon', dict(IS=2.5e-9, N=1.75, RS=.6), (1., 2., 9.5), ()), ('1N34A', PARTS['1N34A'][2], (1., 5.), ()), ('red LED', dict(IS=1.5e-19, N=1.84, RS=5), (2., 4.), ()), ('red LED', dict(IS=1.5e-19, N=1.84, RS=5), (1.,), ('Nothing conducts at 1 V', 'Allow 3 V')), ('blue LED', BLUE, (3., 5.), ()), ('blue LED', BLUE, (2.,), ('Nothing conducts at 2 V',))):
+            for pins, side in (('cbe', 1), ('ebc', -1)):
+                for v in asked:
+                    b.w.ask(f'!part D pins={pins} '+' '.join(f'{k}={x}' for k, x in m.items())); most[0] = 0.; go = lambda: tester.measure(b, 'diode', max_v=v)
+                    with contextlib.redirect_stdout(io.StringIO()):
+                        if words or side < 0: refused(go, *(words or ('wrong way round',)))
+                        else: low = min(p[2] for p in go()['points']); assert -v-.02 < low < -.95*v, (seed, name, v, low)
+                    assert most[0] < v+.02, (seed, name, pins, v, most[0])
+    finally: close(b)
+    return f'board {seed}: no diode got more in reverse than --max-v'
 
 FAULTS = [*[(f'{how} {k}', [n for n in PARTS if k < 3 or n != '1N34A'], [f'K{k} {says}']) for k in (1, 2, 3, 4) for how, says in (('open', 'does not close'), ('stuck', 'is stuck closed'))],   # what breaks, the parts that show it, and what the tester has to say
     ('dirty 2 300', list(PARTS), ['Two ranges of C', 'K2']), ('dirty 4 5000', ['germanium PNP', 'silicon NPN', '2N5457'], ['Two ranges of B', 'K4']), ('supply .02', list(PARTS), ['JP1']), ('input 0', list(PARTS), ['12 V supply', 'not plugged in']), ('input 9.5', ['silicon NPN'], ['12 V supply', 'too low']), ('input 13.4', list(PARTS), ['12 V supply', 'too high']), ('wire c', list(PARTS), ['Between C and E', 'CAL']), ('wire b', list(PARTS), ['Between B and E', 'CAL'])]
@@ -249,7 +267,7 @@ def checks():
     """What the tester has to notice, on several boards at once."""
     print(printout(), flush=True); print(supply(), flush=True); print(bus(), flush=True)
     with ProcessPoolExecutor(8) as ex:
-        for r in [ex.submit(films, s) for s in (1, 4)]+[ex.submit(drips, s) for s in (2, 6)]+[ex.submit(recognition, (s, c)) for c in range(len(MISTAKES)) for s in (2, 5, 9)]+[ex.submit(broken, (1+(5*i+s)%11, x)) for i, x in enumerate(FAULTS) for s in (0, 4, 8)]+[ex.submit(lines_printed, s) for s in (3, 7)]: print(r.result(), flush=True)
+        for r in [ex.submit(films, s) for s in (1, 4)]+[ex.submit(drips, s) for s in (2, 6)]+[ex.submit(reverse, s) for s in (3, 7)]+[ex.submit(recognition, (s, c)) for c in range(len(MISTAKES)) for s in (2, 5, 9)]+[ex.submit(broken, (1+(5*i+s)%11, x)) for i, x in enumerate(FAULTS) for s in (0, 4, 8)]+[ex.submit(lines_printed, s) for s in (3, 7)]: print(r.result(), flush=True)
 
 if __name__ == '__main__':
     schematic(); protection(); checks()

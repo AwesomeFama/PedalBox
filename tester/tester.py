@@ -4,6 +4,7 @@
   python tester.py pnp AC128-1 [--ge]           measure a part: npn, pnp, njf, pjf or diode, and a name for it. --ge: germanium
   python tester.py fit AC128-1 [AC128-2 ...] [--like germanium] [--from 5u --to 500u]
                                                 the .model line. --like: the present model, to compare with and to take the rest from
+  python tester.py diode LED-1 [--max-v 4]      --max-v: the most it may get in reverse
 --port COM5 if there are several serial ports.
 --sim runs everything on a simulated board, to try it without one: calibrate --sim, then pnp demo --sim --like germanium (the simulated part is that model) and fit demo --sim."""
 import argparse, json, subprocess, sys, time
@@ -18,6 +19,7 @@ OHMS = ((1033000, 33000+1e6/11, 33000), (1001500, 1500+1e6/101, 1500))
 REVISION = 2
 ACROSS = {0: 22e6, 1: 15e6, 2: 4.9e6, 3: 2.4e6, 4: 710e3, 5: 710e3}; COMMON = {0: 10e6, 1: 6e6, 2: 6e6, 3: 3e6, 4: 100e6, 5: 100e6}  # the ADS1115's own load, by its data sheet
 DIRTY = 1e-8                                                              # amperes per volt from pin to pin: more is not worth taking off
+REVERSE = 1., 9.5                                                         # volts --max-v may ask for: identifying a diode takes 1, and the supply gives 9.8 at most
 MOST, WATTS = .009, .02                                                   # amperes and watts a part is given at most
 
 class Wire:
@@ -233,7 +235,7 @@ def lines(b):
         if len(wrong) == 5 and max(found.values()) < level: sys.exit(f'C, B and E reach {found["E"]:.1f} V instead of {level:g} V. The 12 V supply is right, so is JP1 closed?')
         sys.exit(f'Not where they should be at {level:g} V: '+', '.join(f'{k} {found[k]:.2f} V' for k in wrong)+'. Take the part out and run check.')
 
-def ranges(b, kind):
+def ranges(b, kind, max_v=None):
     """Before every part: do neighbouring ranges of C and of B read the same current? The part is the yardstick, at a volt and a milliampere at most, so a relay that has stopped working is found with the part in place. Then: is the wire from CAL still in?"""
     def at(k, own, other, r, hold=0):                                      # line k (0 C, 1 B) through its range r, the other line through its range hold: amperes and volts of k
         f, q = [0., 0.], [hold, hold]; f[k], f[1-k], q[k] = own, other, r; b.set(5+f[0], 5+f[1], 5, q, 10); m = b.read(); return m[k], m[2+k]
@@ -253,7 +255,7 @@ def ranges(b, kind):
         return float(np.log(max(i4*s, 1e-12)/(i2*s))-np.clip(g*s*(v4-v2), -3, 3)), float(doubt)
     out = {}
     for k, pin in enumerate('CB'):
-        for most in ((1., 3.) if kind == 'diode' and k == 0 else (1.,)):   # an LED needs more than a volt
+        for most in ((1., min(3., max_v or 3.)) if kind == 'diode' and k == 0 else (1.,)):   # an LED needs more than a volt
             pair = [compare(k, r, most) for r in (0, 1)]
             if any(pair): break
         out[pin] = [p and p[0] for p in pair]; low, high = [0 if p is None or abs(p[0]) < AGREE+p[1] else p[0] for p in pair]
@@ -275,7 +277,7 @@ def ranges(b, kind):
 def wire(b, pin): b.off(); sys.exit(f'Between {pin} and E there is something like a 10 k resistor beside the part. Is the wire from CAL still in? Take it out.')
 
 NAMES = {'npn': 'an NPN', 'pnp': 'a PNP', 'njf': 'an N channel JFET', 'pjf': 'a P channel JFET', 'diode': 'a diode'}
-def identify(b, kind, germanium=None):
+def identify(b, kind, germanium=None, max_v=None):
     """What is in the socket, before anything more than a volt and a milliampere: the type, germanium or silicon, and which leg is where. It stops where that is not what was asked for.
     C and B are driven one at a time a volt to each side of E through 11 and 124 kilohms, and what is left on the pin tells which way it conducts."""
     bipolar = kind in ('npn', 'pnp'); most, near = 1., b.near; limits = b.power_limit, b.current_limit
@@ -290,12 +292,14 @@ def identify(b, kind, germanium=None):
     rc = 2 if held and most <= 1. else 1                                   # 1.5k tolerates up to 100 uA of germanium I_CBO without flagging a swapped leg, still <= 0.67 mA into a short
     ends = [put(s*most, held*most, 2 if held else 1, rc) for s in (1, -1)]; c = ways(ends[0][2], ends[1][2]); found = kind
     if kind == 'diode' and not base and c == 0:                            # an LED needs more than 1 V; 3 V through 11.4k stays below 0.3 mA
-        most = 3.; ends = [put(s*most, 0, 1, 1) for s in (1, -1)]; c = ways(ends[0][2], ends[1][2])
+        most = min(3., max_v or 3.); ends = [put(s*most, 0, 1, 1) for s in (1, -1)]
+        up, down = [abs(x[0]) for x in ends]; c = 0 if max(up, down) < 1e-6 else 2 if min(up, down) > .4*max(up, down) else 1 if up > down else -1    # by the current: a blue one leaves most of the 3 V on the pin
     if kind == 'diode':
         if base: stop('Something is connected to B. A diode has its anode in C and its cathode in E.')
         if c == 2: stop('It conducts both ways alike: shorted, or not a diode.')
         if c == -1: stop('The diode is the wrong way round: its anode goes in C and its cathode in E.')
         volts, amps = (ends[0][2], ends[0][0]) if c else (None, 0.)
+        if volts is None and max_v is not None: stop(f'Nothing conducts at {most:g} V, so it could be the wrong way round, and the forward sweep would then put more than --max-v across it.'+(' Allow 3 V if the part stands it: an LED needs that to be recognised.' if most < 3 else ''))
     else:
         if base == 0: stop('Nothing conducts between B and E. '+('The base looks to be in C.' if c in (1, -1) else 'Is the part in the socket, with all its legs?'))
         if base == 2: stop('B and E conduct both ways. '+('It looks like a JFET with its gate in C or E.' if c in (1, -1) and min(abs(x[2]) for x in ends) > .38 else 'The part is shorted, its legs are in other holes, or it leaks too much to be measured.'))
@@ -306,7 +310,7 @@ def identify(b, kind, germanium=None):
         else: found = 'npn' if base == 1 else 'pnp'
     # A few microamperes take a germanium junction .05 to .22 V and a silicon one .45 to .65; a diode gets ten times that.
     bottom = .3 if kind == 'diode' else .25; low = None if volts is not None and found[1:] != 'jf' and bottom <= volts <= .42 else volts is not None and volts < bottom
-    what = 'nothing conducts at 1 V' if volts is None else f'{"between germanium and silicon" if low is None else "silicon" if not low else "germanium" if bipolar else "germanium or a Schottky"}, {volts:.2f} V at {parts.text(amps)}A'
+    what = f'nothing conducts at {most:g} V' if volts is None else f'{"between germanium and silicon" if low is None else "silicon" if not low else "germanium" if bipolar else "germanium or a Schottky"}, {volts:.2f} V at {parts.text(amps)}A'
     if found != kind: stop(f'This is {NAMES[found]}, not {NAMES[kind]} ({what}), or its legs are in other holes.')
     if germanium is None:                                                  # a Schottky diode is measured and fitted as germanium: its current grows with the temperature almost the same
         if low is None: stop(f'Not sure: {what}. Say which with --ge or --si.')
@@ -328,7 +332,7 @@ def identify(b, kind, germanium=None):
     b.near = near; b.off(); print(f'Found {NAMES[found]}: {what}.'); return {'germanium': bool(germanium), 'volts': volts, 'amps': float(amps), 'gains': gains}
 
 def measure(b, kind, say=lambda s: None, germanium=None, max_v=None):
-    """Takes a part through its range. Points are as for an NPN or an N channel. germanium: None to find out."""
+    """Takes a part through its range. Points are as for an NPN or an N channel. germanium: None to find out. max_v: the most a diode may get in reverse, also while it is identified."""
     b.power_limit, b.current_limit = .001, .001; b.near = [.1, .1]; sign = -1 if kind in ('pnp', 'pjf') else 1; low, high = 1., 9.2; e = low if sign > 0 else high; points = []; plugged(b)
     def temperature():
         b.set(e, e, e, (0, 0), 100)
@@ -340,7 +344,7 @@ def measure(b, kind, say=lambda s: None, germanium=None, max_v=None):
     if kind == 'diode':                                                   # only the megohms, before any contact closes
         b.set(e-.25, e, e, (0, 0)); short = abs(b.read()[2]) < .0005; b.off()
         if short: sys.exit('Diode looks shorted. Check C and E.')
-    agree = ranges(b, kind); found = identify(b, kind, germanium); germanium = found['germanium']; b.power_limit, b.current_limit = (.007, .0045) if germanium else (WATTS, MOST)
+    agree = ranges(b, kind, max_v); found = identify(b, kind, germanium, max_v); germanium = found['germanium']; b.power_limit, b.current_limit = (.007, .0045) if germanium else (WATTS, MOST)
     leakage = []
     def repeat_leakage():
         if not germanium or kind not in ('diode', 'npn', 'pnp'): return
@@ -497,7 +501,9 @@ def middle(kind, found, like=None):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter); p.add_argument('what', choices=['check', 'calibrate', 'fit', *parts.TYPES]); p.add_argument('names', nargs='*'); p.add_argument('--port'); stuff = p.add_mutually_exclusive_group(); stuff.add_argument('--ge', action='store_true', help='germanium: only needed if the tester is not sure'); stuff.add_argument('--si', action='store_true', help='silicon: the same')
-    p.add_argument('--ref', type=parts.number, default=1e4); p.add_argument('--like'); p.add_argument('--anyway', action='store_true', help='fit: print the line although it does not follow the part'); p.add_argument('--from', dest='low', type=parts.number, default=0); p.add_argument('--to', dest='high', type=parts.number, default=1); p.add_argument('--max-v', type=float, help='maximum reverse voltage for diodes (defaults to 5 V for LEDs, 8 V otherwise)'); p.add_argument('--sim', nargs='?', const='1'); p.add_argument('--ref-c', type=float, help='thermometer reference in degrees C at calibration'); a = p.parse_args()
+    p.add_argument('--ref', type=parts.number, default=1e4); p.add_argument('--like'); p.add_argument('--anyway', action='store_true', help='fit: print the line although it does not follow the part'); p.add_argument('--from', dest='low', type=parts.number, default=0); p.add_argument('--to', dest='high', type=parts.number, default=1); p.add_argument('--max-v', type=float, help=f'diode: the most it may get in reverse, {REVERSE[0]:g} to {REVERSE[1]:g} V (5 for an LED and 8 otherwise if left out)'); p.add_argument('--sim', nargs='?', const='1'); p.add_argument('--ref-c', type=float, help='thermometer reference in degrees C at calibration'); a = p.parse_args()
+    if a.max_v is not None and a.what != 'diode': p.error('--max-v is for measuring a diode')
+    if a.max_v is not None and not REVERSE[0] <= a.max_v <= REVERSE[1]: p.error(f'--max-v goes from {REVERSE[0]:g} to {REVERSE[1]:g} V')
     if a.sim: globals().update(MEASURED=EXE.parent/'tester-sim', CAL=EXE.parent/'tester-sim/calibration.json'); MEASURED.mkdir(parents=True, exist_ok=True)
     if a.what == 'fit':
         if not a.names: p.error('which part?')
