@@ -10,6 +10,7 @@
 #include <cctype>
 #include <cmath>
 #include <cstring>
+#include <deque>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -507,16 +508,53 @@ struct alignas(32) Mosfets : Pack {                                        // SP
     template<class F> PEDAL_INLINE void twos(F&& f) const { f(G+1, std::integral_constant<int, 2>{}, at, at+1, nullptr); }
 };
 
+// Cubic Hermite table for f(z) = (log(1+exp(z)))^p and its derivative on [ZLO, ZHI], shared across triode packs with the same exponent p.
+struct alignas(32) PowTab {
+    static constexpr int N = 256;
+    static constexpr double ZLO = -18., ZHI = 38., H = (ZHI-ZLO)/N, INVH = N/(ZHI-ZLO);
+    alignas(32) double a0[N+1], a1[N+1], a2[N+1], a3[N+1]; double p = 0;
+    explicit PowTab(double ex) : p(ex) {
+        auto eval = [&](double z, double& f, double& df) {
+            const double e = z > 40 ? 0 : std::exp(z), sp = z > 40 ? z : std::log1p(e), sg = z > 40 ? 1 : e/(1+e);
+            if (sp < 1e-30) { f = df = 0; return; }
+            const double pm = std::pow(sp, p-1); f = pm*sp; df = p*pm*sg;
+        };
+        for (int k = 0; k <= N; k++) {
+            double f0, d0, f1, d1; eval(ZLO+k*H, f0, d0); eval(ZLO+(k+1)*H, f1, d1); d0 *= H; d1 *= H;
+            a0[k] = f0; a1[k] = d0; a2[k] = 3*(f1-f0)-2*d0-d1; a3[k] = 2*(f0-f1)+d0+d1;
+        }
+    }
+    PEDAL_INLINE V run(V z, V c, V k, V& slope) const {
+        const V u = vmin(vmax((z-V(ZLO))*V(INVH), 0.), double(N)-1e-9), iu = vfloor(u), t = u-iu;
+        const Index idx = toIndex(iu);
+        const V c0 = gather(a0, idx), c1 = gather(a1, idx), c2 = gather(a2, idx), c3 = gather(a3, idx);
+        slope = k*c*fma(fma(V(3.)*c3, t, V(2.)*c2), t, c1)*V(INVH);
+        return k*fma(fma(fma(c3, t, c2), t, c1), t, c0);
+    }
+};
+
 // Triodes of Dempwolf and Zoelzer. No charges: the capacitances of a tube are ordinary capacitors.
 struct alignas(32) Triodes : Pack {
     Quad cg = 1, xg = 1, xgm1, gg, ig0, c = 1, ex = 1, exm1, g, mu = 1; V G[3];   // the grid against itself; the plate against the grid and itself
-    void add(const Device& d, int l, int n, double) { cg.set(l, n, d.cg); xg.set(l, n, d.xg); xgm1.set(l, n, d.xg-1); gg.set(l, n, d.gg/std::pow(d.cg, d.xg)); ig0.set(l, n, d.ig0); c.set(l, n, d.c); ex.set(l, n, d.ex); exm1.set(l, n, d.ex-1); g.set(l, n, d.g/std::pow(d.c, d.ex)); mu.set(l, n, 1/d.mu); }
+    const PowTab *tabK = nullptr, *tabG = nullptr; double pK = 0, pG = 0; bool sameK = true, sameG = true;
+    void add(const Device& d, int l, int n, double) {
+        cg.set(l, n, d.cg); xg.set(l, n, d.xg); xgm1.set(l, n, d.xg-1); gg.set(l, n, d.gg/std::pow(d.cg, d.xg)); ig0.set(l, n, d.ig0);
+        c.set(l, n, d.c); ex.set(l, n, d.ex); exm1.set(l, n, d.ex-1); g.set(l, n, d.g/std::pow(d.c, d.ex)); mu.set(l, n, 1/d.mu);
+        if (l == 0) { pK = d.ex; pG = d.xg; } else { sameK &= pK == d.ex; sameG &= pG == d.xg; }
+    }
     static PEDAL_INLINE V power(V z, V c, V pm1, V p, V k, V& slope) {    // k*(log(1+exp(z)))^p (with k already divided by c^p) and its slope against z/c
         const V one = 1., e = vexp(vmin(z, 40.)), sp = vmax(pick(less(40., z), z, vlog(one+e)), 1e-30), pm = k*vexp(pm1*vlog(sp)); slope = (p*c*pm*e)/(one+e); return pm*sp;
     }
     void run(const V* v, const V*, V* i, V*) {
-        const V v0 = v[at], v1 = v[at+1], leak = GMIN, zg = v0*cg; V sg = 0., sk;
-        const V ig = ((bits(less(-18., zg)) & active) ? power(zg, cg, xgm1, xg, gg, sg) : V(0.))+ig0, ik = power(V(c)*fma(v1, mu, v0), c, exm1, ex, g, sk);
+        const V v0 = v[at], v1 = v[at+1], leak = GMIN, zg = v0*cg, zk = V(c)*fma(v1, mu, v0); V sg = 0., sk = 0.;
+        V ig;
+        if (!(bits(less(PowTab::ZLO, zg)) & active)) ig = ig0;
+        else if (tabG && bits(less(zg, V(PowTab::ZHI-.1))) == 15) ig = tabG->run(zg, cg, gg, sg)+ig0;
+        else ig = power(zg, cg, xgm1, xg, gg, sg)+ig0;
+        V ik;
+        if (!(bits(less(PowTab::ZLO, zk)) & active)) ik = 0.;
+        else if (tabK && bits(less(zk, V(PowTab::ZHI-.1))) == 15) ik = tabK->run(zk, c, g, sk);
+        else ik = power(zk, c, exm1, ex, g, sk);
         i[at] = fma(leak, v0, ig); i[at+1] = fma(leak, v1, ik-ig); G[0] = sg+leak; G[1] = sk-sg; G[2] = fma(sk, mu, leak);
     }
     PEDAL_INLINE void carry(const V* dv, V* i, V*) const { const V a = dv[at], b = dv[at+1]; i[at] = i[at]+G[0]*a; i[at+1] = i[at+1]+G[1]*a+G[2]*b; }
@@ -840,6 +878,8 @@ public:
         };
         for (int idx : devOrd) { const Device& d = devices[idx]; if (d.kind == 'Q') place(bipolars, d); else if (d.kind == 'J') place(jfets, d); else if (d.kind == 'M') place(mosfets, d); else if (d.kind == 'Z') place(triodes, d); else if (d.kind == 'T') place(korens, d); else if (d.kind == 'N') place(pentodes, d); else if (d.kind == 'A') place(amplifiers, d); else if (d.size() == 1 && d.kind != 'D') place(lone, d); else if (d.kind != 'D') place(pairs, d); }
         for (bool plain : {true, false}) for (int idx : devOrd) { const Device& d = devices[idx]; if (d.kind == 'D' && d.plain() == plain) { if (d.twin) place(twins, d); else place(diodes, d); } }
+        auto powTab = [&](double p) -> const PowTab* { for (const PowTab& t : powTabs) if (t.p == p) return &t; return &powTabs.emplace_back(p); };
+        for (Triodes& t : triodes) { if (t.sameK) t.tabK = powTab(t.pK); if (t.sameG) t.tabG = powTab(t.pG); }
         rowsA = nv*W+NX+1+NT+two; strideA = (rowsA+3)&~3; colsA = NX+2+NF; strideB = ((NX+1+NT+two)*C+3)&~3;
         for (int k = 0; k < nv*W; k++) portOff[k] = portAt[k]*4*nv;
         A.size(strideA*colsA); B.size(strideB*NP); K.size(4*nv*NP); a4.size(strideA/4, colsA); b4.size(strideB/4, NP); k4.size(nv, NP); s4.size(nv, NP); state.size((NX+2+NF)*C); run = C == 1 ? &Circuit::step<1> : &Circuit::step<2>;
@@ -978,7 +1018,7 @@ private:
     Matrix A, B, K, state; Packed a4, b4, k4; int sides, nodes = 0, outs[2] = {}, rowsA, strideA, colsA, strideB; bool two = false;   // outs: the nodes heard, the second only if there are two
     // What moves by itself on every side: photocells, the filaments that light them, and the friction in cores
     struct Bulb { Filament wire; Device* device; int lane; }; vector<Bulb> bulbs; struct Glow { Cell cell; Device* device; int lane, bulb; }; struct Drag { int port, lane; std::unique_ptr<Friction> friction; }; vector<Glow> glows; vector<Drag> drags;
-    vector<Bipolars> bipolars; vector<Jfets> jfets; vector<Mosfets> mosfets; vector<Twins> twins; vector<Diodes> diodes; vector<Triodes> triodes; vector<Korens> korens; vector<Pentodes> pentodes; vector<Amplifiers> amplifiers; vector<Others> lone, pairs;
+    vector<Bipolars> bipolars; vector<Jfets> jfets; vector<Mosfets> mosfets; vector<Twins> twins; vector<Diodes> diodes; vector<Triodes> triodes; vector<Korens> korens; vector<Pentodes> pentodes; vector<Amplifiers> amplifiers; vector<Others> lone, pairs; std::deque<PowTab> powTabs;
     // flips: transistors that may feed each other, and nothing here that flip() could not follow; last: the state one step ago, or its change within a short step
     static constexpr int HARD = 30, SLOW = 16; bool flips = false, slow = false; double last[2*(MAXX+2*MAXF+12)] = {}; V flow[MAXP];
     struct Fine { Matrix A, B, K; Packed a4, b4, k4; Ease ease; vector<double> gc; vector<Bipolars> bipolars; vector<Jfets> jfets; vector<Twins> twins; vector<Diodes> diodes; V reach[MAXP]; bool floating = false, stale = true; } fine;

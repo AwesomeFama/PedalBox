@@ -38,7 +38,10 @@ inline V operator*(V a, V b) { return _mm256_mul_pd(a.x, b.x); } inline V operat
 inline V operator-(V a) { return _mm256_xor_pd(a.x, _mm256_set1_pd(-0.)); }
 inline V fma(V a, V b, V c) { return _mm256_fmadd_pd(a.x, b.x, c.x); }     // a*b+c
 inline V fnma(V a, V b, V c) { return _mm256_fnmadd_pd(a.x, b.x, c.x); }   // c-a*b
-inline V vmin(V a, V b) { return _mm256_min_pd(a.x, b.x); } inline V vmax(V a, V b) { return _mm256_max_pd(a.x, b.x); } inline V vsqrt(V a) { return _mm256_sqrt_pd(a.x); }
+inline V vmin(V a, V b) { return _mm256_min_pd(a.x, b.x); } inline V vmax(V a, V b) { return _mm256_max_pd(a.x, b.x); } inline V vsqrt(V a) { return _mm256_sqrt_pd(a.x); } inline V vfloor(V a) { return _mm256_floor_pd(a.x); }
+using Index = __m128i;
+PEDAL_INLINE Index toIndex(V a) { return _mm256_cvttpd_epi32(a.x); }
+PEDAL_INLINE V gather(const double* t, Index i) { return _mm256_i32gather_pd(t, i, 8); }
 inline V less(V a, V b) { return _mm256_cmp_pd(a.x, b.x, _CMP_LT_OQ); }
 inline V equal(V a, V b) { return _mm256_cmp_pd(a.x, b.x, _CMP_EQ_OQ); }
 inline V pick(V mask, V yes, V no) { return _mm256_blendv_pd(no.x, yes.x, mask.x); }
@@ -115,6 +118,13 @@ inline V fnma(V a, V b, V c) { return {vfmsq_f64(c.lo, a.lo, b.lo), vfmsq_f64(c.
 inline V vmin(V a, V b) { return {vminq_f64(a.lo, b.lo), vminq_f64(a.hi, b.hi)}; }
 inline V vmax(V a, V b) { return {vmaxq_f64(a.lo, b.lo), vmaxq_f64(a.hi, b.hi)}; }
 inline V vsqrt(V a) { return {vsqrtq_f64(a.lo), vsqrtq_f64(a.hi)}; }
+inline V vfloor(V a) { return {vrndmq_f64(a.lo), vrndmq_f64(a.hi)}; }
+struct Index { int64_t x[4]; };
+PEDAL_INLINE Index toIndex(V a) {
+    const int64x2_t l = vcvtq_s64_f64(a.lo), h = vcvtq_s64_f64(a.hi);
+    return {{vgetq_lane_s64(l, 0), vgetq_lane_s64(l, 1), vgetq_lane_s64(h, 0), vgetq_lane_s64(h, 1)}};
+}
+PEDAL_INLINE V gather(const double* t, const Index& i) { const double r[4] = {t[i.x[0]], t[i.x[1]], t[i.x[2]], t[i.x[3]]}; return V::load(r); }
 inline V less(V a, V b) { return {vreinterpretq_f64_u64(vcltq_f64(a.lo, b.lo)), vreinterpretq_f64_u64(vcltq_f64(a.hi, b.hi))}; }
 inline V equal(V a, V b) { return {vreinterpretq_f64_u64(vceqq_f64(a.lo, b.lo)), vreinterpretq_f64_u64(vceqq_f64(a.hi, b.hi))}; }
 inline V pick(V mask, V yes, V no) { return {vbslq_f64(vreinterpretq_u64_f64(mask.lo), yes.lo, no.lo), vbslq_f64(vreinterpretq_u64_f64(mask.hi), yes.hi, no.hi)}; }
