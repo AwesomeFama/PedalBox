@@ -341,14 +341,16 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 
 **Put it on a stereo track and leave the plugin on Mono.** The amp's chorus happens in the air between its two speakers: speaker 1 (left) always plays dry, speaker 2 (right) only the delayed sound at Chorus and Vibrato. Mono already plays both speakers. A mono track may hear speaker 1 alone. The plugin's Stereo is only for a guitar track that differs left and right.
 
+**On headphones the chorus is mostly width.** Each ear hears one speaker, so the two never mix in the air as they do in a room. To hear them beat, narrow the track's stereo width or listen in mono. Keep both sides through everything after the plugin: a mono cabinet may take only the left one, which is always dry.
+
 | Setting | Error against ngspice | Worst 1/3-octave band |
 |---|---|---|
-| Effect off, speaker 1 / speaker 2 | 0.0001 / 0.0002 % | 0.02 / 0.01 dB |
+| Effect off, speaker 1 / speaker 2 | 0.0002 / 0.0002 % | 0.02 / 0.01 dB |
 | Chorus (as it starts), speaker 2 | 0.0002 % | 0.01 dB |
 | Distortion full, Volume 0.5 | 0.0003 % | 0.02 dB |
-| Volume full, Bright on | 0.0001 % | 0.01 dB |
-| Reverb full, Volume 0.6, Treble 0.8 | 0.0006 % | 0.01 dB |
-| Reverb off, Volume full, Low input | 0.0001 % | 0.02 dB |
+| Volume full, Bright on | 0.0002 % | 0.01 dB |
+| Reverb full, Volume 0.6, Treble 0.8 | 0.0006 % | 0.03 dB |
+| Reverb off, Volume full, Low input | 0.0001 % | 0.03 dB |
 
 | Setting | Load, mono / stereo |
 |---|---|
@@ -364,7 +366,7 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 - **Most of the levels on Roland's sheet are met within about half a decibel.** The delayed sound is 2.4 dB weaker (1.66 V, Roland 2.2 V). That is within the spread of the MN3007's data sheet.
 - Each speaker gets 66 W with 0.2 % distortion from a 1 kHz tone.
 - **Simplified:** each power amp is an amplifier with the real parts around it, within 0.3 % of all its 12 transistors in ngspice. The clock of the bucket brigade is a formula, within 2 % of a calculation of the real one. `pedal.txt` lists the rest.
-- **Estimated:** the springs, because no data for Roland's Z-3F tank has been found, and the FETs' spread.
+- **Estimated:** the springs, because no data for Roland's Z-3F tank has been found, and the FETs' spread. The reverb is as loud as with the Accutronics 8AB2D1A, which Roland fitted in the later JC-120UT.
 - **Left out:** channel 1, the detector that stops the vibrato when nobody plays, and the sag of the supply.
 - It plays into fixed resistors, not speakers, needs a cabinet on each side after it, and has not been compared with a real one.
 

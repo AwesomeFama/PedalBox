@@ -10,7 +10,7 @@
 *   the supplies. Against all its 12 transistors in ngspice that is within 0.3 %, clean and clipped.
 * - The followers that never come near their supplies (Q6 of each channel, Q23) are a gain and a resistance.
 * - The reverb driver's transistors (Q7, Q8, D4, D5) are counted into their op-amp, with its limits and their 10 ohm. IC1b and IC2b have no limits,
-*   because the bucket brigade and the level of the springs stay well inside them.
+*   because the bucket brigade and the springs never reach them.
 * - The FET switches Q4, Q9 and Q10 are contacts of 290 ohm. They fade over 20 ms instead of Roland's timing.
 * - The clock MN3101 with Q24 and D9 is a current that sets the delay. It was fitted, within 2 %, to a calculation of that oscillator with 15 pF of stray
 *   capacitance, which gives Roland's 2.5 to 12 us at Chorus.
@@ -18,8 +18,9 @@
 *
 * Estimates, because the notes do not say:
 * - The transistors' and FETs' own spread. Their cards were fitted to data-sheet curves.
-* - The springs. No data for the Z-3F has been found: the coils are those of a comparable Accutronics tank, the delays and the 2.4 s of decay are guesses,
-*   and the level is the 1.1 V in, 5 mV back of the 1979 edition.
+* - The springs. No data for the Z-3F has been found. The coils and the level are those of the Accutronics 8AB2D1A, which Roland fitted in the JC-120UT of
+*   2000 with nearly the same drive and gain after it. The delays and the 2.4 s of decay are guesses. The 1979 edition marks 5 mV back at 1 kHz for about
+*   72 mA, a tenth of the power (10 dB less) than this tank averages; but a spring's echoes make single frequencies differ by that much.
 .pedal "Roland JC-120"
 .version 1
 .about "Whole amp in stereo: speaker 1 left, speaker 2 right, each into 8 ohm. Channel 2, with distortion, reverb, chorus and vibrato. Needs a cabinet after it"
@@ -238,9 +239,9 @@ X207 p26 p27 chirp
 X208 p27 p28 chirp
 A2A o2 0 p28 0 delay=40.2m
 A2B r2x 0 o2 0 delay=40.2m
-* Level: 1.1 V over the coil gives 5 mV back at 1 kHz, averaged over the echoes. Then the end of the band near 4.3 kHz, and the output coil
-E1O q1 0 o1 0 .037
-E2O q2 q1 o2 0 .037
+* Level: 28 mA in the coil, 14 mV over R37, give 6.5 mV back, averaged over the echoes. Then the end of the band near 4.3 kHz, and the output coil
+E1O q1 0 o1 0 .188
+E2O q2 q1 o2 0 .188
 R1T q2 q3 1k
 L1T q3 q4 37m
 C1T q4 0 37n

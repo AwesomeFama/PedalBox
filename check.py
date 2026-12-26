@@ -369,8 +369,10 @@ def jazz_truth(a):
     if j == 'lfo': return run('.options method=trap')
     gear = '.options reltol=1e-4 abstol=1e-9 vntol=1e-6 itl4=200 method=gear cshunt=1e-13'
     if k.get('Reverb') == 1: return run(gear)   # with trap it stops there
-    try: return run('.options reltol=1e-4 method=trap cshunt=1e-13')
-    except RuntimeError: return run(gear)
+    for o in ('.options reltol=1e-4 method=trap cshunt=1e-13', gear):
+        try: return run(o)
+        except RuntimeError: pass
+    return run(gear.replace('reltol=1e-4', 'reltol=5e-5'))   # the full distortion needs this
 
 def jazz_feed(j, k): return np.zeros(int(SR*(.5 if k else 3.2))) if j == 'lfo' else feed(SPANS[SPAN])[int(1.1*SR):int(1.9*SR)]
 
