@@ -850,7 +850,7 @@ ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a 
 
 ## War Scythe, Squidward, Scythe and Ungula
 
-[The War Scythe](pedals/Fuzzes/War%20Scythe/pedal.txt) is three pedals in one box, read from [PedalPCB's build document](https://docs.pedalpcb.com/project/WarScythe.pdf), revised 06.07.19. The guitar goes through [Squidward](pedals/Fuzzes/Squidward/pedal.txt), an octave up, then [Scythe](pedals/Fuzzes/Scythe/pedal.txt), a fuzz with a silicon and a germanium transistor, then [Ungula](pedals/Fuzzes/Ungula/pedal.txt), a Big Muff with two germanium transistors. Each has its own switch, and only Ungula is on at the start. Each is also a pedal of its own.
+[The War Scythe](pedals/Fuzzes/War%20Scythe/pedal.txt) is three pedals in one box, read from [PedalPCB's build document](https://docs.pedalpcb.com/project/WarScythe.pdf), revised 06.07.19. The guitar goes through [Scythe](pedals/Fuzzes/Scythe/pedal.txt), a fuzz with a silicon and a germanium transistor, then [Squidward](pedals/Fuzzes/Squidward/pedal.txt), an octave up, then [Ungula](pedals/Fuzzes/Ungula/pedal.txt), a Big Muff with two germanium transistors. Each has its own switch, and only Ungula is on at the start. Each is also a pedal of its own.
 
 The War Scythe's knobs, switches and lamp are where its drill template has them. Its three footswitches are drawn as toggles, and the footswitch in the middle at the top turns the whole pedal on and off. The faces of the other three are laid out here.
 
@@ -859,7 +859,7 @@ The War Scythe's knobs, switches and lamp are where its drill template has them.
 | Squidward | below 0.000001 % | 0.02 dB | about 5 / 8 % |
 | Scythe, four knob settings | 0.0009 % | 0.06 dB | about 6 / 7 % |
 | Ungula, four knob settings | 0.001 % | 0.10 dB | about 8 / 11 % |
-| War Scythe, every combination that does not whistle | 0.02 % | 0.06 dB | about 8 / 12 % as it starts, 32 / 50 % with all three on |
+| War Scythe, six settings | 0.02 %, and 0.3 % with all three on nearly full up | 0.07 dB | about 8 / 12 % as it starts, 30 / 53 % with all three on, 50 / 94 % with those fully up |
 
 The loads were measured in turns with Muff-TS R4 and Percolator R1 and scaled to their figures. ngspice also read netlists typed separately from the drawing, so a slip in typing would have shown. A misread drawing would not.
 
@@ -868,16 +868,17 @@ The loads were measured in turns with Muff-TS R4 and Percolator R1 and scaled to
 | Scythe Fuzz | hardly changes a chord: 3 dB from one end to the other, with less treble at 0. Notes a hundred times quieter gain 20 dB |
 | Scythe Tone | thinner at 0, with 6 dB less at 60 Hz, and fuller at 1, with 5 dB more |
 | Scythe Level | as loud as the guitar at about 0.27, 6 dB louder where it starts, 0.38, and 24 dB louder fully up |
-| Ungula Fuzz | the same: 2.5 dB on a chord, 21 dB on notes a hundred times quieter |
+| Ungula Fuzz | the same: 2.5 dB on a chord, 22 dB on notes a hundred times quieter |
 | Ungula Tone | at 0 up to 5 dB more below 1 kHz and 9 dB less at 8 kHz, at 1 up to 10 dB less bass and 4 dB more at 2 kHz |
 | Ungula Shift | the mids: up to 3 dB more from 1 to 2 kHz at 0, 11 dB less at 2 kHz and 12 dB less at 4 kHz fully up |
-| Ungula Level | as loud as the guitar at 0.25, 6 dB louder where it starts, 0.35, and 26 dB louder fully up |
+| Ungula Level | as loud as the guitar at 0.25, 5 dB louder where it starts, 0.35, and 26 dB louder fully up |
 
-- **With all three on, it whistles by itself between notes**, at about 300 Hz, once both Fuzz knobs are above about 0.25, or sooner on one if the other is higher. They share one supply behind a diode, and what the later circuits draw from it gets back into the first. ngspice whistles too, within 1 % of the pitch and the level. Squidward with Scythe does it only with Fuzz fully up, and the other combinations stay silent. All three stay silent with both Fuzz knobs at 0.25, or with Ungula Fuzz at 0 and Scythe Fuzz up to 0.7. The gate does not help, because it silences only the input.
-- **How soon a real one whistles depends on its germanium transistors.** With an AC176 that amplifies 60 times it begins between 0.4 and 0.5, with one of 220 times between 0.15 and 0.2.
+- **It is silent between notes except near the extremes.** With both Fuzz knobs and Scythe Level fully up, Scythe into Ungula whistles by itself, and so do all three with Ungula Tone at 0 as well. With Tone at 0 and Squidward off it begins at Fuzz 0.85, or at Scythe Level 0.6 with Fuzz full. ngspice whistles too, at the same pitch and level. The circuits share one supply behind a diode, and what Ungula draws from it gets back into the first circuit. The gate does not help, because it silences only the input.
+- **With Squidward first it would whistle far sooner**, at 300 Hz from Fuzz 0.3 with all three on. A supply of its own for each circuit, or only for Squidward, stopped that.
+- **How soon a real one whistles depends on its germanium transistors.** With an AC176 that amplifies 60 times it does so at one setting tried, everything full up with Squidward off and Ungula Tone at 0.
 - **Squidward has no knobs.** The octave of a plain 220 Hz tone comes out over 20 times as strong as the note itself. A chord comes out 4 dB louder than it went in, and notes a hundred times quieter are 17 dB weaker, so they die away sooner.
-- **Squidward's place at the front is inferred** from where its switch is connected. The document does not say the order, only its board picture shows Scythe feeding Ungula.
-- **The germanium transistors are estimates.** Scythe's AC176 is biased by nothing but its own leakage, so that is set to put its collector near half the supply, as a picked one would. A gain of 60 to 220 or a leakage of 0.7 to 10 µA changes the level by up to 0.7 dB and a 1/3-octave band by up to 3.6 dB. Ungula's 2N1308s have the typical gain of their data sheet. There a gain of 70 to 250 changes a band by up to 1.6 dB.
+- **The order is that of the real pedal as the owner of this project knows it.** The document does not say it. Its board picture seems to show Scythe feeding Ungula directly.
+- **The germanium transistors are estimates.** Scythe's AC176 is biased by nothing but its own leakage, so that is set to put its collector near half the supply, as a picked one would. A gain of 60 to 220 or a leakage of 0.7 to 10 µA changes the level by up to 0.7 dB and a 1/3-octave band by up to 3.6 dB. Ungula's 2N1308s amplify 100 times and leak 0.6 µA, which puts their collectors at 2.5 V. Builders of the similar Hoof aim for 2.5 to 3.5 V. A gain of 70 to 250 changes its level by up to 3 dB, and single 1/3-octave bands by up to 12 dB.
 - **A circuit that is off is left out**, and only the current it draws is kept. The real one grounds its input and leaves it powered.
 - They have not been compared with a built pedal.
 

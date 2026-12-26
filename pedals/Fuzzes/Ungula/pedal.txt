@@ -1,6 +1,6 @@
 * The Ungula part of PedalPCB's War Scythe, revised 06.07.19: https://docs.pedalpcb.com/project/WarScythe.pdf
 * A Big Muff with germanium transistors and red LEDs in its middle stages, and Shift for its mids. Part names and values as in its schematic and parts list. The face is laid out here; the whole pedal is the War Scythe.
-* Not in the drawing: how much Q4 and Q5, germanium 2N1308s, amplify and leak. Here 140 times, the typical figure of the data sheet, and 1.5 uA, a quarter of its maximum. An estimate.
+* Not in the drawing: how much Q4 and Q5, germanium 2N1308s, amplify and leak. Here 100 times and 0.6 uA, which puts their collectors at 2.5 V, where builders of the similar Hoof want 2.5 to 3.5 V. An estimate.
 .pedal "Ungula"
 .version 1
 .face face.png 56 111
@@ -16,7 +16,7 @@
 .out OUT
 
 .model 2N3904 NPN IS=6.734f VAF=74.03 BF=416.4 NE=1.259 ISE=6.734f IKF=66.78m BR=.7371 NC=2 RC=1 CJC=3.638p MJC=.3085 VJC=.75 CJE=4.493p MJE=.2593 VJE=.75 TR=239.5n TF=301.2p RB=10
-.model 2N1308 NPN IS=1u BF=140 BR=10 ISC=1.4u NC=1.5 VAF=20 IKF=.15 RB=30 RE=.5 RC=2 CJE=20p CJC=20p TF=8n TR=100n
+.model 2N1308 NPN IS=1u BF=100 BR=10 ISC=.5u NC=1.5 VAF=20 IKF=.15 RB=30 RE=.5 RC=2 CJE=20p CJC=20p TF=8n TR=100n
 .model red D IS=1.5e-19 N=1.84 RS=3 CJO=30p
 .model 1N5817 D IS=3.2u N=1.04 RS=.05 CJO=190p
 

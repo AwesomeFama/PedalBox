@@ -1,15 +1,15 @@
 * PedalPCB's War Scythe, revised 06.07.19: https://docs.pedalpcb.com/project/WarScythe.pdf
-* Three pedals in one box, each with its own footswitch: Squidward, an octave up, then Scythe, a silicon and germanium fuzz, then Ungula, a germanium Big Muff. Part names and values as in its schematic and parts list, places as on its drill template.
-* The document does not say the order. Its board picture shows Scythe feeding Ungula; that Squidward comes first is inferred from where its switch is connected.
+* Three pedals in one box, each with its own footswitch: Scythe, a silicon and germanium fuzz, then Squidward, an octave up, then Ungula, a germanium Big Muff. Part names and values as in its schematic and parts list, places as on its drill template.
+* The order is that of the real pedal as the owner of this project knows it. The document does not say it. Its board picture seems to show Scythe feeding Ungula directly.
 * A circuit that is off is left out and its supply current is kept (the I lines), so the plugin only works on what is heard. The real one grounds its input and leaves it powered.
 * Not in the drawing: how much Q2, a germanium AC176, amplifies and leaks. The leakage is its whole bias, so it is set to put Q2's collector near half the supply, as a picked transistor would. Q2 amplifies 130 times. An estimate.
-* Not in the drawing: how much Q4 and Q5, germanium 2N1308s, amplify and leak. Here 140 times, the typical figure of the data sheet, and 1.5 uA, a quarter of its maximum. An estimate.
+* Not in the drawing: how much Q4 and Q5, germanium 2N1308s, amplify and leak. Here 100 times and 0.6 uA, which puts their collectors at 2.5 V, where builders of the similar Hoof want 2.5 to 3.5 V. An estimate.
 * The three footswitches are drawn as toggles, and the one in the middle at the top switches the whole pedal.
-* With all three on it whistles by itself between notes, because they share the supply behind D100 and C100. ngspice gives the same pitch and level. How far up Fuzz has to be for that depends on the germanium transistors.
+* All three share the supply behind D100 and C100. With Scythe and Ungula both on it can whistle by itself when their Fuzz and Scythe Level are near full. With Squidward before Scythe it would whistle at 300 Hz from Fuzz 0.3.
 .pedal "War Scythe"
 .version 1
 .face face.png 137.3 113.2
-.about "Octave, germanium fuzz and germanium Muff, each with a switch, from PedalPCB"
+.about "Germanium fuzz, octave and germanium Muff, each with a switch, from PedalPCB"
 .led 0 40.6
 .foot 0 22
 *       name            x mm    y mm  start
@@ -31,7 +31,7 @@
 .model 2N5089 NPN IS=5.911f VAF=62.37 BF=1122 NE=1.394 ISE=5.911f IKF=14.92m BR=1.262 NC=2 RC=1.61 CJC=4.017p MJC=.3174 VJC=.75 CJE=4.973p MJE=.4146 VJE=.75 TR=4.673n TF=821.7p RB=10
 .model 2N3906 PNP IS=1.4f BF=200 VAF=19 IKF=80m RB=10 RC=2.5 CJE=8p CJC=9.7p TF=.18n TR=34n
 .model 2N3904 NPN IS=6.734f VAF=74.03 BF=416.4 NE=1.259 ISE=6.734f IKF=66.78m BR=.7371 NC=2 RC=1 CJC=3.638p MJC=.3085 VJC=.75 CJE=4.493p MJE=.2593 VJE=.75 TR=239.5n TF=301.2p RB=10
-.model 2N1308 NPN IS=1u BF=140 BR=10 ISC=1.4u NC=1.5 VAF=20 IKF=.15 RB=30 RE=.5 RC=2 CJE=20p CJC=20p TF=8n TR=100n
+.model 2N1308 NPN IS=1u BF=100 BR=10 ISC=.5u NC=1.5 VAF=20 IKF=.15 RB=30 RE=.5 RC=2 CJE=20p CJC=20p TF=8n TR=100n
 .model red D IS=1.5e-19 N=1.84 RS=3 CJO=30p
 .model 1N4148 D IS=2.52n N=1.752 RS=.568 CJO=4p M=.4 TT=20n
 .model 1N5817 D IS=3.2u N=1.04 RS=.05 CJO=190p
@@ -44,48 +44,15 @@ C100 VCC 0 100u
 * Input: a low-impedance source, as from an interface or a buffer
 RSOURCE SRC IN 1k
 
-* ---- Squidward
-.only Squidward "Off"
-SSquidward IN MID1 Squidward "Off"
-ISquidward VCC 0 1.0775m
-.only Squidward "On"
-* Q7 amplifies, Q8 makes two copies in opposite phase
-R47 IN 0 2.2Meg
-C28 IN 0 100p
-C24 IN Q7_B 47n
-R35 VCC Q7_B 560k
-R36 Q7_B 0 160k
-Q7 Q7_C Q7_B Q7_E 2N5089
-R38 VCC Q7_C 18k
-R37 Q7_E 0 6.2k
-Q8 Q8_C Q7_C Q8_E 2N3906
-R40 VCC Q8_E 10k
-R39 Q8_C 0 10k
-
-* D6 and D7 pass whichever copy is higher, which doubles the pitch; Q9 buffers
-C25 Q8_E XA 47n
-C26 Q8_C XB 47n
-R41 XA MID 68k
-R42 MID XB 68k
-R44 VCC MID 22k
-R45 MID 0 22k
-D6 XA Q9_B 1N4148
-D7 XB Q9_B 1N4148
-Q9 VCC Q9_B Q9_E 2N5089
-R43 Q9_E 0 10k
-C27 Q9_E MID1 100n
-R46 MID1 0 47k
-.always
-
 * ---- Scythe
 .only Scythe "Off"
-SScythe MID1 MID2 Scythe "Off"
+SScythe IN MID1 Scythe "Off"
 IScythe VCC 0 1.0056m
 .only Scythe "On"
 * Input stage: Q1 silicon
-R1 MID1 0 1Meg
-C1 MID1 0 100p
-C2 MID1 Q1_B 1u
+R1 IN 0 1Meg
+C1 IN 0 100p
+C2 IN Q1_B 1u
 R4 VCC Q1_B 470k
 R2 Q1_B 0 47k
 C3 Q1_B Q1_C 47p
@@ -113,7 +80,40 @@ C8 Q2_C TONE1_L 10n
 R11 TONE1_L 0 33k
 PTONE1 TONE1_L TONE1_W TONE1_H 100k B "Scythe Tone"
 C10 TONE1_W LEVEL1_H 1u
-PLEVEL1 0 MID2 LEVEL1_H 100k 15A "Scythe Level"
+PLEVEL1 0 MID1 LEVEL1_H 100k 15A "Scythe Level"
+.always
+
+* ---- Squidward
+.only Squidward "Off"
+SSquidward MID1 MID2 Squidward "Off"
+ISquidward VCC 0 1.0775m
+.only Squidward "On"
+* Q7 amplifies, Q8 makes two copies in opposite phase
+R47 MID1 0 2.2Meg
+C28 MID1 0 100p
+C24 MID1 Q7_B 47n
+R35 VCC Q7_B 560k
+R36 Q7_B 0 160k
+Q7 Q7_C Q7_B Q7_E 2N5089
+R38 VCC Q7_C 18k
+R37 Q7_E 0 6.2k
+Q8 Q8_C Q7_C Q8_E 2N3906
+R40 VCC Q8_E 10k
+R39 Q8_C 0 10k
+
+* D6 and D7 pass whichever copy is higher, which doubles the pitch; Q9 buffers
+C25 Q8_E XA 47n
+C26 Q8_C XB 47n
+R41 XA MID 68k
+R42 MID XB 68k
+R44 VCC MID 22k
+R45 MID 0 22k
+D6 XA Q9_B 1N4148
+D7 XB Q9_B 1N4148
+Q9 VCC Q9_B Q9_E 2N5089
+R43 Q9_E 0 10k
+C27 Q9_E MID2 100n
+R46 MID2 0 47k
 .always
 
 * ---- Ungula
