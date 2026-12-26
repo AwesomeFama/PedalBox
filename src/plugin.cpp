@@ -3,7 +3,24 @@
 #include "clap.h"
 #include "box.h"
 #include "live.h"
+#include <chrono>
 #include <cstdio>
+#include <cstdlib>
+
+#ifdef _WIN32
+#define CLAP_EXPORT __declspec(dllexport)
+#else
+#define CLAP_EXPORT __attribute__((visibility("default")))
+extern "C" bool pedal_cpu_able();
+#endif
+
+static uint64_t nowMs() {
+#ifdef _WIN32
+    return GetTickCount64();
+#else
+    return (uint64_t)std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+#endif
+}
 
 using std::string; using std::vector; using box::SLOTS;
 enum : uint32_t { ID_OFF = 0, ID_IN = 1, ID_OUT = 2, ID_STEREO = 3, ID_PICKUP = 4, ID_GATE = 5, ID_VOLUME = 6, ID_TONE = 7, ID_TWICE = 8, ID_SLOT = 10 };   // parameter numbers, fixed for good: projects refer to them
@@ -22,7 +39,7 @@ template<class T, int N> struct Ring {                                     // on
 
 class View;
 struct Box {
-    clap_plugin plugin; const clap_host* host; const clap_host_params* params = nullptr; const clap_host_state* state = nullptr; const clap_host_gui* gui = nullptr; const clap_host_latency* delay = nullptr;
+    clap_plugin plugin; const clap_host* host; const clap_host_params* params = nullptr; const clap_host_state* state = nullptr; const clap_host_gui* gui = nullptr; const clap_host_latency* delay = nullptr; const clap_host_posix_fd_support* posixFd = nullptr; const clap_host_timer_support* timer = nullptr;
     // main thread
     pedal::Pedal pedal; box::fs::path file, dir; string problem; bool changed = false; double rate = 48000; bool active = false; int64_t built = 0; int told = -1; View* view = nullptr;   // built: the form of the newest rig; told: the latency the host knows, -1 before it asked
     // shared
@@ -77,7 +94,7 @@ struct Box {
         pedal::Pickup g = box::GUITARS[k].parts; g.volume = volume; g.tone = tone; return std::make_unique<box::Rig>(p, x, rate, stereo > .5, twice > .5, k, g);
     }
     bool real() const { return serial && pickup > .5; }                     // the guitar in front is the measured one
-    static bool measured(live::Block& s) { for (int k = 0; k < 100; k++) { if (live::read(s)) return live::sound(s); Sleep(0); } return false; }
+    static bool measured(live::Block& s) { for (int k = 0; k < 100; k++) { if (live::read(s)) return live::sound(s); std::this_thread::yield(); } return false; }
     void reform() {
         if ((!wanted.exchange(false) && form() == built) || pedal.text.empty()) return;
         try { hand(make(pedal, knobs())); } catch (const std::exception& q) { problem = q.what(); }
@@ -110,7 +127,7 @@ struct Box {
 
     // Audio thread, once a block: what the program says that measures the guitar. It is used where Pickup loading is on, and never in an offline render: nobody plays then.
     void listen(int n) {
-        live::Block s; const live::Mode m = offline ? live::NOTHING : ear.hear(s, GetTickCount64()); const bool use = m && box::guitar(pickup); const uint32_t was = serial; line = m;
+        live::Block s; const live::Mode m = offline ? live::NOTHING : ear.hear(s, nowMs()); const bool use = m && box::guitar(pickup); const uint32_t was = serial; line = m;
         auto follow = [](std::atomic<double>& a, double x) { if (std::abs(x-a) > .002 || x == 0 || x == 1) a = x; };   // the last digits tremble, and every move costs time
         if (use && m == live::PLAYING) { serial = s.serial; follow(realVolume, s.volume); follow(realTone, s.tone); } else if (!use) serial = 0;
         if (use && m == live::SWEEPING) silent = int(.5*rate)+n;           // the last tones have to ring out too
@@ -179,7 +196,13 @@ struct Box {
 static Box& self(const clap_plugin* p) { return *(Box*)p->plugin_data; }
 static box::fs::path here;                                                 // where the plugin file is
 
-#include "window.h"
+#ifdef _WIN32
+#include "ui_win.h"
+#endif
+#include "ui.h"
+
+static const clap_plugin_posix_fd_support POSIX_FD = {[](const clap_plugin* p, int fd, uint32_t flags) { if (self(p).view) self(p).view->onFd(fd, flags); }};
+static const clap_plugin_timer_support TIMER = {[](const clap_plugin* p, uint32_t id) { if (self(p).view) self(p).view->onHostTimer(id); }};
 
 // --- Sound ----------------------------------------------------------------------------------------
 static bool activate(const clap_plugin* p, double rate, uint32_t, uint32_t) {
@@ -191,7 +214,7 @@ static bool activate(const clap_plugin* p, double rate, uint32_t, uint32_t) {
     b.settle(); b.active = true; return true;
 }
 static int32_t process(const clap_plugin* p, const clap_process* c) {
-    Box& b = self(p); const unsigned mode = _mm_getcsr(); _mm_setcsr(mode|0x8040);   // very small numbers count as zero
+    Box& b = self(p); const uint64_t mode = pedal::flushZero();            // very small numbers count as zero
     const clap_input_events* ev = c->in_events; const uint32_t events = ev ? ev->size(ev) : 0, frames = c->frames_count; uint32_t e = 0; b.listen((int)frames);
     const uint32_t channels = c->audio_inputs_count ? c->audio_inputs[0].channel_count : 0; const float* x[2] = {channels ? c->audio_inputs[0].data32[0] : nullptr, channels ? c->audio_inputs[0].data32[channels > 1] : nullptr};
     for (uint32_t at = 0; at < frames;) {
@@ -205,7 +228,7 @@ static int32_t process(const clap_plugin* p, const clap_process* c) {
     }
     for (; e < events; e++) b.hear(ev->get(ev, e));
     if (c->out_events) b.tell(c->out_events);
-    _mm_setcsr(mode); return CLAP_PROCESS_CONTINUE;
+    pedal::restoreFloat(mode); return CLAP_PROCESS_CONTINUE;
 }
 
 static const clap_plugin_audio_ports PORTS = {
@@ -282,7 +305,7 @@ static const clap_plugin_descriptor ABOUT = {{1, 2, 0}, "pcbstuff.pedal-box", "P
 
 static const clap_plugin TABLE = {&ABOUT, nullptr,
     [](const clap_plugin* p) {
-        Box& b = self(p); b.params = (const clap_host_params*)b.host->get_extension(b.host, "clap.params"); b.state = (const clap_host_state*)b.host->get_extension(b.host, "clap.state"); b.gui = (const clap_host_gui*)b.host->get_extension(b.host, "clap.gui"); b.delay = (const clap_host_latency*)b.host->get_extension(b.host, "clap.latency");
+        Box& b = self(p); b.params = (const clap_host_params*)b.host->get_extension(b.host, "clap.params"); b.state = (const clap_host_state*)b.host->get_extension(b.host, "clap.state"); b.gui = (const clap_host_gui*)b.host->get_extension(b.host, "clap.gui"); b.delay = (const clap_host_latency*)b.host->get_extension(b.host, "clap.latency"); b.posixFd = (const clap_host_posix_fd_support*)b.host->get_extension(b.host, "clap.posix-fd-support"); b.timer = (const clap_host_timer_support*)b.host->get_extension(b.host, "clap.timer-support");
         live::block(); b.dir = box::folder(here); const clap_host_params* q = b.params; b.params = nullptr;   // nothing to rescan yet
         for (auto& f : box::scan(b.dir)) if (f.problem.empty() && b.wear(pedal::load(f.file), f.file, nullptr, false)) break;
         if (!b.engine && b.problem.empty()) b.problem = "No pedals in "+box::utf8(b.dir);
@@ -291,11 +314,16 @@ static const clap_plugin TABLE = {&ABOUT, nullptr,
     [](const clap_plugin* p) { Box* b = &self(p); delete b->view; delete b; }, activate, [](const clap_plugin* p) { self(p).active = false; },
     [](const clap_plugin*) { return true; }, [](const clap_plugin*) {}, [](const clap_plugin* p) { self(p).settle(); }, process,
     [](const clap_plugin*, const char* id) -> const void* {
-        const string s = id; return s == "clap.audio-ports" ? (const void*)&PORTS : s == "clap.params" ? (const void*)&PARAMS : s == "clap.state" ? (const void*)&STATE : s == "clap.latency" ? (const void*)&LATENCY : s == "clap.render" ? (const void*)&RENDER : s == "clap.gui" ? (const void*)&GUI : nullptr;
+        const string s = id; return s == "clap.audio-ports" ? (const void*)&PORTS : s == "clap.params" ? (const void*)&PARAMS : s == "clap.state" ? (const void*)&STATE : s == "clap.latency" ? (const void*)&LATENCY : s == "clap.render" ? (const void*)&RENDER : s == "clap.gui" ? (const void*)&GUI : s == "clap.posix-fd-support" ? (const void*)&POSIX_FD : s == "clap.timer-support" ? (const void*)&TIMER : nullptr;
     },
     [](const clap_plugin* p) { self(p).empty(); self(p).reform(); }};
 
 static const clap_plugin_factory FACTORY = {[](const clap_plugin_factory*) -> uint32_t { return 1; }, [](const clap_plugin_factory*, uint32_t i) -> const clap_plugin_descriptor* { return i ? nullptr : &ABOUT; },
     [](const clap_plugin_factory*, const clap_host* h, const char* id) -> const clap_plugin* { if (string(id) != ABOUT.id) return nullptr; Box* b = new Box; b->host = h; b->plugin = TABLE; b->plugin.plugin_data = b; return &b->plugin; }};
 
-extern "C" __declspec(dllexport) const clap_plugin_entry clap_entry = {{1, 2, 0}, [](const char* path) { here = box::fs::path(std::u8string(path, path+strlen(path))); return true; }, [] {}, [](const char* id) -> const void* { return string(id) == "clap.plugin-factory" ? &FACTORY : nullptr; }};
+extern "C" CLAP_EXPORT const clap_plugin_entry clap_entry = {{1, 2, 0}, [](const char* path) {
+#ifndef _WIN32
+    if (!pedal_cpu_able()) return false;
+#endif
+    here = box::fs::path(std::u8string(path, path+strlen(path))); return true;
+}, [] {}, [](const char* id) -> const void* { return string(id) == "clap.plugin-factory" ? &FACTORY : nullptr; }};

@@ -1,11 +1,18 @@
 // The guitar as the measuring program in impedance/ finds it while it is played: the line between the two programs, and the filter that takes the measuring tones out of the sound.
 #pragma once
 #include "engine.h"                                                        // before windows.h, whose macros it does not survive
+#include <atomic>
+#ifdef _WIN32
 #ifndef NOMINMAX
 #define NOMINMAX
 #endif
 #include <windows.h>
-#include <intrin.h>
+#else
+#include <cstdlib>
+#include <fcntl.h>
+#include <sys/mman.h>
+#include <unistd.h>
+#endif
 
 namespace live {
 enum Mode : uint32_t { NOTHING, PLAYING, SWEEPING };                       // no program; the guitar can be played and its knobs are followed; loud tones all over, for the calibration
@@ -21,9 +28,22 @@ constexpr uint32_t VERSION = 0x31474250;                                   // "P
 
 // Open for as long as the plugin is loaded. PEDALBOX_LINK gives it another name, so that a check does not talk to a plugin that somebody plays.
 inline const volatile Block* block() {
-    static const volatile Block* at = [] {
+    static const volatile Block* at = []() -> const volatile Block* {
+#ifdef _WIN32
         wchar_t name[128]; const DWORD n = GetEnvironmentVariableW(L"PEDALBOX_LINK", name, 128); const HANDLE h = CreateFileMappingW(INVALID_HANDLE_VALUE, nullptr, PAGE_READWRITE, 0, 4096, n && n < 128 ? name : L"Local\\PedalBoxGuitar");
         return h ? (const volatile Block*)MapViewOfFile(h, FILE_MAP_READ, 0, 0, sizeof(Block)) : nullptr;
+#else
+        const char* env = std::getenv("PEDALBOX_LINK");
+        std::string name = env && *env ? env : "/PedalBoxGuitar";
+        if (name[0] != '/') name = "/" + name;
+        for (char& c : name) if (c == '\\') c = '_';
+        const int fd = shm_open(name.c_str(), O_CREAT|O_RDWR, 0600);
+        if (fd < 0) return nullptr;
+        if (ftruncate(fd, 4096) != 0) { close(fd); return nullptr; }
+        void* p = mmap(nullptr, sizeof(Block), PROT_READ, MAP_SHARED, fd, 0);
+        close(fd);
+        return p == MAP_FAILED ? nullptr : (const volatile Block*)p;
+#endif
     }();
     return at;
 }
@@ -32,7 +52,9 @@ inline bool read(Block& b) {
     const volatile Block* s = block(); if (!s) return false;
     for (int k = 0; k < 4; k++) {
         const uint32_t turn = s->turn; if (turn & 1) continue;
-        _ReadWriteBarrier(); for (size_t i = 0; i < sizeof b/8; i++) ((uint64_t*)&b)[i] = ((const volatile uint64_t*)s)[i]; _ReadWriteBarrier();
+        std::atomic_thread_fence(std::memory_order_acquire);
+        for (size_t i = 0; i < sizeof b/8; i++) ((uint64_t*)&b)[i] = ((const volatile uint64_t*)s)[i];
+        std::atomic_thread_fence(std::memory_order_acquire);
         if (s->turn == turn) return b.version == VERSION && b.mode <= SWEEPING;
     }
     return false;

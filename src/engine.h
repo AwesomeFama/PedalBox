@@ -284,10 +284,10 @@ struct Friction {
         auto slope = [&](int k) { return k < COUNT ? (y[k+1]-y[k])/(x[k+1]-x[k]) : 0; }; for (int k = 0; k < COUNT; k++) { stiff[k] = slope(k)-slope(k+1); limit[k] = stiff[k]*x[k+1]; }
     }
     double at(double x, double& slope) const {                             // what they add to a straight line that includes their share
-        __m256d sum = _mm256_setzero_pd(), hold = sum; const __m256d d = _mm256_set1_pd(x-was), minus = _mm256_set1_pd(-0.);
+        V sum, hold; const V d(x-was);
         for (int k = 0; k < COUNT; k += 4) {
-            const __m256d e = _mm256_load_pd(stiff+k), c = _mm256_load_pd(limit+k), f = _mm256_fmadd_pd(e, d, _mm256_load_pd(push+k)), g = _mm256_max_pd(_mm256_xor_pd(c, minus), _mm256_min_pd(c, f));
-            sum = _mm256_add_pd(sum, g); hold = _mm256_add_pd(hold, _mm256_and_pd(e, _mm256_cmp_pd(f, g, _CMP_EQ_OQ)));
+            const V e = V::load(stiff+k), c = V::load(limit+k), f = fma(e, d, V::load(push+k)), g = vmax(-c, vmin(c, f));
+            sum = sum+g; hold = hold+(e&equal(f, g));
         }
         slope = hsum(hold)-share; return hsum(sum)-share*x;
     }
@@ -406,7 +406,7 @@ struct Depletion {                                                         // th
         const double x = s.fc*s.vj, k = kq*s.c0; vj.set(l, n, 1/s.vj); m.set(l, n, -s.m); e.set(l, n, x); q0.set(l, n, s.vj*k/(1-s.m)); c0.set(l, n, k);
         a.set(l, n, k*(s.f1-(s.f3*x+s.m/(2*s.vj)*x*x)/s.f2)); b.set(l, n, k*s.f3/s.f2); c.set(l, n, k*s.m/(2*s.vj)/s.f2);
     }
-    __forceinline void at(V u, V& q, V& dq) const {
+    PEDAL_INLINE void at(V u, V& q, V& dq) const {
         if (!any) { q = dq = 0.; return; }
         const V x = vmax(V(1.)-u*vj, 1e-3), s = vexp(m*vlog(x)), low = less(u, e);
         q = pick(low, q0*(V(1.)-x*s), fma(fma(c, u, b), u, a)); dq = pick(low, c0*s, fma(V(c)+c, u, b));
@@ -415,7 +415,7 @@ struct Depletion {                                                         // th
 
 // What answers to the junction voltages: w[0..count) are the slopes of one current against the voltages from vector `from` on. The current flows in junction `drive`,
 // and h times as much in the next one.
-struct Pack { int at = 0, n = 0; template<class F> __forceinline void twos(F&&) const {} };
+struct Pack { int at = 0, n = 0; template<class F> PEDAL_INLINE void twos(F&&) const {} };
 
 struct alignas(32) Diodes : Pack {
     Quad is, k = 1/VT, tt, leak = GMIN; Depletion c; V G, H; bool plain = true;           // plain: no charges, as in the limits of an op-amp
@@ -424,9 +424,9 @@ struct alignas(32) Diodes : Pack {
         const V u = v[at]; if (plain && !bits(less(-45., u*k))) { i[at] = fma(leak, u, -V(is)); G = leak; return; }   // far from conducting
         const V e = V(is)*vexp(vmin(u*k, 100.)), f = e-is, g = e*k; if (plain) { i[at] = fma(leak, u, f); G = g+leak; return; } V Q, D; c.at(u, Q, D); H = fma(tt, g, D); q[at] = Q = fma(tt, f, Q); i[at] = fma(leak, u, f)+Q-past[at]; G = g+leak+H;
     }
-    __forceinline void carry(const V* dv, V* i, V* q) const { i[at] = fma(G, dv[at], i[at]); q[at] = fma(H, dv[at], q[at]); }
-    __forceinline void slope(const V* dv, V* o) const { o[at] = G*dv[at]; }
-    template<class F> __forceinline void ones(F&& f) const { f(&G, std::integral_constant<int, 1>{}, at, at, nullptr); }
+    PEDAL_INLINE void carry(const V* dv, V* i, V* q) const { i[at] = fma(G, dv[at], i[at]); q[at] = fma(H, dv[at], q[at]); }
+    PEDAL_INLINE void slope(const V* dv, V* o) const { o[at] = G*dv[at]; }
+    template<class F> PEDAL_INLINE void ones(F&& f) const { f(&G, std::integral_constant<int, 1>{}, at, at, nullptr); }
 };
 
 struct alignas(32) Twins : Diodes {                                        // two equal diodes back to back, as in a clipper
@@ -439,13 +439,13 @@ struct alignas(32) Twins : Diodes {                                        // tw
 // Two junctions that feel each other: G = (1 h)'*(G0 G1)+(0 1)'*(0 s). The second current of its own is only there when both junctions conduct.
 struct alignas(32) Coupled : Pack {
     V G[4], H[3], h, s;
-    __forceinline void split() { h = G[2]/G[0]; s = G[3]-G[1]*h; }
-    __forceinline void carry(const V* dv, V* i, V* q) const {
+    PEDAL_INLINE void split() { h = G[2]/G[0]; s = G[3]-G[1]*h; }
+    PEDAL_INLINE void carry(const V* dv, V* i, V* q) const {
         const V a = dv[at], b = dv[at+1]; i[at] = i[at]+G[0]*a+G[1]*b; i[at+1] = i[at+1]+G[2]*a+G[3]*b; q[at] = q[at]+H[0]*a+H[1]*b; q[at+1] = q[at+1]+H[2]*b;
     }
-    __forceinline void slope(const V* dv, V* o) const { const V a = dv[at], b = dv[at+1]; o[at] = fma(G[0], a, G[1]*b); o[at+1] = fma(G[2], a, G[3]*b); }
-    template<class F> __forceinline void ones(F&& f) const { f(&s, std::integral_constant<int, 1>{}, at+1, at+1, nullptr); }
-    template<class F> __forceinline void twos(F&& f) const { f(G, std::integral_constant<int, 2>{}, at, at, &h); }
+    PEDAL_INLINE void slope(const V* dv, V* o) const { const V a = dv[at], b = dv[at+1]; o[at] = fma(G[0], a, G[1]*b); o[at+1] = fma(G[2], a, G[3]*b); }
+    template<class F> PEDAL_INLINE void ones(F&& f) const { f(&s, std::integral_constant<int, 1>{}, at+1, at+1, nullptr); }
+    template<class F> PEDAL_INLINE void twos(F&& f) const { f(G, std::integral_constant<int, 2>{}, at, at, &h); }
 };
 
 struct alignas(32) Bipolars : Coupled {
@@ -483,7 +483,7 @@ struct alignas(32) Jfets : Coupled {
 struct alignas(32) Triodes : Pack {
     Quad cg = 1, xg = 1, xgm1, gg, ig0, c = 1, ex = 1, exm1, g, mu = 1; V G[3];   // the grid against itself; the plate against the grid and itself
     void add(const Device& d, int l, int n, double) { cg.set(l, n, d.cg); xg.set(l, n, d.xg); xgm1.set(l, n, d.xg-1); gg.set(l, n, d.gg/std::pow(d.cg, d.xg)); ig0.set(l, n, d.ig0); c.set(l, n, d.c); ex.set(l, n, d.ex); exm1.set(l, n, d.ex-1); g.set(l, n, d.g/std::pow(d.c, d.ex)); mu.set(l, n, 1/d.mu); }
-    static __forceinline V power(V z, V c, V pm1, V p, V k, V& slope) {    // k*(log(1+exp(z)))^p (with k already divided by c^p) and its slope against z/c
+    static PEDAL_INLINE V power(V z, V c, V pm1, V p, V k, V& slope) {    // k*(log(1+exp(z)))^p (with k already divided by c^p) and its slope against z/c
         const V one = 1., e = vexp(vmin(z, 40.)), sp = vmax(pick(less(40., z), z, vlog(one+e)), 1e-30), pm = k*vexp(pm1*vlog(sp)); slope = (p*c*pm*e)/(one+e); return pm*sp;
     }
     void run(const V* v, const V*, V* i, V*) {
@@ -491,10 +491,10 @@ struct alignas(32) Triodes : Pack {
         const V ig = (bits(less(-28., zg)) ? power(zg, cg, xgm1, xg, gg, sg) : V(0.))+ig0, ik = power(V(c)*fma(v1, mu, v0), c, exm1, ex, g, sk);
         i[at] = fma(leak, v0, ig); i[at+1] = fma(leak, v1, ik-ig); G[0] = sg+leak; G[1] = sk-sg; G[2] = fma(sk, mu, leak);
     }
-    __forceinline void carry(const V* dv, V* i, V*) const { const V a = dv[at], b = dv[at+1]; i[at] = i[at]+G[0]*a; i[at+1] = i[at+1]+G[1]*a+G[2]*b; }
-    __forceinline void slope(const V* dv, V* o) const { const V a = dv[at], b = dv[at+1]; o[at] = G[0]*a; o[at+1] = fma(G[1], a, G[2]*b); }
-    template<class F> __forceinline void ones(F&& f) const { f(G, std::integral_constant<int, 1>{}, at, at, nullptr); }
-    template<class F> __forceinline void twos(F&& f) const { f(G+1, std::integral_constant<int, 2>{}, at, at+1, nullptr); }
+    PEDAL_INLINE void carry(const V* dv, V* i, V*) const { const V a = dv[at], b = dv[at+1]; i[at] = i[at]+G[0]*a; i[at+1] = i[at+1]+G[1]*a+G[2]*b; }
+    PEDAL_INLINE void slope(const V* dv, V* o) const { const V a = dv[at], b = dv[at+1]; o[at] = G[0]*a; o[at+1] = fma(G[1], a, G[2]*b); }
+    template<class F> PEDAL_INLINE void ones(F&& f) const { f(G, std::integral_constant<int, 1>{}, at, at, nullptr); }
+    template<class F> PEDAL_INLINE void twos(F&& f) const { f(G+1, std::integral_constant<int, 2>{}, at, at+1, nullptr); }
 };
 
 struct alignas(32) Korens : Triodes {                                      // Koren's: c is his kp, g is 2/kg1
@@ -522,11 +522,11 @@ struct alignas(32) Pentodes : Pack {                                       // Ko
         i[at] = fma(leak, u0, ig); i[at+1] = fma(leak, u1, is); i[at+2] = fma(leak, u2, all*shape);
         G[0] = gg+leak; G[1] = gs; G[2] = fma(gs, m, leak); G[3] = g*sg; G[4] = g*(sp-sg*t); G[5] = fma(all*kvb, one/fma(s, s, one), leak);
     }
-    __forceinline void carry(const V* dv, V* i, V*) const { const V a = dv[at], b = dv[at+1], c = dv[at+2]; i[at] = i[at]+G[0]*a; i[at+1] = i[at+1]+G[1]*a+G[2]*b; i[at+2] = i[at+2]+G[3]*a+G[4]*b+G[5]*c; }
-    __forceinline void slope(const V* dv, V* o) const { const V a = dv[at], b = dv[at+1], c = dv[at+2]; o[at] = G[0]*a; o[at+1] = fma(G[1], a, G[2]*b); o[at+2] = fma(G[3], a, fma(G[4], b, G[5]*c)); }
-    template<class F> __forceinline void ones(F&& f) const { f(G, std::integral_constant<int, 1>{}, at, at, nullptr); }
-    template<class F> __forceinline void twos(F&& f) const { f(G+1, std::integral_constant<int, 2>{}, at, at+1, nullptr); }
-    template<class F> __forceinline void threes(F&& f) const { f(G+3, std::integral_constant<int, 3>{}, at, at+2, nullptr); }
+    PEDAL_INLINE void carry(const V* dv, V* i, V*) const { const V a = dv[at], b = dv[at+1], c = dv[at+2]; i[at] = i[at]+G[0]*a; i[at+1] = i[at+1]+G[1]*a+G[2]*b; i[at+2] = i[at+2]+G[3]*a+G[4]*b+G[5]*c; }
+    PEDAL_INLINE void slope(const V* dv, V* o) const { const V a = dv[at], b = dv[at+1], c = dv[at+2]; o[at] = G[0]*a; o[at+1] = fma(G[1], a, G[2]*b); o[at+2] = fma(G[3], a, fma(G[4], b, G[5]*c)); }
+    template<class F> PEDAL_INLINE void ones(F&& f) const { f(G, std::integral_constant<int, 1>{}, at, at, nullptr); }
+    template<class F> PEDAL_INLINE void twos(F&& f) const { f(G+1, std::integral_constant<int, 2>{}, at, at+1, nullptr); }
+    template<class F> PEDAL_INLINE void threes(F&& f) const { f(G+3, std::integral_constant<int, 3>{}, at, at+2, nullptr); }
 };
 
 struct alignas(32) Amplifiers : Pack {                                     // transconductance amplifiers: the bias pin; the output against the bias and the inputs
@@ -536,10 +536,10 @@ struct alignas(32) Amplifiers : Pack {                                     // tr
         const V v0 = v[at], one = 1., w = 1/(2*VT), e = V(is)*vexp(vmin(v0*k, 100.)), a = e-is, g = e*k, y = vexp(vmax(vmin(v[at+1]*(w+w), 100.), -100.)), t = (y-one)/(y+one);
         i[at] = fma(GMIN, v0, a); i[at+1] = a*t; G[0] = g+V(GMIN); G[1] = g*t; G[2] = a*w*(one-t*t);
     }
-    __forceinline void carry(const V* dv, V* i, V*) const { const V a = dv[at], b = dv[at+1]; i[at] = i[at]+G[0]*a; i[at+1] = i[at+1]+G[1]*a+G[2]*b; }
-    __forceinline void slope(const V* dv, V* o) const { const V a = dv[at], b = dv[at+1]; o[at] = G[0]*a; o[at+1] = fma(G[1], a, G[2]*b); }
-    template<class F> __forceinline void ones(F&& f) const { f(G, std::integral_constant<int, 1>{}, at, at, nullptr); }
-    template<class F> __forceinline void twos(F&& f) const { f(G+1, std::integral_constant<int, 2>{}, at, at+1, nullptr); }
+    PEDAL_INLINE void carry(const V* dv, V* i, V*) const { const V a = dv[at], b = dv[at+1]; i[at] = i[at]+G[0]*a; i[at+1] = i[at+1]+G[1]*a+G[2]*b; }
+    PEDAL_INLINE void slope(const V* dv, V* o) const { const V a = dv[at], b = dv[at+1]; o[at] = G[0]*a; o[at+1] = fma(G[1], a, G[2]*b); }
+    template<class F> PEDAL_INLINE void ones(F&& f) const { f(G, std::integral_constant<int, 1>{}, at, at, nullptr); }
+    template<class F> PEDAL_INLINE void twos(F&& f) const { f(G+1, std::integral_constant<int, 2>{}, at, at+1, nullptr); }
 };
 
 // Whatever is rare is worked out one by one: cores, filaments and their photocells, or else MOSFETs, Child and Langmuir's triodes and photocells, whose first current does not mind the second voltage.
@@ -555,10 +555,10 @@ struct alignas(32) Others : Pack {
         }
         i[at] = I[0]; G[0] = g[0]; if (size > 1) { i[at+1] = V(I[1])-past[at+1]; q[at+1] = Q; G[1] = g[1]; G[2] = g[2]; H = h; }
     }
-    __forceinline void carry(const V* dv, V* i, V* q) const { i[at] = i[at]+G[0]*dv[at]; if (size > 1) { i[at+1] = i[at+1]+G[1]*dv[at]+G[2]*dv[at+1]; q[at+1] = q[at+1]+H*dv[at+1]; } }
-    __forceinline void slope(const V* dv, V* o) const { o[at] = G[0]*dv[at]; if (size > 1) o[at+1] = fma(G[1], dv[at], G[2]*dv[at+1]); }
-    template<class F> __forceinline void ones(F&& f) const { f(G, std::integral_constant<int, 1>{}, at, at, nullptr); }
-    template<class F> __forceinline void twos(F&& f) const { if (size > 1) f(G+1, std::integral_constant<int, 2>{}, at, at+1, nullptr); }
+    PEDAL_INLINE void carry(const V* dv, V* i, V* q) const { i[at] = i[at]+G[0]*dv[at]; if (size > 1) { i[at+1] = i[at+1]+G[1]*dv[at]+G[2]*dv[at+1]; q[at+1] = q[at+1]+H*dv[at+1]; } }
+    PEDAL_INLINE void slope(const V* dv, V* o) const { o[at] = G[0]*dv[at]; if (size > 1) o[at+1] = fma(G[1], dv[at], G[2]*dv[at+1]); }
+    template<class F> PEDAL_INLINE void ones(F&& f) const { f(G, std::integral_constant<int, 1>{}, at, at, nullptr); }
+    template<class F> PEDAL_INLINE void twos(F&& f) const { if (size > 1) f(G+1, std::integral_constant<int, 2>{}, at, at+1, nullptr); }
 };
 
 // --- Delay lines, delay chips and oscillators: voltages known before the circuit is solved ---------
@@ -1282,7 +1282,7 @@ private:
     // it with one of each. The junctions lie as in the packs, 4/C to a vector; a matrix that is the same for both sides is stored with every row C times.
 
     // y = base + the columns times x, up to eight vectors of rows at a time so that the processor's two multipliers never wait for a sum
-    template<int C, int R, class At> static __forceinline void strip(At column, int cols, const double* x, const double* base, double* y, int from) {
+    template<int C, int R, class At> static PEDAL_INLINE void strip(At column, int cols, const double* x, const double* base, double* y, int from) {
         V a = V::any(base+from), b, c, d, e, f, g, h; if constexpr (R > 1) b = V::any(base+from+4); if constexpr (R > 2) c = V::any(base+from+8); if constexpr (R > 3) d = V::any(base+from+12);
         if constexpr (R <= 4) {
             V a2, b2, c2, d2; int k = 0;
@@ -1307,7 +1307,7 @@ private:
             y += from; a.put(y); b.put(y+4); c.put(y+8); d.put(y+12); e.put(y+16); if constexpr (R > 5) f.put(y+20); if constexpr (R > 6) g.put(y+24); if constexpr (R > 7) h.put(y+28);
         }
     }
-    template<int C, class At> static __forceinline void mul(At column, int cols, int groups, const double* x, const double* base, double* y) {
+    template<int C, class At> static PEDAL_INLINE void mul(At column, int cols, int groups, const double* x, const double* base, double* y) {
         for (int g = 0, left = (groups+7)/8; left; left--) {
             const int r = (groups-g+left-1)/left, from = 4*g; g += r;
             switch (r) {
@@ -1317,7 +1317,7 @@ private:
         }
     }
     // The same with a packed matrix, two columns at a time. TWICE: two sides, with every row stored once, so one look at the matrix serves both.
-    template<int C, bool TWICE, int R, bool ADD = true> static __forceinline void strip(const Packed::Strip& p, const V* m, const int* column, const double* x, const double* base, double* y) {
+    template<int C, bool TWICE, int R, bool ADD = true> static PEDAL_INLINE void strip(const Packed::Strip& p, const V* m, const int* column, const double* x, const double* base, double* y) {
         V a, b, c, d, e, f, g, h, i, j, k, l; const int n = p.count; const int* to = column+n;
         if constexpr (TWICE) {
             if constexpr (R <= 3) {
@@ -1369,16 +1369,16 @@ private:
         }
     }
 
-    template<class F> __forceinline void each(F&& f) { for (auto& p : bipolars) f(p); for (auto& p : jfets) f(p); for (auto& p : twins) f(p); for (auto& p : diodes) f(p); for (auto& p : triodes) f(p); for (auto& p : korens) f(p); for (auto& p : pentodes) f(p); for (auto& p : amplifiers) f(p); for (auto& p : lone) f(p); for (auto& p : pairs) f(p); }
-    template<class F> __forceinline void eachOnes(F& f) const { for (const auto& p : bipolars) p.ones(f); for (const auto& p : jfets) p.ones(f); for (const auto& p : twins) p.ones(f); for (const auto& p : diodes) p.ones(f); for (const auto& p : triodes) p.ones(f); for (const auto& p : korens) p.ones(f); for (const auto& p : pentodes) p.ones(f); for (const auto& p : amplifiers) p.ones(f); for (const auto& p : lone) p.ones(f); for (const auto& p : pairs) p.ones(f); }
-    template<class F> __forceinline void eachTwos(F& f) const { for (const auto& p : bipolars) p.twos(f); for (const auto& p : jfets) p.twos(f); for (const auto& p : triodes) p.twos(f); for (const auto& p : korens) p.twos(f); for (const auto& p : pentodes) p.twos(f); for (const auto& p : amplifiers) p.twos(f); for (const auto& p : lone) p.twos(f); for (const auto& p : pairs) p.twos(f); }
+    template<class F> PEDAL_INLINE void each(F&& f) { for (auto& p : bipolars) f(p); for (auto& p : jfets) f(p); for (auto& p : twins) f(p); for (auto& p : diodes) f(p); for (auto& p : triodes) f(p); for (auto& p : korens) f(p); for (auto& p : pentodes) f(p); for (auto& p : amplifiers) f(p); for (auto& p : lone) f(p); for (auto& p : pairs) f(p); }
+    template<class F> PEDAL_INLINE void eachOnes(F& f) const { for (const auto& p : bipolars) p.ones(f); for (const auto& p : jfets) p.ones(f); for (const auto& p : twins) p.ones(f); for (const auto& p : diodes) p.ones(f); for (const auto& p : triodes) p.ones(f); for (const auto& p : korens) p.ones(f); for (const auto& p : pentodes) p.ones(f); for (const auto& p : amplifiers) p.ones(f); for (const auto& p : lone) p.ones(f); for (const auto& p : pairs) p.ones(f); }
+    template<class F> PEDAL_INLINE void eachTwos(F& f) const { for (const auto& p : bipolars) p.twos(f); for (const auto& p : jfets) p.twos(f); for (const auto& p : triodes) p.twos(f); for (const auto& p : korens) p.twos(f); for (const auto& p : pentodes) p.twos(f); for (const auto& p : amplifiers) p.twos(f); for (const auto& p : lone) p.twos(f); for (const auto& p : pairs) p.twos(f); }
     void junctions() { each([&](auto& p) { p.run(v, past, i, q); }); }
 
     // The slopes G change little from one sample to the next, so one inverse S of 1-K*G serves for many: it turns f into a step at a fraction of the cost of an elimination.
     // What such a step leaves of f is worked out with the slopes of now and goes through S again, until what is left is far below what Newton's method leaves anyway.
     // That takes one or two rounds. When it does not work out, the step is solved the ordinary way and followed by a new inverse; when inverses do not last, that waits longer and longer.
     static constexpr int ENOUGH = 8, ROUNDS = 3; static constexpr double REST = 1e-5;   // unknowns from which on it pays; rounds at most; the part of the tolerance that may be left
-    static __forceinline double most(V a) { return hmax(a); }
+    static PEDAL_INLINE double most(V a) { return hmax(a); }
     template<int C> void gather(const double* from, double* to) const { for (int k = 0; k < NP; k++) for (int s = 0; s < C; s++) to[k*C+s] = from[slot[k]*C+s]; }
     template<int C> void applyS(const double* in, double* out) const {
         if (!s4.full) { mul<C>(s4, S, in, in, out); return; }
@@ -1426,7 +1426,7 @@ private:
     template<int C> struct Take {
         static constexpr int W = 4/C;
         const V* reach; const int* portOff; const double* k0; double* KU; Row (*rows)[MAXP]; int* have; const double** ku; int& n; int wide4; double small;
-        template<int K, class H> __forceinline void operator()(const V* w, std::integral_constant<int, K>, int from, int drive, H h) const {
+        template<int K, class H> PEDAL_INLINE void operator()(const V* w, std::integral_constant<int, K>, int from, int drive, H h) const {
             constexpr bool hasH = !std::is_null_pointer_v<H>;
             V m = vabs(w[0]); if constexpr (K > 1) m = m+vabs(w[1]); if constexpr (K > 2) m = m+vabs(w[2]);
             V r = reach[drive]; if constexpr (hasH) r = vmax(r, reach[drive+1]*vabs(*h));
@@ -1476,17 +1476,14 @@ private:
                 double *o0 = J+c*stride, *o1 = o0+stride, *o2 = o1+stride, *o3 = o2+stride;
                 auto put4 = [&](const Row& r, V t0, V t1, V t2, V t3) {
                     if (r.on == 15) { t0.put(o0); t1.put(o1); t2.put(o2); t3.put(o3); o0 += 4; o1 += 4; o2 += 4; o3 += 4; }
-                    else if (r.on == 3) { _mm_storeu_pd(o0, _mm256_castpd256_pd128(t0.x)); _mm_storeu_pd(o1, _mm256_castpd256_pd128(t1.x)); _mm_storeu_pd(o2, _mm256_castpd256_pd128(t2.x)); _mm_storeu_pd(o3, _mm256_castpd256_pd128(t3.x)); o0 += 2; o1 += 2; o2 += 2; o3 += 2; }
-                    else if (C == 2 || r.on == 12) { _mm_storeu_pd(o0, _mm256_extractf128_pd(t0.x, 1)); _mm_storeu_pd(o1, _mm256_extractf128_pd(t1.x, 1)); _mm_storeu_pd(o2, _mm256_extractf128_pd(t2.x, 1)); _mm_storeu_pd(o3, _mm256_extractf128_pd(t3.x, 1)); o0 += 2; o1 += 2; o2 += 2; o3 += 2; }
+                    else if (r.on == 3) { storeLo2(o0, t0); storeLo2(o1, t1); storeLo2(o2, t2); storeLo2(o3, t3); o0 += 2; o1 += 2; o2 += 2; o3 += 2; }
+                    else if (C == 2 || r.on == 12) { storeHi2(o0, t0); storeHi2(o1, t1); storeHi2(o2, t2); storeHi2(o3, t3); o0 += 2; o1 += 2; o2 += 2; o3 += 2; }
                     else if constexpr (C == 1) {
-                        const __m256i sh = front(r.on);
-                        const __m256d p0 = _mm256_castsi256_pd(_mm256_permutevar8x32_epi32(_mm256_castpd_si256(t0.x), sh));
-                        const __m256d p1 = _mm256_castsi256_pd(_mm256_permutevar8x32_epi32(_mm256_castpd_si256(t1.x), sh));
-                        const __m256d p2 = _mm256_castsi256_pd(_mm256_permutevar8x32_epi32(_mm256_castpd_si256(t2.x), sh));
-                        const __m256d p3 = _mm256_castsi256_pd(_mm256_permutevar8x32_epi32(_mm256_castpd_si256(t3.x), sh));
-                        if (r.count == 1) { _mm_store_sd(o0, _mm256_castpd256_pd128(p0)); _mm_store_sd(o1, _mm256_castpd256_pd128(p1)); _mm_store_sd(o2, _mm256_castpd256_pd128(p2)); _mm_store_sd(o3, _mm256_castpd256_pd128(p3)); o0 += 1; o1 += 1; o2 += 1; o3 += 1; }
-                        else if (r.count == 2) { _mm_storeu_pd(o0, _mm256_castpd256_pd128(p0)); _mm_storeu_pd(o1, _mm256_castpd256_pd128(p1)); _mm_storeu_pd(o2, _mm256_castpd256_pd128(p2)); _mm_storeu_pd(o3, _mm256_castpd256_pd128(p3)); o0 += 2; o1 += 2; o2 += 2; o3 += 2; }
-                        else { _mm_storeu_pd(o0, _mm256_castpd256_pd128(p0)); _mm_store_sd(o0+2, _mm256_extractf128_pd(p0, 1)); _mm_storeu_pd(o1, _mm256_castpd256_pd128(p1)); _mm_store_sd(o1+2, _mm256_extractf128_pd(p1, 1)); _mm_storeu_pd(o2, _mm256_castpd256_pd128(p2)); _mm_store_sd(o2+2, _mm256_extractf128_pd(p2, 1)); _mm_storeu_pd(o3, _mm256_castpd256_pd128(p3)); _mm_store_sd(o3+2, _mm256_extractf128_pd(p3, 1)); o0 += 3; o1 += 3; o2 += 3; o3 += 3; }
+                        const Front sh = front(r.on);
+                        const V p0 = compress(t0, sh), p1 = compress(t1, sh), p2 = compress(t2, sh), p3 = compress(t3, sh);
+                        if (r.count == 1) { store1(o0, p0); store1(o1, p1); store1(o2, p2); store1(o3, p3); o0 += 1; o1 += 1; o2 += 1; o3 += 1; }
+                        else if (r.count == 2) { storeLo2(o0, p0); storeLo2(o1, p1); storeLo2(o2, p2); storeLo2(o3, p3); o0 += 2; o1 += 2; o2 += 2; o3 += 2; }
+                        else { store3(o0, p0); store3(o1, p1); store3(o2, p2); store3(o3, p3); o0 += 3; o1 += 3; o2 += 3; o3 += 3; }
                     }
                 };
                 for (int k = 0; k < have[0]; k++) { const Row& r = rows[0][k]; const int a = 4*r.from; const V w0 = r.w[0]; put4(r, w0*V::load(x0+a), w0*V::load(x1+a), w0*V::load(x2+a), w0*V::load(x3+a)); }
@@ -1499,9 +1496,9 @@ private:
                 const double* x = ku[c]; double *o = J+c*stride, *d = o+c*C;
                 auto put = [&](const Row& r, V t) {
                     if (r.on == 15) { t.put(o); o += 4; }
-                    else if (r.on == 3) { _mm_storeu_pd(o, _mm256_castpd256_pd128(t.x)); o += 2; }
-                    else if (C == 2 || r.on == 12) { _mm_storeu_pd(o, _mm256_extractf128_pd(t.x, 1)); o += 2; }
-                    else if constexpr (C == 1) { V(_mm256_castsi256_pd(_mm256_permutevar8x32_epi32(_mm256_castpd_si256(t.x), front(r.on)))).put(o); o += r.count; }
+                    else if (r.on == 3) { storeLo2(o, t); o += 2; }
+                    else if (C == 2 || r.on == 12) { storeHi2(o, t); o += 2; }
+                    else if constexpr (C == 1) { compress(t, front(r.on)).put(o); o += r.count; }
                 };
                 for (int k = 0; k < have[0]; k++) { const Row& r = rows[0][k]; const double* a = x+4*r.from; put(r, r.w[0]*V::load(a)); }
                 for (int k = 0; k < have[1]; k++) { const Row& r = rows[1][k]; const double* a = x+4*r.from; put(r, fma(r.w[0], V::load(a), r.w[1]*V::load(a+4))); }
@@ -1551,14 +1548,14 @@ private:
     using Quick = bool (*)(double*, double*); static inline Quick quick1[MAXP+1] = {}, quick2[MAXP+1] = {};
     template<int... N> static void sizes(std::integer_sequence<int, N...>) { ((quick1[N+1] = &Circuit::quick<1, N+1>, quick2[N+1] = &Circuit::quick<2, N+1>), ...); }
     template<int C, int N> static bool quick(double* J, double* x) {
-        constexpr int st = (N*C+3)&~3; alignas(32) double l[2][st+4]; __m256d turn[MAXP/2+1][4]; V size[st/4]; const V half = mask(12);
+        constexpr int st = (N*C+3)&~3; alignas(32) double l[2][st+4]; V turn[MAXP/2+1][4]; V size[st/4]; const V half = mask(12);
         alignas(32) double own[st+4]; for (int r = 0; r < st; r++) own[r] = 1; for (int c = 0; c < N; c++) for (int k = 0; k < C; k++) own[c*C+k] += std::abs(J[c*st+c*C+k]);
         for (int c = 0; c+1 < N; c += 2) {
             const double *s = J+c*st, *t = s+st; const V a = wide<C>(s+c*C), b = wide<C>(t+c*C), d = wide<C>(s+(c+1)*C), e = wide<C>(t+(c+1)*C);
             V m;
             if constexpr (C == 1) m = V(1./(s[c]*t[c+1]-t[c]*s[c+1]));
-            else { const __m128d a2 = _mm_loadu_pd(s+2*c), b2 = _mm_loadu_pd(t+2*c), d2 = _mm_loadu_pd(s+2*c+2), e2 = _mm_loadu_pd(t+2*c+2), m2 = _mm_div_pd(_mm_set1_pd(1.), _mm_fmsub_pd(a2, e2, _mm_mul_pd(b2, d2))); m = _mm256_set_m128d(m2, m2); }
-            const V z[4] = {e*m, -b*m, -d*m, a*m}; for (int k = 0; k < 4; k++) turn[c/2][k] = z[k].x;   // the inverse of the two by two block
+            else m = invDet2(s+2*c, t+2*c, s+2*c+2, t+2*c+2);
+            const V z[4] = {e*m, -b*m, -d*m, a*m}; for (int k = 0; k < 4; k++) turn[c/2][k] = z[k];   // the inverse of the two by two block
             const int from = (c+2)*C&~3; for (int r = from; r < st; r += 4) { const V u = V::load(s+r), v = V::load(t+r); fma(u, z[0], v*z[2]).store(l[0]+r); fma(u, z[1], v*z[3]).store(l[1]+r); }
             if constexpr (C == 1) if (!(c&3)) for (int k = 0; k < 2; k++) (V::load(l[k]+from)&half).store(l[k]+from);
             V most = vmax(vabs(a), vabs(b)), more = vmax(vabs(d), vabs(e));
@@ -1577,15 +1574,15 @@ private:
         V fine = less(0., 1.); for (int r = 0; r < st; r += 4) fine = fine&less(size[r/4], V(1e6)*V::load(own+r));
         if (bits(fine) != 15) return false;                     // also when it is no number at all
         double* b = J+N*st; int c = N;
-        auto put = [&](int k, V t) { if constexpr (C == 1) _mm_store_sd(x+k, _mm256_castpd256_pd128(t.x)); else _mm_store_pd(x+2*k, _mm256_castpd256_pd128(t.x)); };
+        auto put = [&](int k, V t) { storeLow<C>(x+k*C, t); };
         if (N&1) {
             c--; V t;
             if constexpr (C == 1) t = V(b[c]/J[c*st+c]);
-            else { const __m128d t2 = _mm_div_pd(_mm_loadu_pd(b+2*c), _mm_loadu_pd(J+c*st+2*c)); t = _mm256_set_m128d(t2, t2); }
+            else t = divPair(b+2*c, J+c*st+2*c);
             put(c, t); for (int r = 0; r < c*C; r += 4) fnma(t, V::load(J+c*st+r), V::load(b+r)).store(b+r);
         }
         while (c) {
-            c -= 2; const __m256d* z = turn[c/2]; const V g = wide<C>(b+c*C), h = wide<C>(b+(c+1)*C), s = fma(z[0], g, V(z[1])*h), t = fma(z[2], g, V(z[3])*h); put(c, s); put(c+1, t);
+            c -= 2; const V* z = turn[c/2]; const V g = wide<C>(b+c*C), h = wide<C>(b+(c+1)*C), s = fma(z[0], g, z[1]*h), t = fma(z[2], g, z[3]*h); put(c, s); put(c+1, t);
             const double *p = J+c*st, *q = p+st; for (int r = 0; r < c*C; r += 4) fnma(t, V::load(q+r), fnma(s, V::load(p+r), V::load(b+r))).store(b+r);
         }
         return true;

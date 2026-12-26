@@ -5,8 +5,15 @@
 #include <memory>
 #include <semaphore>
 #include <thread>
+#ifdef _WIN32
 #define NOMINMAX
 #include <windows.h>
+#elif defined(__APPLE__)
+#include <pthread/qos.h>
+#elif defined(__linux__)
+#include <pthread.h>
+#include <sched.h>
+#endif
 
 namespace box {
 namespace fs = std::filesystem;
@@ -50,7 +57,12 @@ public:
         for (const auto& v : kinds) all.push_back(std::make_unique<pedal::Circuit>(p, v, hz, sides, front, twice));
         std::copy(at, at+KNOBS, lag); std::copy(at, at+KNOBS, goal); now = chosen(); wait = fade = (int)(.02*hz); lead = (int)(.01*hz); for (int k = 0; k < PACES; k++) glide[k] = 1-std::exp(-(1<<k)/(.01*hz));
         helper = std::thread([this] {
-            SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST); _mm_setcsr(_mm_getcsr()|0x8040);   // very small numbers count as zero, as where the sound is made
+#ifdef _WIN32
+            SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
+#elif defined(__APPLE__)
+            pthread_set_qos_class_self_np(QOS_CLASS_USER_INTERACTIVE, 0);
+#endif
+            pedal::flushZero();                                            // very small numbers count as zero, as where the sound is made
             for (;;) { go.acquire(); if (quit) return; ready(*job, plan); done.release(); }
         });
     }
@@ -127,11 +139,11 @@ struct Found { string name; fs::path file; string problem, group; };       // pr
 
 inline string utf8(const fs::path& p) { const auto s = p.u8string(); return string(s.begin(), s.end()); }
 
-// "pedals" beside the plugin or one level up; or the folder written in "Pedal Box folder.txt" beside the plugin.
+// "pedals" beside the plugin or one level up (or inside a macOS .clap bundle); or the folder written in "Pedal Box folder.txt" beside the plugin.
 inline fs::path folder(const fs::path& plugin) {
     std::error_code e; const fs::path here = plugin.parent_path();
     if (std::ifstream f(here/"Pedal Box folder.txt"); f) { string l; std::getline(f, l); while (!l.empty() && isspace((unsigned char)l.back())) l.pop_back(); const fs::path p(std::u8string(l.begin(), l.end())); if (fs::is_directory(p, e)) return p; }
-    for (const fs::path& p : {here/"pedals", here.parent_path()/"pedals"}) if (fs::is_directory(p, e)) return p;
+    for (const fs::path& p : {here/"pedals", here.parent_path()/"pedals", plugin/"Contents"/"Resources"/"pedals"}) if (fs::is_directory(p, e)) return p;
     return here/"pedals";
 }
 // The file that makes a folder a pedal: pedal.txt, or else its only netlist.
