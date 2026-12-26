@@ -161,12 +161,13 @@ inline Pedal parse(const string& text) {
                 if (!q.by.empty()) bad(q.range[0] != hertz || q.range[1] != hertz || !gang.empty() || !std::isnan(pos), "by= stands alone");
                 if (q.range[0] != q.range[1]) { bad(!(q.range[0] > 0 && q.range[0] < q.range[1]), "min must be above zero and below max"); q.control = !gang.empty() ? gang : w[0].size() > 1 ? w[0].substr(1) : "Speed"; wants(q, std::isnan(pos) ? std::clamp(std::log(hertz/q.range[0])/std::log(q.range[1]/q.range[0]), 0., 1.) : pos); } else bad(!gang.empty(), "gang= needs min= and max=");
             }
-            else if (q.kind == 'A') {                                      // A1 out+ out- in+ in- [chip] delay=.3, or min=30m max=.6 pos=.5 gang=Time sweep=node, or by=V1: a chip whose delay follows a current
+            else if (q.kind == 'A') {                                      // A1 out+ out- in+ in- [chip] delay=.3, or min=30m max=.6 pos=.5 gang=Time sweep=node, or by=V1: a chip whose delay follows a current; or A1 out+ out- in+ in- springModel
                 need(6); size_t i = 5; q.nodes = {w[1], w[2], w[3], w[4]}; double fixed = 0, lo = 0, hi = 0, pos = .5; string gang, sweep; if (w[5].find('=') == string::npos) q.model = low(w[i++]);
                 options(i, [&](const string& key, const string& v) { if (key == "delay") fixed = number(v); else if (key == "min") lo = number(v); else if (key == "max") hi = number(v); else if (key == "pos") pos = std::clamp(number(v), 0., 1.); else if (key == "gang") gang = v; else if (key == "sweep") sweep = v; else if (key == "by") q.by = low(v); else return false; return true; });
                 if (!q.by.empty()) { if (fixed != 0 || lo != 0 || hi != 0 || !gang.empty() || !sweep.empty()) throw Error("by= stands alone"); }
                 else if (fixed != 0) { if (fixed < 0 || lo != 0 || hi != 0 || !gang.empty() || !sweep.empty()) throw Error("write delay=seconds, or min= and max="); q.range = {fixed, fixed}; }
-                else { if (!(lo > 0 && lo < hi)) throw Error("write delay=seconds, or min= and max="); q.range = {lo, hi}; q.control = !gang.empty() ? gang : w[0].size() > 1 ? w[0].substr(1) : "Time"; wants(q, pos); if (!sweep.empty()) q.nodes.push_back(sweep); }
+                else if (lo != 0 || hi != 0 || q.model.empty()) { if (!(lo > 0 && lo < hi)) throw Error("write delay=seconds, or min= and max="); q.range = {lo, hi}; q.control = !gang.empty() ? gang : w[0].size() > 1 ? w[0].substr(1) : "Time"; wants(q, pos); if (!sweep.empty()) q.nodes.push_back(sweep); }
+                else if (!gang.empty() || !sweep.empty()) throw Error("write delay=seconds, or min= and max=");
                 if (!q.range.empty() && q.range[1] > 10) throw Error("a delay of more than ten seconds");
             }
             else if (q.kind == 'O') { need(6); if (w.size()%2 || w.size() > 20) throw Error("write O1 lamp lamp cell cell model, with two nodes for every photocell"); q.nodes.assign(w.begin()+1, w.end()-1); q.model = low(w.back()); }   // O1 anode cathode cell cell cell cell model: a light-emitting diode or a filament lamp, and its photocells
@@ -226,8 +227,10 @@ inline Pedal parse(const string& text) {
     for (const auto& [name, chip] : chips) { bool any = false; for (Part& q : p.parts) if (q.kind == 'A' && low(q.name) == name) { q.model = chip; any = true; } if (!any) throw Error("no delay line called "+name); }
     for (const Part& q : p.parts) if (strchr("DQJTUMOYN", q.kind) || (strchr("AK", q.kind) && !q.model.empty())) {
         auto m = p.models.find(q.model); if (m == p.models.end()) throw Error(q.name+": no .model "+q.model);
-        const string& t = m->second.type; const bool ok = q.kind == 'D' ? t == "d" : q.kind == 'Q' ? t == "npn" || t == "pnp" : q.kind == 'J' ? t == "njf" || t == "pjf" : q.kind == 'M' ? t == "nmos" || t == "pmos" : q.kind == 'O' ? t == "opto" || t == "lamp" : q.kind == 'Y' ? t == "ota" : q.kind == 'N' ? t == "counter" || t == "vco" || t == "phase" || t == "nand" : q.kind == 'K' ? t == "core" : q.kind == 'A' ? t == "bbd" || t == "echo" : t == "triode" || t == "dztriode" || t == "cltriode" || (t == "pentode" && q.kind == 'U');
+        const string& t = m->second.type; const bool ok = q.kind == 'D' ? t == "d" : q.kind == 'Q' ? t == "npn" || t == "pnp" : q.kind == 'J' ? t == "njf" || t == "pjf" : q.kind == 'M' ? t == "nmos" || t == "pmos" : q.kind == 'O' ? t == "opto" || t == "lamp" : q.kind == 'Y' ? t == "ota" : q.kind == 'N' ? t == "counter" || t == "vco" || t == "phase" || t == "nand" : q.kind == 'K' ? t == "core" : q.kind == 'A' ? t == "bbd" || t == "echo" || t == "spring" : t == "triode" || t == "dztriode" || t == "cltriode" || (t == "pentode" && q.kind == 'U');
         if (!ok) throw Error(q.name+": wrong kind of .model "+q.model);
+        if (q.kind == 'A' && t == "spring" && (!q.range.empty() || !q.by.empty())) throw Error(q.name+": a spring tank takes its times from its .model");
+        if (q.kind == 'A' && t != "spring" && q.range.empty() && q.by.empty()) throw Error(q.name+": write delay=seconds, or min= and max=");
         if (q.kind == 'A' && t == "echo" && q.by.empty()) throw Error(q.name+": an echo needs by=");
         if (q.kind == 'A' && !q.by.empty() && !(m->second.get("scale", 0) > 0)) throw Error(q.name+": by= needs SCALE= in .model "+q.model);
         if (q.kind == 'N' && !q.control.empty() && (t != "counter" || !p.controls[p.control(q.control)].isSwitch())) throw Error(q.name+": only a counter follows a control, and that must be a switch");
@@ -685,6 +688,139 @@ struct Line {
     }
 };
 
+// A spring reverb tank: two helical springs in parallel, packed four-wide with both stereo sides in one V (lanes 0,1 left; 2,3 right).
+// Follows Valimaki, Parker and Abel (JAES 2010): each spring passes through a DC blocker, loop damping, M nested interpolated stretched allpass sections (ISAF, exact unity magnitude),
+// one-way/return delay with allpass ripple/pre-echo diffusion, and a 4th-order Butterworth lowpass above the transition frequency FC, plus an optional high-frequency metallic chirp.
+// Runs at ~44.1-48 kHz (every `sub` internal steps) with averaged input and linearly interpolated output.
+struct alignas(32) Spring {
+    static constexpr int MHF = 60;
+    int source = 0, tap = 0, sub = 1, phase = 0, chirps = 100, k1 = 5, apN = 8, apMask = 7, apPos = 0, longN = 4096, longMask = 4095, longPos = 0, hfN = 2048, hfMask = 2047, hfPos = 0;
+    double invSub = 1, gain = .116, highGain = .008, a1 = .75, a2 = 0, dampA = 0, dcA = 0, ripple = .12, aHf = -.6;
+    int dOut[4] = {}, dRet[4] = {}, dEcho[4] = {}, dRip[4] = {}, dHf[4] = {};
+    int echN = 1, echMask = 0, echPos = 0, ripN = 1, ripMask = 0, ripPos = 0;
+    Quad fbGain, hfFbGain, outWeight;
+    struct Biquad { double b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0; V z1, z2;
+        void lp(double f0, double fs, double Q) { const double w = 6.283185307179586*f0/fs, c = std::cos(w), s = std::sin(w), al = s/(2*Q), n = 1/(1+al); b0 = b2 = (1-c)*.5*n; b1 = (1-c)*n; a1 = -2*c*n; a2 = (1-al)*n; }
+        void hp(double f0, double fs, double Q) { const double w = 6.283185307179586*f0/fs, c = std::cos(w), s = std::sin(w), al = s/(2*Q), n = 1/(1+al); b0 = b2 = (1+c)*.5*n; b1 = -(1+c)*n; a1 = -2*c*n; a2 = (1-al)*n; }
+        PEDAL_INLINE V run(V x) { const V y = fma(V(b0), x, z1); z1 = fnma(V(a1), y, fma(V(b1), x, z2)); z2 = fnma(V(a2), y, V(b2)*x); return y; }
+    };
+    Biquad lp1, lp2, hp1;
+    V dcX, dcY, lpState, fbLf, fbHf;
+    double acc[2] = {}, yPrev[2] = {}, yNext[2] = {};
+    vector<V> apBuf, apS, longBuf, echBuf, ripBuf, hfBuf, hfS;             // apBuf laid out as [apPos * chirps + k] for sequential streaming
+
+    void open(const Model& m, const string& name, double rate) {
+        const double t1 = m.get("t1", .033), t2 = m.get("t2", .041), decay = m.get("decay", 2.4), damp = m.get("damp", 10600.);
+        double fc = m.get("fc", 4300.); chirps = (int)std::lround(m.get("chirps", 100)); a1 = m.get("a", .75);
+        ripple = m.get("ripple", .12); highGain = m.get("high", .008); gain = m.get("gain", .116);
+        if (!(t1 > 0 && t1 <= .5) || t2 < 0 || t2 > .5) throw Error(name+": T1 must be > 0 and T1, T2 <= 0.5 s");
+        if (!(decay > 0)) throw Error(name+": DECAY must be above zero");
+        if (!(fc > 100)) throw Error(name+": FC must be above 100 Hz");
+        if (chirps < 0 || chirps > 256) throw Error(name+": CHIRPS must be 0 to 256");
+        if (std::abs(a1) >= .95) throw Error(name+": A must be between -0.95 and 0.95");
+        if (ripple < 0 || ripple > .5 || highGain < 0) throw Error(name+": RIPPLE must be 0 to 0.5 and HIGH >= 0");
+        sub = std::max(1, (int)std::lround(rate/48000.)); invSub = 1./sub; const double fs = rate/sub;
+        fc = std::min(fc, .42*fs);
+        const double K = fs/(2*fc); k1 = std::max(1, (int)std::floor(K-.5)); const double d = std::max(K-k1, .1); a2 = (1-d)/(1+d);
+        const double tau0 = chirps*K*(1-a1)/(1+a1);
+        dcA = std::exp(-6.283185307179586*35./fs); dampA = damp > 0 ? 1-std::exp(-6.283185307179586*damp/fs) : 1.;
+        const double flp = std::min(1.05*fc, .45*fs); lp1.lp(flp, fs, .54119610); lp2.lp(flp, fs, 1.30656296); hp1.hp(fc, fs, .70710678);
+        apN = 1; while (apN < k1+2) apN <<= 1; apMask = apN-1;
+        apBuf.assign((size_t)apN*std::max(chirps, 1), V(0.)); apS.assign(std::max(chirps, 1), V(0.));
+        const double ts[2] = {t1, t2 > 0 ? t2 : t1}; int maxRet = 4, maxEch = 2, maxRip = 2, maxHf = 4;
+        for (int j = 0; j < 2; j++) {
+            const int o = std::max(1, (int)std::lround(ts[j]*fs-tau0));
+            const int rt = std::max(o+1, (int)std::lround(2*ts[j]*fs-tau0)-1);
+            const int ec = std::max(1, rt/5), rp = std::max(1, (int)std::lround(K));
+            const int r = ripple > 0 ? std::max(1, rt-ec-rp) : rt;
+            const int hf = std::max(2, (int)std::lround(2*ts[j]*fs/2.3)-1);
+            const double g = (j == 0 || t2 > 0) ? std::min(std::pow(10., -3.*(2.*ts[j])/decay), .985) : 0.;
+            const double gh = (j == 0 || t2 > 0) ? std::min(std::pow(10., -3.*(2.*ts[j]/2.3)/(.6*decay)), .95) : 0.;
+            const double w = (j == 0 || t2 > 0) ? 1. : 0.;
+            for (int s = 0; s < 2; s++) {
+                dOut[2*s+j] = o; dRet[2*s+j] = r; dEcho[2*s+j] = ec; dRip[2*s+j] = rp; dHf[2*s+j] = hf;
+                fbGain.x[2*s+j] = g; hfFbGain.x[2*s+j] = gh; outWeight.x[2*s+j] = w;
+            }
+            maxRet = std::max(maxRet, std::max(o, r)); maxEch = std::max(maxEch, ec); maxRip = std::max(maxRip, rp); maxHf = std::max(maxHf, hf);
+        }
+        longN = 1; while (longN < maxRet+4) longN <<= 1; longMask = longN-1; longBuf.assign(longN, V(0.));
+        echN = 1; while (echN < maxEch+4) echN <<= 1; echMask = echN-1; echBuf.assign(echN, V(0.));
+        ripN = 1; while (ripN < maxRip+4) ripN <<= 1; ripMask = ripN-1; ripBuf.assign(ripN, V(0.));
+        hfN = 1; while (hfN < maxHf+4) hfN <<= 1; hfMask = hfN-1;
+        if (highGain > 0) { hfBuf.assign(hfN, V(0.)); hfS.assign(MHF, V(0.)); }
+    }
+    void reset(int side, double dcIn = 0.) {
+        const V keep = mask(side == 0 ? 12 : 3);
+        auto clear = [&](V& x) { x = x&keep; };
+        auto clearVec = [&](vector<V>& v) { for (V& x : v) x = x&keep; };
+        clearVec(apBuf); clearVec(apS); clearVec(longBuf); clearVec(echBuf); clearVec(ripBuf); clearVec(hfBuf); clearVec(hfS);
+        clear(dcX); clear(dcY); clear(lpState); clear(fbLf); clear(fbHf);
+        clear(lp1.z1); clear(lp1.z2); clear(lp2.z1); clear(lp2.z2); clear(hp1.z1); clear(hp1.z2);
+        alignas(32) double d[4] = {}; dcX.store(d); d[2*side] = d[2*side+1] = dcIn; dcX = V::load(d);
+        acc[side] = yPrev[side] = yNext[side] = 0.;
+    }
+    void tick(double inL, double inR) {
+        alignas(32) const double in4[4] = {inL, inL, inR, inR};
+        const V in = V::load(in4);
+        // DC-block input once so feedback loop never accumulates DC even on a biased node
+        const V ac = (in-dcX)+V(dcA)*dcY; dcX = in; dcY = ac;
+        // Low-frequency dispersive path: input - g_fb * fb -> loop damping -> M x ISAF -> delay -> output LPF
+        const V s = fnma(V(fbGain), fbLf, ac);
+        lpState = fma(V(dampA), s-lpState, lpState);
+        V x = lpState;
+        if (chirps > 0) {
+            const int rd = (apPos-k1)&apMask, wr = apPos; apPos = (apPos+1)&apMask;
+            const V* rdPtr = apBuf.data()+(size_t)rd*chirps; V* wrPtr = apBuf.data()+(size_t)wr*chirps; V* sp = apS.data();
+            const V va1(a1), va2(a2);
+            for (int k = 0; k < chirps; k++) {
+                const V u = rdPtr[k], d = fma(va2, u, sp[k]); sp[k] = fnma(va2, d, u);
+                const V v = fnma(va1, d, x); wrPtr[k] = v; x = fma(va1, v, d);
+            }
+        }
+        longBuf[longPos] = x;
+        alignas(32) double out4[4], ret4[4];
+        for (int l = 0; l < 4; l++) {
+            out4[l] = ((const double*)&longBuf[(longPos-dOut[l])&longMask])[l];
+            ret4[l] = ((const double*)&longBuf[(longPos-dRet[l])&longMask])[l];
+        }
+        longPos = (longPos+1)&longMask;
+        V ret = V::load(ret4);
+        if (ripple > 0) {                                                  // unit-magnitude Schroeder allpass pre-echo & ripple diffusion
+            alignas(32) double e4[4], r4[4];
+            for (int l = 0; l < 4; l++) { e4[l] = ((const double*)&echBuf[(echPos-dEcho[l])&echMask])[l]; r4[l] = ((const double*)&ripBuf[(ripPos-dRip[l])&ripMask])[l]; }
+            const V vr(ripple), ed = V::load(e4), ev = fnma(vr, ed, ret); echBuf[echPos] = ev; echPos = (echPos+1)&echMask; ret = fma(vr, ev, ed);
+            const V rd = V::load(r4), rv = fnma(vr, rd, ret); ripBuf[ripPos] = rv; ripPos = (ripPos+1)&ripMask; ret = fma(vr, rv, rd);
+        }
+        fbLf = ret;
+        V y = lp2.run(lp1.run(V::load(out4)));
+        if (highGain > 0) {                                                // parallel high-frequency metallic chirp above FC
+            V h = fnma(V(hfFbGain), fbHf, ac); const V vah(aHf);
+            for (int k = 0; k < MHF; k++) { const V u = fma(vah, h, hfS[k]); hfS[k] = fnma(vah, u, h); h = u; }
+            hfBuf[hfPos] = h;
+            alignas(32) double h4[4], ho4[4];
+            for (int l = 0; l < 4; l++) {
+                ho4[l] = ((const double*)&hfBuf[(hfPos-dHf[l]/2)&hfMask])[l];
+                h4[l] = ((const double*)&hfBuf[(hfPos-dHf[l])&hfMask])[l];
+            }
+            hfPos = (hfPos+1)&hfMask; fbHf = V::load(h4);
+            y = fma(V(highGain), hp1.run(V::load(ho4)), y);
+        }
+        y = y*V(outWeight);
+        alignas(32) double f[4]; y.store(f);
+        yPrev[0] = yNext[0]; yNext[0] = gain*(f[0]+f[1]);
+        yPrev[1] = yNext[1]; yNext[1] = gain*(f[2]+f[3]);
+    }
+    template<int C> PEDAL_INLINE void read(double* to) const {
+        const double t = phase*invSub;
+        for (int s = 0; s < C; s++) to[s] = yPrev[s]+t*(yNext[s]-yPrev[s]);
+    }
+    template<int C> PEDAL_INLINE void write(const double* taps) {
+        const double* p = taps+tap*C;
+        for (int s = 0; s < C; s++) acc[s] += p[s];
+        if (++phase == sub) { phase = 0; tick(acc[0]*invSub, C == 2 ? acc[1]*invSub : 0.); acc[0] = acc[1] = 0.; }
+    }
+};
+
 // A chip of CMOS logic, or the part of one that a pedal uses. Its outputs are known voltages, like those of a delay line: what it reads after one step decides the next.
 // An input switches halfway between the supply pins. The moment is found between the steps, from the voltage averaged over two of them, which is exact for a jump from one supply
 // to the other that lasts at least two steps. The output moves as far into the step after, averaged over it, so an edge is neither early nor late against another, only 2 steps behind.
@@ -807,6 +943,11 @@ public:
             else if (q->kind == 'V') { named[low(q->name)] = (int)sources.size(); sources.push_back({n[0], n[1], q->value, false}); if (!q->wave.empty()) waves.push_back({named[low(q->name)], q->control.empty() ? -1 : p.control(q->control), q->range[0], q->range[1], q->wave});
                 if (!q->by.empty()) { waves.back().tap = (int)taps.size(); waves.back().rate = rate; taps.push_back({-1, -1, 0}); setters.resize(taps.size()); setters.back() = q->by; } }
             else if (q->kind == 'A') {
+                if (!q->model.empty() && p.models.at(q->model).type == "spring") {
+                    Spring sp; sp.source = (int)sources.size(); named[low(q->name)] = sp.source; sources.push_back({n[0], n[1], 0, false});
+                    sp.tap = (int)taps.size(); taps.push_back({n[2], n[3], 0}); setters.resize(taps.size()); sp.open(p.models.at(q->model), q->name, rate); springs.push_back(std::move(sp));
+                    continue;
+                }
                 Line l; l.source = (int)sources.size(); named[low(q->name)] = l.source; sources.push_back({n[0], n[1], 0, false}); l.tap = (int)taps.size(); taps.push_back({n[2], n[3], 0}); if (!q->control.empty()) l.control = p.control(q->control);
                 if (!q->range.empty()) { l.lo = q->range[0]; l.hi = q->range[1]; } if (!q->model.empty()) l.chip(p.models.at(q->model), q->name);
                 if (q->nodes.size() > 4) { l.sweep = (int)taps.size(); taps.push_back({n[4], -1, 0}); } else if (!q->by.empty()) { l.by = true; l.sweep = (int)taps.size(); taps.push_back({-1, -1, 0}); }
@@ -838,7 +979,7 @@ public:
         }
         couple(p, parts, wound, inner); sources.push_back({source, -1, 0, true}); const int o = node(p.out); if (!p.right.empty()) outs[1] = node(p.right);
         nodes = (int)index.size(); N = nodes+(int)sources.size()+coils; NX = (int)caps.size(); NP = (int)ports.size(); NT = (int)taps.size();
-        for (const Line& l : lines[0]) known.push_back(l.source); for (const Wave& w : waves) known.push_back(w.source); for (const Logic& l : logic[0]) for (int k = 0; k < l.outs(); k++) known.push_back(l.source+k); NF = (int)known.size();
+        for (const Line& l : lines[0]) known.push_back(l.source); for (const Wave& w : waves) known.push_back(w.source); for (const Logic& l : logic[0]) for (int k = 0; k < l.outs(); k++) known.push_back(l.source+k); for (const Spring& s : springs) known.push_back(s.source); NF = (int)known.size();
         if (NP > MAXP) throw Error("too many transistors, tubes and diodes at once ("+std::to_string(NP)+" junctions, limit "+std::to_string(MAXP)+")");
         if (NX > MAXX) throw Error("too many capacitors and coils at once"); if (NF > MAXF || NT > 2*MAXF) throw Error("too many delay lines, oscillators and logic chips at once"); if (N > 400) throw Error("too many nodes at once");
         S0.assign(N*N, 0); b0.assign(N, 0); bu.assign(N, 0); outs[0] = o; two = !p.right.empty(); if (o < 0 || (two && outs[1] < 0)) throw Error("the output is grounded");
@@ -967,7 +1108,7 @@ private:
         double rest(double in) { double a = ROOM/temp, b = 2; for (int k = 0; k < 60; k++) { const double m = (a+b)/2; (lost(m) < in ? a : b) = m; } return set(a); }
     };
     vector<std::pair<int, std::unique_ptr<Friction>>> frictions;           // by port
-    vector<Cell> cells; vector<Filament> filaments; vector<Line> lines[2]; vector<Wave> waves; vector<Logic> logic[2]; vector<Link> taps; vector<int> known; int NF = 0, NT = 0;   // known: the sources of lines, waves and logic, in that order; taps: what goes into the lines and the logic, read after every step
+    vector<Cell> cells; vector<Filament> filaments; vector<Line> lines[2]; vector<Wave> waves; vector<Logic> logic[2]; vector<Spring> springs; vector<Link> taps; vector<int> known; int NF = 0, NT = 0;   // known: the sources of lines, waves, logic and springs, in that order; taps: what goes into the lines, logic and springs, read after every step
     // A coil that shares a core. Its state is a voltage: v - z*i of all coils it feels, which holds up when they are coupled completely. n: its turns on a core that saturates.
     struct Winding { int core = -1; double n = 0; vector<std::pair<int, double>> z; };
     vector<Winding> windings; vector<std::pair<int, int>> cores;            // for every capacitor and coil; the port of a core and the coil that carries its flux
@@ -1052,6 +1193,7 @@ private:
         for (Line& l : lines[s]) { if (l.sweep >= 0) l.swept(across(operating, taps[l.sweep].a, taps[l.sweep].b)); l.fill(across(operating, taps[l.tap].a, taps[l.tap].b)); }
         if (s == 0) for (Wave& w : waves) if (w.tap >= 0) w.swept(across(operating, taps[w.tap].a, taps[w.tap].b));
         for (Logic& l : logic[s]) l.rest([&](int k) { return across(operating, taps[k].a, taps[k].b); });
+        for (Spring& sp : springs) sp.reset(s, across(operating, taps[sp.tap].a, taps[sp.tap].b));
         std::fill(std::begin(hist[s]), std::end(hist[s]), 0.); for (int c = s; c < channels(); c += sides) std::fill(std::begin(lowbuf[c]), std::end(lowbuf[c]), heard(c));
     }
 
@@ -1726,6 +1868,7 @@ private:
             double* to = x+(2+NX)*C; const double glide = 1/(.05*rate); for (size_t k = 0; k < lines[0].size(); k++) for (int s = 0; s < C; s++) *to++ = lines[s][k].read(glide);
             for (Wave& w : waves) { const double t = w.next(); for (int s = 0; s < C; s++) *to++ = t; }
             for (size_t k = 0; k < logic[0].size(); k++) for (int j = 0; j < logic[0][k].outs(); j++) for (int s = 0; s < C; s++) *to++ = logic[s][k].give[j];
+            for (const Spring& sp : springs) { sp.read<C>(to); to += C; }
         }
         double before[2] = {}; for (int s = 0; s < C; s++) { before[s] = x[C+s]; x[C+s] = u[s]; } alignas(32) static const double none[4*MAXP+MAXX+2*MAXF+8] = {}; mul<C, C == 2, false>(a4, A.data(), x, none, room);
         for (int g = 0; g < nv; g++) {                                     // start from the trend, bent like the last change where the trend is steady; a part that does nothing may go far
@@ -1775,6 +1918,7 @@ private:
         if (NT) for (int s = 0; s < C; s++) for (Line& l : lines[s]) { const double* tap = next+(NX+1)*C+s; l.write(tap[l.tap*C]); if (l.sweep >= 0) l.swept(tap[l.sweep*C]); }
         for (Wave& w : waves) if (w.tap >= 0) w.swept(next[(NX+1+w.tap)*C]);   // both sides share it, and the left one sets it
         for (int s = 0; s < C; s++) for (Logic& l : logic[s]) l.next([tap = next+(NX+1)*C+s](int k) { return tap[k*C]; });
+        if (NT) for (Spring& sp : springs) sp.write<C>(next+(NX+1)*C);
     }
 
     // Transistors that feed each other can flip over within one sample, and then there is no path from one state to the other in one step: the sample has several solutions, or Newton's method finds none.
