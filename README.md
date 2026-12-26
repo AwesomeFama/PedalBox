@@ -135,14 +135,28 @@ For a new revision, change `rev` and `source` in `DESIGNS` in `designs.py`, then
 - Loads in this table and the next ones are the quickest of three runs in the plugin at 48 kHz, playing a guitar chord with the knobs at their starting positions. With other programs using most of the processor they can double.
 - None of these has been compared with a built pedal.
 
+## Tube Screamer TS9 and Boss SD-1
+
+Until 2026-12-26 these played robine-spice's files, which left out both buffers and the supply and had an ideal op-amp. They are now whole circuits from drawings, with a JRC4558 on 9 V.
+
+| Pedal | Drawn from | Worst error against ngspice | Worst 1/3-octave band |
+|---|---|---|---|
+| Tube Screamer TS9 | [ElectroSmash's TS808](https://www.electrosmash.com/posts/tube-screamer-analysis/) with the TS9's two output resistors | under 0.0001 % | 0.23 dB |
+| Boss SD-1 | [Boss's own drawing](https://electricdruid.net/images/overdrive/BossSD-1SuperOverdrive.gif) | under 0.0001 % | 0.21 dB |
+
+- **The TS9's Drive is now logarithmic**, as in the real one. In the middle it has less gain than the old linear one, and the ends are the same.
+- The real Tone pots have special tapers, steep at both ends and flat in the middle. Here they are linear, so only the ends and the middle agree.
+- With a 4.5 V peak at the input, where the op-amp and the buffers run out of supply, the error is 0.001 %.
+- The transistor, diode and op-amp models are typical ones, not measured from these pedals. The bypass switches are left out.
+- The load has only been measured with other programs using the whole processor: 13 % for the TS9 and 18 % for the SD-1, when the Rat, 4 % in the table below, took 11 %.
+- Neither has been compared with a real pedal.
+
 ## Op-amp pedals from robine-spice
 
 These play robine-spice's circuit files and op-amp models unchanged ([licence](pedals/robine-spice%20licence.txt)).
 
 | Pedal | Op-amp model | Worst error against ngspice | Worst 1/3-octave band | Load, mono / stereo | Compared with a real one by robine-spice |
 |---|---|---|---|---|---|
-| Tube Screamer TS9 | ideal | under 0.0001 % | 0.20 dB | 2 / 2 % | no |
-| Boss SD-1 | ideal | under 0.0001 % | 0.28 dB | 3 / 4 % | no |
 | Marshall Blues Breaker | ideal | under 0.0001 % | 0.14 dB | 4 / 5 % | no |
 | MXR Distortion+ | 741 | under 0.0001 % | 0.01 dB | 2 / 3 % | bronze: 2 of 3 settings close |
 | Orange Squeezer | ideal | under 0.0001 % | 0.004 dB | 4 / 4 % | no |
@@ -151,8 +165,7 @@ These play robine-spice's circuit files and op-amp models unchanged ([licence](p
 | Klon Centaur | TL072 | under 0.0001 % | 0.14 dB | 3 / 5 % | silver: 6 of 8 comparisons close |
 
 - **A small error against ngspice does not mean it sounds like the pedal.** It means the plugin solves the file correctly. We have not compared any of these with a real pedal.
-- An ideal op-amp never clips. The TS9, SD-1 and Blues Breaker clip in their diodes instead, but where a real op-amp would run out of supply voltage, these do not.
-- The circuit files of the TS9 and the SD-1 start after the input buffer. Their `pedal.txt` adds a buffer with the input resistance of the pedal (440 k and 1 M), which only matters with the pickup setting on.
+- An ideal op-amp never clips. The Blues Breaker clips in its diodes instead, but where a real op-amp would run out of supply voltage, it does not.
 - Knobs turn as their files say, which may differ from the real pots.
 - The Klon could need a full core with extreme input (10 V noise, or 5 V at 15 kHz), and 24 % with the guitar 20 times louder. That was before the engine got faster; its normal load has since dropped by about a third.
 
@@ -1154,7 +1167,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `.dip Name x y "Off"` | one lever of a DIP switch, with the positions `"Off"` and `"On"`. Levers 2.54 mm apart make a block |
 | `.led x y` `.foot x y` | light and footswitch |
 | `.volts 5 40` | volts at digital full scale, in and out; 5 if left out, and out is the same as in if only one is given |
-| `.in NODE` `.out NODE` | where the signal enters and leaves. A second node after `.out` is a second output, for the right channel. Beside a `.circuit` line, `.in` puts your own parts in front of that file, as in the [TS9](pedals/Boosts%20and%20overdrives/Tube%20Screamer%20TS9/pedal.txt) |
+| `.in NODE` `.out NODE` | where the signal enters and leaves. A second node after `.out` is a second output, for the right channel. Beside a `.circuit` line, `.in` puts your own parts in front of that file |
 | `.only Switch "pos"` … `.always` | the parts between exist only in that position |
 | `R1 a b 10k`, also `C`, `V`, `I` | resistor, capacitor, fixed voltage, fixed current |
 | `V1 a b SIN(middle height Hz)` | oscillator; also `PULSE(low high 0 rise fall width period)`. With `BY=V2` behind either, the current through `V2` sets the speed, and the hertz are those for one ampere |
@@ -1277,8 +1290,8 @@ The op-amp pedals, 2026-12-24, same rate and computer, the two engines taking tu
 
 | Circuit | Pedal Box | robine-spice, built for AVX2 |
 |---|---|---|
-| Tube Screamer TS9 | 2 | 6 |
-| Boss SD-1 | 4 | 8 |
+| Tube Screamer TS9, robine-spice's file | 2 | 6 |
+| Boss SD-1, robine-spice's file | 4 | 8 |
 | Marshall Blues Breaker | 6 | 12 |
 | MXR Distortion+ | 4 | 8 |
 | Orange Squeezer | 5 | 12 |

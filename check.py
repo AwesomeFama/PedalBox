@@ -257,7 +257,8 @@ def opamp_truth(a):
     if n == 'MXR Phase 90': d[1] = '.options method=gear'                # with trap ngspice stops at 0.8 s, when the sweep turns around: timestep too small
     if n.startswith('TTTSNB'): d[1] += ' rshunt=1e12'                     # a capacitor at an open switch
     if n == 'Flock': d.append('.nodeset v(square)=1.45 v(minus2)=5.2 v(vcc)=8.8 v(vref)=4.4')   # its Schmitt trigger has two resting points
-    return old.cached('box_op_'+(f.stem if f.suffix == '.cir' else n)+'_'+'_'.join(f'{q}{v}' for q, v in k.items()), u, {}, deck=d, step=2e-6, reltol=1e-4)
+    tag = '_'.join(f'{q}{v}' for q, v in k.items()); how = dict(step=2e-6, reltol=1e-4)
+    return old.cached(f'box_op_{f.stem}_{tag}', u, {}, deck=d, **how) if f.suffix == '.cir' else kept(f'box_op_{n}_{tag}', u, d, **how)   # our own netlists change
 
 def opamps():
     """The op-amp pedals against ngspice reading the same files."""

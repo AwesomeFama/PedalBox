@@ -1,14 +1,81 @@
-* The circuit is the file boss-super-overdrive-sd-1.cir from robine-spice, unchanged. See ../../robine-spice licence.txt.
+* Boss SD-1 Super Overdrive, from Boss's own drawing: https://electricdruid.net/images/overdrive/BossSD-1SuperOverdrive.gif
+* Its Tone has a W taper, steep at both ends and flat in the middle. Here it is linear: the ends and the middle are the same.
+* Not in the drawing: the models, all typical. The two transistors only follow.
+* Left out: the electronic bypass switch. The JFET that passes the effect is a wire, less than 1 % of the 22k behind it.
 .pedal "Boss SD-1"
-.version 1
-.about "SD-1 circuit, ideal op-amps"
+.version 2
+.about "SD-1 with its buffers and a JRC4558 on 9 V"
 .led 0 12.7
 .foot 0 -45.1
-.knob Level      -20.32  38.1  0.35
-.knob Tone            0  38.1  0.5
-.knob Drive       20.32  38.1  0.5
-.circuit "boss-super-overdrive-sd-1.cir"
-* The circuit file starts after the pedal's input buffer. This is the buffer as the guitar meets it: the 1 megohm that Boss gives.
-.in GUITAR
-RIN GUITAR 0 1Meg
-EIN in 0 GUITAR 0 1
+*     name       x mm  y mm  start
+.knob Level    -20.32  38.1  0.35
+.knob Tone          0  38.1  0.5
+.knob Drive     20.32  38.1  0.5
+.in IN
+.out OUT
+
+.model 2SC1815 NPN IS=1e-14 BF=300 VAF=100 CJE=8p CJC=3p TF=.4n RB=50
+.model 1N914 D IS=2.52n N=1.752 RS=.568 CJO=4p M=.4 TT=20n
+
+* Supply, and half of it
+VCC VC 0 9
+R18 VC VB 33k
+R19 VB 0 33k
+C11 VB 0 47u
+
+* Input buffer
+R1 IN N1 10k
+C1 N1 B5 47n
+R2 VB B5 470k
+Q5 VC B5 E5 2SC1815
+R3 E5 0 10k
+
+* Clipping amplifier. One diode one way and two the other, in the feedback, so the clean note stays under the clipped one
+C2 E5 P1 18n
+R4 VB P1 100k
+XIC1A P1 M1 CLIP VC 0 JRC4558
+R6 M1 N6 4.7k
+C3 N6 VB 47n
+R5 M1 N5 33k
+PDRIVE N5 CLIP CLIP 1Meg B Drive
+D4 M1 CLIP 1N914
+D5 CLIP N45 1N914
+D6 N45 M1 1N914
+
+* Low-pass at 880 Hz, then Tone
+R7 CLIP P2 10k
+C4 P2 VB 18n
+PTONE P2 TW M2 20k B Tone
+C5 TW NT 27n
+R8 NT 0 470
+XIC1B P2 M2 TONE VC 0 JRC4558
+R9 M2 TONE 10k
+C6 M2 TONE 10n
+
+* Level and the output buffer
+C7 TONE N7 1u
+R10 N7 LV_H 4.7k
+PLEVEL VB LV_W LV_H 10k B Level
+R11 LV_W N11 22k
+C8 N11 B6 47n
+R12 VB B6 1Meg
+Q6 VC B6 E6 2SC1815
+R15 E6 0 10k
+R16 E6 N16 1k
+C10 N16 OUT 1u
+R17 OUT 0 100k
+RLOAD OUT 0 1Meg
+
+* 3 MHz, 100 ohm, and the output stops 1.2 V from the supply
+.subckt JRC4558 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 5.305e-11
+Vhigh vcc top 1.8
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.8
+Dlow bottom stage opamp_limit
+Gout 0 out stage out .01
+.ends
+.model opamp_limit D IS=1e-14 N=1

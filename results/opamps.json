@@ -1,39 +1,39 @@
 {
  "Tube Screamer TS9, start": {
-  "esr": 9.039423708662505e-08,
-  "band": 0.1656466985423384,
-  "load": 0.09298,
-  "ngspice_load": 3.6251919104476804,
+  "esr": 3.035391064045018e-08,
+  "band": 0.12458257584339807,
+  "load": 0.13187,
+  "ngspice_load": 15.098530417909835,
   "stuck": 0,
-  "worst_iterations": 5,
-  "iterations": 1.036
+  "worst_iterations": 6,
+  "iterations": 1.048
  },
  "Tube Screamer TS9, {'Drive': 1, 'Tone': 0.8}": {
-  "esr": 5.369802156360342e-08,
-  "band": 0.19638963015981584,
-  "load": 0.06884,
-  "ngspice_load": 3.648961074626939,
+  "esr": 5.277866938642116e-08,
+  "band": 0.22533580465078532,
+  "load": 0.13381,
+  "ngspice_load": 11.327851343282703,
   "stuck": 0,
-  "worst_iterations": 8,
-  "iterations": 1.076
+  "worst_iterations": 7,
+  "iterations": 1.074
  },
  "Boss SD-1, start": {
-  "esr": 2.984947515845777e-07,
-  "band": 0.27647685892438095,
-  "load": 0.1092,
-  "ngspice_load": 3.8216403582088394,
+  "esr": 6.821083222540197e-08,
+  "band": 0.20265661672906335,
+  "load": 0.19383,
+  "ngspice_load": 16.813661940298093,
   "stuck": 0,
   "worst_iterations": 9,
-  "iterations": 1.152
+  "iterations": 1.107
  },
  "Boss SD-1, {'Drive': 1}": {
-  "esr": 3.24119748611779e-07,
-  "band": 0.2801266267527599,
-  "load": 0.06076,
-  "ngspice_load": 3.7936545074626338,
+  "esr": 7.321537944129148e-08,
+  "band": 0.2052778698002065,
+  "load": 0.17746,
+  "ngspice_load": 11.655858686567829,
   "stuck": 0,
-  "worst_iterations": 9,
-  "iterations": 1.169
+  "worst_iterations": 10,
+  "iterations": 1.123
  },
  "Pro Co Rat, start": {
   "esr": 5.332112605369521e-07,

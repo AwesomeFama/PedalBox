@@ -114,7 +114,7 @@ def sound():
     for m in range(3): same(f'Silicon Bender mode {m}', BENDER, 'Silicon Bender', Mode=m, Attack=.5, Bias=.5, Tone=1, Input=1, Level=.7)
     same('breadboard, blocks of 37', BOARD, 'Silicon Bender breadboard', block=37, Attack=1, Bias=.2, Level=.5); same('96 kHz', BENDER, 'Silicon Bender', rate=96000, Mode=2, Attack=.3, Bias=.6, Tone=.5, Input=1, Level=.7)
 
-    box = lambda n: next(where(n).glob('*.cir'))                    # op-amp pedals: the plugin's pedal.txt against the bare netlist
+    box = lambda n: next(where(n).glob('*.cir'), where(n)/'pedal.txt')   # op-amp pedals: the plugin's pedal.txt against the bare netlist, if there is one
     same('Tube Screamer TS9', box('Tube Screamer TS9'), 'Tube Screamer TS9', Drive=.8, Tone=.3, Level=.6); same('Klon Centaur', box('Klon Centaur'), 'Klon Centaur', Gain=.7, Treble=.6, Output=.4)
     same('Orange Squeezer, knobs renamed', where('Orange Squeezer')/'pedal.txt', 'Orange Squeezer', Bias=.3, Volume=.8); same('MXR Phase 90', box('MXR Phase 90'), 'MXR Phase 90', Speed=.9, Trimmer=.56)
     tube = lambda n, **k: same(n, where(n)/'pedal.txt', n, **k)   # tubes, MOSFETs and coils
