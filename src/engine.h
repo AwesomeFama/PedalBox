@@ -166,7 +166,7 @@ inline Pedal parse(const string& text) {
                 else { if (!(lo > 0 && lo < hi)) throw Error("write delay=seconds, or min= and max="); q.range = {lo, hi}; q.control = !gang.empty() ? gang : w[0].size() > 1 ? w[0].substr(1) : "Time"; wants(q, pos); if (!sweep.empty()) q.nodes.push_back(sweep); }
                 if (!q.range.empty() && q.range[1] > 10) throw Error("a delay of more than ten seconds");
             }
-            else if (q.kind == 'O') { need(6); if (w.size()%2 || w.size() > 20) throw Error("write O1 lamp lamp cell cell model, with two nodes for every photocell"); q.nodes.assign(w.begin()+1, w.end()-1); q.model = low(w.back()); }   // O1 anode cathode cell cell model: a light-emitting diode and a photocell. O1 a b cell cell cell cell model: a filament lamp and its photocells
+            else if (q.kind == 'O') { need(6); if (w.size()%2 || w.size() > 20) throw Error("write O1 lamp lamp cell cell model, with two nodes for every photocell"); q.nodes.assign(w.begin()+1, w.end()-1); q.model = low(w.back()); }   // O1 anode cathode cell cell cell cell model: a light-emitting diode or a filament lamp, and its photocells
             else if (q.kind == 'N') {                                      // N1 out clock reset V+ V- model [Switch]: a counter. N1 out control r1 V+ V- model: an oscillator. N1 out signal compare V+ V- model: a phase comparator
                 need(7); if (w.size() > 8) throw Error("write N1 out in in V+ V- model, and for a counter perhaps the switch that moves its output"); q.nodes.assign(w.begin()+1, w.begin()+6); q.model = low(w[6]); if (w.size() == 8) { q.control = w[7]; p.control(w[7]); }
             }
@@ -225,7 +225,6 @@ inline Pedal parse(const string& text) {
         auto m = p.models.find(q.model); if (m == p.models.end()) throw Error(q.name+": no .model "+q.model);
         const string& t = m->second.type; const bool ok = q.kind == 'D' ? t == "d" : q.kind == 'Q' ? t == "npn" || t == "pnp" : q.kind == 'J' ? t == "njf" || t == "pjf" : q.kind == 'M' ? t == "nmos" || t == "pmos" : q.kind == 'O' ? t == "opto" || t == "lamp" : q.kind == 'Y' ? t == "ota" : q.kind == 'N' ? t == "counter" || t == "vco" || t == "phase" : q.kind == 'K' ? t == "core" : q.kind == 'A' ? t == "bbd" || t == "echo" : t == "triode" || t == "dztriode" || t == "cltriode" || (t == "pentode" && q.kind == 'U');
         if (!ok) throw Error(q.name+": wrong kind of .model "+q.model);
-        if (q.kind == 'O' && t == "opto" && q.nodes.size() != 4) throw Error(q.name+": an OPTO has one photocell");
         if (q.kind == 'A' && t == "echo" && q.by.empty()) throw Error(q.name+": an echo needs by=");
         if (q.kind == 'A' && !q.by.empty() && !(m->second.get("scale", 0) > 0)) throw Error(q.name+": by= needs SCALE= in .model "+q.model);
         if (q.kind == 'N' && !q.control.empty() && (t != "counter" || !p.controls[p.control(q.control)].isSwitch())) throw Error(q.name+": only a counter follows a control, and that must be a switch");
@@ -776,7 +775,7 @@ public:
         auto moving = [&](int port, int s) -> Device& { for (auto* list : {&lone, &pairs}) for (Others& p : *list) if (const int l = slot[port]-p.at*W; l >= 0 && l < W) return p.d[l*C+s]; throw Error("a part got lost"); };
         for (int s = 0; s < C; s++) {
             for (const Filament& f : filaments) bulbs.push_back({f, &moving(devices[f.of].port, s), slot[devices[f.of].port]*C+s});
-            for (const Cell& c : cells) glows.push_back({c, &moving(devices[c.of].port, s), slot[devices[c.of].port]*C+s, c.lamp < 0 ? -1 : c.lamp+s*(int)filaments.size()});
+            for (const Cell& c : cells) glows.push_back({c, &moving(devices[c.of].port, s), slot[devices[c.led < 0 ? c.of : c.led].port]*C+s, c.lamp < 0 ? -1 : c.lamp+s*(int)filaments.size()});
             for (const auto& [port, f] : frictions) { drags.push_back({port, slot[port]*C+s, std::make_unique<Friction>(*f)}); moving(port, s).friction = drags.back().friction.get(); }
         }
         if (C == 2) { lines[1] = lines[0]; logic[1] = logic[0]; }
@@ -802,10 +801,11 @@ public:
     void rest(bool warm = false, int side = -1) {
         for (auto& [port, f] : frictions) f->rest();
         if (!warm || !dc(true)) if (!dc(false) && (amplifiers.empty() || !dc(false, 40)) && !wake()) throw Error("no resting point found");
-        // A filament draws what fits its temperature, and that comes from what it draws
-        for (int t = 0; t < 100 && filaments.size(); t++) {
+        // A filament draws what fits its temperature, and that comes from what it draws. The second photocell of a light-emitting diode follows its current, which may in turn depend on the cell
+        for (int t = 0; t < 100 && (filaments.size() || std::any_of(cells.begin(), cells.end(), [](const Cell& c) { return c.led >= 0; })); t++) {
             double most = 0; for (Filament& f : filaments) { Device& d = devices[f.of]; const double was = d.g; d.g = f.rest(rv[d.port]*rv[d.port]*was); most = std::max(most, std::abs(d.g/was-1)); }
             for (const Cell& c : cells) if (c.lamp >= 0) { Device& d = devices[c.of]; const double was = d.g; d.g = d.dark+d.ra*filaments[c.lamp].glow; most = std::max(most, std::abs(d.g/was-1)); }
+            for (const Cell& c : cells) if (c.led >= 0) { Device& d = devices[c.of]; const Device& e = devices[c.led]; double s; const double was = d.g, to = d.lit(e.is*(ex(rv[e.port]/e.nf)-1), s); d.g = t < 10 ? to : std::sqrt(to*was); most = std::max(most, std::abs(to/was-1)); }
             if (most < 1e-9) break; if (!dc(true) && !dc(false)) throw Error("no resting point found");
         }
         double g[9], h[9]; for (const Device& d : devices) pedal::device(d, rv+d.port, ri+d.port, g, rq+d.port, h);
@@ -830,9 +830,9 @@ private:
     struct Flow { int port, a, b; double share; };                         // so much of a port's current flows from a to b
     struct Controlled { char kind; int a, b, c, d; double v; string source; };   // E: a is its source; G and F: current out of a into b
     // How a photocell follows its light. Free charges make it conduct; few of them find each other slowly, so the resistance climbs by `rise` ohms a step in the dark; many vanish in `tau` steps.
-    // lamp: the filament that lights it, -1 for a light-emitting diode of its own. Then d.ra is its conductance in the light of the lamp at its rated voltage.
+    // lamp: the filament that lights it, -1 for a light-emitting diode. With a lamp d.ra is its conductance in the light at the rated voltage. led: the device with the diode, if that is another one.
     struct Cell {
-        int of; double tau, rise, lag, light; int lamp = -1; double loss(double g) const { return rise*g*g/(1+rise*tau*g); }
+        int of; double tau, rise, lag, light; int lamp = -1, led = -1; double loss(double g) const { return rise*g*g/(1+rise*tau*g); }
         void follow(Device& d, double steady) { light += lag*(loss(steady)-light); d.g += light-loss(d.g); }
     };
     // A filament. Its watts heat it, at `heat` kelvins a joule for a step, and it loses them by radiation and a little by conduction. x: its temperature, 1 at its rating. Resistance goes with x^power.
@@ -992,10 +992,15 @@ private:
                 cells.push_back({(int)devices.size(), rate*m.get("tau", .0024), m.get("rise", 1.18e7)/rate, 1/(rate*m.get("lag", .00165)), 0, first}); devices.push_back(c);
             }
             return;
-        } else if (d.kind == 'O') {                                        // anode cathode cell cell; without numbers a VTL5C3 after PerkinElmer's curves
+        } else if (d.kind == 'O') {                                        // anode cathode, then two nodes for every cell; without numbers a VTL5C3 after PerkinElmer's curves
             const int k = series(n[1], "rs"); ports.push_back({n[0], k, 0}); ports.push_back({n[2], n[3], 0}); d.is = m.get("is", 1.5e-28); d.nf = VT*m.get("n", 1);
             d.pa = m.get("pa", 1.673); d.pb = m.get("pb", .723); d.ra = m.get("ra", 17740)*std::pow(1e-3, d.pa); d.rb = m.get("rb", 12540)*std::pow(1e-3, d.pb); d.dark = 1/m.get("dark", 1e7);
-            cells.push_back({(int)devices.size(), rate*m.get("tau", .0024), m.get("rise", 1.18e7)/rate, 1/(rate*m.get("lag", .00165)), 0});
+            const int led = (int)devices.size(); Cell cell{led, rate*m.get("tau", .0024), m.get("rise", 1.18e7)/rate, 1/(rate*m.get("lag", .00165)), 0}; auto share = [&](size_t k) { return m.get(("s"+std::to_string(k/2)).c_str(), 1); };
+            Device c = d; c.kind = 'R'; d.ra /= share(2); d.rb /= share(2); devices.push_back(d); cells.push_back(cell); cell.led = led;
+            for (size_t k = 4; k < q.nodes.size(); k += 2) {               // each further one a conductance of its own, with the curve of the first
+                Device e = c; e.port = (int)ports.size(); e.ra /= share(k); e.rb /= share(k); e.g = e.c = e.dark; fixed.push_back({n[k], n[k+1], e.c}); ports.push_back({n[k], n[k+1], 0}); cell.of = (int)devices.size(); cells.push_back(cell); devices.push_back(e);
+            }
+            return;
         } else {
             const auto other = back.find({q.model, n[1], n[0]}); if (n[0] != n[1] && other != back.end()) { devices[other->second].twin = true; back.erase(other); return; }
             const int k = series(n[1], "rs"); ports.push_back({n[0], k, 0}); back[{q.model, n[0], n[1]}] = (int)devices.size();

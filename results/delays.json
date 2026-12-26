@@ -98,6 +98,24 @@
   "worst_iterations": 3,
   "iterations": 1.03
  },
+ "opto2, {'Light': 1}": {
+  "esr": 1.7196196300990246e-05,
+  "band": 0.09251765915981125,
+  "load": 0.07651,
+  "ngspice_load": 11.010941995520652,
+  "stuck": 0,
+  "worst_iterations": 4,
+  "iterations": 1.055
+ },
+ "opto2, {'Light': 0.6}": {
+  "esr": 4.0288112225578564e-06,
+  "band": 0.03716635854540766,
+  "load": 0.08528,
+  "ngspice_load": 10.95741873296465,
+  "stuck": 0,
+  "worst_iterations": 3,
+  "iterations": 1.022
+ },
  "lamp, {'Drive': 0.5}": {
   "esr": 4.6328316548359456e-07,
   "band": 0.014878114547445429,

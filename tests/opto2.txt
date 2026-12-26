@@ -1,0 +1,19 @@
+* One light-emitting diode and two photocells: the first turns the guitar down, the second, twice as conductive, passes a steady volt on and helps to light the diode.
+.pedal "Two photocells"
+.knob Light -20 38 1
+.in SRC
+.out OUT
+.model PAIR OPTO S2=2
+V1 BIAS 0 .8
+E1 LOUD BIAS SRC 0 10
+P1 0 DRV LOUD 1k B Light
+R4 DRV LAMP 220
+O1 LAMP 0 X 0 V Y PAIR
+R1 SRC X 47k
+V2 V 0 1
+R5 Y 0 47k
+E2 TOP 0 Y 0 2
+R6 TOP LAMP 2.2k
+R2 X OUT 1k
+R3 Y OUT 100k
+R7 OUT 0 1Meg

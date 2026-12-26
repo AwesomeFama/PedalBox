@@ -865,6 +865,7 @@ Two things were checked. First, that the engine solves the circuits as ngspice d
 | Tremolo | 0.02 % | 0.13 dB |
 | A 128-stage bucket brigade, in ngspice built from switches and capacitors | 0.008 % | 0.15 dB |
 | Photocell with its lamp | under 0.0001 % | 0.01 dB |
+| One lamp (LED) with two photocells | 0.002 % | 0.09 dB |
 
 ngspice cannot sweep a delay line. With the sweep on, those circuits, the ambient reverb among them, were compared with robine-spice instead, and the results are the same to rounding.
 
@@ -963,7 +964,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `A1 out+ out- in+ in- chip MIN=… MAX=… GANG=Time` | the same through a chip that has a `.model` |
 | `A1 out+ out- in+ in- chip BY=V1` | the current through `V1` sets the time: `BASE + SCALE / current` seconds, both from the chip's `.model`. For a PT2399 that is the current out of pin 6, for a bucket brigade the one that drives its clock |
 | `.chip A1 chip` | puts a chip in place of an ideal line in a robine-spice file; goes above `.circuit` |
-| `O1 anode cathode cell cell model` | lamp (LED) and photocell |
+| `O1 anode cathode cell cell … model` | lamp (LED) and up to eight photocells, two nodes for each |
 | `O1 lamp lamp cell cell cell cell … model` | a filament lamp and up to eight photocells, two nodes for each |
 | `Y1 out in+ in- bias V+ V- model` | half an LM13700: an amplifier whose gain is set by the current into its bias pin. With its linearizing diodes, their pin goes before the model |
 | `Y2 in out V+ model` | the buffer beside it |
@@ -978,7 +979,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `.model name TYPE KEY=value` | `D`, `NPN`, `PNP`, `NJF`, `PJF`, `NMOS`, `PMOS` (level 1), `TRIODE` (Koren's formula), and robine-spice's `DZTRIODE`, `CLTRIODE` and `PENTODE` |
 | `.model name BBD STAGES=1024 SMEAR=.15 K2=.0075 K3=.01 FULL=2.03` | bucket brigade: stages, charge left behind, distortion, volts at which it clips |
 | `.model name ECHO CELLS=44000 BASE=… SCALE=… K3=… K3S=… FULL=…` | PT2399; copy it from [PT2399 Echo](pedals/Delays%20and%20reverbs/PT2399%20Echo/pedal.txt) |
-| `.model name OPTO` | VTL5C3 |
+| `.model name OPTO S2=1` | VTL5C3. `S2=`, `S3=` … is how much better the second, third … photocell conducts than the first, the same if left out |
 | `.model name LAMP VOLTS=28 AMPS=40m COLD=105` | a filament lamp: its rating and its ohms when cold. `HEAT=` is how much energy warms it by one kelvin (J/K), `TEMP=2200` its kelvins at the rating |
 | … `OHMS=5k GAMMA=.7 S2=1.8` | its photocells: the ohms of the first at the rated light, how strongly they follow the light, and how much better the second, third … conduct than the first. `DARK=10Meg` is the most they reach, `RISE`, `TAU` and `LAG` set how fast they follow |
 | `.model name OTA` | LM13700. `BF=125` sets the current its inputs draw, `BB=74` the buffer's, `HIGH=.8` and `LOW=.6` how near the output gets to the supplies, in volts |
@@ -989,7 +990,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | … `POWER=7 AIR=.001` | how sharply it saturates, and how much inductance is left when it has |
 | … `HYST=.5 STEINMETZ=1.6` | hysteresis: its share of the magnetising current at the knee, 0 (none, the default) to .95, and the power of the flux that the losses grow with, 1.2 to 2. The coil's henries then hold just below the knee; at a hundredth of the knee's flux `HYST=.5` leaves about 27 % |
 
-`tests/` has a small working circuit for JFETs, tubes, a PNP transistor, diodes, delay chips, the photocell, the filament lamp, the LM13700, logic, a Schmitt trigger, coupled coils, cores and hysteresis.
+`tests/` has a small working circuit for JFETs, tubes, a PNP transistor, diodes, delay chips, the photocell, two photocells on one LED, the filament lamp, the LM13700, logic, a Schmitt trigger, coupled coils, cores and hysteresis.
 
 **Limits:** 32 knobs and switches, 48 junctions (a transistor or triode has two, a pentode three, a diode one, an op-amp with supply limits two, a core one, half an LM13700 four, or six with its linearizing diodes, and its buffer one) and 96 capacitors and coils at a time (a core counts as one more). Delay lines, oscillators and logic outputs share 48 places; the oscillator of a CD4046 takes two.
 
@@ -1099,7 +1100,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | Command | What it checks |
 |---|---|
 | `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the Boss FZ-2, the Fuzz Face, the Big Muffs and the Fuzz Factory, the op-amp pedals with the Intersound IVP, the Protolith and the part of the Flock without logic, and the tube, MOSFET and coil ones |
-| `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell, the filament lamp |
+| `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell, two on one LED, the filament lamp |
 | `check.py flanger` | the Boss BF-2: sound path and sweep against ngspice, how far the delay goes, that Res does not whistle |
 | `check.py vibe` | the Uni-Vibe: the whole pedal against ngspice, and a photocell against resistances measured in an original |
 | `check.py jazz` | the Roland JC-120: both speakers and the slow oscillator against ngspice |

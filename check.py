@@ -64,11 +64,15 @@ def buckets(w, stages, seconds, step):
     for k in range(1, stages+3): out += [f'S{n}{k} {n}f{k-1} {n}c{k} {n}k{(k+1)%2} 0 {n}s', f'C{n}{k} {n}c{k} 0 100p', f'E{n}{k} {n}f{k} 0 {n}c{k} 0 1']
     return out+[f'E{n}o {w[1]} {w[2]} {n}f{stages+2} 0 1']
 
-def cell(w):
-    """The light-emitting diode and photocell of a VTL5C3 with the engine's equations; conductances in microsiemens."""
+def cell(w, models):
+    """The light-emitting diode and photocells of a VTL5C3 with the engine's equations; conductances in microsiemens."""
     n = w[0]; I = f'max(I(V{n}),1e-12)'; loss = lambda g: f'({g}*{g}*1.18e-2/(1+1.18e7*.0024*1e-6*{g}))'
-    return [f'V{n} {n}a {n}k 0', f'D{n} {w[1]} {n}a {n}d', f'R{n}s {n}k {w[2]} 1e-3', f'.model {n}d D(IS=1.5e-28 N=1)', f'B{n}s {n}s 0 V=.1+1e6/(17740*pwr({I}*1e3,-1.673)+12540*pwr({I}*1e3,-.723))',
-            f'C{n}l {n}l 0 1u', f'B{n}l 0 {n}l I=1e-6/.00165*({loss(f"V({n}s)")}-V({n}l))', f'C{n}g {n}g 0 1u', f'R{n}g {n}g 0 1e10', f'B{n}g 0 {n}g I=1e-3*(V({n}l)-{loss(f"V({n}g)")})', f'B{n}c {w[3]} {w[4]} I=V({w[3]},{w[4]})*V({n}g)*1e-6']
+    out = [f'V{n} {n}a {n}k 0', f'D{n} {w[1]} {n}a {n}d', f'R{n}s {n}k {w[2]} 1e-3', f'.model {n}d D(IS=1.5e-28 N=1)']; m = {a.lower(): float(b) for a, b in (q.split('=') for q in models[w[-1]][1])}
+    for k in range(1, len(w)//2-1):
+        a, b, q, s = w[2*k+1], w[2*k+2], n if k == 1 else f'{n}{k}', m.get(f's{k}', 1)
+        out += [f'B{q}s {q}s 0 V=.1+{s*1e6:.12g}/(17740*pwr({I}*1e3,-1.673)+12540*pwr({I}*1e3,-.723))'.replace('+1000000/', '+1e6/'),
+                f'C{q}l {q}l 0 1u', f'B{q}l 0 {q}l I=1e-6/.00165*({loss(f"V({q}s)")}-V({q}l))', f'C{q}g {q}g 0 1u', f'R{q}g {q}g 0 1e10', f'B{q}g 0 {q}g I=1e-3*(V({q}l)-{loss(f"V({q}g)")})', f'B{q}c {a} {b} I=V({a},{b})*V({q}g)*1e-6']
+    return out
 
 def lamp(w, models):
     """A filament and its photocells with the engine's equations: the temperature, 1 at the rating, is the voltage of a capacitor. Conductances in microsiemens."""
@@ -137,7 +141,7 @@ def deck(file, **knobs):
         elif k == 'A' and w[5].lower().startswith('delay='): out += line(w, old.dk.num(w[5].split('=')[1]))
         elif k == 'L' and tubes and n not in cored: out += [f'R{n}s {w[1]} {n}_s .001', f'{n} {n}_s {w[2]} {w[3]}']   # as in native()
         elif k == 'A': m, q = models[w[5]][1], old.dk.num(w[6].split('=')[1]); out += buckets(w, int(m[0].split('=')[1]), q, 1/(4*SR))
-        elif k == 'O': out += lamp(w, models) if models[w[-1]][0] == 'LAMP' else cell(w)
+        elif k == 'O': out += lamp(w, models) if models[w[-1]][0] == 'LAMP' else cell(w, models)
         elif k == 'Y': out += ota(w, models)
         elif k == 'N': out.append(f'V{n} {w[1]} 0 0')                       # logic stands still: check.py logic has its own reference
         elif k == 'K': out += core(w, coils, models) if w[-1] in models else [f'{n}{a}{b} {w[a]} {w[b]} {w[-1]}' for a in range(1, len(w)-1) for b in range(1, a)]
@@ -282,17 +286,17 @@ DELAYS = {'robine-analog-delay': [dict(), dict(Time=0, Repeat=.8)], 'robine-chor
 
 def delay_truth(a):
     n, k, u = a
-    if n in ('chip', 'opto', 'lamp'): return (kept if n == 'lamp' else lambda *a, **kw: old.cached(*a[:2], {}, deck=a[2], **kw))(f'box_{n}_'+'_'.join(map(str, k.values())), u, deck(HERE/f'tests/{n}.txt', **k), step=5e-6 if n == 'chip' else 2e-6, reltol=1e-4)
+    if n in ('chip', 'opto', 'opto2', 'lamp'): return (kept if n in ('opto2', 'lamp') else lambda *a, **kw: old.cached(*a[:2], {}, deck=a[2], **kw))(f'box_{n}_'+'_'.join(map(str, k.values())), u, deck(HERE/f'tests/{n}.txt', **k), step=5e-6 if n == 'chip' else 2e-6, reltol=1e-4)
     return old.cached('box_delay_'+n+'_'+'_'.join(f'{q}{v}' for q, v in k.items()), u, {}, deck=native(next((HERE/'pedals').glob(f'*/*/{n}.cir')), **k), step=4e-6, reltol=1e-4)
 
 def delays():
-    """Delay lines, oscillators, a bucket brigade, a photocell and a lamp with two of them against ngspice. The brigade is built there from switches and capacitors."""
+    """Delay lines, oscillators, a bucket brigade, photocells and a lamp with two of them against ngspice. The brigade is built there from switches and capacitors."""
     from scipy.signal import resample_poly
-    guitar = feed(SPANS[SPAN]); jobs = [(n, k, guitar[int(1.1*SR):int(2.3*SR)]) for n, l in DELAYS.items() for k in l]+[('chip', {}, guitar[int(1.1*SR):int(1.8*SR)])]+[('opto', dict(Light=x), guitar[int(1.1*SR):int(2.3*SR)]) for x in (1, .6)]+[('lamp', dict(Drive=x), guitar[int(1.1*SR):int(2.3*SR)]) for x in (.5, .3)]; out = {}
+    guitar = feed(SPANS[SPAN]); jobs = [(n, k, guitar[int(1.1*SR):int(2.3*SR)]) for n, l in DELAYS.items() for k in l]+[('chip', {}, guitar[int(1.1*SR):int(1.8*SR)])]+[('opto', dict(Light=x), guitar[int(1.1*SR):int(2.3*SR)]) for x in (1, .6)]+[('opto2', dict(Light=x), guitar[int(1.1*SR):int(2.3*SR)]) for x in (1, .6)]+[('lamp', dict(Drive=x), guitar[int(1.1*SR):int(2.3*SR)]) for x in (.5, .3)]; out = {}
     with ProcessPoolExecutor(6) as ex: refs = list(ex.map(delay_truth, jobs))
     for (n, k, u), (y0, took) in zip(jobs, refs):
         if n == 'chip': y, s = play(HERE/'tests/chip.txt', resample_poly(u, 4, 1), 'delay', 4*SR); y = resample_poly(y, 1, 4)   # one solve for each sample, so that both clocks tick at the same moments
-        else: y, s = play(HERE/f'tests/{n}.txt' if n in ('opto', 'lamp') else next((HERE/'pedals').glob(f'*/*/{n}.cir')), u, 'delay', **k)
+        else: y, s = play(HERE/f'tests/{n}.txt' if n in ('opto', 'opto2', 'lamp') else next((HERE/'pedals').glob(f'*/*/{n}.cir')), u, 'delay', **k)
         r = dict(esr=esr(y0, y), band=worst(y0, y), load=s['load'], ngspice_load=took/(len(u)/SR), stuck=s['stuck'], worst_iterations=s['worst'], iterations=s['iterations']); out[f'{n}, {k or "start"}'] = r
         print(f"{n:22s} {str(k or 'start'):28s} ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB  peak {abs(y).max():.2f} V (ngspice {abs(y0).max():.2f})  load {100*s['load']:.1f} %  (ngspice {100*r['ngspice_load']:.0f} %)  worst {s['worst']}, stuck {s['stuck']}")
     save('delays', out)
