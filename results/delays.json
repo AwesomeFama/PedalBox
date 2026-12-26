@@ -2,7 +2,7 @@
  "robine-analog-delay, start": {
   "esr": 1.2746432515606669e-08,
   "band": 0.019004946124390385,
-  "load": 0.03078,
+  "load": 0.04023,
   "ngspice_load": 22.820054431497947,
   "stuck": 0,
   "worst_iterations": 1,
@@ -11,7 +11,7 @@
  "robine-analog-delay, {'Time': 0, 'Repeat': 0.8}": {
   "esr": 3.2071831241272134e-08,
   "band": 0.010863980419676055,
-  "load": 0.02323,
+  "load": 0.04712,
   "ngspice_load": 7.424998239552069,
   "stuck": 0,
   "worst_iterations": 1,
@@ -20,7 +20,7 @@
  "robine-chorus, {'Depth': 0}": {
   "esr": 7.814374608153076e-09,
   "band": 0.026996082551371012,
-  "load": 0.03213,
+  "load": 0.03636,
   "ngspice_load": 3.573264119167134,
   "stuck": 0,
   "worst_iterations": 1,
@@ -29,7 +29,7 @@
  "robine-tape-echo, {'Age': 0}": {
   "esr": 1.517039007712162e-08,
   "band": 0.029304691223773386,
-  "load": 0.03596,
+  "load": 0.05102,
   "ngspice_load": 26.104263115679586,
   "stuck": 0,
   "worst_iterations": 1,
@@ -38,7 +38,7 @@
  "robine-tremolo, start": {
   "esr": 2.4115146804074914e-05,
   "band": 0.07118355323178625,
-  "load": 0.04647,
+  "load": 0.05832,
   "ngspice_load": 2.027972957866066,
   "stuck": 0,
   "worst_iterations": 1,
@@ -47,7 +47,7 @@
  "robine-tremolo, {'Speed': 1, 'Depth': 1}": {
   "esr": 0.00024125690273015698,
   "band": 0.1302812380081692,
-  "load": 0.05431,
+  "load": 0.06348,
   "ngspice_load": 2.037532957168941,
   "stuck": 0,
   "worst_iterations": 1,
@@ -56,7 +56,7 @@
  "robine-plate-reverb, start": {
   "esr": 6.975511792851183e-09,
   "band": 0.026587369572329215,
-  "load": 0.07759,
+  "load": 0.08514,
   "ngspice_load": 146.25359737495435,
   "stuck": 0,
   "worst_iterations": 1,
@@ -65,7 +65,7 @@
  "robine-room-reverb, start": {
   "esr": 7.189428039726832e-09,
   "band": 0.020999890880863615,
-  "load": 0.08876,
+  "load": 0.11374,
   "ngspice_load": 62.4397923575054,
   "stuck": 0,
   "worst_iterations": 1,
@@ -74,7 +74,7 @@
  "chip, start": {
   "esr": 7.89133815399398e-05,
   "band": 0.1516930930476615,
-  "load": 0.01243,
+  "load": 0.02665,
   "ngspice_load": 47.54212014285648,
   "stuck": 0,
   "worst_iterations": 1,
@@ -83,7 +83,7 @@
  "opto, {'Light': 1}": {
   "esr": 8.428929717739501e-08,
   "band": 0.01037206951058402,
-  "load": 0.05618,
+  "load": 0.07329,
   "ngspice_load": 7.949949353288512,
   "stuck": 0,
   "worst_iterations": 4,
@@ -92,7 +92,7 @@
  "opto, {'Light': 0.6}": {
   "esr": 7.46578884879e-09,
   "band": 0.00952244751034042,
-  "load": 0.04141,
+  "load": 0.06391,
   "ngspice_load": 7.940226767825519,
   "stuck": 0,
   "worst_iterations": 3,
@@ -101,7 +101,7 @@
  "lamp, {'Drive': 0.5}": {
   "esr": 4.6328316548359456e-07,
   "band": 0.014878114547445429,
-  "load": 0.06394,
+  "load": 0.10301,
   "ngspice_load": 12.63939901734646,
   "stuck": 0,
   "worst_iterations": 2,
@@ -110,7 +110,7 @@
  "lamp, {'Drive': 0.3}": {
   "esr": 8.86901794950813e-06,
   "band": 0.017636542220721085,
-  "load": 0.09547,
+  "load": 0.11032,
   "ngspice_load": 12.644770443930701,
   "stuck": 0,
   "worst_iterations": 2,
