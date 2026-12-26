@@ -167,6 +167,7 @@ These play robine-spice's circuit files and op-amp models unchanged ([licence](p
 - **A small error against ngspice does not mean it sounds like the pedal.** It means the plugin solves the file correctly. We have not compared any of these with a real pedal.
 - An ideal op-amp never clips. The Blues Breaker clips in its diodes instead, but where a real op-amp would run out of supply voltage, it does not.
 - Knobs turn as their files say, which may differ from the real pots.
+- The Phase 90's **Trimmer** starts at 0.54 instead of the file's 0.56, where the bottom of the sweep just reaches the JFETs' pinch-off (−2.02 V) and the two notches span 4.3 octaves (58–1169 Hz and 341–6814 Hz) instead of 2.1.
 - The Klon could need a full core with extreme input (10 V noise, or 5 V at 15 kHz), and 24 % with the guitar 20 times louder. That was before the engine got faster; its normal load has since dropped by about a third.
 
 **An op-amp in your own pedal** is a `.subckt` copied from one of these files and an `X` line for each amplifier. [Clean Boost](pedals/Boosts%20and%20overdrives/Clean%20Boost%20R2/pedal.txt) is an example.
