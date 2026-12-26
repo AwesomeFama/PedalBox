@@ -13,6 +13,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <list>
 #include <map>
 #include <memory>
 #include <set>
@@ -40,7 +41,7 @@ inline double number(const string& s) {
 }
 
 struct Control { string name; double x = 0, y = 0, start = .5; vector<string> positions; bool placed = true, dip = false; bool isSwitch() const { return !positions.empty(); } };
-struct Part { char kind; string name; vector<string> nodes; double value = 0; string model, control, by; vector<double> range, wave; vector<string> coils; char taper = 'B'; double width = 1; vector<int> at; string onlyControl; vector<int> only; };   // model: also the .subckt of an X and the voltage source an F listens to; width: W/L of a MOSFET
+struct Part { char kind; string name; vector<string> nodes; double value = 0; string model, control, by; vector<double> range, wave; vector<string> coils; char taper = 'B'; double width = 1; vector<int> at; string onlyControl; vector<int> only; int many = 1; };   // model: also the .subckt of an X and the voltage source an F listens to; width: W/L of a MOSFET
                                                                            // coils: what a K couples; by: the voltage source whose current sets a delay; range: shortest and longest delay, lowest and highest frequency; wave: see Wave
 struct Block { vector<string> ports; vector<Part> parts; };                // a .subckt
 struct Model { string type; std::map<string, double> p; double get(const char* k, double d) const { auto i = p.find(k); return i == p.end() ? d : i->second; } };
@@ -692,6 +693,7 @@ public:
         std::map<string, string> alias;                                    // closed switch contacts join their nodes
         auto real = [&](string n) { n = ground(low(n)); for (auto i = alias.find(n); i != alias.end(); i = alias.find(n)) n = i->second; return n; };
         for (const Part* q : parts) if (q->kind == 'S' && on(q->control, q->at)) { string a = real(q->nodes[0]), b = real(q->nodes[1]); if (a != b) { if (b == "0") std::swap(a, b); alias[b] = a; } }
+        std::list<Part> joint; together(p, parts, joint, real);
         std::map<string, int> index;
         auto node = [&](const string& s) { const string n = real(s); if (n == "0") return -1; auto i = index.find(n); if (i != index.end()) return i->second; const int k = (int)index.size(); index[n] = k; nodeNames.push_back(low(s) == n ? s : n); return k; };
         auto inner = [&](const string& s) { index[s] = (int)index.size(); nodeNames.push_back(s); return index[s]; };
@@ -956,11 +958,30 @@ private:
     static double across(const vector<double>& x, int a, int b) { return (a >= 0 ? x[a] : 0)-(b >= 0 ? x[b] : 0); }
     void stamp(vector<double>& S, int a, int b, double g) const { if (a == b) return; if (a >= 0) S[a*N+a] += g; if (b >= 0) S[b*N+b] += g; if (a >= 0 && b >= 0) { S[a*N+b] -= g; S[b*N+a] -= g; } }
 
+    // Tubes of one kind side by side, each perhaps behind stopper resistors of its own, all do the same. So one stands for them all, with as many times the current, behind their resistors in parallel.
+    template<class Real> static void together(const Pedal& p, vector<const Part*>& parts, std::list<Part>& joint, Real real) {
+        struct Group { const Part* tube; const Part* stopper[4]; string end[4]; int many; }; vector<Group> groups; std::map<string, vector<const Part*>> at; std::map<const Part*, int> many;   // many: 0 for a part that another stands for
+        for (const Part* q : parts) for (const string& n : q->nodes) at[real(n)].push_back(q); for (const string& n : {p.in, p.out, p.right}) at[real(n)].push_back(nullptr);
+        for (const Part* q : parts) if (q->kind == 'U') {
+            Group g{q, {}, {}, 1};
+            for (size_t k = 0; k < q->nodes.size(); k++) {
+                const string n = g.end[k] = real(q->nodes[k]); const auto& a = at[n]; if (n == "0" || a.size() != 2) continue;
+                const Part* r = a[a[0] == q]; if (r && r->kind == 'R') { g.stopper[k] = r; g.end[k] = real(r->nodes[real(r->nodes[0]) == n]); }
+            }
+            Group* like = nullptr; for (Group& o : groups) { bool same = o.tube->model == q->model; for (int k = 0; k < 4; k++) same &= o.end[k] == g.end[k] && !o.stopper[k] == !g.stopper[k] && (!g.stopper[k] || o.stopper[k]->value == g.stopper[k]->value); if (same) like = &o; }
+            if (!like) { groups.push_back(g); continue; }
+            like->many++; many[q] = 0; for (int k = 0; k < 4; k++) if (g.stopper[k]) many[g.stopper[k]] = 0;
+        }
+        for (const Group& g : groups) if (g.many > 1) { many[g.tube] = g.many; for (const Part* r : g.stopper) if (r) many[r] = g.many; }
+        vector<const Part*> left; for (const Part* q : parts) { const auto m = many.find(q); if (m == many.end()) { left.push_back(q); continue; } if (m->second) { joint.push_back(*q); joint.back().many = m->second; if (q->kind == 'R') joint.back().value /= m->second; left.push_back(&joint.back()); } }
+        parts = left;
+    }
+
     template<class Inner, class Cap, class Held> void device(const Pedal& p, const Part& q, const int* n, Inner inner, Cap cap, Held held) {
         const Model& m = p.models.at(q.model); Device d{q.kind, (int)ports.size()}; if (d.kind == 'U') d.kind = 'T'; if (d.kind == 'Y') d.kind = 'A'; if (d.tube()) d.kind = m.type == "triode" ? 'T' : m.type == "dztriode" ? 'Z' : m.type == "cltriode" ? 'Y' : 'N';
         auto series = [&](int a, const char* key) { const double r = m.get(key, 0); if (r <= 0) return a; const int k = inner(q.name+"."+key); fixed.push_back({a, k, 1/r}); return k; };
         auto inverse = [&](const char* k) { const double x = m.get(k, 0); return x > 0 ? 1/x : 0.; };
-        const double fc = m.get("fc", .5);
+        const double fc = m.get("fc", .5), many = q.many;
         if (q.kind == 'Q') {                                               // collector base emitter; a PNP is an NPN with every port turned round
             const int c = series(n[0], "rc"), b = series(n[1], "rb"), e = series(n[2], "re"); const bool pnp = m.type == "pnp";
             ports.push_back(pnp ? Link{e, b, 0} : Link{b, e, 0}); ports.push_back(pnp ? Link{c, b, 0} : Link{b, c, 0});
@@ -995,17 +1016,17 @@ private:
             else { devices.push_back(d); for (auto [to, c] : {std::pair{s, "cbs"}, {dr, "cbd"}}) if (to != b) { Device e{'D', (int)ports.size()}; ports.push_back(pn(b, to)); e.is = is; e.ja.set(m.get(c, 0), pb, mj, fc); devices.push_back(e); } return; }
         } else if (d.kind == 'N') {                                        // plate grid screen cathode
             for (int k : {1, 2, 0}) ports.push_back({n[k], n[3], 0});
-            d.mu = m.get("mu", 10.7); d.ex = m.get("ex", 1.31); d.kg1 = m.get("kg1", 1672); d.kg2 = m.get("kg2", 4500); d.kp = m.get("kp", 41.16); d.kvb = m.get("kvb", 12.7); d.rgk = m.get("rgk", 2e4); d.vg = m.get("vg", 13); d.kn = m.get("kn", 3);
-            cap(n[1], n[3], m.get("cgk", 0)); cap(n[1], n[0], m.get("cgp", 0)); cap(n[0], n[3], m.get("cpk", 0));
+            d.mu = m.get("mu", 10.7); d.ex = m.get("ex", 1.31); d.kg1 = m.get("kg1", 1672)/many; d.kg2 = m.get("kg2", 4500)/many; d.kp = m.get("kp", 41.16); d.kvb = m.get("kvb", 12.7); d.rgk = m.get("rgk", 2e4)/many; d.vg = m.get("vg", 13); d.kn = m.get("kn", 3);
+            cap(n[1], n[3], many*m.get("cgk", 0)); cap(n[1], n[0], many*m.get("cgp", 0)); cap(n[0], n[3], many*m.get("cpk", 0));
         } else if (d.kind == 'Z' || d.kind == 'Y') {                       // plate grid cathode; without numbers Dempwolf and Zoelzer's 12AX7
             ports.push_back({n[1], n[2], 0}); ports.push_back({n[0], n[2], 0});
-            if (d.kind == 'Y') { d.mu = m.get("mu", 100); d.g = m.get("k", 1.73e-6); }
-            else { d.g = m.get("g", 2.242e-3); d.mu = m.get("mu", 103.2); d.ex = m.get("gamma", 1.26); d.c = m.get("c", 3.4); d.gg = m.get("gg", 6.177e-4); d.xg = m.get("xi", 1.314); d.cg = m.get("cg", 9.901); d.ig0 = std::max(m.get("ig0", 8.025e-8), 0.); }
-            cap(n[1], n[2], m.get("cgk", 0)); cap(n[1], n[0], m.get("cgp", 0)); cap(n[0], n[2], m.get("cpk", 0));
+            if (d.kind == 'Y') { d.mu = m.get("mu", 100); d.g = many*m.get("k", 1.73e-6); }
+            else { d.g = many*m.get("g", 2.242e-3); d.mu = m.get("mu", 103.2); d.ex = m.get("gamma", 1.26); d.c = m.get("c", 3.4); d.gg = many*m.get("gg", 6.177e-4); d.xg = m.get("xi", 1.314); d.cg = m.get("cg", 9.901); d.ig0 = many*std::max(m.get("ig0", 8.025e-8), 0.); }
+            cap(n[1], n[2], many*m.get("cgk", 0)); cap(n[1], n[0], many*m.get("cgp", 0)); cap(n[0], n[2], many*m.get("cpk", 0));
         } else if (d.kind == 'T') {                                        // plate grid cathode
             ports.push_back({n[1], n[2], 0}); ports.push_back({n[0], n[2], 0});
-            d.mu = m.get("mu", 100); d.ex = m.get("ex", 1.4); d.kg1 = m.get("kg1", 1060); d.kp = m.get("kp", 600); d.kvb = m.get("kvb", 300); d.gg = m.get("gg", 6e-4); d.cg = m.get("cg", 10); d.xg = m.get("xg", 1.3);
-            cap(n[1], n[2], m.get("cgk", 0)); cap(n[1], n[0], m.get("cgp", 0)); cap(n[0], n[2], m.get("cpk", 0));
+            d.mu = m.get("mu", 100); d.ex = m.get("ex", 1.4); d.kg1 = m.get("kg1", 1060)/many; d.kp = m.get("kp", 600); d.kvb = m.get("kvb", 300); d.gg = many*m.get("gg", 6e-4); d.cg = m.get("cg", 10); d.xg = m.get("xg", 1.3);
+            cap(n[1], n[2], many*m.get("cgk", 0)); cap(n[1], n[0], many*m.get("cgp", 0)); cap(n[0], n[2], many*m.get("cpk", 0));
         } else if (d.kind == 'O' && m.type == "lamp") {                    // the filament, then its cells; without numbers a bulb of 28 V and 40 mA
             const double volts = m.get("volts", 28), amps = m.get("amps", .04), temp = m.get("temp", 2200), cold = m.get("cold", volts/amps/6.5); if (volts <= 0 || amps <= 0 || cold <= 0 || temp < 600) throw Error(q.name+": what lamp is this?");
             const int first = (int)filaments.size(); Filament f{(int)devices.size(), volts*amps, volts/amps, std::log(volts/amps/cold)/std::log(temp/Filament::ROOM), temp, m.get("lead", .1), 0, m.get("gamma", .7)};
