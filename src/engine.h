@@ -832,9 +832,13 @@ public:
     void sample(const double* u, double* out) {                            // one sample in volts for every side, oversampled inside
         double in[2], y[2]; const int L = TAPS*over, many = channels();
         if (over == 1) { (this->*run)(u, y); for (int s = 0; s < many; s++) out[s] = guard(y[s], s); return; }
-        for (int s = 0; s < sides; s++) hist[s][hp] = hist[s][hp+TAPS] = u[s]; hp = (hp+1)%TAPS;
-        for (int k = 0; k < over; k++) { for (int s = 0; s < sides; s++) in[s] = dot(filter.up[k], hist[s]+hp, TAPS); (this->*run)(in, y); for (int s = 0; s < many; s++) lowbuf[s][lp] = lowbuf[s][lp+L] = guard(y[s], s); lp = (lp+1)%L; }
-        for (int s = 0; s < many; s++) out[s] = dot(filter.down, lowbuf[s]+lp, L);
+        for (int s = 0; s < sides; s++) hist[s][hp] = hist[s][hp+TAPS] = u[s]; hp = (hp+1)&(TAPS-1);
+        for (int k = 0; k < over; k++) {
+            if (sides == 2) dot2(filter.up[k], hist[0]+hp, hist[1]+hp, TAPS, in[0], in[1]); else in[0] = dot(filter.up[k], hist[0]+hp, TAPS);
+            (this->*run)(in, y);
+            for (int s = 0; s < many; s++) lowbuf[s][lp] = lowbuf[s][lp+L] = guard(y[s], s); if (++lp == L) lp = 0;
+        }
+        if (many == 2) dot2(filter.down, lowbuf[0]+lp, lowbuf[1]+lp, L, out[0], out[1]); else out[0] = dot(filter.down, lowbuf[0]+lp, L);
     }
     double sample(double u) { double in[2] = {u, u}, out[2]; sample(in, out); return out[0]; }
     int latency() const { return over == 1 ? 0 : TAPS-1; }
@@ -1259,6 +1263,15 @@ private:
         V s, t, u, v; for (int k = 0; k < n; k += 16) { s = fma(V::any(a+k), V::any(b+k), s); t = fma(V::any(a+k+4), V::any(b+k+4), t); u = fma(V::any(a+k+8), V::any(b+k+8), u); v = fma(V::any(a+k+12), V::any(b+k+12), v); }
         return hsum((s+t)+(u+v));
     }
+    static void dot2(const double* a, const double* b0, const double* b1, int n, double& y0, double& y1) {
+        V s0, t0, s1, t1;
+        for (int k = 0; k < n; k += 8) {
+            const V f0 = V::load(a+k), f1 = V::load(a+k+4);
+            s0 = fma(f0, V::any(b0+k), s0); s1 = fma(f0, V::any(b1+k), s1);
+            t0 = fma(f1, V::any(b0+k+4), t0); t1 = fma(f1, V::any(b1+k+4), t1);
+        }
+        y0 = hsum(s0+t0); y1 = hsum(s1+t1);
+    }
 
     // --- One step for C sides at once ---
     // A number of one side lies beside that of the other, so everything below is written once: with C = 2 a vector holds two numbers of each side, and wide() fills
@@ -1300,14 +1313,29 @@ private:
         }
     }
     // The same with a packed matrix, two columns at a time. TWICE: two sides, with every row stored once, so one look at the matrix serves both.
-    template<int C, bool TWICE, int R> static __forceinline void strip(const Packed::Strip& p, const V* m, const int* column, const double* x, const double* base, double* y) {
+    template<int C, bool TWICE, int R, bool ADD = true> static __forceinline void strip(const Packed::Strip& p, const V* m, const int* column, const double* x, const double* base, double* y) {
         V a, b, c, d, e, f, g, h, i, j, k, l; const int n = p.count; const int* to = column+n;
         if constexpr (TWICE) {
-            for (; column < to; column++, m += R) {
-                const V u = x[2**column], v = x[2**column+1]; a = fma(m[0], u, a); b = fma(m[0], v, b); if constexpr (R > 1) { c = fma(m[1], u, c); d = fma(m[1], v, d); } if constexpr (R > 2) { e = fma(m[2], u, e); f = fma(m[2], v, f); }
-                if constexpr (R > 3) { g = fma(m[3], u, g); h = fma(m[3], v, h); } if constexpr (R > 4) { i = fma(m[4], u, i); j = fma(m[4], v, j); } if constexpr (R > 5) { k = fma(m[5], u, k); l = fma(m[5], v, l); }
+            if constexpr (R <= 3) {
+                for (; column+1 < to; column += 2, m += 2*R) {
+                    const V u0 = x[2*column[0]], v0 = x[2*column[0]+1], u1 = x[2*column[1]], v1 = x[2*column[1]+1];
+                    a = fma(m[0], u0, a); b = fma(m[0], v0, b); g = fma(m[R], u1, g); h = fma(m[R], v1, h);
+                    if constexpr (R > 1) { c = fma(m[1], u0, c); d = fma(m[1], v0, d); i = fma(m[R+1], u1, i); j = fma(m[R+1], v1, j); }
+                    if constexpr (R > 2) { e = fma(m[2], u0, e); f = fma(m[2], v0, f); k = fma(m[R+2], u1, k); l = fma(m[R+2], v1, l); }
+                }
+                if (n&1) {
+                    const V u = x[2**column], v = x[2**column+1]; a = fma(m[0], u, a); b = fma(m[0], v, b);
+                    if constexpr (R > 1) { c = fma(m[1], u, c); d = fma(m[1], v, d); }
+                    if constexpr (R > 2) { e = fma(m[2], u, e); f = fma(m[2], v, f); }
+                }
+                y += 8*p.from; weave(a+g, b+h, y); if constexpr (R > 1) weave(c+i, d+j, y+8); if constexpr (R > 2) weave(e+k, f+l, y+16);
+            } else {
+                for (; column < to; column++, m += R) {
+                    const V u = x[2**column], v = x[2**column+1]; a = fma(m[0], u, a); b = fma(m[0], v, b); c = fma(m[1], u, c); d = fma(m[1], v, d); e = fma(m[2], u, e); f = fma(m[2], v, f);
+                    g = fma(m[3], u, g); h = fma(m[3], v, h); if constexpr (R > 4) { i = fma(m[4], u, i); j = fma(m[4], v, j); } if constexpr (R > 5) { k = fma(m[5], u, k); l = fma(m[5], v, l); }
+                }
+                y += 8*p.from; weave(a, b, y); weave(c, d, y+8); weave(e, f, y+16); weave(g, h, y+24); if constexpr (R > 4) weave(i, j, y+32); if constexpr (R > 5) weave(k, l, y+40);
             }
-            y += 8*p.from; weave(a, b, y); if constexpr (R > 1) weave(c, d, y+8); if constexpr (R > 2) weave(e, f, y+16); if constexpr (R > 3) weave(g, h, y+24); if constexpr (R > 4) weave(i, j, y+32); if constexpr (R > 5) weave(k, l, y+40);
         } else {
             for (; column+1 < to; column += 2, m += 2*R) {
                 const V u = wide<C>(x+column[0]*C), v = wide<C>(x+column[1]*C); a = fma(m[0], u, a); g = fma(m[R], v, g); if constexpr (R > 1) { b = fma(m[1], u, b); h = fma(m[R+1], v, h); } if constexpr (R > 2) { c = fma(m[2], u, c); i = fma(m[R+2], v, i); }
@@ -1316,17 +1344,23 @@ private:
             if (n&1) {
                 const V u = wide<C>(x+*column*C); a = fma(m[0], u, a); if constexpr (R > 1) b = fma(m[1], u, b); if constexpr (R > 2) c = fma(m[2], u, c); if constexpr (R > 3) d = fma(m[3], u, d); if constexpr (R > 4) e = fma(m[4], u, e); if constexpr (R > 5) f = fma(m[5], u, f);
             }
-            y += 4*p.from; base += 4*p.from; (a+g+V::any(base)).put(y); if constexpr (R > 1) (b+h+V::any(base+4)).put(y+4); if constexpr (R > 2) (c+i+V::any(base+8)).put(y+8);
-            if constexpr (R > 3) (d+j+V::any(base+12)).put(y+12); if constexpr (R > 4) (e+k+V::any(base+16)).put(y+16); if constexpr (R > 5) (f+l+V::any(base+20)).put(y+20);
+            y += 4*p.from;
+            if constexpr (ADD) {
+                base += 4*p.from; (a+g+V::any(base)).put(y); if constexpr (R > 1) (b+h+V::any(base+4)).put(y+4); if constexpr (R > 2) (c+i+V::any(base+8)).put(y+8);
+                if constexpr (R > 3) (d+j+V::any(base+12)).put(y+12); if constexpr (R > 4) (e+k+V::any(base+16)).put(y+16); if constexpr (R > 5) (f+l+V::any(base+20)).put(y+20);
+            } else {
+                (a+g).put(y); if constexpr (R > 1) (b+h).put(y+4); if constexpr (R > 2) (c+i).put(y+8);
+                if constexpr (R > 3) (d+j).put(y+12); if constexpr (R > 4) (e+k).put(y+16); if constexpr (R > 5) (f+l).put(y+20);
+            }
         }
     }
-    template<int C, bool TWICE = false> static void mul(const Packed& M, const double* m, const double* x, const double* base, double* y) {   // y = base+M*x; TWICE: y = M*x; m: the matrix as it is
+    template<int C, bool TWICE = false, bool ADD = true> static void mul(const Packed& M, const double* m, const double* x, const double* base, double* y) {   // y = base+M*x; TWICE: y = M*x; m: the matrix as it is
         if constexpr (!TWICE) if (M.full) { const int stride = 4*M.groups; mul<C>([=](int k) { return m+k*stride; }, M.cols, M.groups, x, base, y); return; }
         for (int k = 0; k < M.count; k++) {
             const Packed::Strip& p = M.strips[k]; const V* w = M.x.data()+p.at; const int* c = M.xcol.data()+p.to;
             switch (p.rows) {
-                case 1: strip<C, TWICE, 1>(p, w, c, x, base, y); break; case 2: strip<C, TWICE, 2>(p, w, c, x, base, y); break; case 3: strip<C, TWICE, 3>(p, w, c, x, base, y); break;
-                case 4: strip<C, TWICE, 4>(p, w, c, x, base, y); break; case 5: strip<C, TWICE, 5>(p, w, c, x, base, y); break; default: strip<C, TWICE, 6>(p, w, c, x, base, y);
+                case 1: strip<C, TWICE, 1, ADD>(p, w, c, x, base, y); break; case 2: strip<C, TWICE, 2, ADD>(p, w, c, x, base, y); break; case 3: strip<C, TWICE, 3, ADD>(p, w, c, x, base, y); break;
+                case 4: strip<C, TWICE, 4, ADD>(p, w, c, x, base, y); break; case 5: strip<C, TWICE, 5, ADD>(p, w, c, x, base, y); break; default: strip<C, TWICE, 6, ADD>(p, w, c, x, base, y);
             }
         }
     }
@@ -1467,14 +1501,19 @@ private:
         constexpr int st = (N*C+3)&~3; alignas(32) double l[2][st+4]; __m256d turn[MAXP/2+1][4]; V size[st/4]; const V half = mask(12);
         alignas(32) double own[st+4]; for (int r = 0; r < st; r++) own[r] = 1; for (int c = 0; c < N; c++) for (int k = 0; k < C; k++) own[c*C+k] += std::abs(J[c*st+c*C+k]);
         for (int c = 0; c+1 < N; c += 2) {
-            const double *s = J+c*st, *t = s+st; const V a = wide<C>(s+c*C), b = wide<C>(t+c*C), d = wide<C>(s+(c+1)*C), e = wide<C>(t+(c+1)*C), m = V(1.)/(a*e-b*d);
+            const double *s = J+c*st, *t = s+st; const V a = wide<C>(s+c*C), b = wide<C>(t+c*C), d = wide<C>(s+(c+1)*C), e = wide<C>(t+(c+1)*C);
+            V m;
+            if constexpr (C == 1) m = V(1./(s[c]*t[c+1]-t[c]*s[c+1]));
+            else { const __m128d a2 = _mm_loadu_pd(s+2*c), b2 = _mm_loadu_pd(t+2*c), d2 = _mm_loadu_pd(s+2*c+2), e2 = _mm_loadu_pd(t+2*c+2), m2 = _mm_div_pd(_mm_set1_pd(1.), _mm_fmsub_pd(a2, e2, _mm_mul_pd(b2, d2))); m = _mm256_set_m128d(m2, m2); }
             const V z[4] = {e*m, -b*m, -d*m, a*m}; for (int k = 0; k < 4; k++) turn[c/2][k] = z[k].x;   // the inverse of the two by two block
             const int from = (c+2)*C&~3; for (int r = from; r < st; r += 4) { const V u = V::load(s+r), v = V::load(t+r); fma(u, z[0], v*z[2]).store(l[0]+r); fma(u, z[1], v*z[3]).store(l[1]+r); }
             if constexpr (C == 1) if (!(c&3)) for (int k = 0; k < 2; k++) (V::load(l[k]+from)&half).store(l[k]+from);
             V most = vmax(vabs(a), vabs(b)), more = vmax(vabs(d), vabs(e));
-            int k = c+2; for (; k+3 < N; k += 4) {                         // four columns in one go, which takes half the loads
+            int k = c+2;
+            for (; k+3 <= N; k += 4) {                                     // four columns in one go (including the right-hand side)
                 double *q0 = J+k*st, *q1 = q0+st, *q2 = q1+st, *q3 = q2+st; const V g0 = wide<C>(q0+c*C), g1 = wide<C>(q1+c*C), g2 = wide<C>(q2+c*C), g3 = wide<C>(q3+c*C), h0 = wide<C>(q0+(c+1)*C), h1 = wide<C>(q1+(c+1)*C), h2 = wide<C>(q2+(c+1)*C), h3 = wide<C>(q3+(c+1)*C);
-                most = vmax(vmax(vmax(most, vabs(g0)), vabs(g1)), vmax(vabs(g2), vabs(g3))); more = vmax(vmax(vmax(more, vabs(h0)), vabs(h1)), vmax(vabs(h2), vabs(h3)));
+                most = vmax(vmax(most, vabs(g0)), vmax(vabs(g1), vabs(g2))); more = vmax(vmax(more, vabs(h0)), vmax(vabs(h1), vabs(h2)));
+                if (k+3 < N) { most = vmax(most, vabs(g3)); more = vmax(more, vabs(h3)); }
                 for (int r = from; r < st; r += 4) {
                     const V u = V::load(l[0]+r), w = V::load(l[1]+r); fnma(h0, w, fnma(g0, u, V::load(q0+r))).store(q0+r); fnma(h1, w, fnma(g1, u, V::load(q1+r))).store(q1+r); fnma(h2, w, fnma(g2, u, V::load(q2+r))).store(q2+r); fnma(h3, w, fnma(g3, u, V::load(q3+r))).store(q3+r);
                 }
@@ -1486,7 +1525,12 @@ private:
         if (bits(fine) != 15) return false;                     // also when it is no number at all
         double* b = J+N*st; int c = N;
         auto put = [&](int k, V t) { if constexpr (C == 1) _mm_store_sd(x+k, _mm256_castpd256_pd128(t.x)); else _mm_store_pd(x+2*k, _mm256_castpd256_pd128(t.x)); };
-        if (N&1) { c--; const V t = wide<C>(b+c*C)/wide<C>(J+c*st+c*C); put(c, t); for (int r = 0; r < c*C; r += 4) fnma(t, V::load(J+c*st+r), V::load(b+r)).store(b+r); }
+        if (N&1) {
+            c--; V t;
+            if constexpr (C == 1) t = V(b[c]/J[c*st+c]);
+            else { const __m128d t2 = _mm_div_pd(_mm_loadu_pd(b+2*c), _mm_loadu_pd(J+c*st+2*c)); t = _mm256_set_m128d(t2, t2); }
+            put(c, t); for (int r = 0; r < c*C; r += 4) fnma(t, V::load(J+c*st+r), V::load(b+r)).store(b+r);
+        }
         while (c) {
             c -= 2; const __m256d* z = turn[c/2]; const V g = wide<C>(b+c*C), h = wide<C>(b+(c+1)*C), s = fma(z[0], g, V(z[1])*h), t = fma(z[2], g, V(z[3])*h); put(c, s); put(c+1, t);
             const double *p = J+c*st, *q = p+st; for (int r = 0; r < c*C; r += 4) fnma(t, V::load(q+r), fnma(s, V::load(p+r), V::load(b+r))).store(b+r);
@@ -1510,7 +1554,7 @@ private:
             for (Wave& w : waves) { const double t = w.next(); for (int s = 0; s < C; s++) *to++ = t; }
             for (size_t k = 0; k < logic[0].size(); k++) for (int j = 0; j < logic[0][k].outs(); j++) for (int s = 0; s < C; s++) *to++ = logic[s][k].give[j];
         }
-        double before[2] = {}; for (int s = 0; s < C; s++) { before[s] = x[C+s]; x[C+s] = u[s]; } alignas(32) static const double none[4*MAXP+MAXX+2*MAXF+8] = {}; mul<C, C == 2>(a4, A.data(), x, none, room);
+        double before[2] = {}; for (int s = 0; s < C; s++) { before[s] = x[C+s]; x[C+s] = u[s]; } alignas(32) static const double none[4*MAXP+MAXX+2*MAXF+8] = {}; mul<C, C == 2, false>(a4, A.data(), x, none, room);
         for (int g = 0; g < nv; g++) {                                     // start from the trend, bent like the last change where the trend is steady; a part that does nothing may go far
             const V t = v[g], d = t-vold[g], bend = d-dold[g], e = pick(steady[g]|less(vabs(bend), V(.5)*vabs(d)), d+bend, d), half = .5; vold[g] = t; dold[g] = d;
             const V hi = vmax(lead[g], half*(idle[g]-t)), lo = vmin(-lead[g], vmin(pick(less(t, 0.), sink[g], 0.), -(half*(both[g]+t)))); v[g] = t+vmin(vmax(e, lo), hi);
