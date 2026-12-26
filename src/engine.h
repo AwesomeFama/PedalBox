@@ -289,7 +289,7 @@ struct Friction {
             const __m256d e = _mm256_load_pd(stiff+k), c = _mm256_load_pd(limit+k), f = _mm256_fmadd_pd(e, d, _mm256_load_pd(push+k)), g = _mm256_max_pd(_mm256_xor_pd(c, minus), _mm256_min_pd(c, f));
             sum = _mm256_add_pd(sum, g); hold = _mm256_add_pd(hold, _mm256_and_pd(e, _mm256_cmp_pd(f, g, _CMP_EQ_OQ)));
         }
-        alignas(32) double s[4], h[4]; _mm256_store_pd(s, sum); _mm256_store_pd(h, hold); slope = h[0]+h[1]+h[2]+h[3]-share; return s[0]+s[1]+s[2]+s[3]-share*x;
+        slope = hsum(hold)-share; return hsum(sum)-share*x;
     }
     void follow(double x) { for (int k = 0; k < COUNT; k++) push[k] = std::clamp(push[k]+stiff[k]*(x-was), -limit[k], limit[k]); was = x; }
     void rest() { std::fill(push, push+COUNT, 0.); was = 0; }
@@ -400,12 +400,14 @@ inline void device(const Device& d, const double* v, double* i, double* G, doubl
 struct alignas(32) Quad { double x[4]; Quad(double a = 0) : x{a, a, a, a} {} operator V() const { return V::load(x); } void set(int l, int sides, double a) { for (int s = 0; s < sides; s++) x[l*sides+s] = a; } };
 
 struct Depletion {                                                         // the charge of four pn junctions; above fc*vj it is a parabola a+b*u+c*u*u
-    Quad vj = 1, m = -.5, e = .5, q0, c0, a, b, c;
+    Quad vj = 1, m = -.5, e = .5, q0, c0, a, b, c; bool any = false;
     void set(int l, int n, const Junction& s, double kq) {
+        if (s.c0 == 0) return; any = true;
         const double x = s.fc*s.vj, k = kq*s.c0; vj.set(l, n, 1/s.vj); m.set(l, n, -s.m); e.set(l, n, x); q0.set(l, n, s.vj*k/(1-s.m)); c0.set(l, n, k);
         a.set(l, n, k*(s.f1-(s.f3*x+s.m/(2*s.vj)*x*x)/s.f2)); b.set(l, n, k*s.f3/s.f2); c.set(l, n, k*s.m/(2*s.vj)/s.f2);
     }
     __forceinline void at(V u, V& q, V& dq) const {
+        if (!any) { q = dq = 0.; return; }
         const V x = vmax(V(1.)-u*vj, 1e-3), s = vexp(m*vlog(x)), low = less(u, e);
         q = pick(low, q0*(V(1.)-x*s), fma(fma(c, u, b), u, a)); dq = pick(low, c0*s, fma(V(c)+c, u, b));
     }
@@ -453,12 +455,12 @@ struct alignas(32) Bipolars : Coupled {
     void run(const V* v, const V* past, V* i, V* q) {
         const V v0 = v[at], v1 = v[at+1], one = 1., g = GMIN, Is = is, kf = nf, kr = nr;
         const V ef = vexp(vmin(v0*kf, 60.)), er = vexp(vmin(v1*kr, 60.)), f = Is*(ef-one), r = Is*(er-one), gf = Is*ef*kf, gr = Is*er*kr;
-        const V q1 = one/(one-v1*ivaf-v0*ivar), qq = q1*q1, w = vsqrt(vmax(one+V(4.)*(f*ikf+r*ikr), 1e-12)), y = (one+w)*V(.5), k = q1/w;
-        const V da = qq*ivar*y+k*gf*ikf, db = qq*ivaf*y+k*gr*ikr, iqb = one/(q1*y), t = (f-r)*iqb, ta = (gf-t*da)*iqb, tb = -(gr+t*db)*iqb;
+        const V inv_q1 = one-v1*ivaf-v0*ivar, q1 = one/inv_q1, qq = q1*q1, w = vsqrt(vmax(one+V(4.)*(f*ikf+r*ikr), 1e-12)), y = (one+w)*V(.5), k = q1/w;
+        const V da = qq*ivar*y+k*gf*ikf, db = qq*ivaf*y+k*gr*ikr, iqb = inv_q1/y, t = (f-r)*iqb, ta = (gf-t*da)*iqb, tb = -(gr+t*db)*iqb;
         V be = f*bf, gbe = gf*bf, bc = r*br, gbc = gr*br;
         if (leak) { const V a = V(ise)*vexp(vmin(v0*ne, 60.)), b = V(isc)*vexp(vmin(v1*nc, 60.)); be = be+a-ise; gbe = gbe+a*ne; bc = bc+b-isc; gbc = gbc+b*nc; }
         V Q[2], C[2]; ja.at(v0, Q[0], C[0]); jb.at(v1, Q[1], C[1]); const V T = pick(less(0., v0), tf, 0.)*iqb;
-        Q[0] = Q[0]+T*f; Q[1] = Q[1]+V(tr)*r; H[0] = C[0]+T*(gf-f*da*iqb); H[1] = -T*f*db*iqb; H[2] = C[1]+V(tr)*gr; q[at] = Q[0]; q[at+1] = Q[1];
+        Q[0] = fma(T, f, Q[0]); Q[1] = fma(tr, r, Q[1]); H[0] = fma(T, fnma(f*da, iqb, gf), C[0]); H[1] = -T*f*db*iqb; H[2] = fma(tr, gr, C[1]); q[at] = Q[0]; q[at+1] = Q[1];
         i[at] = t+be+g*v0+Q[0]-past[at]; i[at+1] = bc-t+g*v1+Q[1]-past[at+1]; G[0] = ta+gbe+g+H[0]; G[1] = tb+H[1]; G[2] = -ta; G[3] = gbc-tb+g+H[2]; split();
     }
 };
@@ -467,7 +469,8 @@ struct alignas(32) Jfets : Coupled {
     Quad is, k = 1/VT, beta, vto, lambda; Depletion ja, jb;
     void add(const Device& d, int l, int n, double kq) { is.set(l, n, d.is); k.set(l, n, 1/d.nf); beta.set(l, n, d.beta); vto.set(l, n, d.vto); lambda.set(l, n, d.lambda); ja.set(l, n, d.ja, kq); jb.set(l, n, d.jb, kq); }
     void run(const V* v, const V* past, V* i, V* q) {
-        const V v0 = v[at], v1 = v[at+1], g = GMIN, es = V(is)*vexp(vmin(v0*k, 100.)), ed = V(is)*vexp(vmin(v1*k, 100.)), back = less(v0, v1);
+        const V v0 = v[at], v1 = v[at+1], g = GMIN, u0 = v0*k, u1 = v1*k, back = less(v0, v1);
+        const V es = bits(less(-45., u0)) ? V(is)*vexp(vmin(u0, 100.)) : V(0.), ed = bits(less(-45., u1)) ? V(is)*vexp(vmin(u1, 100.)) : V(0.);
         const V u = vabs(v0-v1), x = vmax(vmax(v0, v1)-vto, 0.), y = vmin(x, u), b = V(beta)*fma(lambda, u, 1.), z = y*(x+x-y), gm = V(2.)*b*y, gds = V(2.)*b*(x-y)+V(lambda)*beta*z, id = b*z, all = gm+gds;
         const V a = pick(back, gds, all), c = pick(back, all, gds), s = pick(back, -id, id); V Q[2]; ja.at(v0, Q[0], H[0]); jb.at(v1, Q[1], H[2]); H[1] = 0.; q[at] = Q[0]; q[at+1] = Q[1];
         i[at] = s+es-is+g*v0+Q[0]-past[at]; i[at+1] = ed-is-s+g*v1+Q[1]-past[at+1]; G[0] = a+es*k+g+H[0]; G[1] = -c; G[2] = -a; G[3] = c+ed*k+g+H[2]; split();
@@ -476,13 +479,14 @@ struct alignas(32) Jfets : Coupled {
 
 // Triodes of Dempwolf and Zoelzer. No charges: the capacitances of a tube are ordinary capacitors.
 struct alignas(32) Triodes : Pack {
-    Quad cg = 1, xg = 1, gg, ig0, c = 1, ex = 1, g, mu = 1; V G[3];        // the grid against itself; the plate against the grid and itself
-    void add(const Device& d, int l, int n, double) { cg.set(l, n, d.cg); xg.set(l, n, d.xg); gg.set(l, n, d.gg); ig0.set(l, n, d.ig0); c.set(l, n, d.c); ex.set(l, n, d.ex); g.set(l, n, d.g); mu.set(l, n, 1/d.mu); }
-    static __forceinline V power(V z, V c, V p, V k, V& slope) {           // k*(log(1+exp(z))/c)^p and its slope against z/c
-        const V one = 1., e = vexp(vmin(z, 700.)), x = vmax(pick(less(40., z), z, vlog(one+e)), 1e-30)/c, y = k*vexp(p*vlog(x)); slope = p*y/x*(e/(one+e)); return y;
+    Quad cg = 1, xg = 1, xgm1, gg, ig0, c = 1, ex = 1, exm1, g, mu = 1; V G[3];   // the grid against itself; the plate against the grid and itself
+    void add(const Device& d, int l, int n, double) { cg.set(l, n, d.cg); xg.set(l, n, d.xg); xgm1.set(l, n, d.xg-1); gg.set(l, n, d.gg/std::pow(d.cg, d.xg)); ig0.set(l, n, d.ig0); c.set(l, n, d.c); ex.set(l, n, d.ex); exm1.set(l, n, d.ex-1); g.set(l, n, d.g/std::pow(d.c, d.ex)); mu.set(l, n, 1/d.mu); }
+    static __forceinline V power(V z, V c, V pm1, V p, V k, V& slope) {    // k*(log(1+exp(z)))^p (with k already divided by c^p) and its slope against z/c
+        const V one = 1., e = vexp(vmin(z, 40.)), sp = vmax(pick(less(40., z), z, vlog(one+e)), 1e-30), pm = k*vexp(pm1*vlog(sp)); slope = (p*c*pm*e)/(one+e); return pm*sp;
     }
     void run(const V* v, const V*, V* i, V*) {
-        const V v0 = v[at], v1 = v[at+1], leak = GMIN; V sg, sk; const V ig = power(v0*cg, cg, xg, gg, sg)+ig0, ik = power(V(c)*fma(v1, mu, v0), c, ex, g, sk);
+        const V v0 = v[at], v1 = v[at+1], leak = GMIN, zg = v0*cg; V sg = 0., sk;
+        const V ig = (bits(less(-28., zg)) ? power(zg, cg, xgm1, xg, gg, sg) : V(0.))+ig0, ik = power(V(c)*fma(v1, mu, v0), c, exm1, ex, g, sk);
         i[at] = fma(leak, v0, ig); i[at+1] = fma(leak, v1, ik-ig); G[0] = sg+leak; G[1] = sk-sg; G[2] = fma(sk, mu, leak);
     }
     void carry(const V* dv, V* i, V*) const { const V a = dv[at], b = dv[at+1]; i[at] = i[at]+G[0]*a; i[at+1] = i[at+1]+G[1]*a+G[2]*b; }
@@ -491,24 +495,27 @@ struct alignas(32) Triodes : Pack {
 };
 
 struct alignas(32) Korens : Triodes {                                      // Koren's: c is his kp, g is 2/kg1
-    Quad kvb = 1;
-    void add(const Device& d, int l, int n, double) { cg.set(l, n, d.cg); xg.set(l, n, d.xg); gg.set(l, n, d.gg); c.set(l, n, d.kp); ex.set(l, n, d.ex); g.set(l, n, 2/d.kg1); mu.set(l, n, 1/d.mu); kvb.set(l, n, d.kvb); }
+    Quad kvb = 1, ic = 1;
+    void add(const Device& d, int l, int n, double) { cg.set(l, n, d.cg); xg.set(l, n, d.xg); xgm1.set(l, n, d.xg-1); gg.set(l, n, d.gg/std::pow(d.cg, d.xg)); c.set(l, n, d.kp); ic.set(l, n, 1/d.kp); ex.set(l, n, d.ex); exm1.set(l, n, d.ex-1); g.set(l, n, 2/d.kg1); mu.set(l, n, 1/d.mu); kvb.set(l, n, d.kvb); }
     void run(const V* v, const V*, V* i, V*) {
-        const V v0 = v[at], v1 = v[at+1], one = 1., none = 0., leak = GMIN, vp = vmax(v1, 0.), w = one/vsqrt(fma(vp, vp, kvb)), t = v0*w, z = V(c)*(t+mu); V sg; const V ig = power(v0*cg, cg, xg, gg, sg);
-        const V e = vexp(vmin(z, 700.)), sp = pick(less(40., z), z, vlog(one+e))/c, on = e/(one+e)*vp*w, y = vmax(vp*sp, 1e-30), ip = pick(less(none, v1), V(g)*vexp(V(ex)*vlog(y)), none), s = V(ex)*ip/y;
+        const V v0 = v[at], v1 = v[at+1], one = 1., none = 0., leak = GMIN, vp = vmax(v1, 0.), w = one/vsqrt(fma(vp, vp, kvb)), t = v0*w, z = V(c)*(t+mu), zg = v0*cg;
+        V sg = 0.; const V ig = bits(less(-28., zg)) ? power(zg, cg, xgm1, xg, gg, sg) : V(0.);
+        const V e = vexp(vmin(z, 40.)), sp = pick(less(40., z), z, vlog(one+e))*ic, on = e/(one+e)*vp*w, y = vmax(vp*sp, 1e-30);
+        const V pm = pick(less(none, v1), V(g)*vexp(V(exm1)*vlog(y)), none), ip = pm*y, s = V(ex)*pm;
         i[at] = fma(leak, v0, ig); i[at+1] = fma(leak, v1, ip); G[0] = sg+leak; G[1] = s*on; G[2] = fma(s, sp-on*t*vp*w, leak);
     }
 };
 
 struct alignas(32) Pentodes : Pack {                                       // Koren's
-    Quad mu = 1, ex = 1, k1, k2, kp = 1, kvb = 1, rgk, vg, kn = 1; V G[6]; // the grid; the screen against grid and screen; the plate against all three
-    void add(const Device& d, int l, int n, double) { mu.set(l, n, 1/d.mu); ex.set(l, n, d.ex); k1.set(l, n, 2/d.kg1); k2.set(l, n, 1/d.kg2); kp.set(l, n, d.kp); kvb.set(l, n, 1/d.kvb); rgk.set(l, n, 1/d.rgk); vg.set(l, n, d.vg); kn.set(l, n, d.kn); }
+    Quad mu = 1, ex = 1, exm1, k1, k2, kp = 1, ikp = 1, kvb = 1, rgk, vg, kn = 1, r2w; V G[6];   // the grid; the screen against grid and screen; the plate against all three
+    void add(const Device& d, int l, int n, double) { mu.set(l, n, 1/d.mu); ex.set(l, n, d.ex); exm1.set(l, n, d.ex-1); k1.set(l, n, 2/d.kg1); k2.set(l, n, 1/d.kg2); kp.set(l, n, d.kp); ikp.set(l, n, 1/d.kp); kvb.set(l, n, 1/d.kvb); rgk.set(l, n, 1/d.rgk); vg.set(l, n, d.vg); kn.set(l, n, d.kn); r2w.set(l, n, .5/(d.rgk*d.kn)); }
     void run(const V* v, const V*, V* i, V*) {
-        const V u0 = v[at], u1 = v[at+1], u2 = v[at+2], one = 1., none = 0., leak = GMIN, m = mu, p = ex, r = rgk, w = kn, kinv = one/kp;
-        const V a = u0-vg, b = vmax(a+w, 0.), h = V(.5)*b*r/w, on = less(w, a), ig = pick(on, a*r, V(.5)*b*h), gg = pick(on, r, h);
-        const V x = fma(u1, m, u0), xs = vmax(x, 1e-30), is = pick(less(none, x), V(k2)*vexp(p*vlog(xs)), none), gs = p*is/xs;
-        const V vs = vmax(u1, 1e-9), vp = vmax(u2, 0.), t = u0/vs, z = V(kp)*(m+t), e = vexp(vmin(z, 700.)), sp = pick(less(40., z), z, vlog(one+e))*kinv, sg = e/(one+e);
-        const V y = vmax(vs*sp, 1e-30), go = pick(less(none, u1), pick(less(none, u2), k1, none), none), all = go*vexp(p*vlog(y)), s = vp*kvb, shape = vatan(s), g = p*all/y*shape;
+        const V u0 = v[at], u1 = v[at+1], u2 = v[at+2], one = 1., none = 0., leak = GMIN, m = mu, p = ex, pm1 = exm1, r = rgk, w = kn;
+        const V a = u0-vg, b = vmax(a+w, 0.), h = b*r2w, on = less(w, a), ig = pick(on, a*r, V(.5)*b*h), gg = pick(on, r, h);
+        const V x = fma(u1, m, u0); V is = 0., gs = 0.;
+        if (bits(less(none, x))) { const V xs = vmax(x, 1e-30), pm = pick(less(none, x), V(k2)*vexp(pm1*vlog(xs)), none); is = pm*xs; gs = p*pm; }
+        const V vs = vmax(u1, 1e-9), vp = vmax(u2, 0.), t = u0/vs, z = V(kp)*(m+t), e = vexp(vmin(z, 40.)), sp = pick(less(40., z), z, vlog(one+e))*ikp, sg = e/(one+e);
+        const V y = vmax(vs*sp, 1e-30), go = pick(less(none, u1), pick(less(none, u2), k1, none), none), pm = go*vexp(pm1*vlog(y)), all = pm*y, s = vp*kvb, shape = vatan(s), g = p*pm*shape;
         i[at] = fma(leak, u0, ig); i[at+1] = fma(leak, u1, is); i[at+2] = fma(leak, u2, all*shape);
         G[0] = gg+leak; G[1] = gs; G[2] = fma(gs, m, leak); G[3] = g*sg; G[4] = g*(sp-sg*t); G[5] = fma(all*kvb, one/fma(s, s, one), leak);
     }
@@ -532,9 +539,10 @@ struct alignas(32) Amplifiers : Pack {                                     // tr
 
 // Whatever is rare is worked out one by one: cores, filaments and their photocells, or else MOSFETs, Child and Langmuir's triodes and photocells, whose first current does not mind the second voltage.
 struct alignas(32) Others : Pack {
-    Device d[4] = {}; int size = 0; double kq = 0; V G[3] = {}, H = 0.;
-    void add(const Device& x, int l, int n, double k) { size = x.size(); kq = k; for (int s = 0; s < n; s++) { d[l*n+s] = x; d[l*n+s].held = x.kind == 'O'; } }
+    Device d[4] = {}; int size = 0; double kq = 0; V G[3] = {}, H = 0.; bool resistors = true;
+    void add(const Device& x, int l, int n, double k) { size = x.size(); kq = k; resistors &= x.kind == 'R'; for (int s = 0; s < n; s++) { d[l*n+s] = x; d[l*n+s].held = x.kind == 'O'; } }
     void run(const V* v, const V* past, V* i, V* q) {
+        if (resistors) { Quad g; for (int l = 0; l < 4; l++) g.x[l] = d[l].kind ? d[l].g-d[l].c : 0.; G[0] = g; i[at] = G[0]*v[at]; return; }
         const double *a = (const double*)(v+at), *b = a+4; Quad I[2], Q, g[3], h;
         for (int l = 0; l < 4; l++) if (d[l].kind) {
             const double u[2] = {a[l], size > 1 ? b[l] : 0}; double j[2] = {}, G[4] = {}, c[2] = {}, H[4] = {}; pedal::device(d[l], u, j, G, c, H);
@@ -1158,8 +1166,8 @@ private:
 
     static bool finite(double x) { return (std::bit_cast<unsigned long long>(x)>>52&2047) != 2047; }   // std::isfinite may be left out under /fp:fast
     static double dot(const double* a, const double* b, int n) {
-        V s, t; for (int k = 0; k < n; k += 8) { s = fma(V::any(a+k), V::any(b+k), s); t = fma(V::any(a+k+4), V::any(b+k+4), t); }
-        alignas(32) double x[4]; (s+t).store(x); return x[0]+x[1]+x[2]+x[3];
+        V s, t, u, v; for (int k = 0; k < n; k += 16) { s = fma(V::any(a+k), V::any(b+k), s); t = fma(V::any(a+k+4), V::any(b+k+4), t); u = fma(V::any(a+k+8), V::any(b+k+8), u); v = fma(V::any(a+k+12), V::any(b+k+12), v); }
+        return hsum((s+t)+(u+v));
     }
 
     // --- One step for C sides at once ---
@@ -1224,7 +1232,7 @@ private:
     // What such a step leaves of f is worked out with the slopes of now and goes through S again, until what is left is far below what Newton's method leaves anyway.
     // That takes one or two rounds. When it does not work out, the step is solved the ordinary way and followed by a new inverse; when inverses do not last, that waits longer and longer.
     static constexpr int ENOUGH = 8, ROUNDS = 3; static constexpr double REST = 1e-5;   // unknowns from which on it pays; rounds at most; the part of the tolerance that may be left
-    static __forceinline double most(V a) { alignas(32) double b[4]; a.store(b); return std::max(std::max(b[0], b[1]), std::max(b[2], b[3])); }
+    static __forceinline double most(V a) { return hmax(a); }
     template<int C> void gather(const double* from, double* to) const { for (int k = 0; k < NP; k++) for (int s = 0; s < C; s++) to[k*C+s] = from[slot[k]*C+s]; }
     template<int C> bool reuse(const double* f, V* dv) {
         const int wide4 = 4*nv; alignas(32) double c[MAXP*C+4], r[4*MAXP]; static const double none[4*MAXP] = {}; V now[MAXP], charge[MAXP], big = 0.; auto column = [&](int k) { return S+k*wide4; };
