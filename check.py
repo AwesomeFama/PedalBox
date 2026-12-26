@@ -169,7 +169,7 @@ tested = lambda n: q if (q := HERE/f'tests/{n}.txt').exists() else where(n)/'ped
 
 def device_truth(a):
     n, k = a; u = feed(SPANS[SPAN]); d = deck(tested(n), **k); d[1] += {'Desolate Fuzz': ' rshunt=1e12', 'Muffin Factory': ' rshunt=2e13'}.get(n, '')   # capacitors at open switches; 2e13 also puts the Muffin's LEDs, which hardly leak, at the engine's own rest voltage
-    return old.cached('box_'+n+'_'+'_'.join(map(str, k.values())), u, {}, deck=d, step=2e-6, reltol=1e-4)
+    return kept('box_'+n+'_'+'_'.join(map(str, k.values())), u, d, step=2e-6, reltol=1e-4)
 
 def devices():
     """JFET, triode, PNP and diode circuits, and a pedal with JFETs, against ngspice with the same equations."""
