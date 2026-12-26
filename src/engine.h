@@ -581,9 +581,10 @@ struct Line {
     int source, tap, sweep = -1, control = -1; bool by = false; double lo = 0, hi = 0;   // tap, sweep: which voltage goes in and which moves the delay; by: tap `sweep` is a current that sets it
     double target = 0, current = 0, bend = 1, stretch = 0, rate = 0; vector<double> ring; size_t mask = 0, at = 0;
     int cells = 0, terms = 1, ticks = 0; double full = 1e9, k2 = 0, k3 = 0, k3s = 0, gain = 1, base = 0, scale = 0, longest = 0, left[12] = {1};
-    double phase = 0, held = 0, before = 0, mid = 0, when[TICKS] = {};
+    double phase = 0, held = 0, before = 0, mid = 0, when[TICKS] = {}; double fixed = -1, share[4] = {}; size_t back = 0;   // the delay that share and back are for: what each of four samples counts, and where they start
     void open(double r) {
-        rate = r; size_t n = 1; const double need = cells ? cells+2.*TICKS+12 : std::ceil(hi*rate)+8; while (n < need) n *= 2; ring.assign(n, 0); mask = n-1; stretch = hi > lo ? std::log(hi/lo) : 0; longest = cells ? 1e12 : (double)n-4;
+        rate = r; size_t n = 1; const double need = cells ? cells+2.*TICKS+12 : std::ceil(hi*rate)+8; while (n < need) n *= 2; ring.assign(n+3, 0); mask = n-1; fixed = -1;   // the first three once more at the end, so that four in a row can be read anywhere
+        stretch = hi > lo ? std::log(hi/lo) : 0; longest = cells ? 1e12 : (double)n-4;
     }
     void chip(const Model& m, const string& name) {
         const bool echo = m.type == "echo"; cells = (int)std::lround(echo ? m.get("cells", 44000) : m.get("stages", 1024)/2); if (cells < 64 || cells > 1<<20) throw Error(name+": 128 to two million stages");   // two buckets per sample
@@ -605,12 +606,14 @@ struct Line {
             }
             return sum+held*(1-from);
         }
-        const double whole = std::floor(d), f = d-whole; const size_t j = at-(size_t)whole; const double *r = ring.data(), x = r[j&mask]; if (f == 0) return x;
-        const double y = r[(j-1)&mask]; if (whole < 2) return x+f*(y-x);
-        const double p = 1+f, b = p-2, c = p-3; return -f*b*c/6*r[(j+1)&mask]+p*b*c/2*x-p*f*c/2*y+p*f*b/6*r[(j-2)&mask];   // third order through four samples
+        if (d != fixed) {                                                  // third order through four samples, or a straight line where the next sample is not there yet
+            fixed = d; const double whole = std::floor(d), f = d-whole, p = 1+f, b = p-2, c = p-3; back = (size_t)whole+2;
+            if (whole < 2) { share[0] = 0; share[1] = f; share[2] = 1-f; share[3] = 0; } else { share[0] = p*f*b/6; share[1] = -p*f*c/2; share[2] = p*b*c/2; share[3] = -f*b*c/6; }
+        }
+        return hsum(V::any(share)*V::any(ring.data()+(at-back&mask)));
     }
     void write(double x) {
-        if (!cells) { ring[at++&mask] = x; return; }
+        if (!cells) { const size_t k = at++&mask; ring[k] = x; if (k < 3) ring[k+mask+1] = x; return; }
         const double k = k3+k3s*current/rate; for (int e = 0; e < ticks; e++) { const double u = std::clamp(before+(x-before)*when[e]-mid, -full, full); ring[at++&mask] = mid+gain*u*(1-u*(k2+u*k)); }
         before = x;
     }
