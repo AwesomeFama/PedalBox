@@ -38,7 +38,7 @@ template<class T, int N> struct Ring {                                     // on
 
 class View;
 struct Box {
-    clap_plugin plugin; const clap_host* host; const clap_host_params* params = nullptr; const clap_host_state* state = nullptr; const clap_host_gui* gui = nullptr; const clap_host_latency* delay = nullptr;
+    clap_plugin plugin; const clap_host* host; const clap_host_params* params = nullptr; const clap_host_state* state = nullptr; const clap_host_gui* gui = nullptr; const clap_host_latency* delay = nullptr; const clap_host_posix_fd_support* posixFd = nullptr; const clap_host_timer_support* timer = nullptr;
     // main thread
     pedal::Pedal pedal; box::fs::path file, dir; string problem; bool changed = false; double rate = 48000; bool active = false; int64_t built = 0; int told = -1; View* view = nullptr;   // built: the form of the newest rig; told: the latency the host knows, -1 before it asked
     // shared
@@ -182,7 +182,13 @@ struct Box {
 static Box& self(const clap_plugin* p) { return *(Box*)p->plugin_data; }
 static box::fs::path here;                                                 // where the plugin file is
 
-#include "window.h"
+#ifdef _WIN32
+#include "ui_win.h"
+#endif
+#include "ui.h"
+
+static const clap_plugin_posix_fd_support POSIX_FD = {[](const clap_plugin* p, int fd, uint32_t flags) { if (self(p).view) self(p).view->onFd(fd, flags); }};
+static const clap_plugin_timer_support TIMER = {[](const clap_plugin* p, uint32_t id) { if (self(p).view) self(p).view->onHostTimer(id); }};
 
 // --- Sound ----------------------------------------------------------------------------------------
 static bool activate(const clap_plugin* p, double rate, uint32_t, uint32_t) {
@@ -285,7 +291,7 @@ static const clap_plugin_descriptor ABOUT = {{1, 2, 0}, "pcbstuff.pedal-box", "P
 
 static const clap_plugin TABLE = {&ABOUT, nullptr,
     [](const clap_plugin* p) {
-        Box& b = self(p); b.params = (const clap_host_params*)b.host->get_extension(b.host, "clap.params"); b.state = (const clap_host_state*)b.host->get_extension(b.host, "clap.state"); b.gui = (const clap_host_gui*)b.host->get_extension(b.host, "clap.gui"); b.delay = (const clap_host_latency*)b.host->get_extension(b.host, "clap.latency");
+        Box& b = self(p); b.params = (const clap_host_params*)b.host->get_extension(b.host, "clap.params"); b.state = (const clap_host_state*)b.host->get_extension(b.host, "clap.state"); b.gui = (const clap_host_gui*)b.host->get_extension(b.host, "clap.gui"); b.delay = (const clap_host_latency*)b.host->get_extension(b.host, "clap.latency"); b.posixFd = (const clap_host_posix_fd_support*)b.host->get_extension(b.host, "clap.posix-fd-support"); b.timer = (const clap_host_timer_support*)b.host->get_extension(b.host, "clap.timer-support");
         live::block(); b.dir = box::folder(here); const clap_host_params* q = b.params; b.params = nullptr;   // nothing to rescan yet
         for (auto& f : box::scan(b.dir)) if (f.problem.empty() && b.wear(pedal::load(f.file), f.file, nullptr, false)) break;
         if (!b.engine && b.problem.empty()) b.problem = "No pedals in "+box::utf8(b.dir);
@@ -294,7 +300,7 @@ static const clap_plugin TABLE = {&ABOUT, nullptr,
     [](const clap_plugin* p) { Box* b = &self(p); delete b->view; delete b; }, activate, [](const clap_plugin* p) { self(p).active = false; },
     [](const clap_plugin*) { return true; }, [](const clap_plugin*) {}, [](const clap_plugin* p) { self(p).settle(); }, process,
     [](const clap_plugin*, const char* id) -> const void* {
-        const string s = id; return s == "clap.audio-ports" ? (const void*)&PORTS : s == "clap.params" ? (const void*)&PARAMS : s == "clap.state" ? (const void*)&STATE : s == "clap.latency" ? (const void*)&LATENCY : s == "clap.render" ? (const void*)&RENDER : s == "clap.gui" ? (const void*)&GUI : nullptr;
+        const string s = id; return s == "clap.audio-ports" ? (const void*)&PORTS : s == "clap.params" ? (const void*)&PARAMS : s == "clap.state" ? (const void*)&STATE : s == "clap.latency" ? (const void*)&LATENCY : s == "clap.render" ? (const void*)&RENDER : s == "clap.gui" ? (const void*)&GUI : s == "clap.posix-fd-support" ? (const void*)&POSIX_FD : s == "clap.timer-support" ? (const void*)&TIMER : nullptr;
     },
     [](const clap_plugin* p) { self(p).empty(); self(p).reform(); }};
 
