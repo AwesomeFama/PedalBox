@@ -890,9 +890,19 @@ It gives 160 W with less than 1 % distortion, and 212 to 233 W at 7 to 11 %.
 
 It gives about 190 W up to 5 % distortion, at 100 Hz and at 1 kHz, and 250 to 300 W fully squared.
 
+| Setting | Error against ngspice | Worst 1/3-octave band |
+|---|---|---|
+| As it starts | under 0.0001 % | 0.01 dB |
+| Bright on, Volume and Treble 0.8 | 0.0001 % | 0.03 dB |
+| Variamp range 1, effect full | under 0.0001 % | 0.02 dB |
+| Fuzz on | 0.002 % | 0.05 dB |
+| Fuzz on, Attack and Gain full | 0.022 % | 0.22 dB |
+
+The processor load is about 13 / 27 % (mono / stereo) as it starts, 19 / 33 % with Fuzz on, and 28 / 59 % with Fuzz and Volume full.
+
+- The error is that of the solver, with Load on Resistor. It says nothing about how well the drawing or the transistor models match a real amp.
 - **Against the manual's test voltages:** the preamp, tone controls and Variamp are close, 10 to 20 % off at most places. The fuzz gives 2.55 and 4.1 V where the manual has 2.5 and 5, with the waveforms of its photographs. The file lists the numbers.
-- **Not compared with ngspice**, unlike the other amps. It stops at this file's transistor names that are only digits, such as 40409.
-- **The fuzz is heavy on the processor.** In a rough test on a busy computer, the amp took 55 to 58 % of a core with Fuzz off and 114 % with it on, where the [SVT](#ampeg-svt) took 49 %. So it may crackle.
+- **Simplified:** the 361's six-transistor output stage is a unity buffer with 0.11 ohm, diode rail clamps and a rectified load on the sagging supply (keeping the differential pair, voltage amplifier, Miller cap and bootstrap in full), and the four preamp emitter followers that never clip are a gain and resistance. Against the full 16-transistor circuit that stays within 0.02 to 0.20 % ESR across clean, driven, Variamp, Speaker and Fuzz settings (0.3 to 1.3 dB worst 1/3-octave band when driven; clean THD drops from 0.6–0.9 % to 0.2–0.5 %, leaving one faint high-frequency band 4.3 dB off on Input Low).
 - **Estimated:** all the transistors, for which no published models were found, the resistance of the Variamp's coil, how much the supply sags, and the speaker.
 - **Left out:** the current limiter, which only matters in a short circuit, and the tuning fork.
 - **Speaker** in **Load** is an estimate of the 361's 18 inch speaker. It gives 1.7 dB more at 30 Hz.

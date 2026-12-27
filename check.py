@@ -295,10 +295,11 @@ TUBED = {'Dunlop Cry Baby': [dict(), dict(Filter=0), dict(Filter=1)], 'Fulltone 
          'Ampeg SVT': [dict(), {'Bass select': 2, 'Volume I': .6, 'Range': 0, 'Midrange': 0}, {'Input': 1, 'Jack': 1, 'Ultra low II': 1, 'Volume II': .7}],
          'Marshall 1992 Super Bass': [dict(), {'Input': 1, 'Volume II': .8, 'Treble': .8, 'Middle': 1}, {'Input': 2, 'Volume I': 1, 'Volume II': .6, 'Bass': 1, 'Presence': 1}, {'Volume I': .15}],
          'Hiwatt DR201': [dict(), {'Input': 1, 'Brilliant volume': .8, 'Master volume': .7, 'Treble': .8}, {'Input': 2, 'Normal volume': 1, 'Brilliant volume': 1, 'Master volume': 1, 'Presence': 1}],
+         'Acoustic 360-361': [dict(), {'Bright': 1, 'Volume': .8, 'Treble': .8}, {'Variamp range': 0, 'Variamp effect': 1}, {'Fuzz': 1}, {'Fuzz': 1, 'Fuzz attack': 1, 'Fuzz gain': 1}],
          'Sunn Model T': [dict(), dict(Brite=1, Normal=1, Bass=1, Mid=1, Treble=1, Volume=1, Presence=1), dict(Volume=.15, Presence=0)]}
 
 def tube_feed(n):                                                            # whole amps take ngspice over a minute for each second, so they play the chord alone
-    u = feed(SPANS[SPAN]); return u[int(1.1*SR):int(1.9*SR)] if n in ('Fender 5E3', 'Dumble ODS', 'Vox AC30', 'Marshall JCM800', 'Orange Rockerverb 50', 'Sunn Model T', 'Friedman BE-100', 'Trainwreck Express', 'Marshall 1959 Super Lead', 'Marshall JCM800 2204', 'Marshall 1962 Bluesbreaker', 'Marshall 100W Power Amp', 'Mesa Dual Rectifier Power Amp', 'Fender Twin Reverb Power Amp', 'Diezel VH4 Power Amp', 'Vox AC30-6 Top Boost', 'Soldano SLO-100', 'Mesa Dual Rectifier', 'Mesa Mark IIC+', 'Hiwatt DR103', 'Orange OR120', 'Peavey 5150', 'Ampeg B-15N', 'Ampeg SVT', 'Marshall 1992 Super Bass', 'Hiwatt DR201') else u[SR:2*SR]
+    u = feed(SPANS[SPAN]); return u[int(1.1*SR):int(1.9*SR)] if n in ('Fender 5E3', 'Dumble ODS', 'Vox AC30', 'Marshall JCM800', 'Orange Rockerverb 50', 'Sunn Model T', 'Friedman BE-100', 'Trainwreck Express', 'Marshall 1959 Super Lead', 'Marshall JCM800 2204', 'Marshall 1962 Bluesbreaker', 'Marshall 100W Power Amp', 'Mesa Dual Rectifier Power Amp', 'Fender Twin Reverb Power Amp', 'Diezel VH4 Power Amp', 'Vox AC30-6 Top Boost', 'Soldano SLO-100', 'Mesa Dual Rectifier', 'Mesa Mark IIC+', 'Hiwatt DR103', 'Orange OR120', 'Peavey 5150', 'Ampeg B-15N', 'Ampeg SVT', 'Marshall 1992 Super Bass', 'Hiwatt DR201', 'Acoustic 360-361') else u[SR:2*SR]
 
 SHUNT = [('Marshall JCM800', 0), ('Marshall JCM800', 1), ('Marshall JCM800', 2), ('Fender 5E3', 1), ('Fender 5E3', 2), ('Dumble ODS', 1), ('Dumble ODS', 2), ('Vox AC30', 1), ('Orange Rockerverb 50', 1), ('Orange Rockerverb 50', 2), ('Orange Rockerverb 50', 3), ('Orange Rockerverb 50', 4), ('Friedman BE-100', 1), *((n, i) for n, l in (('Trainwreck Express', 5), ('Marshall 1959 Super Lead', 4), ('Marshall JCM800 2204', 4), ('Marshall 1962 Bluesbreaker', 5), ('Marshall 100W Power Amp', 4), ('Mesa Dual Rectifier Power Amp', 4), ('Fender Twin Reverb Power Amp', 4), ('Diezel VH4 Power Amp', 6)) for i in range(l))]   # here ngspice stops (timestep too small) without 0.1 pF from each node to ground
 
@@ -316,7 +317,7 @@ def still(n):
     if t == s: return f
     OUT.mkdir(parents=True, exist_ok=True); g = OUT/f'still {n}.txt'; g.write_text(t, encoding='utf-8'); return g
 
-GEAR = 'Vox AC30-6 Top Boost', 'Soldano SLO-100', 'Mesa Dual Rectifier', 'Mesa Mark IIC+', 'Hiwatt DR103', 'Orange OR120', 'Peavey 5150', 'Ampeg B-15N', 'Ampeg SVT', 'Marshall 1992 Super Bass', 'Hiwatt DR201'   # with trap ngspice stops at the AC30 with everything full, and takes over 40 minutes for some settings that take 3 so
+GEAR = 'Vox AC30-6 Top Boost', 'Soldano SLO-100', 'Mesa Dual Rectifier', 'Mesa Mark IIC+', 'Hiwatt DR103', 'Orange OR120', 'Peavey 5150', 'Ampeg B-15N', 'Ampeg SVT', 'Marshall 1992 Super Bass', 'Hiwatt DR201', 'Acoustic 360-361'   # with trap ngspice stops at the AC30 with everything full, and takes over 40 minutes for some settings that take 3 so
 
 def tube_truth(a):
     n, k = a; f = netlist(n); d = native(f, **k) if f.suffix == '.cir' else deck(f, **k, **load(n))
