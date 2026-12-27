@@ -27,7 +27,7 @@ USE
 
 - Click the name at the top to choose a pedal.
 - Drag a knob up or down. Shift moves it finely, double click resets it. Click a switch to flip it.
-- Amps and preamps need a cabinet after them, such as an impulse response loader. Without one they sound harsh.
+- Amps, preamps and bass amps need a cabinet after them, such as an impulse response loader. Without one they sound harsh.
 - Set In once for your interface. The plugin takes digital full scale as 5 V peak. If your interface's instrument input clips
   at V volts peak, set In to 20 x log10(V / 5) dB: for 2.5 V that is -6 dB.
 - Automation belongs to a place in the list of knobs, not to a knob's name. Draw it after choosing the pedal.

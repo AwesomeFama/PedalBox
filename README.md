@@ -16,7 +16,8 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 
 | Category | Pedals | What goes in |
 |---|---|---|
-| Amps and preamps | 33 | anything that needs a cabinet after it |
+| Amps and preamps | 33 | anything for guitar that needs a cabinet after it |
+| Bass amps | 1 | bass amps, which need a cabinet after them too |
 | Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 5 | compressors, wahs, EQs and envelope filters |
 | Delays and reverbs | 8 | echoes and reverbs |
@@ -207,7 +208,7 @@ These also play robine-spice's files and models unchanged, except the JCM800 Pre
 
 - **The JCM800 Preamp is corrected after Marshall's drawings** since 2026-12-26. robine-spice's file had two resistors that are not in the amp (47k and 68k), a linear Master and two smaller supply capacitors. Its [circuit file](pedals/Amps%20and%20preamps/JCM800%20Preamp/marshall-jcm800-2203-preamp.cir) lists the changes. The load is from before them.
 - **None of these is shown to sound like the real thing.** robine-spice's own comparisons with captures of the real devices mostly found them different, and we have made none.
-- **The preamps and amps need a cabinet after them**, as an impulse response in the next plugin. A preamp can go through the [Marshall 100W Power Amp](#marshall-100w-power-amp), the [Mesa Dual Rectifier Power Amp](#mesa-dual-rectifier-power-amp), the [Fender Twin Reverb Power Amp](#fender-twin-reverb-power-amp) or the [Diezel VH4 Power Amp](#diezel-vh4-power-amp) first. The whole amps have a **Load** switch, see [Speaker or resistor](#speaker-or-resistor).
+- **The preamps, amps and bass amps need a cabinet after them**, as an impulse response in the next plugin. A preamp can go through the [Marshall 100W Power Amp](#marshall-100w-power-amp), the [Mesa Dual Rectifier Power Amp](#mesa-dual-rectifier-power-amp), the [Fender Twin Reverb Power Amp](#fender-twin-reverb-power-amp) or the [Diezel VH4 Power Amp](#diezel-vh4-power-amp) first. The whole amps have a **Load** switch, see [Speaker or resistor](#speaker-or-resistor).
 - **Volts out differ.** Each of these files says how many volts are digital full scale, chosen so that every amp starts about 6 dB louder than the dry guitar. An amp's own volume knobs start where they sound right, so turning them up still gets loud. Resting the mouse on **Out** shows the volts.
 - **The pedals start at a similar level**, between 3 dB quieter and 8 dB louder than the guitar, through their own volume knobs. At 5 V to full scale both ways they keep their real volts, so one can follow another.
 - **Extreme input costs more.** With 5 V noise or a 5 V tone at 15 kHz the whole amps can need more than a core. With the guitar 20 times louder they do not.
@@ -216,6 +217,8 @@ These also play robine-spice's files and models unchanged, except the JCM800 Pre
 ## Speaker or resistor
 
 The whole amps have a **Load** switch. **Speaker**, where they start, gives the output transformer the impedance of a 12 inch guitar speaker in its cabinet. **Resistor** gives it a plain resistor, as before. Four more positions are real speakers, and with those the **Cabinet** switch sets an open or a closed back. All of it changes what the amp puts out, not the sound of a cabinet, so an impulse response still has to follow.
+
+**The bass amp has only Speaker and Resistor**, and its Speaker is a bass speaker: see [Ampeg B-15N](#ampeg-b-15n). The rest of this section is about the guitar amps.
 
 A speaker's impedance rises at its resonance and in the treble, and a tube amp gives more voltage where it does. With the knobs as they start and a chord, against Resistor:
 
@@ -785,6 +788,30 @@ The power amp gives 130 W at 1 kHz at 8 % distortion, and 165 to 188 W driven ha
 - **Estimated:** the springs, because no data for Roland's Z-3F tank has been found, and the FETs' spread. The reverb is as loud as with the Accutronics 8AB2D1A, which Roland fitted in the later JC-120UT.
 - **Left out:** channel 1, the detector that stops the vibrato when nobody plays, and the sag of the supply.
 - It plays into fixed resistors, which a speaker would change by 0.25 dB at most, needs a cabinet on each side after it, and has not been compared with a real one.
+
+## Ampeg B-15N
+
+[This whole bass amp](pedals/Bass%20amps/Ampeg%20B-15N/pedal.txt) is the 30 W Portaflex, from [Ampeg's own drawing 591722](https://el34world.com/charts/Schematics/files/Ampeg/) of December 1968, revised in 1974. Two 6L6GCs into 8 ohm.
+
+The amp has two equal channels, and this is one of them. **Input** picks its Normal or Bright jack. **Ultra low** cuts everything above the bass by up to 14 dB, so turn Volume up with it. **Ultra high** lifts the treble by up to 7 dB.
+
+With the knobs as they start it gives 42 W up to 5 % distortion, at 100 Hz and at 1 kHz, and about 60 W fully squared.
+
+| Setting | Error against ngspice | Worst 1/3-octave band |
+|---|---|---|
+| As it starts | 0.0001 % | 0.06 dB |
+| Volume full, Ultra high on, Treble 0.8 | 0.0002 % | 0.04 dB |
+| Bright, Ultra low on, Volume 0.7, Bass 0.9 | under 0.0001 % | 0.01 dB |
+| Volume 0.15 | under 0.0001 % | 0.02 dB |
+
+The processor load is about 13 / 18 % (mono / stereo), measured while the computer was busy.
+
+- The error is that of the solver, with Load on Resistor. It says nothing about how well the drawing or the tube models match a real amp.
+- **Why this drawing:** it is the one whose values and voltages can all be read and fit together. Joe Piazza's redraw of the 1968 amp has two resistors that belong to the B-15NF, and the B-15NC of 1964 is another circuit, with cathode bias.
+- **The voltages at idle** are within 16 % of the ones on the drawing.
+- **Estimated, because the drawing does not say:** the output transformer (6.5k), how much the supply sags, and the tapers of the tone knobs.
+- **Speaker** in **Load** is not the guitar speaker of the other amps, but a Jensen C15N in a vented cabinet, calculated from its data sheet. It gives 4 dB more at 120 Hz and 4 to 5 dB more from 3 kHz up. See [Speaker or resistor](#speaker-or-resistor).
+- It needs a cabinet after it and has not been compared with a real one.
 
 ## TTTSNB, whole and in two halves
 
