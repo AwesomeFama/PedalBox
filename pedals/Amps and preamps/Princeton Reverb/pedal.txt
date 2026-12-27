@@ -47,10 +47,10 @@ CGK1 g1 k1 1.6p
 RP1 d a1 100k
 RK1 k1 0 1.5k
 CK1 k1 0 25u
-CT a1 tt 250p
+CTT a1 tt 250p
 RS a1 ts 100k
-CB ts tb .1u
-CM ts tm 47n
+CTB ts tb .1u
+CTM ts tm 47n
 PTREBLE tb vt tt 250k 15A Treble
 PBASS tm tb tb 250k 15A Bass
 RM tm 0 6.8k

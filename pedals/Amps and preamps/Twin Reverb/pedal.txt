@@ -91,7 +91,7 @@ CGK3 g3 e 1.6p
 RP3 d a3 100k
 CP3 a3 m .1u
 PINTENSITY 0 ldr m 50k 15C Intensity
-RMV m pin 220k
+RMIXV m pin 220k
 I1 d 0 1.45m
 I2 d k2 1.45m
 * the Normal channel's output, silent
@@ -123,7 +123,7 @@ CGPN2 gN2 aN2 1.7p
 CGKN2 gN2 k2 1.6p
 RPN2 d aN2 100k
 CN aN2 n 47n
-RMN n pin 220k
+RMIXN n pin 220k
 I1 d 0 1.45m
 I2 d k2 1.45m
 I3 d e 1.3m
