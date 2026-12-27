@@ -2,7 +2,7 @@
 
 Measures a transistor, JFET or diode and writes the `.model` line for it, fitted with the same formulas as the plugin. An Arduino Nano sets three voltages, picks the sense resistors and reads the currents; `tester.py` on the PC does the rest.
 
-**Nobody has built it yet.** The program and the sketch have run against a simulated board only, and the sketch has not been compiled for an Arduino.
+**Nobody has built it yet.** The program and the sketch have run against a simulated board only, and the sketch compiles for the Nano and the Uno but has not run on one.
 
 | It measures | Range |
 |---|---|
