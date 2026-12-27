@@ -81,9 +81,7 @@ void setup() {
   for (uint8_t k = 0; k < 4; k++) { digitalWrite(RELAY[k], LOW); pinMode(RELAY[k], OUTPUT); }
   digitalWrite(TOGETHER, LOW); pinMode(TOGETHER, OUTPUT); for (uint8_t k = 0; k < 2; k++) pinMode(READY[k], INPUT_PULLUP);
   Serial.begin(115200); Wire.begin(); Wire.setClock(400000);
-#if defined(WIRE_HAS_TIMEOUT)
-  Wire.setWireTimeout(25000, true);                                       // microseconds. Without it a stuck bus stops the Nano for good, with the relays closed
-#endif
+  Wire.setWireTimeout(25000, true);                                       // microseconds. Without it a stuck bus stops the Nano for good, with the relays closed. Needs the AVR core 1.8.3 or later: an older one stops with an error here, which is better than leaving it out
   zero();
 }
 

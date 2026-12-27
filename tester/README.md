@@ -80,7 +80,7 @@ The parts with a price come to about 900 kr without shipping.
 
 ## First start
 
-1. Put `firmware/firmware.ino` on the Nano with the Arduino IDE. It needs no libraries.
+1. Put `firmware/firmware.ino` on the Nano with the Arduino IDE. It needs no libraries, only *Arduino AVR Boards* 1.8.3 or later in the Boards Manager.
 2. Leave IC1 and IC2 out of their sockets. Plug in USB, then 12 V. Pin 4 of both sockets should have about 11.7 V, and pin 11 should be ground.
 3. `python -m pip install pyserial`, once. Then `python tester/tester.py check`: it measures the supply and says whether IC1 and IC2 can go in.
 4. Unplug both, put IC1 and IC2 in, and plug in USB first, then 12 V.
