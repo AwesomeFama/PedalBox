@@ -96,6 +96,8 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 ## Add a pedal
 
+For a step-by-step walkthrough from an LTspice schematic (including converter and validation scripts and a copy-paste parts library), see **[BUILDING_PEDALS.md](BUILDING_PEDALS.md)**. For CPU optimization tips on large circuits, see [OPTIMIZATION.md](OPTIMIZATION.md).
+
 1. Make a folder with the pedal's name in one of the categories in `pedals/`.
 2. Write `pedal.txt` in it (below). Copy the parts from the ngspice netlist; most lines are the same.
 3. Optional: put a FaceplateMaker spec in `faceplate/faceplate.json` with the same knob positions, then run `python build.py face "Name"`. It writes `face.png`. Without a picture the plugin draws a plain face with the knob names.
