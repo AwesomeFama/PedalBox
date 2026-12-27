@@ -16,7 +16,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 
 | Category | Pedals | What goes in |
 |---|---|---|
-| Amps and preamps | 28 | anything that needs a cabinet after it |
+| Amps and preamps | 29 | anything that needs a cabinet after it |
 | Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 5 | compressors, wahs, EQs and envelope filters |
 | Delays and reverbs | 8 | echoes and reverbs |
@@ -464,7 +464,7 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 | Figment | 4 V | +4 dB |
 | Mofeta | 1 V | -8 dB |
 | IVP | 0.9 V | -13 dB |
-| TTTSNB | 0.2 V | -22 dB |
+| TTTSNB | 0.1 V | -24 dB |
 
 - **The last three are too weak for it**, as they would be for the real one, which needs 3 V for full power. Turn up their volume, or set Preamp to JCM800, which plays them as if they had more volts: they then come out 3 to 4 dB louder than the guitar.
 - **Pedal** takes digital full scale as 5 V, for a guitar or a pedal straight in.
@@ -497,7 +497,7 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 
 - **Presence hardly does anything in Modern**, because it works on the feedback. That is so in the real amp, whose Red Presence is a part of the preamp.
 - **Rectifier** goes from silicon diodes to the two 5U4 tubes: 2 dB quieter, with more sag.
-- **Other preamps, as they start:** JCM2000 +8 dB, Rockerverb +5, Bassman +6, Figment +4. The Mofeta (-5 dB), IVP (-11) and TTTSNB (-21) are too weak for it. Turn them up, or set Preamp to JCM800, where they come out 3 to 5 dB louder than the guitar.
+- **Other preamps, as they start:** JCM2000 +8 dB, Rockerverb +5, Bassman +6, Figment +4. The Mofeta (-5 dB), IVP (-11) and TTTSNB (-23) are too weak for it. Turn them up, or set Preamp to JCM800, where they come out 3 to 5 dB louder than the guitar.
 - **Power:** 99 W at 7 % distortion and 106 W at 10 %, at 1 kHz into the resistor. With the tubes 61 W at 10 %, which hangs on the estimate of their sag.
 - **Against the whole amp**, with its own preamp taken out and put in front: 0.1 % of the energy differs as it starts. With Gain and Master full it is 5 to 7 %, and up to 1.8 dB in one 1/3-octave band. There the power amp's grid draws current and loads the tone controls, for which 100k stands here.
 
@@ -517,7 +517,7 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 [This power amp](pedals/Amps%20and%20preamps/Fender%20Twin%20Reverb%20Power%20Amp/pedal.txt) is the back half of the Twin Reverb, from [Fender's drawing AB763](https://el34world.com/charts/Schematics/files/Fender/Fender_twin_reverb_ab763.pdf): a 12AT7, four 6L6GCs and the output transformer, into 4 ohm. It goes between a preamp and a cabinet, and **Preamp** and **Volume** work as in the [Marshall 100W Power Amp](#marshall-100w-power-amp). The amp has no Presence and no Master.
 
 - **It clips later than the other two.** It takes about 6 V at the phase inverter to reach full power, where the Marshall takes 3 V and the Mesa in Modern 2 to 3 V. With the JCM800 Preamp, as both start, it is 6 dB louder than the guitar.
-- **Other preamps, as they start:** JCM2000 +12 dB, Rockerverb +5, Bassman +10, Figment +4. The Mofeta (-10 dB), IVP (-15) and TTTSNB (-25) are too weak for it. Turn them up, or set Preamp to JCM800, where they come out about 4 dB louder than the guitar.
+- **Other preamps, as they start:** JCM2000 +12 dB, Rockerverb +5, Bassman +10, Figment +4. The Mofeta (-10 dB), IVP (-15) and TTTSNB (-27) are too weak for it. Turn them up, or set Preamp to JCM800, where they come out about 4 dB louder than the guitar.
 - **Power:** 91 W at 4 % distortion and 103 W at 9 %, at 1 kHz into the resistor. Fender rated the amp at 85 W.
 - **At idle** the voltages are within 4 % of the ones on the drawing, which allows 20 %.
 
@@ -621,7 +621,7 @@ Orange Clean gives 29 W at 1 kHz up to 5 % distortion with its master as it star
 
 ## Mesa Mark IIC+
 
-[This whole amp](pedals/Amps%20and%20preamps/Mesa%20Mark%20IIC%2B/pedal.txt) is the Simul-Class one with the graphic EQ, from [Mesa's own drawing](https://el34world.com/charts/Schematics/files/Mesa_boogie/Boogie_mkiic_plus.pdf). 12AX7s and four 6L6GCs into 8 ohm. The [TTTSNB](#tttsnb-preamp-and-tttsnb-eq) is an op-amp version of its lead channel.
+[This whole amp](pedals/Amps%20and%20preamps/Mesa%20Mark%20IIC%2B/pedal.txt) is the Simul-Class one with the graphic EQ, from [Mesa's own drawing](https://el34world.com/charts/Schematics/files/Mesa_boogie/Boogie_mkiic_plus.pdf). 12AX7s and four 6L6GCs into 8 ohm. The [TTTSNB](#tttsnb-whole-and-in-two-halves) is an op-amp version of its lead channel.
 
 - **Channel:** in Lead, Volume sets how hard the lead tubes are fed. Then come Lead drive and Lead master, and Master as in Rhythm.
 - **Treble, Bass and Middle come before the distortion**, the five EQ sliders after it. Players keep Bass low and add the lows with the EQ. The switches Treble shift, Bass shift, Deep and Lead bright are the pull knobs.
@@ -677,22 +677,26 @@ Rhythm with Master full gives 71 W at 1 kHz up to 5 % distortion, where Mesa rat
 - **Left out:** channel 1, the detector that stops the vibrato when nobody plays, and the sag of the supply.
 - It plays into fixed resistors, which a speaker would change by 0.25 dB at most, needs a cabinet on each side after it, and has not been compared with a real one.
 
-## TTTSNB Preamp and TTTSNB EQ
+## TTTSNB, whole and in two halves
 
-N.E. Williams's TTTSNB (2021) is a Mesa Mark IIC+ lead channel with op-amps in place of tubes. Its two boards are two pedals here, so each can be used alone. For both, put the EQ after the preamp and a cabinet last.
+N.E. Williams's TTTSNB (2021) is a Mesa Mark IIC+ lead channel with op-amps in place of tubes. **TTTSNB is both of its boards in one pedal**, the preamp into the EQ. TTTSNB Preamp and TTTSNB EQ are the same boards apart, to use one alone or put something between them. The preamp needs a cabinet after it.
 
 | Pedal | Built from | Worst error against ngspice, three settings | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|---|
+| TTTSNB | both guides below | 0.0007 % | 0.41 dB | about 17 / 25 % |
 | TTTSNB Preamp | [Main PCB guide](https://kurtballou.com/docs/N.E.W.%20TTTSNB%20Main%20PCB%20Build%20guide.pdf) | 0.0002 % | 0.33 dB | about 6 / 10 % |
 | TTTSNB EQ | [EQ PCB guide](https://kurtballou.com/docs/N.E.W.%20TTTSNB%20EQ%20PCB%20Build%20guide.pdf) | under 0.0001 % | 0.03 dB | about 8 / 12 % |
 
-- **The EQ has two halves, each with its own switch.** EQF-1 has a low boost, a mid cut and a high boost whose frequencies move. Graphic has five fixed bands. At the starting positions both are flat within 1 dB up to 15 kHz.
-- **Clockwise on Mid cuts.** Low and High only boost, Mid only cuts.
+- **The EQ has two halves, each with its own switch.** EQF-1 has a low boost, a mid cut and a high boost whose frequencies move. Graphic has five fixed bands. In TTTSNB EQ both start flat, within 1 dB up to 15 kHz.
+- **TTTSNB starts with the scooped curve a Mark is known for:** about 5 dB up in the bass and treble and 3 dB down around 700 Hz to 1 kHz. EQF-1 is on but does nothing until you turn it up.
+- **Clockwise on Mid cuts.** Low and High only boost, Mid only cuts. In TTTSNB they are called Low boost, Mid cut and High boost.
+- **The preamp starts hot since 2026-12-27:** T-Shift, B-Shift and C-Bright on, Volume 1 and Lead Drive at 0.75. A 30 mV note then comes out with 35 % distortion, before with 0.1 %. For the old sound turn those switches off, both knobs to 0.6 and Lead Volume to 0.3.
+- **Lead Volume starts low**, 3 to 7 dB louder than the dry guitar. At full it gives over 4 V. Into one of the power amps here, turn it up; its Preamp switch at TTTSNB fits the whole pedal too.
 - **The graphic bands are not where their names say.** The guide's part values put them near 100, 370, 700, 1500 and 4400 Hz, not 80, 240, 750, 2200 and 6600. Every resistor and capacitor was checked against the guide's parts list.
 - **Estimated, because the guide does not say:** the colour of the preamp's clipping LEDs (red), and the voltage lost in the chip that makes the negative supply (0.4 V).
-- The preamp's 0.33 dB is at 16 kHz. Below 8 kHz it is under 0.1 dB.
-- The loads were measured on a busy computer, in turns with four of the pedals above, and scaled to their figures.
-- Neither has been compared with a built one.
+- The preamp's 0.33 dB and TTTSNB's 0.41 dB are at 16 kHz. Below 8 kHz both are under 0.1 dB.
+- The loads were measured on a busy computer, in turns with some of the pedals above, and scaled to their figures.
+- None has been compared with a built one.
 
 ## Kewpie Fuzz
 

@@ -1,0 +1,260 @@
+* N.E.W. TTTSNB ("The Thing That Should Not Be"), N.E. Williams 2021, both boards in one: the lead channel of a Mesa Mark IIC+ with op-amps in place of tubes, then its EQ board.
+* Part names and values are those of the build guides' schematics. Parts of the EQ board have an E after the number here, because both boards count from 1:
+*   https://kurtballou.com/docs/N.E.W.%20TTTSNB%20Main%20PCB%20Build%20guide.pdf
+*   https://kurtballou.com/docs/N.E.W.%20TTTSNB%20EQ%20PCB%20Build%20guide.pdf
+* The boards are also two pedals of their own, TTTSNB Preamp and TTTSNB EQ. A change to a circuit belongs in both places.
+*
+* The preamp's output goes straight to the EQ board: EQF-1 first, into the graphic EQ. EQF-1 and Graphic are the footswitches that the guide allows for its two halves.
+* On the board Low boost, Mid cut and High boost are called Low, Mid and High.
+*
+* The guides leave these out, so they are estimates:
+* - The colour of the clipping LEDs D1 and D2, "3mm LED": red is taken.
+* - The supply. An LT1054 on each board makes the negative one from the 9 V; 8.6 V is taken for its loss of about 0.4 V. Its switching noise is left out.
+* - The starting positions of the knobs and switches. The guides give none.
+* Left out because they are not heard: IC3B of the EQ board (not used), the lamps with their resistors, and the capacitors at the supply.
+.pedal "TTTSNB"
+.version 1
+.about "Mark IIC+ style preamp with its EQ, by N.E. Williams, 2021. Needs a cabinet after it"
+.size 163 122
+.led 0 -27
+.foot 0 -48
+.knob "Volume 1"    -52.5   46.5  0.75
+.knob Treble        -31.5   46.5  0.7
+.knob Bass          -10.5   46.5  0.2
+.knob Middle         10.5   46.5  0.3
+.knob "Lead Drive"   31.5   46.5  0.75
+.knob "Lead Volume"  52.5   46.5  0.22
+.switch EQF-1       -63     22.5  "On"  "On" "Off"
+.knob "Low boost"   -42     22.5  0
+.knob "Low freq"    -21     22.5  0.5
+.knob "Mid cut"       0     22.5  0
+.knob "Mid freq"     21     22.5  0.5
+.knob "High boost"   42     22.5  0
+.knob "High freq"    63     22.5  0.5
+.switch Graphic     -63     -1.5  "On"  "On" "Off"
+.knob "80 Hz"       -42     -1.5  0.9
+.knob "240 Hz"      -21     -1.5  0.5
+.knob "750 Hz"        0     -1.5  0.1
+.knob "2.2 kHz"      21     -1.5  0.7
+.knob "6.6 kHz"      42     -1.5  0.9
+.switch T-Shift     -63    -25.5  "On"      "On" "Off"
+.switch B-Shift     -42    -25.5  "On"      "On" "Off"
+.switch C-Bright     42    -25.5  "On"      "On" "Off"
+.switch L-Bright     63    -25.5  "Bright"  "Bright" "Dark"
+.in SRC
+.out OUT
+.volts 5 3
+
+* The guitar side as a buffered pedal or an interface, the supplies, and the next input
+RSOURCE SRC I 1k
+VPLUS VP 0 9
+VMINUS VN 0 -8.6
+RLOAD OUT 0 1Meg
+
+* Input stage, IC1B
+R1 I 0 10Meg
+C3 I A 100n
+R2 A 0 1Meg
+R5 A P1 68k
+C4 P1 0 150p
+X1B P1 M1 O1 VP VN tl072
+R4 M1 0 1.6k
+R3 M1 BS 1.6k
+C2 BS 0 220n
+SB BS BC B-Shift "On"
+C1 BC 0 6.8u
+R6 M1 O1 10k
+
+* Tone controls
+R7 O1 TS 33k
+C5 TS TT 250p
+ST TS TC T-Shift "On"
+C8 TC TT 750p
+R8 TS SL 100k
+C6 SL TB 100n
+C7 SL BB 47n
+P_TREB TB W TT 250k B Treble
+P_BASS BB TB TB 250k A Bass
+P_MIDS 0 BB BB 10k B Middle
+P_VOL1 0 V2 W 1Meg A "Volume 1"
+SC W CB C-Bright "On"
+C27 CB V2 330p
+
+* Second stage, IC1A
+X1A V2 M2 O2 VP VN tl072
+R9 M2 0 1.6k
+R10 M2 K2 1.6k
+C9 K2 0 15u
+R11 M2 O2 10k
+C10 M2 O2 1.2n
+C11 O2 A2 47n
+R12 A2 0 100k
+C12 A2 B2 22n
+R13 B2 LG 680k
+P_LGAIN 0 P3 LG 1Meg A "Lead Drive"
+C14 P3 0 330p
+R16 P3 0 470k
+
+* First lead stage, IC2B, with LEDs
+X2B P3 M3 O3 VP VN tl072
+R14 M3 0 1.6k
+R15 M3 K3 1.6k
+C13 K3 0 1u
+R17 M3 O3 33k
+C15 M3 O3 470p
+D2 M3 O3 led
+D1 O3 M3 led
+R18 O3 DN 10k
+D3 DN DK 1n4148
+D4 DK DN 1n4148
+R19 DK 0 47
+C16 DN E 22n
+R20 E P4 270k
+C18 P4 0 1n
+R24 P4 0 62k
+
+* Second lead stage, IC2A
+X2A P4 M4 O4 VP VN tl072
+R23 M4 0 1.8k
+R25 M4 O4 22k
+C28 M4 O4 1.8n
+SL1 M4 LB L-Bright "Bright"
+R22 LB LC 1.8k
+C17 LC 0 220n
+SL2 M4 LD L-Bright "Dark"
+C29 LD O4 3n
+R27 O4 F 100k
+C19 F G 56n
+R28 G H 220k
+C20 G H 100p
+C21 H 0 300p
+R29 H 0 100k
+P_LVOL 0 P5 H 1Meg A "Lead Volume"
+
+* Output, IC3B and IC3A
+X3B P5 O5 O5 VP VN tl072
+R30 O5 M6 4.7k
+X3A 0 M6 O6 VP VN tl072
+R31 M6 O6 33k
+C22 O6 X 1u
+R32 X PRE 100
+R33 PRE 0 100k
+
+* ---- EQ board. Its input is the preamp's output ----
+S1E PRE EO1 EQF-1 "Off"
+S2E EO1 OUT Graphic "Off"
+
+.only EQF-1 "On"
+* Low, IC5: clockwise boosts
+R6E PRE 0 1Meg
+C1E PRE EA5 100n
+R15E EA5 EP5 1.1k
+R7E EP5 0 1Meg
+C13E EP5 0 180p
+X5AE EP5 EM5 EL5 VP VN tl072
+R18E EM5 EL5 1Meg
+C14E EM5 EL5 470p
+C15E EM5 EL5 47n
+R20E EL5 EF1 2.4k
+P_LFREQA EF2 EF2 EF1 50k C "Low freq"
+P_LFREQB EF3 EF3 EF2 50k C "Low freq"
+R19E EF3 EM5 2.4k
+C16E EF2 EB5 330n
+P_LOW EL5 EW5 0 10k B "Low boost"
+R16E EW5 0 4.7k
+R17E EW5 EQ5 1.1k
+X5BE EQ5 EB5 EB5 VP VN tl072
+
+* Mid, IC6: clockwise cuts
+R22E EL5 EP6 1.1k
+R21E EP6 0 1Meg
+C23E EP6 0 180p
+X6AE EP6 EL6 EL6 VP VN tl072
+C25E EL6 EN6 4.7n
+R27E EL6 EG3 2.4k
+P_MFREQB EG3 EG3 EG2 50k C "Mid freq"
+P_MFREQA EG2 EG2 EG1 50k C "Mid freq"
+R28E EG1 EN6 2.4k
+C26E EG2 EB6 33n
+P_MID EL6 EW6 0 10k B "Mid cut"
+R24E EW6 0 12k
+R25E EW6 EQ6 1.1k
+X6BE EQ6 EB6 EB6 VP VN tl072
+
+* High, IC8: clockwise boosts
+R29E EN6 EP8 1.1k
+R26E EP8 0 1Meg
+C27E EP8 0 180p
+X8AE EP8 EM8 EO1 VP VN tl072
+R32E EM8 EO1 1Meg
+C28E EM8 EO1 100p
+R34E EO1 EH1 2.4k
+P_HFREQ EH1 EH1 EM8 50k C "High freq"
+C29E EM8 EB8 8.2n
+C30E EM8 EB8 10n
+P_HIGH EO1 EW8 EE8 10k B "High boost"
+R30E EW8 EE8 4.7k
+R33E EE8 0 3k
+R31E EW8 EQ8 1.1k
+X8BE EQ8 EB8 EB8 VP VN tl072
+
+.only Graphic "On"
+* Graphic EQ: IC4 between, and a coil made of an op-amp for each band
+R35E EO1 0 1Meg
+C31E EO1 EA4 100n
+R36E EA4 0 1Meg
+X4AE EA4 EL4 EL4 VP VN tl072
+R13E EL4 EP 3.3k
+X4BE EP EM EO4 VP VN tl072
+R14E EM EO4 3.3k
+C17E EM EO4 470p
+R38E EO4 OUT 100
+R37E OUT 0 100k
+P_80 EP EW1 EM 10k B "80 Hz"
+C7E EW1 EJ1 3.3u
+R8E EJ1 EK1 430
+C3E EJ1 EU1 15n
+R1E EU1 0 110k
+X1AE EU1 EK1 EK1 VP VN tl072
+P_240 EP EW2 EM 10k B "240 Hz"
+C8E EW2 EJ2 680n
+R9E EJ2 EK2 300
+C4E EJ2 EU2 5.6n
+R2E EU2 0 160k
+X1BE EU2 EK2 EK2 VP VN tl072
+P_750 EP EW3 EM 10k B "750 Hz"
+C9E EW3 EJ3 330n
+R10E EJ3 EK3 300
+C5E EJ3 EU3 4.7n
+R3E EU3 0 110k
+X2AE EU3 EK3 EK3 VP VN tl072
+P_2K2 EP EW4 EM 10k B "2.2 kHz"
+C10E EW4 EJ4 220n
+R11E EJ4 EK4 620
+C6E EJ4 EU4 1n
+R4E EU4 0 82k
+X2BE EU4 EK4 EK4 VP VN tl072
+P_6K6 EP EW7 EM 10k B "6.6 kHz"
+C12E EW7 EJ7 47n
+R12E EJ7 EK7 760
+C11E EJ7 EU7 360p
+R5E EU7 0 100k
+X3AE EU7 EK7 EK7 VP VN tl072
+.always
+
+.model 1n4148 D IS=2.52n RS=.568 N=1.752 CJO=4p TT=20n
+.model led D IS=1.5e-19 N=1.84 RS=3 CJO=30p
+
+* TL072: 2.5 MHz, output stops 1.5 V from either supply. The same model as in our Hyper Fuzz
+.subckt tl072 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 6.366e-11
+Vhigh vcc top 2.1
+Dhigh stage top opamp_limit
+Vlow bottom vee 2.1
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+.model opamp_limit D IS=1e-14 N=1

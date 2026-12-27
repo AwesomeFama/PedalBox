@@ -245,8 +245,9 @@ def native(cir, **knobs):
 
 OPAMPS = {'Tube Screamer TS9': [dict(), dict(Drive=1, Tone=.8)], 'Boss SD-1': [dict(), dict(Drive=1)], 'Pro Co Rat': [dict(), dict(Distortion=1, Tone=.8)], 'Klon Centaur': [dict(), dict(Gain=1), dict(Gain=.1, Treble=.8)],
           'MXR Distortion+': [dict(), dict(Drive=1)], 'Marshall Blues Breaker': [dict(), dict(Drive=1)], 'MXR Phase 90': [dict()], 'Orange Squeezer': [dict(), dict(R5=.2)],
-          'TTTSNB Preamp': [dict(), {'Volume 1': 1, 'Lead Drive': 1, 'C-Bright': 0, 'B-Shift': 0, 'T-Shift': 0}, {'Volume 1': .3, 'Bass': .8, 'L-Bright': 1}],
+          'TTTSNB Preamp': [dict(), {'Volume 1': 1, 'Lead Drive': 1, 'C-Bright': 0, 'B-Shift': 0, 'T-Shift': 0}, {'Volume 1': .6, 'Lead Drive': .6, 'Bass': .8, 'T-Shift': 1, 'B-Shift': 1, 'C-Bright': 1, 'L-Bright': 1}],
           'TTTSNB EQ': [dict(), {'Low': .8, 'Low freq': .2, 'Mid': .7, 'High': .8, '80 Hz': .8, '750 Hz': .1, '6.6 kHz': .8}, {'EQF-1': 1, '240 Hz': 1, '2.2 kHz': 0}],
+          'TTTSNB': [dict(), {'Volume 1': 1, 'Lead Drive': 1, 'Low boost': .8, 'Low freq': .2, 'Mid cut': .7, 'High boost': .8}, {'T-Shift': 1, 'B-Shift': 1, 'C-Bright': 1, 'L-Bright': 1, 'EQF-1': 1, 'Graphic': 1}],
           'Intersound IVP': [dict(), {'Pregain': .8, 'Tube drive': 1}, {'Low': .9, 'Low freq': .2, 'Low-mid': .2, 'High-mid': .8, 'High-mid freq': .7, 'High': .9, 'Bass': .2, 'Treble': .8, 'Tube drive': .8}, dict(Input=0), dict(Channel=0), {'Channel': 0, 'Clean drive': 1, 'Master': 1}],
           'Flock': [dict(Base=1, Oct1=0, Oct2=0, Master=.5), dict(Base=.5, Oct1=0, Oct2=0, Master=1)],   # the part without logic
           'Protolith': [dict(), dict(Drive=1, Tone=.8), dict(Drive=0, Volume=1), dict(Drive=1, Volume=1, Tone=0)]}
@@ -323,6 +324,7 @@ def preamps():
     have = {n: [5*float(g) for g in re.findall(r'(?m)^E1 m 0 in 0 (\S+)', (where(n)/'pedal.txt').read_text())] for n in ('Marshall 100W Power Amp', 'Mesa Dual Rectifier Power Amp', 'Fender Twin Reverb Power Amp')}
     want = [float(re.search(r'(?m)^\.volts \S+ (\S+)', (where(n)/'pedal.txt').read_text(encoding='utf-8'))[1]) for n in names]+[5.]
     for n, h in have.items(): assert np.allclose(h, want), f'{n}: Preamp has {h} volts, the preamps {want}'
+    volts = {n: re.search(r'(?m)^\.volts.*', (where(n)/'pedal.txt').read_text(encoding='utf-8'))[0].split() for n in ('TTTSNB', 'TTTSNB Preamp')}; assert volts['TTTSNB'] == volts['TTTSNB Preamp'], volts   # one position of the switch serves both
 
 def tubes():
     """The pedals and amps with tubes, MOSFETs and coils from robine-spice's files against ngspice reading the same files. About eight minutes the first time."""

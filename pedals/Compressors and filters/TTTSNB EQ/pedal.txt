@@ -1,6 +1,6 @@
 * N.E.W. TTTSNB ("The Thing That Should Not Be"), EQ PCB, N.E. Williams 2021: a boost-and-cut EQ with movable bands (EQF-1), then a graphic EQ like that of a Mesa Mark IIC+.
 * Part names and values are those of the build guide's schematic: https://kurtballou.com/docs/N.E.W.%20TTTSNB%20EQ%20PCB%20Build%20guide.pdf
-* The guide's first board is the pedal TTTSNB Preamp; it goes before this one.
+* The guide's first board is the pedal TTTSNB Preamp; it goes before this one. The pedal TTTSNB is both in one. A change to the circuit belongs there too.
 *
 * The two halves of the board have an input and an output each. They are wired here as on the guide's page for a single switch: EQF-1 first, into the graphic EQ.
 * The guide says each can also have a footswitch of its own; those are the switches EQF-1 and Graphic.

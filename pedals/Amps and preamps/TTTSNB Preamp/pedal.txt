@@ -1,10 +1,11 @@
 * N.E.W. TTTSNB ("The Thing That Should Not Be"), Main PCB, N.E. Williams 2021: the lead channel of a Mesa Mark IIC+ with op-amps in place of tubes.
 * Part names and values are those of the build guide's schematic: https://kurtballou.com/docs/N.E.W.%20TTTSNB%20Main%20PCB%20Build%20guide.pdf
-* The guide's second board is the pedal TTTSNB EQ; it goes after this one.
+* The guide's second board is the pedal TTTSNB EQ; it goes after this one. The pedal TTTSNB is both in one. A change to the circuit belongs there too.
 *
 * The guide leaves these out, so they are estimates:
 * - The colour of the clipping LEDs D1 and D2, "3mm LED": red is taken.
 * - The supply. The LT1054 makes the negative one from the 9 V; 8.6 V is taken for its loss of about 0.4 V. Its switching noise is left out.
+* - The starting positions of the knobs and switches. The guide gives none.
 * Left out because they are not heard: R34 and the lamp, C23 to C26 at the supply.
 .pedal "TTTSNB Preamp"
 .version 1
@@ -12,15 +13,15 @@
 .size 119 100
 .led 0 -9
 .foot 0 -39
-.knob "Volume 1"     -44    35.5  0.6
+.knob "Volume 1"     -44    35.5  0.75
 .knob Treble         -22    35.5  0.7
 .knob Bass             0    35.5  0.2
 .knob Middle          22    35.5  0.3
-.knob "Lead Drive"    44    35.5  0.6
-.knob "Lead Volume"   44    11.5  0.3
-.switch T-Shift      -44    11.5  "Off"     "On" "Off"
-.switch B-Shift      -22    11.5  "Off"     "On" "Off"
-.switch C-Bright       0    11.5  "Off"     "On" "Off"
+.knob "Lead Drive"    44    35.5  0.75
+.knob "Lead Volume"   44    11.5  0.22
+.switch T-Shift      -44    11.5  "On"      "On" "Off"
+.switch B-Shift      -22    11.5  "On"      "On" "Off"
+.switch C-Bright       0    11.5  "On"      "On" "Off"
 .switch L-Bright      22    11.5  "Bright"  "Bright" "Dark"
 .in SRC
 .out OUT

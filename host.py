@@ -122,7 +122,7 @@ def sound():
     tube('Vox AC30-6 Top Boost', Input=2); tube('Soldano SLO-100', Channel=0); tube('Mesa Dual Rectifier', Rectifier=1); tube('Mesa Mark IIC+', Power=0); tube('Marshall 100W Power Amp', Presence=.8); tube('Mesa Dual Rectifier Power Amp', Presence=.8); tube('Fender Twin Reverb Power Amp', Volume=.5)
     for n, k in {'Analog Delay': dict(Time=.3), 'Chorus': {}, 'Tape Echo': {}, 'Ambient Reverb': dict(Mod=1), 'PT2399 Echo': dict(Time=.2), 'Optical Tremolo': {}, 'Optical Compressor': {}, 'Transformer Octave': dict(Boost=.9), 'Ring Modulator': dict(Mix=1)}.items(): same(n, where(n)/'pedal.txt', n, **k)   # delay lines, chips, oscillators, photocells, transformers
     for n in ('Arkaim R1', 'Percolator R1'): same(n, where(n)/'pedal.txt', n)   # nodes that only transistors and capacitors reach
-    for n, k in {'TTTSNB Preamp': {'Volume 1': .9, 'L-Bright': 1}, 'TTTSNB EQ': {'Low': .6, '80 Hz': .9, '750 Hz': .1}}.items(): same(n, where(n)/'pedal.txt', n, **k)   # knob names with spaces
+    for n, k in {'TTTSNB Preamp': {'Volume 1': .9, 'L-Bright': 1}, 'TTTSNB EQ': {'Low': .6, '80 Hz': .9, '750 Hz': .1}, 'TTTSNB': {'Low boost': .6, 'Graphic': 1}}.items(): same(n, where(n)/'pedal.txt', n, **k)   # knob names with spaces
 
     same('Flock', where('Flock')/'pedal.txt', 'Flock', Track=.4)        # logic
 

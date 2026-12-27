@@ -144,31 +144,31 @@
   "iterations": 1.0
  },
  "TTTSNB Preamp, start": {
-  "esr": 3.386069758354226e-07,
-  "band": 0.32487755677617386,
-  "load": 0.12555,
-  "ngspice_load": 13.826581731344374,
-  "stuck": 0,
-  "worst_iterations": 7,
-  "iterations": 1.161
- },
- "TTTSNB Preamp, {'Volume 1': 1, 'Lead Drive': 1, 'C-Bright': 0, 'B-Shift': 0, 'T-Shift': 0}": {
-  "esr": 2.3549088650769178e-06,
-  "band": 0.33042434198988635,
-  "load": 0.13545,
-  "ngspice_load": 14.548840895523195,
+  "esr": 5.931946054370966e-07,
+  "band": 0.33852316212147066,
+  "load": 0.20654,
+  "ngspice_load": 12.35098931343288,
   "stuck": 0,
   "worst_iterations": 10,
-  "iterations": 1.48
+  "iterations": 1.295
  },
- "TTTSNB Preamp, {'Volume 1': 0.3, 'Bass': 0.8, 'L-Bright': 1}": {
-  "esr": 1.4115965053425635e-07,
-  "band": 0.06551921374082569,
-  "load": 0.11624,
-  "ngspice_load": 14.481055701493352,
+ "TTTSNB Preamp, {'Volume 1': 1, 'Lead Drive': 1, 'C-Bright': 0, 'B-Shift': 0, 'T-Shift': 0}": {
+  "esr": 2.3554814161689217e-06,
+  "band": 0.3306823074426275,
+  "load": 0.18809,
+  "ngspice_load": 11.690674179104436,
   "stuck": 0,
-  "worst_iterations": 3,
-  "iterations": 1.041
+  "worst_iterations": 10,
+  "iterations": 1.431
+ },
+ "TTTSNB Preamp, {'Volume 1': 0.6, 'Lead Drive': 0.6, 'Bass': 0.8, 'T-Shift': 1, 'B-Shift': 1, 'C-Bright': 1, 'L-Bright': 1}": {
+  "esr": 1.8463068580320638e-07,
+  "band": 0.17457941404250912,
+  "load": 0.16955,
+  "ngspice_load": 10.011486507462688,
+  "stuck": 0,
+  "worst_iterations": 7,
+  "iterations": 1.107
  },
  "TTTSNB EQ, start": {
   "esr": 5.010694778834083e-08,
@@ -196,6 +196,33 @@
   "stuck": 0,
   "worst_iterations": 2,
   "iterations": 1.0
+ },
+ "TTTSNB, start": {
+  "esr": 1.9653561986845627e-06,
+  "band": 0.41189942164207805,
+  "load": 0.27893,
+  "ngspice_load": 32.61244656716412,
+  "stuck": 0,
+  "worst_iterations": 10,
+  "iterations": 1.295
+ },
+ "TTTSNB, {'Volume 1': 1, 'Lead Drive': 1, 'Low boost': 0.8, 'Low freq': 0.2, 'Mid cut': 0.7, 'High boost': 0.8}": {
+  "esr": 7.018721166517052e-06,
+  "band": 0.38619073639143164,
+  "load": 0.34082,
+  "ngspice_load": 31.72512495522376,
+  "stuck": 0,
+  "worst_iterations": 10,
+  "iterations": 1.431
+ },
+ "TTTSNB, {'T-Shift': 1, 'B-Shift': 1, 'C-Bright': 1, 'L-Bright': 1, 'EQF-1': 1, 'Graphic': 1}": {
+  "esr": 1.79030544689017e-07,
+  "band": 0.17828801904793554,
+  "load": 0.1387,
+  "ngspice_load": 12.463704477612017,
+  "stuck": 0,
+  "worst_iterations": 10,
+  "iterations": 1.202
  },
  "Intersound IVP, start": {
   "esr": 4.573236044697318e-09,
