@@ -304,7 +304,7 @@ static const clap_plugin_state STATE = {
 
 // --- Life and death -------------------------------------------------------------------------------
 static const char* FEATURES[] = {"audio-effect", "distortion", "mono", "stereo", nullptr};
-static const clap_plugin_descriptor ABOUT = {{1, 2, 0}, "pcbstuff.pedal-box", "Pedal Box", "PCBstuff", "", "", "", "1.0.0", "Plays guitar pedals from their schematics", FEATURES};
+static const clap_plugin_descriptor ABOUT = {{1, 2, 0}, "pcbstuff.pedal-box", "Pedal Box", "PCBstuff", "", "", "", "1.0.0-beta.1", "Plays guitar pedals from their schematics", FEATURES};
 
 static const clap_plugin TABLE = {&ABOUT, nullptr,
     [](const clap_plugin* p) {

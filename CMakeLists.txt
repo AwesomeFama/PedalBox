@@ -5,7 +5,7 @@ endif()
 
 # Read the version from src/plugin.cpp so CMake, build.py and the binary stay in sync.
 file(READ "${CMAKE_CURRENT_SOURCE_DIR}/src/plugin.cpp" _pedalbox_plugin_src)
-string(REGEX MATCH "ABOUT = [^\n]*\"([0-9]+\\.[0-9]+\\.[0-9]+)\"" _ "${_pedalbox_plugin_src}")
+string(REGEX MATCH "ABOUT = [^\n]*\"([0-9]+\\.[0-9]+\\.[0-9]+)(-[0-9A-Za-z.-]+)?\"" _ "${_pedalbox_plugin_src}")
 set(PEDALBOX_VERSION "${CMAKE_MATCH_1}")
 if(NOT PEDALBOX_VERSION)
     set(PEDALBOX_VERSION "1.0.0")

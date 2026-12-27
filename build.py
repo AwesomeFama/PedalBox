@@ -41,7 +41,7 @@ def where(pedal):
     return next((d for d in [HERE/'pedals'/pedal, *(HERE/'pedals').glob('*/'+pedal)] if d.is_dir()), None) or sys.exit(f'there is no pedal folder called {pedal}')
 
 def version():
-    return re.search(r'ABOUT = .*?"(\d+\.\d+\.\d+)"', (HERE/'src/plugin.cpp').read_text(encoding='utf-8'))[1]
+    return re.search(r'ABOUT = .*?"(\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?)"', (HERE/'src/plugin.cpp').read_text(encoding='utf-8'))[1]
 
 def run(cmd, cwd=OUT):
     OUT.mkdir(parents=True, exist_ok=True)
@@ -102,7 +102,7 @@ def mac_plugin():
 <key>CFBundleName</key><string>Pedal Box</string>
 <key>CFBundlePackageType</key><string>BNDL</string>
 <key>CFBundleShortVersionString</key><string>{v}</string>
-<key>CFBundleVersion</key><string>{v}</string>
+<key>CFBundleVersion</key><string>{v.split('-')[0]}</string>
 <key>LSMinimumSystemVersion</key><string>11.0</string>
 </dict></plist>
 """, encoding='utf-8')
