@@ -942,11 +942,12 @@ public:
         string inNode, outNode, rightNode;
         Pickup guitar;
         vector<std::pair<string, double>> dcRails;
-        vector<string> extNodes, extCurr;
+        vector<string> extNodes, extCurr, railLoads;
         std::map<string, int> extTapNode, extTapBy;
         std::map<const Part*, vector<size_t>> optKeepCells;
         vector<SplitCell> splitCells;
         vector<string> exportNodes, exportCurr;
+        vector<int> exportExtCurr;
         vector<const Part*> exportOpt;
     };
 
@@ -956,7 +957,7 @@ public:
     vector<string> nodeNames;
     vector<double> operating;
     vector<double> extIn, extDC, extTap, extTapDC, extOpt, extOptDC;
-    vector<int> exportNodeTap, exportCurrTap;
+    vector<int> exportNodeTap, exportCurrTap, exportExtCurrTap;
     const double* lastNext = nullptr;
 
     Stage(const Spec& sp, const vector<double>& knobs) : sides(sp.sides), onlySide(sp.onlySide), rate(sp.rate), live(sp.live) {
@@ -979,6 +980,12 @@ public:
         // External current bridges (same-step known V(proxy, 0) = I_up(t) for F parts)
         std::map<string, int> extCurrProxy;
         for (const string& ec : sp.extCurr) { const int k = inner("$extI." + ec); extCurrProxy[ec] = k; extSrc.push_back((int)sources.size()); sources.push_back({k, -1, 0, false}); }
+        // Decoupled supply-rail current-load bridges: V(proxy, 0) = I_branch(cons), G rail 0 proxy 0 -1 draws exact live current from rail
+        for (size_t rl = 0; rl < sp.railLoads.size(); rl++) {
+            const int rk = node(sp.railLoads[rl]), pk = inner("$railI." + std::to_string(rl));
+            extSrc.push_back((int)sources.size()); sources.push_back({pk, -1, 0, false});
+            controlled.push_back({'G', rk, -1, pk, -1, -1., ""});
+        }
         nExt = (int)extSrc.size();
         extIn.assign(std::max(1, nExt * sides), 0.); extDC.assign(nExt, 0.);
         int nExtTap = 0;
@@ -1147,7 +1154,12 @@ public:
         for (const string& ec : sp.exportCurr) {
             const int k = (int)taps.size(); taps.push_back({-1, -1, 0}); setters.resize(taps.size()); setters.back() = ec; exportCurrTap.push_back(k);
         }
+        vector<int> extCurrTapSrc;
+        for (int di : sp.exportExtCurr) {
+            const int k = (int)taps.size(); taps.push_back({-1, -1, 0}); setters.resize(taps.size()); exportExtCurrTap.push_back(k); extCurrTapSrc.push_back(extSrc[di]);
+        }
         nodes = (int)index.size(); N = nodes+(int)sources.size()+coils; NX = (int)caps.size(); NP = (int)ports.size(); NT = (int)taps.size();
+        for (size_t j = 0; j < exportExtCurrTap.size(); j++) taps[exportExtCurrTap[j]].a = nodes + extCurrTapSrc[j];
         for (const Line& l : lines[0]) known.push_back(l.source); for (const Wave& w : waves) known.push_back(w.source); for (const Logic& l : logic[0]) for (int k = 0; k < l.outs(); k++) known.push_back(l.source+k); for (const Spring& s : springs) known.push_back(s.source); for (int es : extSrc) known.push_back(es); NF = (int)known.size();
         if (NP > MAXP) throw Error("too many transistors, tubes and diodes at once ("+std::to_string(NP)+" junctions, limit "+std::to_string(MAXP)+")");
         if (NX > MAXX) throw Error("too many capacitors and coils at once"); if (NF > MAXF || NT > 2*MAXF) throw Error("too many delay lines, oscillators and logic chips at once"); if (N > 400) throw Error("too many nodes at once");
@@ -1360,6 +1372,10 @@ private:
         if (s == 0) for (Wave& w : waves) if (w.tap != -1) w.swept(tapDC(w.tap));
         for (Logic& l : logic[s]) l.rest([&](int k) { return tapDC(k); });
         for (Spring& sp : springs) sp.reset(s, tapDC(sp.tap));
+        for (int k = 0; k < nExt; k++) extIn[k*C+s] = extDC[k];
+        for (int k = 0; k < (int)extTapDC.size(); k++) extTap[k*C+s] = extTapDC[k];
+        for (int k = 0; k < NT; k++) nextBuf[(NX+1+k)*C+s] = tapDC(k);
+        lastNext = nextBuf;
     }
 
     static string ground(const string& n) { return n == "gnd" ? "0" : n; }
@@ -2261,7 +2277,12 @@ public:
         if (nOut == "0" || (two && nRight == "0")) throw Error("the output is grounded");
 
         bool partitioned = false;
-        try { partitioned = buildPartitioned(p, parts, alias, knobs, guitar, nIn, nOut, nRight); } catch (...) { partitioned = false; }
+        try { partitioned = buildPartitioned(p, parts, alias, knobs, guitar, nIn, nOut, nRight, {}); } catch (...) { partitioned = false; }
+        if (!partitioned || singleStage) {
+            try {
+                if (trySupplyRailPartition(p, parts, alias, knobs, guitar, nIn, nOut, nRight)) partitioned = true;
+            } catch (...) { if (partitioned && stages.empty()) partitioned = false; }
+        }
         if (!partitioned) buildSingle(p, parts, alias, knobs, guitar, nIn, nOut, nRight);
         filters();
         single = singleStage ? stages[liveStages[0]].get() : nullptr;
@@ -2279,24 +2300,48 @@ public:
             stages[0]->rest(warm, side);
             operating = stages[0]->operating;
         } else {
-            for (size_t si = 0; si < stages.size(); si++) {
-                Stage& st = *stages[si];
-                if (!st.live && side >= 0) continue;
-                int stSide = side;
-                if (side >= 0) {
-                    if (st.onlySide >= 0) { if (st.onlySide != side) continue; stSide = 0; }
-                    else if (st.sides == 1) continue;                      // shared autonomous stage: keep running for the other side
+            if (hasCyclicRails && side < 0) {
+                if (!warm) for (auto& st : stages) { std::fill(st->extDC.begin(), st->extDC.end(), 0.); std::fill(st->extTapDC.begin(), st->extTapDC.end(), 0.); }
+                for (int iter = 0; iter < 30; iter++) {
+                    double maxDiff = 0; const double damp = iter >= 8 ? 0.5 : 1.0;
+                    for (size_t si = 0; si < stages.size(); si++) {
+                        Stage& st = *stages[si];
+                        for (int bi = st.bridgeFrom; bi < st.bridgeTo; bi++) {
+                            const Bridge& b = bridges[bi];
+                            if (iter == 0 && !warm && b.src > b.dst) continue;
+                            const double v = stages[b.src]->tapDC(b.srcTap);
+                            double& dst = b.isTap ? st.extTapDC[b.dstIdx] : st.extDC[b.dstIdx];
+                            maxDiff = std::max(maxDiff, std::abs(v - dst));
+                            dst += damp*(v - dst);
+                        }
+                        for (int oi = st.optFrom; oi < st.optTo; oi++) {
+                            const OptBridge& ob = optBridges[oi];
+                            st.extOptDC[ob.dstIdx] = stages[ob.src]->optDC(ob.srcOpt);
+                        }
+                        st.rest(iter > 0 || warm, -1);
+                    }
+                    if (iter > 0 && maxDiff < 1e-9) break;
                 }
-                for (int bi = st.bridgeFrom; bi < st.bridgeTo; bi++) {
-                    const Bridge& b = bridges[bi];
-                    const double v = stages[b.src]->tapDC(b.srcTap);
-                    if (b.isTap) st.extTapDC[b.dstIdx] = v; else st.extDC[b.dstIdx] = v;
+            } else {
+                for (size_t si = 0; si < stages.size(); si++) {
+                    Stage& st = *stages[si];
+                    if (!st.live && side >= 0) continue;
+                    int stSide = side;
+                    if (side >= 0) {
+                        if (st.onlySide >= 0) { if (st.onlySide != side) continue; stSide = 0; }
+                        else if (st.sides == 1) continue;                  // shared autonomous stage: keep running for the other side
+                    }
+                    for (int bi = st.bridgeFrom; bi < st.bridgeTo; bi++) {
+                        const Bridge& b = bridges[bi];
+                        const double v = stages[b.src]->tapDC(b.srcTap);
+                        if (b.isTap) st.extTapDC[b.dstIdx] = v; else st.extDC[b.dstIdx] = v;
+                    }
+                    for (int oi = st.optFrom; oi < st.optTo; oi++) {
+                        const OptBridge& ob = optBridges[oi];
+                        st.extOptDC[ob.dstIdx] = stages[ob.src]->optDC(ob.srcOpt);
+                    }
+                    st.rest(warm, stSide);
                 }
-                for (int oi = st.optFrom; oi < st.optTo; oi++) {
-                    const OptBridge& ob = optBridges[oi];
-                    st.extOptDC[ob.dstIdx] = stages[ob.src]->optDC(ob.srcOpt);
-                }
-                st.rest(warm, stSide);
             }
             if (side < 0 || operating.size() != nodeMap.size()) {
                 operating.resize(nodeMap.size());
@@ -2349,7 +2394,7 @@ private:
     struct OptBridge { int src, srcOpt, dst, dstIdx; };
     struct NodeRef { int stage, local; double dc; };
 
-    int sides = 1; bool two = false, singleStage = true; Stage* single = nullptr; long long guardStuck = 0;
+    int sides = 1; bool two = false, singleStage = true, hasCyclicRails = false; Stage* single = nullptr; long long guardStuck = 0;
     vector<std::unique_ptr<Stage>> stages;
     vector<int> liveStages;
     vector<Bridge> bridges;
@@ -2359,7 +2404,7 @@ private:
     alignas(32) double hist[2][2*TAPS+4] = {}, lowbuf[2][2*OVER*TAPS+4] = {}; Filter filter; int hp = 0, lp = 0;
     void (Circuit::*run)(const double*, double*) = nullptr;
 
-    void clearBuild() { stages.clear(); liveStages.clear(); bridges.clear(); optBridges.clear(); nodeMap.clear(); nodeNames.clear(); operating.clear(); NP = NX = N = 0; singleStage = true; single = nullptr; }
+    void clearBuild() { stages.clear(); liveStages.clear(); bridges.clear(); optBridges.clear(); nodeMap.clear(); nodeNames.clear(); operating.clear(); NP = NX = N = 0; singleStage = true; hasCyclicRails = false; single = nullptr; }
 
     void buildSingle(const Pedal& p, const vector<const Part*>& parts, const std::map<string, string>& alias, const vector<double>& knobs, const Pickup& guitar, const string& nIn, const string& nOut, const string& nRight) {
         clearBuild();
@@ -2370,7 +2415,48 @@ private:
         NP = stages[0]->NP; NX = stages[0]->NX; N = stages[0]->N; nodeNames = stages[0]->nodeNames;
     }
 
-    bool buildPartitioned(const Pedal& p, const vector<const Part*>& parts, const std::map<string, string>& alias, const vector<double>& knobs, const Pickup& guitar, const string& nIn, const string& nOut, const string& nRight) {
+    bool trySupplyRailPartition(const Pedal& p, const vector<const Part*>& parts, const std::map<string, string>& alias, const vector<double>& knobs, const Pickup& guitar, const string& nIn, const string& nOut, const string& nRight) {
+        auto ground = [](const string& n) { return n == "gnd" ? string("0") : n; };
+        auto real = [&](string n) { n = ground(low(n)); for (auto i = alias.find(n); i != alias.end(); i = alias.find(n)) n = i->second; return n; };
+        std::set<string> sensedV;
+        for (const Part* q : parts) { if (q->kind == 'F') sensedV.insert(low(q->model)); if ((q->kind == 'V' || q->kind == 'A') && !q->by.empty()) sensedV.insert(low(q->by)); }
+        std::map<string, double> dcRails; dcRails["0"] = 0.;
+        for (bool more = true; more;) {
+            more = false;
+            for (const Part* q : parts) {
+                if (q->kind != 'V' || !q->wave.empty() || !q->by.empty() || sensedV.count(low(q->name))) continue;
+                const string a = real(q->nodes[0]), b = real(q->nodes[1]);
+                if (dcRails.count(a) && !dcRails.count(b)) { dcRails[b] = dcRails[a]-q->value; more = true; }
+                else if (dcRails.count(b) && !dcRails.count(a)) { dcRails[a] = dcRails[b]+q->value; more = true; }
+            }
+        }
+        dcRails.erase("0");
+        std::map<string, double> capGnd; std::set<string> forbidden;
+        forbidden.insert(nIn); forbidden.insert(nOut); if (two) forbidden.insert(nRight);
+        for (const Part* q : parts) {
+            if (q->kind == 'C') {
+                const string a = real(q->nodes[0]), b = real(q->nodes[1]);
+                const bool ag = a == "0" || dcRails.count(a), bg = b == "0" || dcRails.count(b);
+                if (ag && !bg) capGnd[b] += q->value; else if (bg && !ag) capGnd[a] += q->value;
+            } else if (q->kind == 'U' || q->kind == 'T') { forbidden.insert(real(q->nodes[1])); forbidden.insert(real(q->nodes[q->nodes.size() >= 4 ? 3 : 2])); }
+            else if (q->kind == 'Q' || q->kind == 'J' || q->kind == 'M') { forbidden.insert(real(q->nodes[1])); forbidden.insert(real(q->nodes[2])); }
+            else if (q->kind == 'P') forbidden.insert(real(q->nodes[1]));
+        }
+        std::set<string> cand;
+        for (const auto& [rn, c] : capGnd) if (c >= 20e-6 && !dcRails.count(rn) && !forbidden.count(rn) && rn.find('.') == string::npos) cand.insert(rn);
+        if (cand.empty()) return false;
+        int bestMaxNP = 0;
+        if (!buildPartitioned(p, parts, alias, knobs, guitar, nIn, nOut, nRight, cand, &bestMaxNP)) return false;
+        vector<string> list(cand.begin(), cand.end());
+        for (const string& r : list) {
+            cand.erase(r); int mNP = 0;
+            if (!buildPartitioned(p, parts, alias, knobs, guitar, nIn, nOut, nRight, cand, &mNP) || mNP > bestMaxNP) cand.insert(r);
+        }
+        if (cand.empty()) return false;
+        return buildPartitioned(p, parts, alias, knobs, guitar, nIn, nOut, nRight, cand, nullptr);
+    }
+
+    bool buildPartitioned(const Pedal& p, const vector<const Part*>& parts, const std::map<string, string>& alias, const vector<double>& knobs, const Pickup& guitar, const string& nIn, const string& nOut, const string& nRight, const std::set<string>& cutRails, int* probeMaxNP = nullptr) {
         auto ground = [](const string& n) { return n == "gnd" ? string("0") : n; };
         auto real = [&](string n) { n = ground(low(n)); for (auto i = alias.find(n); i != alias.end(); i = alias.find(n)) n = i->second; return n; };
 
@@ -2397,7 +2483,17 @@ private:
         const bool splitIn = guitar.henry <= 0 && nIn != "0" && !dcRails.count(nIn);
         if (dcRails.count(nOut) || (two && dcRails.count(nRight))) return false;
         if (splitIn && (nOut == nIn || (two && nRight == nIn))) return false;
-        auto isOpen = [&](const string& n) { return n != "0" && !dcRails.count(n) && (!splitIn || n != nIn); };
+        if (cutRails.count(nOut) || (two && cutRails.count(nRight))) return false;
+        auto isOpen = [&](const string& n) { return n != "0" && !dcRails.count(n) && (!splitIn || n != nIn) && !cutRails.count(n); };
+
+        vector<string> railCapOf(parts.size());
+        if (!cutRails.empty()) {
+            for (size_t i = 0; i < parts.size(); i++) if (const char k = parts[i]->kind; k == 'C' || k == 'R' || k == 'I' || k == 'L') {
+                const string a = real(parts[i]->nodes[0]), b = real(parts[i]->nodes[1]);
+                if (cutRails.count(a) && (b == "0" || dcRails.count(b))) railCapOf[i] = a;
+                else if (cutRails.count(b) && (a == "0" || dcRails.count(a))) railCapOf[i] = b;
+            }
+        }
 
         // 2. Keep all resistors intact (strictly zero-approximation exact unidirectional cuts!)
         vector<char> isRin(parts.size(), 0);
@@ -2415,7 +2511,7 @@ private:
         std::map<string, int> vPart, lPart;
         for (size_t i = 0; i < parts.size(); i++) {
             const Part* q = parts[i];
-            if (q->kind == 'S' || isDcV[i] || isRin[i]) continue;
+            if (q->kind == 'S' || isDcV[i] || isRin[i] || !railCapOf[i].empty()) continue;
             partV[i] = newV();
             if (q->kind == 'V') vPart[low(q->name)] = partV[i];
             if (q->kind == 'L') lPart[low(q->name)] = partV[i];
@@ -2575,13 +2671,13 @@ private:
         vector<int> oldToNew(M0); for (int i = 0; i < M0; i++) oldToNew[topo[i]] = i;
         auto stageOf = [&](int c) { return oldToNew[rootIdx[findC(c)]]; };
 
-        int liveCount = 0, deadActive = 0, totNP = 0, totNX = 0, heavyLive = 0, singleSideStereoNP = 0; bool anyHard = false;
+        int liveCount = 0, deadActive = 0, totNP = 0, totNX = 0, maxLiveNP = 0, heavyLive = 0, singleSideStereoNP = 0; bool anyHard = false;
         vector<char> sLive(M0, 0), sIn(M0, 0), sOut(M0, 0), sRight(M0, 0);
         for (int i = 0; i < M0; i++) {
             const int r = roots[topo[i]];
             sLive[i] = rOut[r] || rRight[r]; sIn[i] = rIn[r]; sOut[i] = rOut[r]; sRight[i] = rRight[r];
             if (sLive[i]) {
-                liveCount++; totNP += cNP[r]; totNX += cNX[r];
+                liveCount++; totNP += cNP[r]; totNX += cNX[r]; maxLiveNP = std::max(maxLiveNP, cNP[r]);
                 if (cNP[r] >= 4) heavyLive++;
                 if (sides == 2 && (!sIn[i] || (two && (sOut[i] != sRight[i])))) singleSideStereoNP += cNP[r];
             } else if (cNP[r] > 0 || cNX[r] > 0) deadActive++;
@@ -2591,13 +2687,48 @@ private:
             const char k = parts[i]->kind;
             if (k == 'M' || k == 'N' || k == 'U' || k == 'T') anyHard = true;
         }
+        if (!cutRails.empty()) {
+            const bool goodRailSplit = liveCount >= 2 && heavyLive >= 2 && anyHard && totNP >= 18 && maxLiveNP * 100 <= totNP * 72;
+            if (!goodRailSplit) return false;
+            if (probeMaxNP) { *probeMaxNP = maxLiveNP; return true; }
+        }
         const bool worthMulti = liveCount >= 2 && (
             (sides == 2 && two && totNX >= 40) ||                                  // stereo 2-output half-work (e.g. JC-120 LFO+L/R power amps)
-            (heavyLive >= 2 && anyHard) ||                                         // multiple active MOSFET/logic/tube stages (e.g. Insurgent)
+            (heavyLive >= 2 && anyHard) ||                                         // multiple active MOSFET/logic/tube stages (e.g. Insurgent, Mark IIC+, 6G15)
             (totNX >= 55 && liveCount >= 3)                                        // very large multi-stage circuit (e.g. Roland JC-120)
         );
         const bool wantSplit = worthMulti || (liveCount == 1 && deadActive > 0);
         if (!wantSplit) return false;
+
+        // If cutting large-cap supply rails, identify each rail's unique supply-feeding owner stage
+        std::map<string, int> railOwner;
+        if (!cutRails.empty()) {
+            std::map<string, vector<string>> supAdj;
+            for (size_t i = 0; i < parts.size(); i++) {
+                const Part* q = parts[i];
+                if (q->kind == 'R' || q->kind == 'L' || q->kind == 'D') {
+                    const string a = real(q->nodes[0]), b = real(q->nodes[1]);
+                    if (a != "0" && b != "0" && !cutRails.count(a) && !cutRails.count(b)) { supAdj[a].push_back(b); supAdj[b].push_back(a); }
+                }
+            }
+            std::set<string> supReach; vector<string> qSup;
+            for (const auto& [rn, _] : dcRails) { supReach.insert(rn); qSup.push_back(rn); }
+            for (size_t i = 0; i < qSup.size(); i++) for (const string& nb : supAdj[qSup[i]]) if (!supReach.count(nb)) { supReach.insert(nb); qSup.push_back(nb); }
+            for (const string& r : cutRails) {
+                std::set<int> feeders;
+                for (size_t i = 0; i < parts.size(); i++) if (partV[i] >= 0) {
+                    const Part* q = parts[i];
+                    if (q->kind != 'R' && q->kind != 'L' && q->kind != 'D') continue;
+                    const string a = real(q->nodes[0]), b = real(q->nodes[1]);
+                    if ((a == r && supReach.count(b)) || (b == r && supReach.count(a))) {
+                        const int st = stageOf(compOf[partV[i]]);
+                        if (sLive[st]) feeders.insert(st);
+                    }
+                }
+                if (feeders.size() != 1) return false;
+                railOwner[r] = *feeders.begin();
+            }
+        }
 
         // 6. Build Stage::Specs and cross-stage Bridges
         clearBuild();
@@ -2613,13 +2744,15 @@ private:
         std::map<string, int> nodeOwner, vOwner;
         for (const auto& [name, v] : nodeV) nodeOwner[name] = stageOf(compOf[v]);
         for (const auto& [name, v] : vPart) vOwner[name] = stageOf(compOf[v]);
+        for (const auto& [r, st] : railOwner) nodeOwner[r] = st;
 
-        // Assign parts to stages (including Rin and split O parts)
+        // Assign parts to stages (including Rin, rail filter caps, and split O parts)
         struct PendingOpt { int src, dst; const Part* q; size_t cellPos; bool isLamp; };
         vector<PendingOpt> pendOpt;
         for (size_t i = 0; i < parts.size(); i++) {
             const Part* q = parts[i];
             if (q->kind == 'S' || isDcV[i]) continue;
+            if (!railCapOf[i].empty()) { specs[railOwner.at(railCapOf[i])].parts.push_back(q); continue; }
             if (isRin[i]) { specs[stageOf(rinOwner[i])].parts.push_back(q); continue; }
             const int owner = stageOf(compOf[partV[i]]);
             if (q->kind == 'O') {
@@ -2651,41 +2784,56 @@ private:
         auto addExpCurr = [&](int src, const string& vn) { auto& m = expCurrIdx[src]; auto it = m.find(vn); if (it != m.end()) return it->second; int k = (int)specs[src].exportCurr.size(); m[vn] = k; specs[src].exportCurr.push_back(vn); return k; };
         auto addExpOpt = [&](int src, const Part* q) { auto& m = expOptIdx[src]; auto it = m.find(q); if (it != m.end()) return it->second; int k = (int)specs[src].exportOpt.size(); m[q] = k; specs[src].exportOpt.push_back(q); return k; };
 
-        struct PendBridge { int src, expIdx, dst, dstIdx; bool isTap, isCurr; };
+        struct PendBridge { int src, expIdx, dst, dstIdx; bool isTap; int srcKind; };   // srcKind: 0=node, 1=curr, 2=extCurr (rail load)
         vector<PendBridge> pendBridges;
         auto needExtNode = [&](int dst, const string& n) {
             auto it = nodeOwner.find(n); if (it == nodeOwner.end() || it->second == dst) return;
             const int src = it->second; auto& dm = dstExtNodeIdx[dst]; if (dm.count(n)) return;
             const int di = (int)specs[dst].extNodes.size(); dm[n] = di; specs[dst].extNodes.push_back(n);
-            pendBridges.push_back({src, addExpNode(src, n), dst, di, false, false});
+            pendBridges.push_back({src, addExpNode(src, n), dst, di, false, 0});
         };
         auto needExtCurr = [&](int dst, const string& vn) {
             auto it = vOwner.find(vn); if (it == vOwner.end() || it->second == dst) return;
             const int src = it->second; auto& dm = dstExtCurrIdx[dst]; if (dm.count(vn)) return;
             const int di = (int)specs[dst].extCurr.size(); dm[vn] = di; specs[dst].extCurr.push_back(vn);
-            pendBridges.push_back({src, addExpCurr(src, vn), dst, di, false, true});
+            pendBridges.push_back({src, addExpCurr(src, vn), dst, di, false, 1});
         };
         auto needExtTapNode = [&](int dst, const string& n) {
             auto it = nodeOwner.find(n); if (it == nodeOwner.end() || it->second == dst) return;
             if (dstExtNodeIdx[dst].count(n)) return;                       // already bridged as an extNode
             auto& tm = specs[dst].extTapNode; if (tm.count(n)) return;
             const int di = (int)(specs[dst].extTapNode.size()+specs[dst].extTapBy.size()); tm[n] = di;
-            pendBridges.push_back({it->second, addExpNode(it->second, n), dst, di, true, false});
+            pendBridges.push_back({it->second, addExpNode(it->second, n), dst, di, true, 0});
         };
         auto needExtTapBy = [&](int dst, const string& vn) {
             auto it = vOwner.find(vn); if (it == vOwner.end() || it->second == dst) return;
             auto& tm = specs[dst].extTapBy; if (tm.count(vn)) return;
             const int di = (int)(specs[dst].extTapNode.size()+specs[dst].extTapBy.size()); tm[vn] = di;
-            pendBridges.push_back({it->second, addExpCurr(it->second, vn), dst, di, true, true});
+            pendBridges.push_back({it->second, addExpCurr(it->second, vn), dst, di, true, 1});
         };
 
-        // Pass 1: DC rails, splitIn, MNA bridges (E, G, F, Rin, differential A)
+        // Pass 1: DC rails, splitIn, cut supply rails, MNA bridges (E, G, F, Rin, differential A)
+        std::set<std::pair<int, string>> railConsLinked;
         for (int s = 0; s < M0; s++) {
             for (const Part* q : specs[s].parts) {
                 for (const string& raw : q->nodes) {
                     const string rn = real(raw);
                     if (dcRails.count(rn)) stageDcUsed[s].insert(rn);
                     if (splitIn && rn == nIn) { specs[s].hasInput = true; specs[s].inNode = nIn; }
+                    if (cutRails.count(rn) && railOwner.at(rn) != s && !railConsLinked.count({s, rn})) {
+                        railConsLinked.insert({s, rn});
+                        const int own = railOwner.at(rn);
+                        const int di = (int)specs[s].extNodes.size();
+                        dstExtNodeIdx[s][rn] = di; specs[s].extNodes.push_back(rn);
+                        pendBridges.push_back({own, addExpNode(own, rn), s, di, false, 0});
+                        // Current feedback from consumer's rail voltage source back into owner's rail node (exact live sag!)
+                        if (sLive[s]) {
+                            const int ecIdx = (int)specs[s].exportExtCurr.size(); specs[s].exportExtCurr.push_back(di);
+                            const int rlIdx = (int)specs[own].railLoads.size(); specs[own].railLoads.push_back(rn);
+                            pendBridges.push_back({s, ecIdx, own, rlIdx, false, 2});
+                            hasCyclicRails = true;
+                        }
+                    }
                 }
                 if (q->kind == 'E' || q->kind == 'G') { needExtNode(s, real(q->nodes[2])); needExtNode(s, real(q->nodes[3])); }
                 else if (q->kind == 'R' && q->value >= 1e9) { needExtNode(s, real(q->nodes[0])); needExtNode(s, real(q->nodes[1])); }
@@ -2717,8 +2865,11 @@ private:
             }
             optBridges.push_back({po.src, srcOpt, po.dst, dstIdx});
         }
-        // Fix extCurr dstIdx offset (extCurr comes right after extNodes in Stage::extSrc)
-        for (PendBridge& pb : pendBridges) if (!pb.isTap && pb.isCurr) pb.dstIdx += (int)specs[pb.dst].extNodes.size();
+        // Fix extCurr and railLoads dstIdx offsets (in Stage::extSrc: extNodes, then extCurr, then railLoads)
+        for (PendBridge& pb : pendBridges) {
+            if (!pb.isTap && pb.srcKind == 1) pb.dstIdx += (int)specs[pb.dst].extNodes.size();
+            else if (!pb.isTap && pb.srcKind == 2) pb.dstIdx += (int)(specs[pb.dst].extNodes.size() + specs[pb.dst].extCurr.size());
+        }
         for (int s = 0; s < M0; s++) for (const string& rn : stageDcUsed[s]) specs[s].dcRails.push_back({rn, dcRails[rn]});
 
         // Register Circuit outputs on their owning stages
@@ -2753,8 +2904,10 @@ private:
         for (const PendBridge& pb : pendBridges) {
             const int src = oldToBuilt[pb.src], dst = oldToBuilt[pb.dst];
             if (src < 0 || dst < 0) return false;
-            const int srcTap = pb.isCurr ? stages[src]->exportCurrTap[pb.expIdx] : stages[src]->exportNodeTap[pb.expIdx];
-            bridges.push_back({src, srcTap, dst, pb.dstIdx, pb.isTap, pb.isCurr});
+            const int srcTap = pb.srcKind == 2 ? stages[src]->exportExtCurrTap[pb.expIdx]
+                             : pb.srcKind == 1 ? stages[src]->exportCurrTap[pb.expIdx]
+                                               : stages[src]->exportNodeTap[pb.expIdx];
+            bridges.push_back({src, srcTap, dst, pb.dstIdx, pb.isTap, pb.srcKind != 0});
         }
         for (OptBridge& ob : optBridges) { ob.src = oldToBuilt[ob.src]; ob.dst = oldToBuilt[ob.dst]; if (ob.src < 0 || ob.dst < 0) return false; }
         std::stable_sort(bridges.begin(), bridges.end(), [](const Bridge& a, const Bridge& b) { return a.dst < b.dst; });
@@ -2768,11 +2921,16 @@ private:
         std::set<string> seenNames;
         for (const auto& [rn, val] : dcRails) { seenNames.insert(rn); nodeNames.push_back(rn); nodeMap.push_back({-1, -1, val}); }
         if (splitIn) { seenNames.insert(nIn); nodeNames.push_back(nIn); nodeMap.push_back({-1, -1, 0.}); }
+        for (const auto& [rn, own] : railOwner) {
+            const int bi = oldToBuilt[own]; if (bi < 0) continue;
+            const Stage& st = *stages[bi];
+            for (size_t k = 0; k < st.nodeNames.size(); k++) if (real(st.nodeNames[k]) == rn) { seenNames.insert(rn); nodeNames.push_back(st.nodeNames[k]); nodeMap.push_back({bi, (int)k, 0.}); break; }
+        }
         for (size_t si = 0; si < stages.size(); si++) {
             const Stage& st = *stages[si];
             for (size_t k = 0; k < st.nodeNames.size(); k++) {
                 const string rn = real(st.nodeNames[k]);
-                if (rn.rfind("$extI.", 0) == 0 || seenNames.count(rn)) continue;
+                if (rn.rfind("$extI.", 0) == 0 || rn.rfind("$railI.", 0) == 0 || seenNames.count(rn)) continue;
                 seenNames.insert(rn); nodeNames.push_back(st.nodeNames[k]); nodeMap.push_back({(int)si, (int)k, 0.});
             }
         }
