@@ -17,7 +17,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Category | Pedals | What goes in |
 |---|---|---|
 | Amps and preamps | 38 | anything for guitar that needs a cabinet after it |
-| Bass amps | 5 | bass amps, which need a cabinet after them too |
+| Bass amps | 7 | bass amps, which need a cabinet after them too |
 | Boosts and overdrives | 8 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 6 | compressors, wahs, EQs and envelope filters |
 | Delays and reverbs | 8 | echoes and reverbs |
@@ -220,7 +220,7 @@ These also play robine-spice's files and models unchanged, except the JCM800 Pre
 
 The whole amps have a **Load** switch. **Speaker**, where they start, gives the output transformer the impedance of a 12 inch guitar speaker in its cabinet. **Resistor** gives it a plain resistor, as before. Four more positions are real speakers, and with those the **Cabinet** switch sets an open or a closed back. All of it changes what the amp puts out, not the sound of a cabinet, so an impulse response still has to follow.
 
-**The five bass amps have only Speaker and Resistor**, and their Speaker is a bass speaker: see [B-15N](#b-15n), [SVT](#svt), [1992 Super Bass](#1992-super-bass), [DR201](#dr201) and [360-361](#360-361). The rest of this section is about the guitar amps.
+**The seven bass amps have only Speaker and Resistor**, and their Speaker is a bass speaker: see [B-15N](#b-15n), [SVT](#svt), [1992 Super Bass](#1992-super-bass), [DR201](#dr201), [360-361](#360-361), [Bass 400](#bass-400) and [800RB](#800rb). The rest of this section is about the guitar amps.
 
 A speaker's impedance rises at its resonance and in the treble, and a tube amp gives more voltage where it does. With the knobs as they start and a chord, against Resistor:
 
@@ -1003,6 +1003,58 @@ The processor load is about 13 / 27 % (mono / stereo) as it starts, 19 / 33 % wi
 - **Estimated:** all the transistors, for which no published models were found, the resistance of the Variamp's coil, how much the supply sags, and the speaker.
 - **Left out:** the current limiter, which only matters in a short circuit, and the tuning fork.
 - **Speaker** in **Load** is an estimate of the 361's 18 inch speaker. It gives 1.7 dB more at 30 Hz.
+- It needs a cabinet after it and has not been compared with a real one.
+
+## Bass 400
+
+[This whole bass amp](pedals/Bass%20amps/Bass%20400/pedal.txt) is Mesa/Boogie's six-tube head, from [Mesa's own drawing](https://el34world.com/charts/Schematics/files/Mesa_boogie/Boogie_bass400.pdf) of 1985. It is not the later Bass 400+ with twelve output tubes. Into 4 ohm.
+
+**Input** picks 1, 2 or Linked, as with a cable between the two; each has its own Volume and Bright. **EQ** puts the six-band graphic EQ in or takes it out, and its knobs boost to the right. **Tubes** changes the output tubes from 6550 to 6L6, which the drawing allows with the same bias.
+
+With 6550s it gives 94 W at 2.7 % distortion and 206 W at 10 %. With 6L6s it gives 114 W at 2.9 %.
+
+| Setting | Error against ngspice | Worst 1/3-octave band |
+|---|---|---|
+| As it starts | under 0.0001 % | 0.01 dB |
+| Input 2, Volume 2 0.7, Bright 2 on, Bass shift off, Treble 0.8, Treble shift on, EQ out | 0.0006 % | 0.04 dB |
+| Input on Linked, 6L6, both Volumes and Master 0.6, EQ in a V | under 0.0001 % | 0.02 dB |
+| Volume 1 and Master full, Bright 1 on | 0.0008 % | 0.04 dB |
+| Master 0.7, the EQ's knobs in turn full up and full down | under 0.0001 % | 0.03 dB |
+
+The processor load is about 17 / 22 % (mono / stereo) as it starts, and 24 / 37 % with Input on Linked and everything full.
+
+- The error is that of the solver, with Load on Resistor. It says nothing about how well the drawing or the tube models match a real amp.
+- **Estimated, because the drawing does not say or cannot be read there:** the output transformer (1900 ohm, as a replacement for Mesa amps with six 6L6s), how much the supply sags, 1 Meg from the grid of each input tube to ground, the plate resistors of the driver (47k, for the drawing's 276 V), the Treble pot, three resistors around the EQ, and the tapers.
+- **It minds the speaker a lot**, because its power amp has no feedback. **Speaker** in **Load** is the SVT's estimate of a closed 8x10 cabinet, and gives 11 dB more at 80 Hz and 7 dB more at 5 kHz.
+- Three output tubes on each side play as one, so there is no difference between them.
+- Left out: the effects loop, and the headphone and slave outputs.
+- It needs a cabinet after it and has not been compared with a real one.
+
+## 800RB
+
+[This whole bass amp](pedals/Bass%20amps/800RB/pedal.txt) is Gallien-Krueger's solid state head, from [their service manual](https://el34world.com/charts/Schematics/files/Gallien_krueger/Gallien_krueger_800rb_sm1.pdf), with the drawings of November 1982. It has a four-band EQ, a crossover and **two power amps, 300 W into 4 ohm and 100 W into 8 ohm**, each with its own Master.
+
+**Output** picks which power amp you hear: 300 W, 100 W or Both. **Biamp** sends the lows to the 300 W amp and the highs to the 100 W one, split at **Crossover**, from about 95 to 700 Hz. For the biamped sound set Output to Both; with one of the others you hear only the lows or only the highs. Boost level only acts with **Boost** on.
+
+The 300 W amp gives 337 W at 8 % distortion and 495 W fully squared, the 100 W one 150 W at 5 % and 195 W squared.
+
+| Setting | Error against ngspice | Worst 1/3-octave band |
+|---|---|---|
+| As it starts | under 0.0001 % | 0.01 dB |
+| Boost, Contour and Hi-boost on, Boost level, Treble and Bass 0.8 | 0.0006 % | 0.02 dB |
+| Output on 100 W, Volume 0.8, Lo-cut on, Lo-mid at 0, Hi-mid full | under 0.0001 % | 0.08 dB |
+| Output on Both, Biamp on, Volume 0.7, Crossover 0.8 | under 0.0001 % | 0.1 dB |
+| Output on Both, Volume, Boost and Bass full, -10 dB on | under 0.0001 % | 0.07 dB |
+
+The processor load is about 15 / 23 % (mono / stereo) as it starts, 28 / 40 % with Output on Both and Biamp on, and 37 / 53 % with Volume and Boost full on top.
+
+- The error is that of the solver, with Load on Resistor. It says nothing about how well the drawing or the transistor models match a real amp.
+- **Against the manual's test procedures:** the levels through the preamp are within 2 dB, and all sixteen of its scope photographs have the right shape. They are about half as high at the same knob positions, because Volume's taper is a guess. The 300 W amp clips slightly at 36 V, as in the manual, and the 100 W one at 34 V instead of 28 to 32 V.
+- **Simplified:** the output transistors and their drivers are a gain of 1 with a small resistance, clamps at the supplies and a rectified load on them. Against the full circuit that is an error of 0.001 to 0.05 % as it starts and up to 1.3 % clipping hard, with no 1/3-octave band more than 1.9 dB off. It leaves out some crossover distortion: 0.5 instead of 1.1 % at 3 W.
+- **Estimated:** the transistors and op-amps, the tapers, how much the supplies sag, and the speakers. The resistors that feed the voltage amplifiers are 3.1k and 3k instead of 2.7k, which gives the resting voltages of the drawing.
+- **Both** adds the voltages of the two amps, like two equal microphones in front of two equal cabinets.
+- **It hardly minds the speaker:** Speaker changes no band by more than 0.5 dB.
+- Left out: the current limiters, which made no difference with these loads, the effects loop and the direct outputs.
 - It needs a cabinet after it and has not been compared with a real one.
 
 ## TTTSNB, whole and in two halves
