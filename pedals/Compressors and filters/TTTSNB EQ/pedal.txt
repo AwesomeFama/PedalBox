@@ -5,6 +5,7 @@
 * The two halves of the board have an input and an output each. They are wired here as on the guide's page for a single switch: EQF-1 first, into the graphic EQ.
 * The guide says each can also have a footswitch of its own; those are the switches EQF-1 and Graphic.
 * The guide leaves out the loss of the LT1054, which makes the negative supply from the 9 V: 8.6 V is taken. Its switching noise is left out.
+* The guide gives the frequency pots only as C, without the curve; the 15 % curve is taken.
 * Left out because they are not heard: IC3B (not used), R23 and the lamp, C2, C18 to C21 and C24 at the supply.
 .pedal "TTTSNB EQ"
 .version 1
@@ -48,8 +49,8 @@ R18 M5 L5 1Meg
 C14 M5 L5 470p
 C15 M5 L5 47n
 R20 L5 F1 2.4k
-P_LFREQA F2 F2 F1 50k C "Low freq"
-P_LFREQB F3 F3 F2 50k C "Low freq"
+P_LFREQA F2 F2 F1 50k 15C "Low freq"
+P_LFREQB F3 F3 F2 50k 15C "Low freq"
 R19 F3 M5 2.4k
 C16 F2 B5 330n
 P_LOW L5 W5 0 10k B Low
@@ -64,8 +65,8 @@ C23 P6 0 180p
 X6A P6 L6 L6 VP VN tl072
 C25 L6 N6 4.7n
 R27 L6 G3 2.4k
-P_MFREQB G3 G3 G2 50k C "Mid freq"
-P_MFREQA G2 G2 G1 50k C "Mid freq"
+P_MFREQB G3 G3 G2 50k 15C "Mid freq"
+P_MFREQA G2 G2 G1 50k 15C "Mid freq"
 R28 G1 N6 2.4k
 C26 G2 B6 33n
 P_MID L6 W6 0 10k B Mid
@@ -81,7 +82,7 @@ X8A P8 M8 O1 VP VN tl072
 R32 M8 O1 1Meg
 C28 M8 O1 100p
 R34 O1 H1 2.4k
-P_HFREQ H1 H1 M8 50k C "High freq"
+P_HFREQ H1 H1 M8 50k 15C "High freq"
 C29 M8 B8 8.2n
 C30 M8 B8 10n
 P_HIGH O1 W8 E8 10k B High

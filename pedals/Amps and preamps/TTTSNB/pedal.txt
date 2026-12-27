@@ -11,6 +11,7 @@
 * - The colour of the clipping LEDs D1 and D2, "3mm LED": red is taken.
 * - The supply. An LT1054 on each board makes the negative one from the 9 V; 8.6 V is taken for its loss of about 0.4 V. Its switching noise is left out.
 * - The starting positions of the knobs and switches. The guides give none.
+* - The curve of the pots. The guides say only A or C; the 15 % curve is taken.
 * Left out because they are not heard: IC3B of the EQ board (not used), the lamps with their resistors, and the capacitors at the supply.
 .pedal "TTTSNB"
 .version 1
@@ -18,12 +19,12 @@
 .size 163 122
 .led 0 -27
 .foot 0 -48
-.knob "Volume 1"    -52.5   46.5  0.75
+.knob "Volume 1"    -52.5   46.5  0.7
 .knob Treble        -31.5   46.5  0.7
-.knob Bass          -10.5   46.5  0.2
+.knob Bass          -10.5   46.5  0.18
 .knob Middle         10.5   46.5  0.3
-.knob "Lead Drive"   31.5   46.5  0.75
-.knob "Lead Volume"  52.5   46.5  0.22
+.knob "Lead Drive"   31.5   46.5  0.7
+.knob "Lead Volume"  52.5   46.5  0.19
 .switch EQF-1       -63     22.5  "On"  "On" "Off"
 .knob "Low boost"   -42     22.5  0
 .knob "Low freq"    -21     22.5  0.5
@@ -74,9 +75,9 @@ R8 TS SL 100k
 C6 SL TB 100n
 C7 SL BB 47n
 P_TREB TB W TT 250k B Treble
-P_BASS BB TB TB 250k A Bass
+P_BASS BB TB TB 250k 15A Bass
 P_MIDS 0 BB BB 10k B Middle
-P_VOL1 0 V2 W 1Meg A "Volume 1"
+P_VOL1 0 V2 W 1Meg 15A "Volume 1"
 SC W CB C-Bright "On"
 C27 CB V2 330p
 
@@ -91,7 +92,7 @@ C11 O2 A2 47n
 R12 A2 0 100k
 C12 A2 B2 22n
 R13 B2 LG 680k
-P_LGAIN 0 P3 LG 1Meg A "Lead Drive"
+P_LGAIN 0 P3 LG 1Meg 15A "Lead Drive"
 C14 P3 0 330p
 R16 P3 0 470k
 
@@ -129,7 +130,7 @@ R28 G H 220k
 C20 G H 100p
 C21 H 0 300p
 R29 H 0 100k
-P_LVOL 0 P5 H 1Meg A "Lead Volume"
+P_LVOL 0 P5 H 1Meg 15A "Lead Volume"
 
 * Output, IC3B and IC3A
 X3B P5 O5 O5 VP VN tl072
@@ -156,8 +157,8 @@ R18E EM5 EL5 1Meg
 C14E EM5 EL5 470p
 C15E EM5 EL5 47n
 R20E EL5 EF1 2.4k
-P_LFREQA EF2 EF2 EF1 50k C "Low freq"
-P_LFREQB EF3 EF3 EF2 50k C "Low freq"
+P_LFREQA EF2 EF2 EF1 50k 15C "Low freq"
+P_LFREQB EF3 EF3 EF2 50k 15C "Low freq"
 R19E EF3 EM5 2.4k
 C16E EF2 EB5 330n
 P_LOW EL5 EW5 0 10k B "Low boost"
@@ -172,8 +173,8 @@ C23E EP6 0 180p
 X6AE EP6 EL6 EL6 VP VN tl072
 C25E EL6 EN6 4.7n
 R27E EL6 EG3 2.4k
-P_MFREQB EG3 EG3 EG2 50k C "Mid freq"
-P_MFREQA EG2 EG2 EG1 50k C "Mid freq"
+P_MFREQB EG3 EG3 EG2 50k 15C "Mid freq"
+P_MFREQA EG2 EG2 EG1 50k 15C "Mid freq"
 R28E EG1 EN6 2.4k
 C26E EG2 EB6 33n
 P_MID EL6 EW6 0 10k B "Mid cut"
@@ -189,7 +190,7 @@ X8AE EP8 EM8 EO1 VP VN tl072
 R32E EM8 EO1 1Meg
 C28E EM8 EO1 100p
 R34E EO1 EH1 2.4k
-P_HFREQ EH1 EH1 EM8 50k C "High freq"
+P_HFREQ EH1 EH1 EM8 50k 15C "High freq"
 C29E EM8 EB8 8.2n
 C30E EM8 EB8 10n
 P_HIGH EO1 EW8 EE8 10k B "High boost"

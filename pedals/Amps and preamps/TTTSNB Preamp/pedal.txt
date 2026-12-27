@@ -6,6 +6,7 @@
 * - The colour of the clipping LEDs D1 and D2, "3mm LED": red is taken.
 * - The supply. The LT1054 makes the negative one from the 9 V; 8.6 V is taken for its loss of about 0.4 V. Its switching noise is left out.
 * - The starting positions of the knobs and switches. The guide gives none.
+* - The curve of the pots. The guide says only A; the 15 % curve is taken.
 * Left out because they are not heard: R34 and the lamp, C23 to C26 at the supply.
 .pedal "TTTSNB Preamp"
 .version 1
@@ -13,12 +14,12 @@
 .size 119 100
 .led 0 -9
 .foot 0 -39
-.knob "Volume 1"     -44    35.5  0.75
+.knob "Volume 1"     -44    35.5  0.7
 .knob Treble         -22    35.5  0.7
-.knob Bass             0    35.5  0.2
+.knob Bass             0    35.5  0.18
 .knob Middle          22    35.5  0.3
-.knob "Lead Drive"    44    35.5  0.75
-.knob "Lead Volume"   44    11.5  0.22
+.knob "Lead Drive"    44    35.5  0.7
+.knob "Lead Volume"   44    11.5  0.19
 .switch T-Shift      -44    11.5  "On"      "On" "Off"
 .switch B-Shift      -22    11.5  "On"      "On" "Off"
 .switch C-Bright       0    11.5  "On"      "On" "Off"
@@ -56,9 +57,9 @@ R8 TS SL 100k
 C6 SL TB 100n
 C7 SL BB 47n
 P_TREB TB W TT 250k B Treble
-P_BASS BB TB TB 250k A Bass
+P_BASS BB TB TB 250k 15A Bass
 P_MIDS 0 BB BB 10k B Middle
-P_VOL1 0 V2 W 1Meg A "Volume 1"
+P_VOL1 0 V2 W 1Meg 15A "Volume 1"
 SC W CB C-Bright "On"
 C27 CB V2 330p
 
@@ -73,7 +74,7 @@ C11 O2 A2 47n
 R12 A2 0 100k
 C12 A2 B2 22n
 R13 B2 LG 680k
-P_LGAIN 0 P3 LG 1Meg A "Lead Drive"
+P_LGAIN 0 P3 LG 1Meg 15A "Lead Drive"
 C14 P3 0 330p
 R16 P3 0 470k
 
@@ -111,7 +112,7 @@ R28 G H 220k
 C20 G H 100p
 C21 H 0 300p
 R29 H 0 100k
-P_LVOL 0 P5 H 1Meg A "Lead Volume"
+P_LVOL 0 P5 H 1Meg 15A "Lead Volume"
 
 * Output, IC3B and IC3A
 X3B P5 O5 O5 VP VN tl072

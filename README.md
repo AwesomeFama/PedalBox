@@ -705,16 +705,17 @@ N.E. Williams's TTTSNB (2021) is a Mesa Mark IIC+ lead channel with op-amps in p
 
 | Pedal | Built from | Worst error against ngspice, three settings | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|---|
-| TTTSNB | both guides below | 0.0007 % | 0.41 dB | about 17 / 25 % |
+| TTTSNB | both guides below | 0.0012 % | 0.41 dB | about 17 / 25 % |
 | TTTSNB Preamp | [Main PCB guide](https://kurtballou.com/docs/N.E.W.%20TTTSNB%20Main%20PCB%20Build%20guide.pdf) | 0.0002 % | 0.33 dB | about 6 / 10 % |
-| TTTSNB EQ | [EQ PCB guide](https://kurtballou.com/docs/N.E.W.%20TTTSNB%20EQ%20PCB%20Build%20guide.pdf) | under 0.0001 % | 0.03 dB | about 8 / 12 % |
+| TTTSNB EQ | [EQ PCB guide](https://kurtballou.com/docs/N.E.W.%20TTTSNB%20EQ%20PCB%20Build%20guide.pdf) | under 0.0001 % | 0.02 dB | about 8 / 12 % |
 
 - **The EQ has two halves, each with its own switch.** EQF-1 has a low boost, a mid cut and a high boost whose frequencies move. Graphic has five fixed bands. In TTTSNB EQ both start flat, within 1 dB up to 15 kHz.
 - **TTTSNB starts with the scooped curve a Mark is known for:** about 5 dB up in the bass and treble and 3 dB down around 700 Hz to 1 kHz. EQF-1 is on but does nothing until you turn it up.
 - **Clockwise on Mid cuts.** Low and High only boost, Mid only cuts. In TTTSNB they are called Low boost, Mid cut and High boost.
-- **The preamp starts hot since 2026-12-27:** T-Shift, B-Shift and C-Bright on, Volume 1 and Lead Drive at 0.75. A 30 mV note then comes out with 35 % distortion, before with 0.1 %. For the old sound turn those switches off, both knobs to 0.6 and Lead Volume to 0.3.
+- **The preamp starts hot since 2026-12-27:** T-Shift, B-Shift and C-Bright on, Volume 1 and Lead Drive at 0.7. A 30 mV note then comes out with 35 % distortion, before with 0.1 %. For the old sound turn those switches off, both knobs to 0.53 and Lead Volume to 0.24.
 - **Lead Volume starts low**, 3 to 7 dB louder than the dry guitar. At full it gives over 4 V. Into one of the power amps here, turn it up; its Preamp switch at TTTSNB fits the whole pedal too.
 - **The graphic bands are not where their names say.** The guide's part values put them near 100, 370, 700, 1500 and 4400 Hz, not 80, 240, 750, 2200 and 6600. Every resistor and capacitor was checked against the guide's parts list.
+- **The A and C pots follow the 15 % curve since 2026-12-27.** The guides give only the letter. A project saved before that keeps its knob positions, so it sounds different: Volume 1 and Lead Drive at 0.75 are now 0.7, Bass at 0.2 is 0.18, Lead Volume at 0.22 is 0.19.
 - **Estimated, because the guide does not say:** the colour of the preamp's clipping LEDs (red), and the voltage lost in the chip that makes the negative supply (0.4 V).
 - The preamp's 0.33 dB and TTTSNB's 0.41 dB are at 16 kHz. Below 8 kHz both are under 0.1 dB.
 - The loads were measured on a busy computer, in turns with some of the pedals above, and scaled to their figures.
