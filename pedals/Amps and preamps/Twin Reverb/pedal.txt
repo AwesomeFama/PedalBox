@@ -75,6 +75,7 @@ PVM 0 tmV tmV 10k 15A Middle
 PVV 0 gV2 vtV 1Meg 15A Volume
 CBRV vtV brV 120p
 SBRV brV gV2 Bright "On"
+RBRV brV gV2 1G   ; the open switch
 UV2 aV2 gV2 k2 ecc83
 CGPV2 gV2 aV2 1.7p
 CGKV2 gV2 k2 1.6p
@@ -118,6 +119,7 @@ PNM 0 tmN tmN 10k 15A "Normal middle"
 PNV 0 gN2 vtN 1Meg 15A "Normal volume"
 CBRN vtN brN 120p
 SBRN brN gN2 "Normal bright" "On"
+RBRN brN gN2 1G   ; the open switch
 UN2 aN2 gN2 k2 ecc83
 CGPN2 gN2 aN2 1.7p
 CGKN2 gN2 k2 1.6p

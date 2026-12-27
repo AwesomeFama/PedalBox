@@ -52,8 +52,8 @@ R4 j3 0 1Meg
 R5 j3 g1b 34k
 
 * ---- V1: the two channels on one cathode, with their volumes and the mixer ----
-T1A a1a g1a k1 ecay7
-T1B a1b g1b k1 ecay7
+U1A a1a g1a k1 ecay7
+U1B a1b g1b k1 ecay7
 R6 b1 a1a 100k
 R7 b1 a1b 100k
 R8 k1 0 820
