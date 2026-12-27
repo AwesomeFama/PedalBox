@@ -208,7 +208,7 @@ These also play robine-spice's files and models unchanged, except the JCM800 Pre
 
 - **The JCM800 Preamp is corrected after Marshall's drawings** since 2026-12-26. robine-spice's file had two resistors that are not in the amp (47k and 68k), a linear Master and two smaller supply capacitors. Its [circuit file](pedals/Amps%20and%20preamps/JCM800%20Preamp/marshall-jcm800-2203-preamp.cir) lists the changes. The load is from before them.
 - **None of these is shown to sound like the real thing.** robine-spice's own comparisons with captures of the real devices mostly found them different, and we have made none.
-- **The preamps, amps and bass amps need a cabinet after them**, as an impulse response in the next plugin. A preamp can go through the [100W Power Amp](#marshall-100w-power-amp), the [Dual Rectifier Power Amp](#mesa-dual-rectifier-power-amp), the [Twin Reverb Power Amp](#fender-twin-reverb-power-amp) or the [VH4 Power Amp](#diezel-vh4-power-amp) first. The whole amps have a **Load** switch, see [Speaker or resistor](#speaker-or-resistor).
+- **The preamps, amps and bass amps need a cabinet after them**, as an impulse response in the next plugin. A preamp can go through the [100W Power Amp](#100w-power-amp), the [Dual Rectifier Power Amp](#dual-rectifier-power-amp), the [Twin Reverb Power Amp](#twin-reverb-power-amp) or the [VH4 Power Amp](#vh4-power-amp) first. The whole amps have a **Load** switch, see [Speaker or resistor](#speaker-or-resistor).
 - **Volts out differ.** Each of these files says how many volts are digital full scale, chosen so that every amp starts about 6 dB louder than the dry guitar. An amp's own volume knobs start where they sound right, so turning them up still gets loud. Resting the mouse on **Out** shows the volts.
 - **The pedals start at a similar level**, between 3 dB quieter and 8 dB louder than the guitar, through their own volume knobs. At 5 V to full scale both ways they keep their real volts, so one can follow another.
 - **Extreme input costs more.** With 5 V noise or a 5 V tone at 15 kHz the whole amps can need more than a core. With the guitar 20 times louder they do not.
@@ -218,7 +218,7 @@ These also play robine-spice's files and models unchanged, except the JCM800 Pre
 
 The whole amps have a **Load** switch. **Speaker**, where they start, gives the output transformer the impedance of a 12 inch guitar speaker in its cabinet. **Resistor** gives it a plain resistor, as before. Four more positions are real speakers, and with those the **Cabinet** switch sets an open or a closed back. All of it changes what the amp puts out, not the sound of a cabinet, so an impulse response still has to follow.
 
-**The five bass amps have only Speaker and Resistor**, and their Speaker is a bass speaker: see [B-15N](#ampeg-b-15n), [SVT](#ampeg-svt), [1992 Super Bass](#marshall-1992-super-bass), [DR201](#hiwatt-dr201) and [360-361](#acoustic-360-361). The rest of this section is about the guitar amps.
+**The five bass amps have only Speaker and Resistor**, and their Speaker is a bass speaker: see [B-15N](#b-15n), [SVT](#svt), [1992 Super Bass](#1992-super-bass), [DR201](#dr201) and [360-361](#360-361). The rest of this section is about the guitar amps.
 
 A speaker's impedance rises at its resonance and in the treble, and a tube amp gives more voltage where it does. With the knobs as they start and a chord, against Resistor:
 
@@ -503,7 +503,7 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 
 ## Dual Rectifier Power Amp
 
-[This power amp](pedals/Amps%20and%20preamps/Dual%20Rectifier%20Power%20Amp/pedal.txt) is everything behind the Masters of the [whole Dual Rectifier](pedals/Amps%20and%20preamps/Dual%20Rectifier/pedal.txt), with the same parts and from [the same drawing of 1993](https://el34world.com/charts/Schematics/files/Mesa_boogie/Boogie_dualrectifier.pdf): a 12AX7, four 6L6GCs and the output transformer, into 8 ohm. It goes between a preamp and a cabinet, and **Preamp** and **Volume** work as in the [100W Power Amp](#marshall-100w-power-amp).
+[This power amp](pedals/Amps%20and%20preamps/Dual%20Rectifier%20Power%20Amp/pedal.txt) is everything behind the Masters of the [whole Dual Rectifier](pedals/Amps%20and%20preamps/Dual%20Rectifier/pedal.txt), with the same parts and from [the same drawing of 1993](https://el34world.com/charts/Schematics/files/Mesa_boogie/Boogie_dualrectifier.pdf): a 12AX7, four 6L6GCs and the output transformer, into 8 ohm. It goes between a preamp and a cabinet, and **Preamp** and **Volume** work as in the [100W Power Amp](#100w-power-amp).
 
 **Mode is the feedback around the power amp.** The real amp switches it with its channels. Less feedback is louder and lets the speaker's resonance and treble through.
 
@@ -532,7 +532,7 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 
 ## Twin Reverb Power Amp
 
-[This power amp](pedals/Amps%20and%20preamps/Twin%20Reverb%20Power%20Amp/pedal.txt) is the back half of the Twin Reverb, from [Fender's drawing AB763](https://el34world.com/charts/Schematics/files/Fender/Fender_twin_reverb_ab763.pdf): a 12AT7, four 6L6GCs and the output transformer, into 4 ohm. It goes between a preamp and a cabinet, and **Preamp** and **Volume** work as in the [100W Power Amp](#marshall-100w-power-amp). The amp has no Presence and no Master.
+[This power amp](pedals/Amps%20and%20preamps/Twin%20Reverb%20Power%20Amp/pedal.txt) is the back half of the Twin Reverb, from [Fender's drawing AB763](https://el34world.com/charts/Schematics/files/Fender/Fender_twin_reverb_ab763.pdf): a 12AT7, four 6L6GCs and the output transformer, into 4 ohm. It goes between a preamp and a cabinet, and **Preamp** and **Volume** work as in the [100W Power Amp](#100w-power-amp). The amp has no Presence and no Master.
 
 - **It clips later than the Marshall and the Mesa.** It takes about 6 V at the phase inverter to reach full power, where the Marshall takes 3 V and the Mesa in Modern 2 to 3 V. With the JCM800 Preamp, as both start, it is 6 dB louder than the guitar.
 - **Other preamps, as they start:** JCM2000 +12 dB, Rockerverb +5, Bassman +10, Figment +4. The Mofeta (-10 dB), IVP (-15) and TTTSNB (-27) are too weak for it. Turn them up, or set Preamp to JCM800, where they come out about 4 dB louder than the guitar.
@@ -553,7 +553,7 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 
 ## VH4 Power Amp
 
-[This power amp](pedals/Amps%20and%20preamps/VH4%20Power%20Amp/pedal.txt) is the back half of the VH4, from [a drawing on a forum](https://music-electronics-forum.com/forum/schematic-requests/49843-), made in 2012 and not Diezel's own: a 12AX7, four output tubes and the output transformer, into 8 ohm. It goes between a preamp and a cabinet, and **Preamp** works as in the [100W Power Amp](#marshall-100w-power-amp). **Master** is the amp's own.
+[This power amp](pedals/Amps%20and%20preamps/VH4%20Power%20Amp/pedal.txt) is the back half of the VH4, from [a drawing on a forum](https://music-electronics-forum.com/forum/schematic-requests/49843-), made in 2012 and not Diezel's own: a 12AX7, four output tubes and the output transformer, into 8 ohm. It goes between a preamp and a cabinet, and **Preamp** works as in the [100W Power Amp](#100w-power-amp). **Master** is the amp's own.
 
 **Tubes** picks EL34, KT77 or 6L6. The amp has a trimmer for the bias, so each has its own here, for the same 39 mA per tube at idle:
 
@@ -841,7 +841,7 @@ The processor load is about 37 / 61 % (mono / stereo) as it starts and 52 / 85 %
 
 ## 1992 Super Bass
 
-[This whole bass amp](pedals/Bass%20amps/1992%20Super%20Bass/pedal.txt) is the 100 W JMP head, from the [drawing of Marshall's American importer](https://www.drtube.com/schematics/marshall/1992u.gif) of July 1970. Four EL34s into 8 ohm. It is a [Super Lead](#marshall-1959-super-lead) with other values, so that more bass gets through.
+[This whole bass amp](pedals/Bass%20amps/1992%20Super%20Bass/pedal.txt) is the 100 W JMP head, from the [drawing of Marshall's American importer](https://www.drtube.com/schematics/marshall/1992u.gif) of July 1970. Four EL34s into 8 ohm. It is a [Super Lead](#1959-super-lead) with other values, so that more bass gets through.
 
 **Input** picks channel I, II, or Linked, as with a cable between the two. Both volumes always work, as in the amp. I is the brighter one.
 
@@ -863,7 +863,7 @@ It gives 115 W at 220 Hz up to 5 % distortion and 161 W fully squared.
 
 ## DR201
 
-[This whole bass amp](pedals/Bass%20amps/DR201/pedal.txt) is the Custom 200, from [Hiwatt's own drawings](https://el34world.com/charts/Schematics/files/Hiwatt/Hiwatt_200w_dr201.pdf) of July 1979. Six EL34s into 8 ohm. Its preamp is that of the [DR103](#hiwatt-dr103).
+[This whole bass amp](pedals/Bass%20amps/DR201/pedal.txt) is the Custom 200, from [Hiwatt's own drawings](https://el34world.com/charts/Schematics/files/Hiwatt/Hiwatt_200w_dr201.pdf) of July 1979. Six EL34s into 8 ohm. Its preamp is that of the [DR103](#dr103).
 
 **Input** picks the channel: Normal, Brilliant, or Linked, as with a cable between the two. Both volumes always work, as in the amp. **Master volume** comes after the tone controls.
 
@@ -1604,7 +1604,7 @@ robine-spice has no coupled coils and no core that saturates or has hysteresis: 
 | Pedal | Circuit | Transformer | Worst error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|---|---|
 | Transformer Octave | the [Octavia schematic at Fuzz Central](http://fuzzcentral.ssguitar.com/octavia.php) | coupled coils with a centre tap | 0.01 % | 0.07 dB | 6 / 9 % |
-| [Brassmaster](#maestro-brassmaster) | Madbean's BoomBoom24 | coupled coils with a centre tap | 0.0001 % | 0.26 dB | 20 / 26 % |
+| [Brassmaster](#brassmaster) | Madbean's BoomBoom24 | coupled coils with a centre tap | 0.0001 % | 0.26 dB | 20 / 26 % |
 | Ring Modulator | our own, never built | two, with a ring of four diodes between them | 0.0006 % | 0.04 dB | 5 / 5 % |
 | 5E3 Iron | robine-spice's 5E3 with our 6V6 | output transformer that saturates and has hysteresis | 0.0002 % | 0.04 dB | 10 / 13 % |
 
@@ -1734,7 +1734,7 @@ Against ngspice with the same parts. Error is the energy of the difference divid
 
 Loads are on a Ryzen 5 5600X. The Mk I's 0.2 dB is not explained yet.
 
-This only shows that the plugin solves the circuit correctly. Whether the circuit matches the real pedal has been measured for the Mk II alone: about 1.2 % error with schematic values, see `Realtime-Model-v1` in PCBstuff. The FZ-2 was compared with somebody else's published measurements of one Behringer SF300, not with a recording of ours, and not with a Boss: see [its section](#boss-fz-2). **No real JFET or tube circuit has been compared.**
+This only shows that the plugin solves the circuit correctly. Whether the circuit matches the real pedal has been measured for the Mk II alone: about 1.2 % error with schematic values, see `Realtime-Model-v1` in PCBstuff. The FZ-2 was compared with somebody else's published measurements of one Behringer SF300, not with a recording of ours, and not with a Boss: see [its section](#fz-2). **No real JFET or tube circuit has been compared.**
 
 ## What ngspice leaves out
 
