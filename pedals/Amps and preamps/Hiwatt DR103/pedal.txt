@@ -1,0 +1,228 @@
+* Hiwatt DR103 Custom 100, 100 W, 4 x EL34, output transformer, into 8 ohm.
+* Read from Hiwatt's own drawings, https://el34world.com/charts/Schematics/files/Hiwatt/Hiwatt_100w_dr103.pdf : the preamp of July 1979, which the DR103 shares with the DR201, and the clean ones of
+*   1994 and 1995 for the output stage and the supply.
+* Input: "Linked" has the guitar in the Normal input and a cable from there to the Brilliant one, as players do to use both. Both volumes always work, as in the amp.
+*
+* The drawings leave these out, so they are estimates:
+* - The output transformer, a Partridge TH7549. 1.75k plate to plate and a response from 3.6 Hz to 112 kHz are from https://www.hiwatt.org/tech.html; 20 H and 20 ohm per half and 5 mH of leakage are our
+*   reading of that response.
+* - The resistance of the supply. 85 ohm behind the 460 V of the drawing: 45 ohm for what 110 uF loses between 50 Hz peaks, the rest the windings. So it sags, but it has no hum.
+* - The bias. -43.4 V, for about 35 mA in each EL34, 16 W of its 25 W. At the drawing's -38 V this model of an EL34 idles at 59 mA, more than the tube may take.
+* Known differences from the real amp:
+* - At rest V1's plates are near 230 V and V2's near 170 V, where the drawing says 160 and 140 V. Its own resistors do not allow 160 V, so we take them as read with a meter that loads the circuit.
+* - It is one version of several. The 1995 drawing has a linear Master, this has the log one of 1979.
+* - The drawings have an ECC83 as phase inverter, so this does too. Many amps have an ECC81 there.
+* - The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
+.pedal "Hiwatt DR103"
+.version 1
+.about "Whole Custom 100 with both channels, clean and stiff, into an 8 ohm speaker or resistor; needs a cabinet after it"
+.size 138 94
+.led 0 -9
+.foot 0 -36
+.volts 5 450
+.knob "Normal volume"    -57 26 0.39
+.knob "Brilliant volume" -38 26 0.39
+.knob Bass     -19 26 0.5
+.knob Treble     0 26 0.5
+.knob Middle    19 26 0.5
+.knob Presence  38 26 0.5
+.knob "Master volume" 57 26 0.5
+.switch Input  -38 -10.5 "Brilliant" "Normal" "Brilliant" "Linked"
+.switch Load 38 -10.5 "Speaker" "Speaker" "Resistor" "Green Beret" "Veteran 30" "Jensen P12R" "Jensen C12N"
+.switch Cabinet 57 -10.5 "Closed back" "Open back" "Closed back"
+.in in
+.out spk
+
+* 12AX7/ECC83: Dempwolf and Zolzer, "A physically-motivated triode model for circuit simulations", DAFx-11, table 1, RSD-1
+.model ecc83 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* EL34: as in the Marshall 1959 Super Lead. Two in parallel, as one tube with KG1, KG2 and RGK halved
+.model el34pair PENTODE(MU=11.55 EX=1.35 KG1=325.1 KG2=710 KP=51.85 KVB=25.4 VS1=8 RGK=500 VG=1 KN=1)
+
+* ---- the jacks ----
+S1A in g1n Input "Normal" "Linked"
+S1B in g1b Input "Brilliant" "Linked"
+R1 g1n 0 1Meg
+R2 g1b 0 1Meg
+
+* ---- V1: one half for each channel, and its volume ----
+U1A a1n g1n k1 ecc83
+R3 b1 a1n 220k
+U1B a1b g1b k1 ecc83
+R4 b1 a1b 220k
+R5 k1 0 1.5k
+C1 k1 0 100u
+* interelectrode capacitances of an ECC83 half, grid to plate and grid to cathode
+CGP1A g1n a1n 1.7p
+CGK1A g1n k1 1.6p
+CGP1B g1b a1b 1.7p
+CGK1B g1b k1 1.6p
+C2 a1n vn 22n
+PVOLN 0 g2n vn 470k 15A "Normal volume"
+C3 a1b vb 1n
+PVOLB 0 g2b vb 470k 15A "Brilliant volume"
+
+* ---- V2: the mixer, both plates on one resistor ----
+U2A a2 g2n k2n ecc83
+R6 k2n 0 1k
+U2B a2 g2b k2b ecc83
+R7 k2b 0 1k
+C4 k2b 0 47n
+R8 b2 a2 100k
+CGP2A g2n a2 1.7p
+CGK2A g2n k2n 1.6p
+CGP2B g2b a2 1.7p
+CGK2B g2b k2b 1.6p
+
+* ---- tone controls and Master volume ----
+C5 a2 x 1n
+C6 x tt 220p
+R9 x y 220k
+PTREBLE y tw tt 220k B Treble
+R10 y mt 22k
+PMIDDLE w mt mt 100k B Middle
+C7 mt w 1n
+PBASS 0 w w 470k 15A Bass
+R11 a2 z 100k
+C8 z w 47n
+C9 z 0 47n
+R12 tw mv 22k
+PMASTER 0 g3 mv 220k 15A "Master volume"
+
+* ---- V3: gain, and the follower that sets the phase inverter's voltage ----
+U3A a3 g3 k3 ecc83
+R13 b1 a3 100k
+R14 k3 0 1.5k
+CGP3A g3 a3 1.7p
+CGK3A g3 k3 1.6p
+U3B b1 g3f f ecc83
+R15 b1 g3f 1Meg
+R16 g3f 0 220k
+R17 f 0 220k
+
+* ---- V4: phase inverter, with Presence, and the feedback from the 16 ohm tap ----
+C10 a3 g4a 47n
+R18 g4a f 100k
+R19 f g4b 1Meg
+C11 g4b fb 100n
+U4A a4a g4a k4 ecc83
+U4B a4b g4b k4 ecc83
+CGP4A g4a a4a 1.7p
+CGK4A g4a k4 1.6p
+CGP4B g4b a4b 1.7p
+CGK4B g4b k4 1.6p
+R20 k4 fb 22k
+R21 fb 0 2.2k
+R22 fb rc 470
+C12 rc 0 10n
+C13 a3 pr 1n
+PPRESENCE pr pw pl 100k B Presence
+R23 pw 0 470
+C14 pl fb 100n
+E16 tap16 0 spk 0 1.414
+R24 tap16 fb 10k
+R25 b3 a4a 82k
+R26 b3 a4b 91k
+C15 a4a ga 47n
+C16 a4b gb 47n
+
+* ---- output tubes V5 to V8, fixed bias. Each pair is one tube with twice the current, and half of the stoppers (22k) and screen resistors (100 ohm) ----
+VBIAS bias 0 -43.4
+R27 ga bias 100k
+R28 gb bias 100k
+R29 ga g56 11k
+R30 gb g78 11k
+R31 sc s56 50
+R32 sc s78 50
+U56 pla g56 s56 0 el34pair
+U78 plb g78 s78 0 el34pair
+* Output transformer, ratio per half sqrt(1750/8)/2 = 7.395, leakage on the secondary: 5 mH / 14.79^2
+RWA pla nta 20
+LMA ht nta 20
+VTA nta tta 0
+ETA tta ht nlk 0 7.395
+FTA nlk 0 VTA -7.395
+RWB plb ntb 20
+LMB ntb ht 20
+VTB tbb ntb 0
+ETB ht tbb nlk 0 7.395
+FTB nlk 0 VTB -7.395
+LLK nlk spk 22.9u
+
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 6.7 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
+.only Load "Speaker"
+RSP1 spk spa 6.7
+LSP1 spa spb 600u
+RSP2 spa spb 24
+RSP3 spb 0 35
+LSP2 spb 0 15m
+CSP1 spb 0 187u
+.only Load "Resistor"
+RLOAD spk 0 8
+* Four speakers from their makers' data, in a cabinet of two, 38 litres each. LSP3 is the spring of the air in it, CSP2 the mass of the air in the open back, which SCAB closes.
+.only Load "Green Beret"
+RSP1 spk spa 8.05
+LSP1 spa spb 340u
+RSP2 spa spb 13.6
+RSP3 spb 0 56.8
+LSP2 spb 0 7.57m
+CSP1 spb 0 232u
+LSP3 spb box 15.3m
+RSP4 spb box 212
+CSP2 box 0 120u
+RSP5 box 0 56.5
+SCAB box 0 Cabinet "Closed back"
+.only Load "Veteran 30"
+RSP1 spk spa 7.99
+LSP1 spa spb 350u
+RSP2 spa spb 14
+RSP3 spb 0 124
+LSP2 spb 0 17.2m
+CSP1 spb 0 178u
+LSP3 spb box 19.7m
+RSP4 spb box 231
+CSP2 box 0 93.4u
+RSP5 box 0 72.7
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen P12R"
+RSP1 spk spa 6.05
+LSP1 spa spb 500u
+RSP2 spa spb 20
+RSP3 spb 0 31.6
+LSP2 spb 0 4.81m
+CSP1 spb 0 906u
+LSP3 spb box 3.43m
+RSP4 spb box 38.2
+CSP2 box 0 537u
+RSP5 box 0 12.6
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen C12N"
+RSP1 spk spa 6.05
+LSP1 spa spb 900u
+RSP2 spa spb 36
+RSP3 spb 0 38.6
+LSP2 spb 0 7.22m
+CSP1 spb 0 298u
+LSP3 spb box 12.2m
+RSP4 spb box 157
+CSP2 box 0 151u
+RSP5 box 0 44.9
+SCAB box 0 Cabinet "Closed back"
+.always
+
+* ---- supplies: ht feeds the output transformer, h2 the screens through 470 ohm, b3 the phase inverter, b2 V2, b1 V1 and V3. m is the middle of the two big capacitors ----
+VHT src 0 473.5
+RHT src ht 85
+C17 ht m 220u
+C18 m 0 220u
+R33 ht m 220k
+R34 m 0 220k
+R35 ht h2 100
+C19 h2 m 50u
+R36 h2 sc 470
+R37 h2 b3 1k
+C20 b3 m 50u
+R38 b3 b2 10k
+C21 b2 0 32u
+R39 b2 b1 10k
+C22 b1 0 16u
