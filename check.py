@@ -281,7 +281,7 @@ TUBED = {'Dunlop Cry Baby': [dict(), dict(Filter=0), dict(Filter=1)], 'Fulltone 
          'Marshall 100W Power Amp': [dict(), dict(Preamp=1, Presence=1), dict(Volume=.3), dict(Preamp=8, Presence=0)],
          'Mesa Dual Rectifier Power Amp': [dict(), dict(Preamp=1, Mode=1, Presence=1), dict(Rectifier=1), dict(Preamp=8, Mode=2, Presence=0)],
          'Fender Twin Reverb Power Amp': [dict(), dict(Preamp=1), dict(Volume=.3), dict(Preamp=8)],
-         'Diezel VH4 Power Amp': [dict(), dict(Preamp=1, Presence=1, Depth=1), dict(Master=.3), dict(Preamp=8, Presence=0, Depth=0)],
+         'Diezel VH4 Power Amp': [dict(), dict(Preamp=1, Presence=1, Depth=1), dict(Master=.3), dict(Preamp=8, Presence=0, Depth=0), dict(Tubes=1), dict(Tubes=2)],
          'Marshall 1962 Bluesbreaker': [dict(), {'Volume I': 1, 'Presence': 1, 'Treble': .8}, {'Input': 1, 'Volume II': .8}, dict(Tremolo=1), {'Input': 2, 'Volume I': .8, 'Tremolo': 1, 'Speed': 1, 'Intensity': 1}],
          'Vox AC30-6 Top Boost': [dict(), dict(Brilliant=1, Treble=.8, Cut=0), dict(Input=2, Normal=.8, Brilliant=.8), dict(Input=0, Normal=1, Cut=1)],
          'Soldano SLO-100': [dict(), {'OD gain': 1, 'OD master': 1, 'Presence': 1}, {'Channel': 0, 'Normal gain': .6, 'Normal master': .8}, {'Channel': 0, 'Crunch': 1, 'Bright': 1, 'Normal gain': 1}],
@@ -293,7 +293,7 @@ TUBED = {'Dunlop Cry Baby': [dict(), dict(Filter=0), dict(Filter=1)], 'Fulltone 
 def tube_feed(n):                                                            # whole amps take ngspice over a minute for each second, so they play the chord alone
     u = feed(SPANS[SPAN]); return u[int(1.1*SR):int(1.9*SR)] if n in ('Fender 5E3', 'Dumble ODS', 'Vox AC30', 'Marshall JCM800', 'Orange Rockerverb 50', 'Sunn Model T', 'Friedman BE-100', 'Trainwreck Express', 'Marshall 1959 Super Lead', 'Marshall JCM800 2204', 'Marshall 1962 Bluesbreaker', 'Marshall 100W Power Amp', 'Mesa Dual Rectifier Power Amp', 'Fender Twin Reverb Power Amp', 'Diezel VH4 Power Amp', 'Vox AC30-6 Top Boost', 'Soldano SLO-100', 'Mesa Dual Rectifier', 'Mesa Mark IIC+') else u[SR:2*SR]
 
-SHUNT = [('Marshall JCM800', 0), ('Marshall JCM800', 1), ('Marshall JCM800', 2), ('Fender 5E3', 1), ('Fender 5E3', 2), ('Dumble ODS', 1), ('Dumble ODS', 2), ('Vox AC30', 1), ('Orange Rockerverb 50', 1), ('Orange Rockerverb 50', 2), ('Orange Rockerverb 50', 3), ('Orange Rockerverb 50', 4), ('Friedman BE-100', 1), *((n, i) for n, l in (('Trainwreck Express', 5), ('Marshall 1959 Super Lead', 4), ('Marshall JCM800 2204', 4), ('Marshall 1962 Bluesbreaker', 5), ('Marshall 100W Power Amp', 4), ('Mesa Dual Rectifier Power Amp', 4), ('Fender Twin Reverb Power Amp', 4), ('Diezel VH4 Power Amp', 4)) for i in range(l))]   # here ngspice stops (timestep too small) without 0.1 pF from each node to ground
+SHUNT = [('Marshall JCM800', 0), ('Marshall JCM800', 1), ('Marshall JCM800', 2), ('Fender 5E3', 1), ('Fender 5E3', 2), ('Dumble ODS', 1), ('Dumble ODS', 2), ('Vox AC30', 1), ('Orange Rockerverb 50', 1), ('Orange Rockerverb 50', 2), ('Orange Rockerverb 50', 3), ('Orange Rockerverb 50', 4), ('Friedman BE-100', 1), *((n, i) for n, l in (('Trainwreck Express', 5), ('Marshall 1959 Super Lead', 4), ('Marshall JCM800 2204', 4), ('Marshall 1962 Bluesbreaker', 5), ('Marshall 100W Power Amp', 4), ('Mesa Dual Rectifier Power Amp', 4), ('Fender Twin Reverb Power Amp', 4), ('Diezel VH4 Power Amp', 6)) for i in range(l))]   # here ngspice stops (timestep too small) without 0.1 pF from each node to ground
 
 def kept(tag, u, deck, **kw):
     """ngspice's answer, kept on disk until the netlist changes."""
@@ -315,7 +315,7 @@ def tube_truth(a):
     n, k = a; f = netlist(n); d = native(f, **k) if f.suffix == '.cir' else deck(f, **k, **load(n))
     if (n, TUBED[n].index(k)) in SHUNT: d[1] = '.options reltol=.001 method=trap cshunt=1e-13' if n != 'Orange Rockerverb 50' else '.options reltol=1e-4 abstol=1e-9 vntol=1e-6 itl4=200 method=gear cshunt=1e-13'   # that one stops with trap even so
     if n == 'Orange Rockerverb 50' and k == {'Channel': 0}: d[1] = d[1].replace('reltol=1e-4', 'reltol=2e-4')   # and here with 1e-4
-    if (n, TUBED[n].index(k)) in [('Marshall 100W Power Amp', 1), ('Trainwreck Express', 0), ('Marshall JCM800 2204', 1)]: d[1] = '.options reltol=1e-4 abstol=1e-9 vntol=1e-6 itl4=200 method=gear cshunt=1e-13'   # trap crawls here
+    if (n, TUBED[n].index(k)) in [('Marshall 100W Power Amp', 1), ('Trainwreck Express', 0), ('Marshall JCM800 2204', 1), ('Diezel VH4 Power Amp', 5)]: d[1] = '.options reltol=1e-4 abstol=1e-9 vntol=1e-6 itl4=200 method=gear cshunt=1e-13'   # trap crawls here
     if n in GEAR: d[1] = '.options reltol=1e-4 abstol=1e-9 vntol=1e-6 itl4=200 method=gear cshunt=1e-13'
     return kept('box_tube_'+(f.stem if f.suffix == '.cir' else n)+'_'+'_'.join(f'{q}{v}' for q, v in k.items()), tube_feed(n), d, step=2e-6, reltol=1e-4)
 

@@ -1,4 +1,4 @@
-* Power amp of the Diezel VH4: phase inverter, 4 x EL34 or KT77 and output transformer, into 8 ohm. It goes after a preamp.
+* Power amp of the Diezel VH4: phase inverter, 4 x EL34, KT77 or 6L6 and output transformer, into 8 ohm. It goes after a preamp.
 * Read from the drawings "VH4 poweramp" and "VH4 PSU" by Kojak, v1.0 of December 2012. They are not Diezel's own:
 *   https://music-electronics-forum.com/forum/schematic-requests/49843- , "DIEZEL VH4 Power Amp.pdf", pages 2 and 3
 * R and C numbers are the drawing's. It has two C7: C7D is Depth's here, C7P Presence's. Its input is the point after the effects return.
@@ -9,9 +9,10 @@
 * Depth takes the feedback away around the resonance of C7D and L1, about 150 Hz; Presence takes it away from some 100 Hz up.
 *
 * The drawing leaves these out, so they are estimates:
-* - The output tubes' type. The amp was sold with KT77s and takes EL34s; the model is the EL34 of the Marshall 100W Power Amp.
+* - The output tubes' type. Tubes picks it. The transformer stays the same, as it does when tubes are swapped in an amp.
 * - The output transformer. 1.7k plate to plate, as for the Marshall's four EL34s; 10 H and 30 ohm per half, 20 mH of leakage.
-* - The bias. -42.5 V, for about 39 mA in each tube. The amp has a trimmer for it.
+* - The bias. The amp has a trimmer for it, so each type of tube has its own, for about 39 mA in each tube: -42.5 V for the EL34, -47.7 V for the
+*   KT77 and -48.8 V for the 6L6.
 * - The supply behind B+1. The drawing has 463 V there, and it comes through 90 ohm: 50 ohm for what 100 uF loses between 50 Hz peaks, the rest the
 *   windings. So it sags, but it has no hum.
 * - RIDLE stands for the 13 mA that the amp's own preamp takes from B+4: the drawing's 13 V across 1k.
@@ -23,7 +24,7 @@
 * - The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
 .pedal "Diezel VH4 Power Amp"
 .version 1
-.about "Power amp of the Diezel VH4, 4 x EL34 or KT77. Put it after a preamp and pick that preamp; needs a cabinet after it"
+.about "Power amp of the Diezel VH4, 4 x EL34, KT77 or 6L6. Put it after a preamp and pick that preamp; needs a cabinet after it"
 .size 141 100
 .led 0 -6
 .foot 0 -39
@@ -32,6 +33,7 @@
 .knob Presence      18 26 0.5
 .knob Depth         54 26 0.5
 .switch Preamp     -18 26 "JCM800" "JCM800" "JCM2000" "Rockerverb" "Bassman" "Figment" "Mofeta" "IVP" "TTTSNB" "Pedal"
+.switch Tubes -44 -6.5 "EL34" "EL34" "KT77" "6L6"
 .switch Load 33 -6.5 "Speaker" "Speaker" "Resistor" "Green Beret" "Veteran 30" "Jensen P12R" "Jensen C12N"
 .switch Cabinet 55 -6.5 "Closed back" "Open back" "Closed back"
 .in in
@@ -41,6 +43,11 @@
 .model ecc83 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
 * EL34: as in marshall-jcm800-2203.cir. Two in parallel, as one tube with KG1, KG2 and RGK halved
 .model el34pair PENTODE(MU=11.55 EX=1.35 KG1=325.1 KG2=710 KP=51.85 KVB=25.4 VS1=8 RGK=500 VG=1 KN=1)
+* KT77: ours, fitted to the curves of JJ's data sheet, whose highest screen voltage, 450 V, is the amp's. JJ gives no screen curves, so what the screens take is
+*   the share of the plate current in M-O Valve's sheet of 1963. That sheet's own tube passes less current. RGK, VG and KN are the EL34's
+.model kt77pair PENTODE(MU=8.237 EX=1.558 KG1=983 KG2=3117 KP=99.72 KVB=43.77 VS2=8.62 RGK=500 VG=1 KN=1)
+* 6L6GC: ours, fitted to the curves of General Electric's data sheet ET-T1515A of 1959, plates and screens; two in parallel. Koren's formula has a softer knee than theirs
+.model tube6l6pair PENTODE(MU=10.4 EX=1.248 KG1=392.6 KG2=2177 KP=37.12 KVB=35.19 VS1=4.4 RGK=5e2 VG=1 KN=1)
 
 * ---- volts of the preamp in front ----
 RIN in 0 1Meg
@@ -97,15 +104,25 @@ C4 a1a ga 22n
 C5 a1b gb 22n
 
 * ---- output tubes, fixed bias. Each pair is one tube with twice the current, and half of the stoppers (10k) and screen resistors (1k) ----
-VBIAS bias 0 -42.5
 R8 ga bias 220k
 R9 gb bias 220k
 R10 ga g12 5k
 R14 gb g34 5k
 R12 a s12 500
 R16 a s34 500
+.only Tubes "EL34"
+VBIAS bias 0 -42.5
 U12 pla g12 s12 0 el34pair
 U34 plb g34 s34 0 el34pair
+.only Tubes "KT77"
+VBIAS bias 0 -47.7
+U12K pla g12 s12 0 kt77pair
+U34K plb g34 s34 0 kt77pair
+.only Tubes "6L6"
+VBIAS bias 0 -48.8
+U12L pla g12 s12 0 tube6l6pair
+U34L plb g34 s34 0 tube6l6pair
+.always
 * Output transformer, ratio per half sqrt(1700/8)/2 = 7.289, leakage on the secondary: 20 mH / 14.58^2
 RWA pla nta 30
 LMA ht nta 10

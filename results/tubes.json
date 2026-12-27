@@ -844,5 +844,23 @@
   "stuck": 0,
   "worst_iterations": 1,
   "iterations": 1.0
+ },
+ "Diezel VH4 Power Amp, {'Tubes': 1}": {
+  "esr": 4.442659483111186e-08,
+  "band": 0.0063216089791562615,
+  "load": 0.11466,
+  "ngspice_load": 49.927841875000354,
+  "stuck": 0,
+  "worst_iterations": 5,
+  "iterations": 1.001
+ },
+ "Diezel VH4 Power Amp, {'Tubes': 2}": {
+  "esr": 3.216836297492979e-08,
+  "band": 0.017702297328012373,
+  "load": 0.13133,
+  "ngspice_load": 62.38465450000035,
+  "stuck": 0,
+  "worst_iterations": 6,
+  "iterations": 1.018
  }
 }

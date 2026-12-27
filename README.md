@@ -535,13 +535,21 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 
 ## Diezel VH4 Power Amp
 
-[This power amp](pedals/Amps%20and%20preamps/Diezel%20VH4%20Power%20Amp/pedal.txt) is the back half of the VH4, from [a drawing on a forum](https://music-electronics-forum.com/forum/schematic-requests/49843-), made in 2012 and not Diezel's own: a 12AX7, four EL34s or KT77s and the output transformer, into 8 ohm. It goes between a preamp and a cabinet, and **Preamp** works as in the [Marshall 100W Power Amp](#marshall-100w-power-amp). **Master** is the amp's own.
+[This power amp](pedals/Amps%20and%20preamps/Diezel%20VH4%20Power%20Amp/pedal.txt) is the back half of the VH4, from [a drawing on a forum](https://music-electronics-forum.com/forum/schematic-requests/49843-), made in 2012 and not Diezel's own: a 12AX7, four output tubes and the output transformer, into 8 ohm. It goes between a preamp and a cabinet, and **Preamp** works as in the [Marshall 100W Power Amp](#marshall-100w-power-amp). **Master** is the amp's own.
+
+**Tubes** picks EL34, KT77 or 6L6. The amp has a trimmer for the bias, so each has its own here, for the same 39 mA per tube at idle:
+
+| Tubes | Bias | Power at 2 % distortion | Power at 9 % | Level against EL34 |
+|---|---|---|---|---|
+| EL34 | -42.5 V | 107 W | 133 W | 0 dB |
+| KT77 | -47.7 V | 125 W | 149 W | +0.3 dB |
+| 6L6 | -48.8 V | 89 W | 108 W | -0.7 dB |
 
 - **It takes the most drive of the four:** about 8 V at its input for full power. With the JCM800 Preamp, as both start, it is 6 dB louder than the guitar.
 - **Depth** boosts the lows and low mids, by up to 14 dB at 200 Hz. **Presence** lifts everything from about 200 Hz up, by up to 9 dB. Most of both happens in the last fifth of the knob; at noon they add 1 dB.
 - **They may not be like the amp's.** Diezel's manual puts Depth at 80 to 90 Hz and Presence at 4 kHz, so the drawing may have a wrong part there. I kept it as drawn.
 - **Other preamps, as they start:** JCM2000 +15 dB, Rockerverb +5, Bassman +12, Figment +5. The Mofeta (-9 dB), IVP (-14) and TTTSNB (-26) are too weak for it. Turn them up, or set Preamp to JCM800, where they come out 3 to 6 dB louder than the guitar.
-- **Power:** 107 W at 2 % distortion and 133 W at 9 %, at 1 kHz into the resistor. Diezel rates the amp at 100 W.
+- **The power** is at 1 kHz into the resistor. Diezel rates the amp at 100 W.
 - **At idle** the four supply voltages are within 1.5 % of the ones on the drawing.
 
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
@@ -550,9 +558,12 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 | JCM2000, Presence and Depth full | under 0.0001 % | 0.03 dB | about 9 / 10 % |
 | Master 30 % | under 0.0001 % | 0.01 dB | about 8 / 9 % |
 | Pedal, Presence and Depth at zero | under 0.0001 % | 0.01 dB | about 8 / 9 % |
+| Tubes on KT77 | under 0.0001 % | 0.01 dB | as EL34 |
+| Tubes on 6L6 | under 0.0001 % | 0.02 dB | as EL34 |
 
 - The test chord went straight in, without a preamp, with Load on Resistor. With two of the speaker loads the worst band is 0.07 dB.
-- **Estimated, because the drawing does not say:** the output tubes (the Marshall's EL34 model; there is no KT77 in the box), their bias (39 mA each), the output transformer (1.7k, as the Marshall's) and how much the supply sags.
+- **Estimated, because the drawing does not say:** the bias (39 mA for each tube), the output transformer (1.7k, as the Marshall's, whichever tubes are in) and how much the supply sags.
+- **The tubes:** the EL34 is the Marshall's and the 6L6 the Fender's. The KT77 is fitted to [JJ's data sheet](https://www.drtube.com/datasheets/kt77-jj2005.pdf): within 2 mA of its curve for 450 V, and 11 mA on average over the plate curves for 250 V, whose bend at low plate voltages is sharper than the model's. JJ does not show what the screens take, so that is the share in [M-O Valve's sheet of 1963](https://frank.yueksel.org/sheets/084/k/KT77_GEC.pdf), whose own tube passes less current than JJ's.
 - It needs a cabinet after it and has not been compared with a real one.
 
 ## Marshall 1962 Bluesbreaker
@@ -1470,7 +1481,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `.circuit "file.cir"` | a robine-spice circuit file from the same folder, with its own knobs |
 | `.rename R13 Volume` | another name for a knob in that file; goes above `.circuit` |
 | `.model name TYPE KEY=value` | `D`, `NPN`, `PNP`, `NJF`, `PJF`, `NMOS`, `PMOS` (level 1), `TRIODE` (Koren's formula), and robine-spice's `DZTRIODE`, `CLTRIODE` and `PENTODE` |
-| `.model name PENTODE … VS1=8 VS2=14` | our addition: the screen takes over the current that the plate turns away at low voltage. They are the plate volts at which that has faded, `VS1` slowly (EL34, EL84), `VS2` quickly (beam tubes such as the 6V6, KT66 and 6550). Without them the screen ignores the plate, as in Koren's formula. Below 5 V at the screen the current falls to nothing with it, where the formula has it jump. Only a tube wired as a triode gets there, as in the Mark IIC+ |
+| `.model name PENTODE … VS1=8 VS2=14` | our addition: the screen takes over the current that the plate turns away at low voltage. They are the plate volts at which that has faded, `VS1` slowly (EL34, EL84), `VS2` quickly (beam tubes such as the 6V6, KT66, KT77 and 6550). Without them the screen ignores the plate, as in Koren's formula. Below 5 V at the screen the current falls to nothing with it, where the formula has it jump. Only a tube wired as a triode gets there, as in the Mark IIC+ |
 | `.model name BBD STAGES=1024 SMEAR=.15 K2=.0075 K3=.01 FULL=2.03` | bucket brigade: stages, charge left behind, distortion, volts at which it clips |
 | `.model name ECHO CELLS=44000 BASE=… SCALE=… K3=… K3S=… FULL=…` | PT2399; copy it from [PT2399 Echo](pedals/Delays%20and%20reverbs/PT2399%20Echo/pedal.txt) |
 | `.model name SPRING T1=33m T2=41m DECAY=2.4 FC=4300 CHIRPS=100 A=.75 DAMP=10.6k RIPPLE=.12 HIGH=.008 GAIN=.116` | two-spring tank after Välimäki, Parker and Abel (JAES 2010), running at ~48 kHz outside the matrix solver: one-way spring delays (`T2=0` for one spring), decay time, transition frequency, stretched all-pass count per spring (0 to 256), dispersion coefficient, loop damping, all-pass pre-echo/ripple diffusion, high-frequency chirp mix, and output transfer gain |
