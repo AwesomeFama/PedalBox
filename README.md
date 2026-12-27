@@ -827,6 +827,7 @@ With the knobs as they start it gives 303 W at 100 Hz up to 5 % distortion and 3
 | I, Bass select on Ultra low, Volume I 0.6, Range and Midrange at 0 | 0.0002 % | 0.03 dB |
 | II, Bright, Ultra low II on, Volume II 0.7 | under 0.0001 % | 0.02 dB |
 | Linked, Bass select on Bass cut, Ultra high II on | 0.0003 % | 0.04 dB |
+| I, Ultra high I on, Volume I 0.7, Treble I 0.8, Range on 3, Midrange full | 0.01 % | 0.1 dB |
 
 The processor load is about 28 / 46 % (mono / stereo) as it starts and 40 / 62 % with Input on Linked.
 
