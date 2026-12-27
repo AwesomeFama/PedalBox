@@ -149,7 +149,7 @@ class MacHost : public Host {
         dropBack();
         const int bw = std::max(1, (int)std::lround(client.logicalW()*s*backing));
         const int bh = std::max(1, (int)std::lround(client.logicalH()*s*backing));
-        CGContextRef bc = CGBitmapContextCreate(nullptr, bw, bh, 8, bw*4, rgbSpace(), kCGImageAlphaPremultipliedFirst|kCGBitmapByteOrder32Little);
+        CGContextRef bc = CGBitmapContextCreate(nullptr, bw, bh, 8, bw*4, rgbSpace(), (uint32_t)kCGImageAlphaPremultipliedFirst|(uint32_t)kCGBitmapByteOrder32Little);
         if (!bc) return;
         CGContextSetAllowsAntialiasing(bc, true); CGContextSetShouldAntialias(bc, true);
         CGContextTranslateCTM(bc, 0, bh); CGContextScaleCTM(bc, s*backing, -s*backing);
@@ -195,7 +195,7 @@ public:
         const size_t rw = CGImageGetWidth(raw), rh = CGImageGetHeight(raw);
         if (rw == 0 || rh == 0) { CGImageRelease(raw); return nullptr; }
         const size_t w = std::min<size_t>(1400, rw), h = std::max<size_t>(1, (size_t)std::lround(double(w)*rh/rw));
-        CGContextRef c = CGBitmapContextCreate(nullptr, w, h, 8, w*4, rgbSpace(), kCGImageAlphaPremultipliedFirst|kCGBitmapByteOrder32Little);
+        CGContextRef c = CGBitmapContextCreate(nullptr, w, h, 8, w*4, rgbSpace(), (uint32_t)kCGImageAlphaPremultipliedFirst|(uint32_t)kCGBitmapByteOrder32Little);
         if (!c) { CGImageRelease(raw); return nullptr; }
         CGContextSetInterpolationQuality(c, kCGInterpolationHigh);
         CGContextDrawImage(c, CGRectMake(0, 0, w, h), raw); CGImageRelease(raw);
@@ -237,7 +237,8 @@ public:
         [m update]; const NSSize sz = m.size; if (alignRight) pt.x -= sz.width; if (alignBottom) pt.y -= sz.height;
         __weak PedalBoxClapView* weakView = view;
         [m popUpMenuPositioningItem:nil atLocation:pt inView:view];
-        return weakView && weakView->owner ? target.chosen : 0;
+        PedalBoxClapView* still = weakView;                                // the host may have closed the window while the menu was open
+        return still && still->owner ? target.chosen : 0;
     }
 };
 

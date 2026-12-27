@@ -882,7 +882,7 @@ private:
         else { for (int k = 2; k > 0; k--) { when[k] = when[k-1]; seen[k] = seen[k-1]; } when[0] = 0; seen[0] = z; points = std::min(points+1, 3); }
         const double d = points > 1 ? (seen[0]-seen[1])/(when[0]-when[1]) : 0, c = points > 2 ? (d-(seen[1]-seen[2])/(when[1]-when[2]))/(when[0]-when[2]) : 0;
         auto ahead = [&](double t) { t += .5; return seen[0]+(t-when[0])*(d+(t-when[1])*c); };
-        double t1 = 2, t2 = 2; const double y0 = mid[0], y = mid[0] = (was[0]+x)/2, at1 = held ? vn : vp, at2 = high2 ? vn : vp; was[0] = x;
+        double t1 = 2, t2 = 2; const double y0 = mid[0], y = mid[0] = (was[0]+x)/2, at1 = held ? vn : vp; was[0] = x;
         if (held ? y < vn : y > vp) t1 = std::clamp((at1-y0)/(y-y0), 0., 1.);
         if (auto past = [&](double v) { return high2 ? v < vn : v > vp; }; past(ahead(0))) t2 = 0;
         else if (past(ahead(1))) { double lo = 0, hi = 1; for (int k = 0; k < 20; k++) { const double m = (lo+hi)/2; (past(ahead(m)) ? hi : lo) = m; } t2 = hi; }
@@ -2911,7 +2911,7 @@ private:
         vector<int> oldToNew(M0); for (int i = 0; i < M0; i++) oldToNew[topo[i]] = i;
         auto stageOf = [&](int c) { return oldToNew[rootIdx[findC(c)]]; };
 
-        int liveCount = 0, deadActive = 0, totNP = 0, totNX = 0, maxLiveNP = 0, heavyLive = 0, singleSideStereoNP = 0; bool anyHard = false;
+        int liveCount = 0, deadActive = 0, totNP = 0, totNX = 0, maxLiveNP = 0, heavyLive = 0; bool anyHard = false;
         vector<char> sLive(M0, 0), sIn(M0, 0), sOut(M0, 0), sRight(M0, 0);
         for (int i = 0; i < M0; i++) {
             const int r = roots[topo[i]];
@@ -2919,7 +2919,6 @@ private:
             if (sLive[i]) {
                 liveCount++; totNP += cNP[r]; totNX += cNX[r]; maxLiveNP = std::max(maxLiveNP, cNP[r]);
                 if (cNP[r] >= 4) heavyLive++;
-                if (sides == 2 && (!sIn[i] || (two && (sOut[i] != sRight[i])))) singleSideStereoNP += cNP[r];
             } else if (cNP[r] > 0 || cNX[r] > 0) deadActive++;
         }
         // Check for hard-switching MOSFET/logic/tube stages where independent Newton iteration counts pay off strongly in mono

@@ -68,7 +68,10 @@ public:
     }
     ~Rig() { finish(); quit = true; go.release(); helper.join(); }
     Rig(const Rig&) = delete; Rig& operator=(const Rig&) = delete;
-    static int64_t form(bool two, bool twice, int pickup, uint32_t serial) { return two+2*twice+4*(serial && pickup ? PICKUPS+int64_t(serial) : pickup); }
+#ifdef __GNUC__
+    __attribute__((noinline))                                              // GCC 11 crashes when it puts this into Box::reform
+#endif
+    static int64_t form(bool two, bool twice, int pickup, uint32_t serial) { int64_t guitar = pickup; if (serial && pickup) guitar = PICKUPS+int64_t(serial); return two+2*twice+4*guitar; }
     int64_t form() const { return form(sides > 1, twice, pickup, serial); } uint32_t live() const { return serial; }   // form: what the settings beside the knobs made of it
     bool stereo() const { return sides > 1; } double rate() const { return hz; } double volts() const { return pedal.volts; } double voltsOut() const { return pedal.voltsOut; } int latency() const { return all[0]->latency(); }
     bool fits(const double* target) const { if (one) for (size_t k = 0; k < pedal.controls.size(); k++) if (pedal.controls[k].isSwitch() && position(pedal.controls[k], target[k]) != seat[k]) return false; return true; }
@@ -118,7 +121,7 @@ private:
             const int knob = k < SLOTS ? k : dials+k-SLOTS; now->turn(knob, at[k]); if (old) old->turn(knob, at[k]);
         }
         for (pedal::Circuit* c : {now, old}) if (c) { c->fold(); if (!gliding) c->calm(); }
-        const double most = 1e-8*hz*now->effort()/3*(1+!!old); for (pace = 0; pace < PACES-1 && (1<<pace) < most; pace++); due = (1<<pace)-1;
+        const double most = 1e-8*hz*now->effort()/3*(1+!!old); for (pace = 0; pace < PACES-1 && (1<<pace) < most; pace++) {} due = (1<<pace)-1;
     }
     pedal::Circuit* chosen() const { if (one) return all[0].get(); size_t s = 0, m = 1; for (size_t k = 0; k < pedal.controls.size(); k++) if (pedal.controls[k].isSwitch()) { s += m*position(pedal.controls[k], at[k]); m *= pedal.controls[k].positions.size(); } return all[circuit[s]].get(); }
     std::unique_ptr<Rig> with(const double* target, pedal::Pickup guitar, uint32_t number) const { guitar.volume = target[SLOTS]; guitar.tone = target[SLOTS+1]; return std::make_unique<Rig>(pedal, vector<double>(target, target+pedal.controls.size()), hz, sides > 1, twice, pickup, guitar, number); }
