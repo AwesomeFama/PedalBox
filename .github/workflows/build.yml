@@ -1,0 +1,168 @@
+name: Build and Validate
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Windows
+            os: windows-latest
+            clap_validator_asset: clap-validator-0.4.1-127-g152b982-windows.zip
+          - name: macOS
+            os: macos-latest
+            clap_validator_asset: clap-validator-0.4.1-127-g152b982-macos-universal.zip
+          - name: Linux
+            os: ubuntu-22.04
+            clap_validator_asset: clap-validator-0.4.1-127-g152b982-ubuntu-22.04.zip
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ninja-build pkg-config libx11-dev libcairo2-dev libpango1.0-dev
+
+      - name: Set up MSVC (x64)
+        if: runner.os == 'Windows'
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Cache CLAP and VST3 SDKs
+        id: cache-sdks
+        uses: actions/cache@v4
+        with:
+          path: out/deps
+          key: sdks-cw-v0.18.0-clap-1.2.10-vst3-v3.8.0_build_66
+
+      - name: Fetch clap-wrapper, CLAP SDK, and VST3 SDK
+        if: steps.cache-sdks.outputs.cache-hit != 'true'
+        shell: bash
+        run: |
+          mkdir -p out/deps
+          git clone --depth 1 --branch v0.18.0 https://github.com/free-audio/clap-wrapper.git out/deps/clap-wrapper
+          git clone --depth 1 --branch 1.2.10 https://github.com/free-audio/clap.git out/deps/clap
+          git clone --depth 1 --branch v3.8.0_build_66 https://github.com/steinbergmedia/vst3sdk.git out/deps/vst3sdk
+          git -C out/deps/vst3sdk submodule update --init --depth 1 base public.sdk pluginterfaces cmake
+
+      - name: Build CLAP, VST3, and render CLI
+        run: |
+          python build.py vst3 render
+
+      - name: Validate CLAP with clap-validator
+        shell: bash
+        run: |
+          python -c "
+          import io, os, stat, subprocess, sys, urllib.request, zipfile
+          from pathlib import Path
+          url = 'https://github.com/free-audio/clap-validator/releases/download/0.4.1/${{ matrix.clap_validator_asset }}'
+          dest = Path('out/clap-validator')
+          dest.mkdir(parents=True, exist_ok=True)
+          with urllib.request.urlopen(url) as r:
+              zipfile.ZipFile(io.BytesIO(r.read())).extractall(dest)
+          exe_name = 'clap-validator.exe' if sys.platform == 'win32' else 'clap-validator'
+          exe = next(p for p in dest.rglob(exe_name) if p.is_file())
+          if sys.platform != 'win32':
+              exe.chmod(exe.stat().st_mode | stat.S_IXUSR)
+          sys.exit(subprocess.call([str(exe), 'validate', 'plugin/Pedal Box.clap']))
+          "
+
+      - name: Build Steinberg VST3 validator
+        shell: bash
+        run: |
+          GEN=()
+          if command -v ninja >/dev/null 2>&1; then GEN=(-G Ninja); fi
+          cmake -S out/deps/vst3sdk -B out/validator-build "${GEN[@]}" \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_MSVC_DEBUG_INFORMATION_FORMAT=Embedded \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+            -DSMTG_ENABLE_VSTGUI_SUPPORT=OFF \
+            -DSMTG_ENABLE_VST3_PLUGIN_EXAMPLES=OFF \
+            -DSMTG_ENABLE_VST3_HOSTING_EXAMPLES=OFF
+          cmake --build out/validator-build --target validator --parallel
+
+      - name: Validate VST3 with Steinberg validator
+        shell: bash
+        run: |
+          python -c "
+          import subprocess, sys
+          from pathlib import Path
+          name = 'validator.exe' if sys.platform == 'win32' else 'validator'
+          exe = next(p for p in Path('out/validator-build/bin').rglob(name) if p.is_file())
+          sys.exit(subprocess.call([str(exe), 'plugin/Pedal Box.vst3']))
+          "
+
+      - name: Package CLAP and VST3 zips
+        env:
+          PEDALBOX_NO_BUILD: '1'
+        run: |
+          python build.py package package_vst3
+
+      - name: Verify self-contained VST3 package
+        shell: bash
+        run: |
+          python -c "
+          import shutil, subprocess, sys, zipfile
+          from pathlib import Path
+          z = next(Path('out').glob('Pedal Box * VST3.zip'))
+          dest = Path('out/vst3-pkg-check')
+          shutil.rmtree(dest, ignore_errors=True)
+          with zipfile.ZipFile(z) as zf:
+              for info in zf.infolist():
+                  out = zf.extract(info, dest)
+                  mode = info.external_attr >> 16
+                  if mode and sys.platform != 'win32':
+                      Path(out).chmod(mode)
+          name = 'validator.exe' if sys.platform == 'win32' else 'validator'
+          exe = next(p for p in Path('out/validator-build/bin').rglob(name) if p.is_file())
+          sys.exit(subprocess.call([str(exe), str(dest / 'Pedal Box VST3' / 'Pedal Box.vst3')]))
+          "
+
+      - name: Upload packaged zips
+        uses: actions/upload-artifact@v4
+        with:
+          name: Pedal-Box-${{ matrix.name }}
+          path: out/Pedal Box *.zip
+          if-no-files-found: error
+
+  release:
+    name: Create GitHub Release
+    needs: build
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Download all platform artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Publish Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: dist/Pedal Box *.zip
+          prerelease: ${{ contains(github.ref_name, '-') }}
+          generate_release_notes: true

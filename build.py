@@ -28,7 +28,8 @@ def run(cmd, cwd=OUT):
 
 def cl(args, flags=FLAGS):
     OUT.mkdir(parents=True, exist_ok=True)
-    r = subprocess.run(f'"{VCVARS}" >nul && cl {flags} {args}', shell=True, cwd=OUT, capture_output=True, text=True, errors='replace')
+    prefix = '' if shutil.which('cl') else f'"{VCVARS}" >nul && '
+    r = subprocess.run(f'{prefix}cl {flags} {args}', shell=True, cwd=OUT, capture_output=True, text=True, errors='replace')
     if r.returncode: sys.exit(r.stdout+r.stderr)
     return r.stdout
 
@@ -135,15 +136,16 @@ def vst3():
     if sys.platform == 'win32':
         cfg.extend(['-G', 'Ninja'])
         use_vcvars = not (shutil.which('cl') and shutil.which('cmake') and shutil.which('ninja'))
+        build_cmd = ['cmake', '--build', str(build_dir), '--config', 'Release', '--target', 'pedal-box_all']
         if use_vcvars:
-            cmd = f'"{VCVARS}" >nul && ' + subprocess.list2cmdline(cfg) + ' && ' + subprocess.list2cmdline(['cmake', '--build', str(build_dir), '--target', 'pedal-box_all'])
+            cmd = f'"{VCVARS}" >nul && ' + subprocess.list2cmdline(cfg) + ' && ' + subprocess.list2cmdline(build_cmd)
             r = subprocess.run(cmd, shell=True, cwd=HERE, capture_output=True, text=True, errors='replace')
             if r.returncode: sys.exit(r.stdout+r.stderr)
         else:
-            run(cfg, cwd=HERE); run(['cmake', '--build', str(build_dir), '--target', 'pedal-box_all'], cwd=HERE)
+            run(cfg, cwd=HERE); run(build_cmd, cwd=HERE)
     else:
         if shutil.which('ninja'): cfg.extend(['-G', 'Ninja'])
-        run(cfg, cwd=HERE); run(['cmake', '--build', str(build_dir), '--target', 'pedal-box_all'], cwd=HERE)
+        run(cfg, cwd=HERE); run(['cmake', '--build', str(build_dir), '--config', 'Release', '--target', 'pedal-box_all', '--parallel'], cwd=HERE)
     art = build_dir/'artifacts'
     clap_src = art/'CLAP'/'Pedal Box.clap' if sys.platform == 'win32' else art/'Pedal Box.clap'
     vst3_src = art/'VST3'/'Pedal Box.vst3' if sys.platform == 'win32' else art/'Pedal Box.vst3'
