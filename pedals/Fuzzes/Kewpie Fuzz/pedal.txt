@@ -1,7 +1,7 @@
 * PedalPCB's Kewpie Fuzz, revised 12/29/23: https://docs.pedalpcb.com/project/KewpieFuzz-PedalPCB.pdf
 * A Big Muff with three toggles. Part names and values as in its schematic and parts list, places as on its drill template.
 * The drawing numbers the toggle positions and does not name them. Here Off is position 1, as drawn, and On is position 3.
-* Not in the drawing: the models of the transistors and diodes. A 2N5088 with typical gain, as in Argus R1.
+* Not in the drawing: the models of the transistors and diodes. A 2N5088 with typical gain.
 .pedal "Kewpie Fuzz"
 .version 1
 .face face.png 56 111
