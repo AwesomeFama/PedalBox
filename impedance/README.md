@@ -38,7 +38,7 @@ all three sleeves joined
 
 ## Measuring
 
-Close REAPER, or whatever else uses the interface. From the repository's folder, with the Python of the checks (`../PCBstuff/tmp/nam/venv/Scripts/python`):
+Close REAPER, or whatever else uses the interface. From the repository's folder, with [the packages of the checks](../README.md#checks):
 
 ```
 python impedance/impedance.py

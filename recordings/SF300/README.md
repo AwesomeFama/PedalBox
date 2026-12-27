@@ -1,10 +1,10 @@
 # Recording the SF300
 
-Twelve takes of about a minute each. They show how close the [Boss FZ-2](../../pedals/Fuzzes/Boss%20FZ-2/pedal.txt) here is to a real Behringer SF300, and whether the two pedals are the same circuit. Leave the pedal closed: opening it is only worth it if the takes disagree with the circuit.
+Twelve takes of about a minute each. They show how close the [Boss FZ-2](../../pedals/Fuzzes/FZ-2/pedal.txt) here is to a real Behringer SF300, and whether the two pedals are the same circuit. Leave the pedal closed: opening it is only worth it if the takes disagree with the circuit.
 
 ## Before you start
 
-- [ ] Run `../PCBstuff/tmp/nam/venv/Scripts/python recordings/SF300/sf300.py make` from the PedalBox folder. It writes `SF300 test file.wav` and `1 volt tone.wav` here.
+- [ ] Run `python recordings/SF300/sf300.py make` from the PedalBox folder, with [the packages of the checks](../../README.md#checks). It writes `SF300 test file.wav` and `1 volt tone.wav` here.
 - [ ] Turn the monitors down. The test file has loud steady tones.
 - [ ] Set up the Quad Cortex as for the breadboard: computer, USB, FX loop send, pedal, FX loop return, USB, computer. Nothing else in the preset: no gate, amp or EQ. Send at 0 dB.
 - [ ] Set the project to 48 kHz. Record 24 bits, no normalising, no effects on the track.
@@ -37,7 +37,7 @@ Turn knobs fully to their stops where it says min or max. Those are the only pos
 
 ## Before you unplug
 
-- [ ] Run `../PCBstuff/tmp/nam/venv/Scripts/python recordings/SF300/sf300.py check`. It names every take to record again: missing, clipped, cut short or 16 bits. It also says whether Level works in Boost and how well the same setting repeats.
+- [ ] Run `python recordings/SF300/sf300.py check`. It names every take to record again: missing, clipped, cut short or 16 bits. It also says whether Level works in Boost and how well the same setting repeats.
 - [ ] Take a photo of the pedal with its knobs at noon.
 
 ## How the result will be read

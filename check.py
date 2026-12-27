@@ -1,15 +1,12 @@
-"""Checks the engine against ngspice and against itself. Usage: python check.py devices|opamps|tubes|delays|coils|chips|jazz|vibe|mutron|porpoise|insurgent|dream|logic|knobs|rates|pickup|live|loud"""
+"""Checks the engine against ngspice and against itself. Usage: python check.py devices|opamps|tubes|delays|coils|chips|jazz|flanger|vibe|mutron|porpoise|insurgent|dream|logic|knobs|rates|pickup|live|loud"""
 import hashlib, json, re, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
 import numpy as np
-from build import HERE, OUT, PCBSTUFF, where
+from build import HERE, OUT, where
+from reference import SPANS, SR, cached, esr, feed, num, worst
 
-EXE = OUT/'render.exe'
-sys.path.insert(0, str(PCBSTUFF/'Realtime-Model-v1'))
-import pedal as old
-from pedal import esr, SR
-from measure import feed, SPANS, worst
+EXE = OUT/('render.exe' if sys.platform == 'win32' else 'render')
 
 def play(file, u, name='x', rate=SR, extra=(), **knobs):
     """Output volts and the program's numbers; the delay of the oversampling is taken out."""
@@ -50,7 +47,7 @@ def cell(w, models):
 
 def lamp(w, models):
     """A filament and its photocells with the engine's equations: the temperature, 1 at the rating, is the voltage of a capacitor. Conductances in microsiemens."""
-    n = w[0]; m = {a.lower(): old.dk.num(b) for a, b in (q.split('=') for q in models[w[-1]][1])}; g = lambda q, d: m.get(q, d); V, I, T = g('volts', 28), g('amps', .04), g('temp', 2200); R = V/I; W = V*I; r = 300/T; X = f'max(V({n}t),{.99*r:.12g})'; P = f'V({w[1]},{w[2]})'
+    n = w[0]; m = {a.lower(): num(b) for a, b in (q.split('=') for q in models[w[-1]][1])}; g = lambda q, d: m.get(q, d); V, I, T = g('volts', 28), g('amps', .04), g('temp', 2200); R = V/I; W = V*I; r = 300/T; X = f'max(V({n}t),{.99*r:.12g})'; P = f'V({w[1]},{w[2]})'
     power = np.log(R/g('cold', R/6.5))/np.log(T/300); c = g('lead', .1); C = T*g('heat', 2.6e-5*W/1.12*(I/.04)**(2/3)); rise, tau, lag = g('rise', 1.18e7), g('tau', .0024), g('lag', .00165); loss = lambda q: f'({q}*abs({q})*{rise*1e-9:.12g}/(1+{rise*tau*1e-6:.12g}*abs({q})))'   # abs: a conductance below zero must not count as an answer too
     out = [f'B{n} {w[1]} {w[2]} I={P}*pwr({X},{-power:.12g})/{R:.12g}', f'C{n}t {n}t 0 {C:.12g}', f'B{n}t 0 {n}t I={P}*{P}*pwr({X},{-power:.12g})/{R:.12g}-{W:.12g}*({1-c:g}*({X}*{X}*{X}*{X}-{r**4:.12g})+{c:g}*({X}-{r:.12g}))', f'.nodeset V({n}t)={(.25+r**4)**.25:.12g}']; dark = 1e6/g('dark', 1e7)
     for k in range(1, len(w)//2-1):
@@ -60,7 +57,7 @@ def lamp(w, models):
 
 def ota(w, models):
     """An LM13700 with the engine's equations: junctions as diodes, the currents of the pair and its mirrors as B sources."""
-    n = w[0]; m = {a.lower(): old.dk.num(b) for a, b in (q.split('=') for q in models[w[-1]][1])}; g = lambda q, d: m.get(q, d); IS = g('is', 4e-16); VT = 8.617333262e-5*300.15; two = f'.model {n}m D(IS={IS:g} N=2)'
+    n = w[0]; m = {a.lower(): num(b) for a, b in (q.split('=') for q in models[w[-1]][1])}; g = lambda q, d: m.get(q, d); IS = g('is', 4e-16); VT = 8.617333262e-5*300.15; two = f'.model {n}m D(IS={IS:g} N=2)'
     if len(w) == 5: b = 1/g('bb', 74)**2; return [f'B{n}b {w[1]} {w[2]} I={b:.12g}*I(V{n})', f'B{n}c {w[3]} {w[2]} I={1-b:.12g}*I(V{n})', f'E{n} {n}i 0 {w[1]} {w[2]} 1', f'V{n} {n}i {n}d 0', f'D{n} {n}d 0 {n}m area={b**-.25:.12g}', two, f'R{n} {w[1]} {w[2]} 2e10']
     out, plus, minus, bias, high, low = w[1:7]; h = .5/g('bf', 125); v = VT*np.log(5e-4/IS); A = f'I(V{n})'; O = f'I(V{n})*tanh(V({plus},{minus})/{2*VT:.12g})'
     return [f'V{n} {bias} {n}a 0', f'D{n} {n}a {low} {n}m', two, f'.model {n}n D(IS={IS:g} N=1)', f'B{n}h {high} {low} I=2*{A}', f'B{n}p {plus} {low} I={h:g}*{A}', f'B{n}q {minus} {low} I={h:g}*{A}', f'B{n}o {low} {out} I={O}', f'B{n}r {plus} {minus} I={h:g}*{O}',
@@ -75,7 +72,7 @@ def nand(w, models):
 def core(w, coils, models):
     """Coils on a core that saturates: a perfect transformer behind each leakage, and a coil and a B source at the node that stands for the core.
     Hysteresis: a spring is a coil, dry friction a current limiter, and every pair in series sits across the magnetising coil."""
-    n, names, k = w[0], [q for q in w[1:] if q[0] in 'lL'], old.dk.num(w[-2]); m = {a.lower(): old.dk.num(b) for a, b in (q.split('=') for q in models[w[-1]][1])}; first = coils[names[0]][2]
+    n, names, k = w[0], [q for q in w[1:] if q[0] in 'lL'], num(w[-2]); m = {a.lower(): num(b) for a, b in (q.split('=') for q in models[w[-1]][1])}; first = coils[names[0]][2]
     knee = (m['flux'] if 'flux' in m else 2**.5*m['volts']/(2*np.pi*m['hertz']))/(abs(k)*first); out = [f'L{n}m {n}c {n}m {abs(k)*first:.12g}', f'V{n}m {n}m 0 0']   # counted in turns of the first coil
     for j, c in enumerate(names):
         a, b, L = coils[c]; r = (L/first)**.5*(-1 if k < 0 and j else 1); out += [f'V{c}s {a} {c}r 0', f'R{c}s {c}r {c}x .001', f'L{c}s {c}x {c}y {max(1-abs(k), 1e-9)*L:.12g}', f'E{c}s {c}y {b} {n}c 0 {r:.12g}', f'F{c}s 0 {n}c V{c}s {r:.12g}']
@@ -86,7 +83,7 @@ SLIP, STRAY = 3e-4, 2e-12   # volts at which ngspice's dry friction slips, and t
 
 def wave(w):
     """An oscillator that follows a current, as V1 a b SIN(…) BY=V2: a capacitor of 1 F counts its turns. A pulse must be high for half of them, and its edges are a little round."""
-    n, x = w[0], [old.dk.num(q) for q in w[4:-1]]; sine = w[3].upper() == 'SIN'; turn = f'sin(6.283185307*V({n}p))'
+    n, x = w[0], [num(q) for q in w[4:-1]]; sine = w[3].upper() == 'SIN'; turn = f'sin(6.283185307*V({n}p))'
     if not sine: assert abs(x[5]/x[6]-.5) < 1e-3
     return [f'B{n}p 0 {n}p I=abs(I({w[-1][3:]}))*{x[2] if sine else 1/x[6]:.12g}', f'C{n}p {n}p 0 1', f'.ic V({n}p)=0', f'B{n} {w[1]} {w[2]} V='+(f'{x[0]:.12g}+{x[1]:.12g}*{turn}' if sine else f'{(x[0]+x[1])/2:.12g}+{(x[1]-x[0])/2:.12g}*tanh(200*{turn})')]
 
@@ -100,8 +97,8 @@ def deck(file, **knobs):
         elif k == '.dip': value[un(w[1])] = ['Off', 'On'].index(un(w[4])); value[un(w[1])+'?'] = ['Off', 'On']
         elif k == '.switch': value[un(w[1])] = [un(q) for q in w[5:]].index(un(w[4])); value[un(w[1])+'?'] = [un(q) for q in w[5:]]
         elif k == '.model': models[w[1]] = (w[2].upper(), w[3:])
-    tubes = {a.lower(): (t.lower(), {b.split('=')[0].lower(): old.dk.num(b.split('=')[1]) for b in q}) for a, (t, q) in models.items() if t in ('DZTRIODE', 'CLTRIODE', 'PENTODE')}
-    coils = {w[0]: (w[1], w[2], old.dk.num(w[3])) for w in raw if w[0][0] in 'lL'}; cored = {c for w in raw if w[0][0] in 'kK' and w[-1] in models for c in w[1:-2]}
+    tubes = {a.lower(): (t.lower(), {b.split('=')[0].lower(): num(b.split('=')[1]) for b in q}) for a, (t, q) in models.items() if t in ('DZTRIODE', 'CLTRIODE', 'PENTODE')}
+    coils = {w[0]: (w[1], w[2], num(w[3])) for w in raw if w[0][0] in 'lL'}; cored = {c for w in raw if w[0][0] in 'kK' and w[-1] in models for c in w[1:-2]}
     value |= knobs; at = lambda c, names: value[un(c)+'?'][int(value[un(c)])] in [un(q) for q in names]
     for w in raw:
         k, n = w[0][0].upper(), w[0]
@@ -113,22 +110,22 @@ def deck(file, **knobs):
         elif k == '.' or only is False: pass
         elif k == 'V' and w[-1].upper().startswith('BY='): out += wave(w)
         elif k == 'V' and w[3].upper() == 'SIN':
-            q = dict(e.lower().split('=') for e in w if '=' in e); a = [e for e in w[4:] if '=' not in e]; a[2] = f"{old.dk.num(q['min'])*(old.dk.num(q['max'])/old.dk.num(q['min']))**next(v for c, v in value.items() if c.lower() == q['gang']):.12g}" if 'gang' in q else a[2]; out.append(f"{n} {w[1]} {w[2]} SIN({' '.join(a)})")
+            q = dict(e.lower().split('=') for e in w if '=' in e); a = [e for e in w[4:] if '=' not in e]; a[2] = f"{num(q['min'])*(num(q['max'])/num(q['min']))**next(v for c, v in value.items() if c.lower() == q['gang']):.12g}" if 'gang' in q else a[2]; out.append(f"{n} {w[1]} {w[2]} SIN({' '.join(a)})")
         elif k == 'P':
-            r, x = old.dk.num(w[4]), value[un(w[6])]; x = {'B': x, 'A': taper(x), 'C': 1-taper(1-x), '15A': maker(x), '15C': 1-maker(1-x)}[w[5].upper()]
+            r, x = num(w[4]), value[un(w[6])]; x = {'B': x, 'A': taper(x), 'C': 1-taper(1-x), '15A': maker(x), '15C': 1-maker(1-x)}[w[5].upper()]
             out += [f'R{n}{e} {a} {b} {max(r*q, .02):.9g}' for e, a, b, q in (('a', w[1], w[2], x), ('b', w[2], w[3], 1-x)) if a != b]
         elif k == 'S':
             if at(w[3], w[4:]): out.append(f'R{n} {w[1]} {w[2]} .001')
         elif k == 'T':
-            m = dict(q.lower().split('=') for q in models[w[4]][1]); g = lambda q, d: old.dk.num(m.get(q, str(d))); mu, ex, kg, kp, kvb, gg, cg, xg = (g(*q) for q in (('mu', 100), ('ex', 1.4), ('kg1', 1060), ('kp', 600), ('kvb', 300), ('gg', 6e-4), ('cg', 10), ('xg', 1.3)))
+            m = dict(q.lower().split('=') for q in models[w[4]][1]); g = lambda q, d: num(m.get(q, str(d))); mu, ex, kg, kp, kvb, gg, cg, xg = (g(*q) for q in (('mu', 100), ('ex', 1.4), ('kg1', 1060), ('kp', 600), ('kvb', 300), ('gg', 6e-4), ('cg', 10), ('xg', 1.3)))
             P, G, K = f'V({w[1]},{w[3]})', f'V({w[2]},{w[3]})', w[3]
             out += [f'BE{n} e{n} 0 V=max({P},0)/{kp}*ln(1+exp(min({kp}*(1/{mu}+{G}/sqrt({kvb}+max({P},0)^2)),200)))', f'B{n} {w[1]} {K} I=2/{kg}*pwr(V(e{n}),{ex})', f'BG{n} {w[2]} {K} I={gg}*pwr(ln(1+exp(min({cg}*{G},200)))/{cg},{xg})',
                     *(f'C{n}{q} {a} {b} {m[q]}' for q, a, b in (('cgk', w[2], K), ('cgp', w[2], w[1]), ('cpk', w[1], K)) if q in m)]
         elif k == 'U': out += tube(w, tubes)
-        elif k == 'A' and w[5].lower().startswith('delay='): out += line(w, old.dk.num(w[5].split('=')[1]))
+        elif k == 'A' and w[5].lower().startswith('delay='): out += line(w, num(w[5].split('=')[1]))
         elif k == 'A' and models[w[5]][0] == 'SPRING': out.append(f'V{n} {w[1]} {w[2]} 0')
         elif k == 'L' and tubes and n not in cored: out += [f'R{n}s {w[1]} {n}_s .001', f'{n} {n}_s {w[2]} {w[3]}']   # as in native()
-        elif k == 'A': m, q = models[w[5]][1], old.dk.num(w[6].split('=')[1]); out += buckets(w, int(m[0].split('=')[1]), q, 1/(4*SR))
+        elif k == 'A': m, q = models[w[5]][1], num(w[6].split('=')[1]); out += buckets(w, int(m[0].split('=')[1]), q, 1/(4*SR))
         elif k == 'O': out += lamp(w, models) if models[w[-1]][0] == 'LAMP' else cell(w, models)
         elif k == 'Y': out += ota(w, models)
         elif k == 'N' and models.get(w[-1], [0])[0] == 'NAND': out += nand(w, models)
@@ -195,22 +192,22 @@ def native(cir, **knobs):
     knobs = {k.lower(): v for k, v in knobs.items()}; two = lambda x: .2*x if x < .5 else 1.8*x-.8; seen = set()
     models = {}
     for l in raw:
-        if q := re.match(r'(?i)\.model\s+(\S+)\s+(\w+triode|pentode)\s*\((.*)\)', l): models[q[1].lower()] = q[2].lower(), {a.lower(): old.dk.num(b) for a, b in (e.split('=') for e in q[3].split())}
+        if q := re.match(r'(?i)\.model\s+(\S+)\s+(\w+triode|pentode)\s*\((.*)\)', l): models[q[1].lower()] = q[2].lower(), {a.lower(): num(b) for a, b in (e.split('=') for e in q[3].split())}
     for l in raw:
         w = l.split()
         if w[0].lower() in ('.input', '.output') or (w[0].lower() == '.model' and w[1].lower() in models): continue
         if w[0].lower() == inp.lower(): d.append(f'VS {w[1]} {w[2]} DC 0 EXTERNAL')
         elif w[0][0] in 'Pp':
             q = dict(e.lower().split('=') for e in w[5:]); name = q.get('gang', w[0][1:].lower()); seen.add(name); x = knobs.get(name, float(q.get('pos', .5))); x = {'l': x, 'b': x, 'a': two(x), 'c': 1-two(1-x)}[{'log': 'a', 'audio': 'a', 'antilog': 'c', 'revlog': 'c'}.get(q.get('taper', 'lin'), q.get('taper', 'lin')[0])]
-            d += [f'R{w[0]}{e} {a} {b} {max(old.dk.num(w[4])*r, .02):.9g}' for e, a, b, r in (('a', w[3], w[2], x), ('b', w[2], w[1], 1-x)) if a != b]
+            d += [f'R{w[0]}{e} {a} {b} {max(num(w[4])*r, .02):.9g}' for e, a, b, r in (('a', w[3], w[2], x), ('b', w[2], w[1], 1-x)) if a != b]
         elif w[0][0] in 'Uu': d += tube(w, models)
         elif w[0][0] in 'Aa':                                              # a swept line stands still here: ngspice cannot move one
-            q = dict(e.lower().split('=') for e in w[5:]); t = q.get('delay'); lo, hi = (old.dk.num(q.get(e, t or '0')) for e in ('min', 'max')); name = q.get('gang', w[0][1:].lower())
+            q = dict(e.lower().split('=') for e in w[5:]); t = q.get('delay'); lo, hi = (num(q.get(e, t or '0')) for e in ('min', 'max')); name = q.get('gang', w[0][1:].lower())
             if t is None: seen.add(name)
             d += line(w, lo*(hi/lo)**knobs.get(name, float(q.get('pos', .5))))
         elif w[0][0] in 'Vv' and 'min=' in l.lower():
             q = dict(e.lower().split('=') for e in re.findall(r'\w+=\S+', l)); a = re.search(r'\((.*?)\)', l)[1].split(); name = q.get('gang', w[0][1:].lower()); seen.add(name)
-            if 'pos' in q or name in knobs: lo, hi = old.dk.num(q['min']), old.dk.num(q['max']); a[2] = f"{lo*(hi/lo)**knobs.get(name, float(q.get('pos', .5))):.12g}"
+            if 'pos' in q or name in knobs: lo, hi = num(q['min']), num(q['max']); a[2] = f"{lo*(hi/lo)**knobs.get(name, float(q.get('pos', .5))):.12g}"
             d.append(f"{w[0]} {w[1]} {w[2]} SIN({' '.join(a)})")
         elif w[0][0] in 'Ll': d += [f'R{w[0]}s {w[1]} {w[0]}_s .001', f'{w[0]} {w[0]}_s {w[2]} {w[3]}']   # ngspice finds no resting point when a coil sits straight across an ideal transformer
         else: d.append(l)
@@ -238,7 +235,7 @@ def opamp_truth(a):
     if n.startswith('TTTSNB') or n in ('B3K', 'Bass Balls'): d[1] += ' rshunt=1e12'                     # a capacitor at an open switch
     if n == 'Flock': d.append('.nodeset v(square)=1.45 v(minus2)=5.2 v(vcc)=8.8 v(vref)=4.4')   # its Schmitt trigger has two resting points
     tag = '_'.join(f'{q}{v}' for q, v in k.items()); how = dict(step=2e-6, reltol=1e-4)
-    return old.cached(f'box_op_{f.stem}_{tag}', u, {}, deck=d, **how) if f.suffix == '.cir' else kept(f'box_op_{n}_{tag}', u, d, **how)   # our own netlists change
+    return cached(f'box_op_{f.stem}_{tag}', u, d, **how) if f.suffix == '.cir' else kept(f'box_op_{n}_{tag}', u, d, **how)   # our own netlists change
 
 def opamps():
     """The op-amp pedals against ngspice reading the same files."""
@@ -291,7 +288,7 @@ SHUNT = [('JCM800', 0), ('JCM800', 1), ('JCM800', 2), ('5E3', 1), ('5E3', 2), ('
 
 def kept(tag, u, deck, **kw):
     """ngspice's answer, kept on disk until the netlist changes."""
-    return old.cached(f'{tag}_{hashlib.sha256(chr(10).join(deck).encode()).hexdigest()[:10]}', u, {}, deck=deck, **kw)
+    return cached(f'{tag}_{hashlib.sha256(chr(10).join(deck).encode()).hexdigest()[:10]}', u, deck, **kw)
 
 def load(n):
     """The whole amps are compared with the resistor as their load."""
@@ -336,8 +333,8 @@ DELAYS = {'robine-analog-delay': [dict(), dict(Time=0, Repeat=.8)], 'robine-chor
 
 def delay_truth(a):
     n, k, u = a
-    if n in ('chip', 'opto', 'opto2', 'lamp'): return (kept if n in ('opto2', 'lamp') else lambda *a, **kw: old.cached(*a[:2], {}, deck=a[2], **kw))(f'box_{n}_'+'_'.join(map(str, k.values())), u, deck(HERE/f'tests/{n}.txt', **k), step=5e-6 if n == 'chip' else 2e-6, reltol=1e-4)
-    return old.cached('box_delay_'+n+'_'+'_'.join(f'{q}{v}' for q, v in k.items()), u, {}, deck=native(next((HERE/'pedals').glob(f'*/*/{n}.cir')), **k), step=4e-6, reltol=1e-4)
+    if n in ('chip', 'opto', 'opto2', 'lamp'): return (kept if n in ('opto2', 'lamp') else cached)(f'box_{n}_'+'_'.join(map(str, k.values())), u, deck(HERE/f'tests/{n}.txt', **k), step=5e-6 if n == 'chip' else 2e-6, reltol=1e-4)
+    return cached('box_delay_'+n+'_'+'_'.join(f'{q}{v}' for q, v in k.items()), u, native(next((HERE/'pedals').glob(f'*/*/{n}.cir')), **k), step=4e-6, reltol=1e-4)
 
 def delays():
     """Delay lines, oscillators, a bucket brigade, photocells and a lamp with two of them against ngspice. The brigade is built there from switches and capacitors."""
@@ -372,7 +369,7 @@ def flanger():
         else:                                                             # the sweep may start up or down, so its ends and its time are compared
             rise = lambda q: np.flatnonzero(np.diff(np.sign(q-(q.max()+q.min())/2)) > 0); r['microamps, seconds'] = [[float(10*q.min()), float(10*q.max()), float(np.diff(rise(q)).mean()/SR)] for q in (abs(y[SR:]), abs(y0[SR:]))]; more = '{:.2f} to {:.2f} uA in {:.4f} s (ngspice {:.2f} to {:.2f} in {:.4f})'.format(*sum(r['microamps, seconds'], []))
         out[f'{part}, {k}'] = r; print(f"{part}  {str(k):42s} {more}  stuck {s['stuck']}")
-    chip = dict(q.split('=') for q in re.search(r'\.model MN3207 BBD (.*)', (where('BF-2')/'pedal.txt').read_text(encoding='utf-8'))[1].split()); base, scale = (old.dk.num(chip[q]) for q in ('BASE', 'SCALE'))
+    chip = dict(q.split('=') for q in re.search(r'\.model MN3207 BBD (.*)', (where('BF-2')/'pedal.txt').read_text(encoding='utf-8'))[1].split()); base, scale = (num(chip[q]) for q in ('BASE', 'SCALE'))
     for k in (dict(Manual=0, Depth=0), dict(Manual=.5, Depth=0), dict(Manual=1, Depth=0), dict(Depth=1, Rate=0), dict(Depth=1, Rate=.5), dict(Depth=1, Rate=1)):
         y, _ = play(files['sweep'], np.zeros(45*SR if k.get('Rate') == 0 else 8*SR), 'flanger', **k); i = np.sort(abs(y[-(len(y)*5)//8:]))*1e-5; r = [1000*(base+scale/q) for q in (i[-1], i[0])]; out[f'delay in ms, {k}'] = r; print(f'delay {str(k):42s} {r[0]:.2f} to {r[1]:.2f} ms')
     knock = np.zeros(4*SR); knock[SR//2:SR//2+20] = .05
@@ -608,7 +605,7 @@ def logic():
         out[f'loop {many} {mod} {track}'] = [float(np.median(late)), float(late.max())]
     save('logic', out)
 
-COILS = {'tests/coils.txt': [dict(Drive=1), dict(Drive=.3)], 'tests/core.txt': [dict(Drive=1), dict(Drive=.3)], 'tests/hysteresis.txt': [dict(Drive=1), dict(Drive=.3), dict(Drive=.05)], 'pedals/Fuzzes/Transformer Octave/pedal.txt': [dict(), dict(Boost=1), dict(Octave=0)], 'pedals/Fuzzes/Maestro Brassmaster/pedal.txt': [dict(), {'Brass EQ': 1}, {'Harmonic': 1, 'Sense': 1}, {'Harmonic': 1, 'Brass EQ': 1, 'Sense': .3, 'Bass': 1, 'Brass': 1}], 'pedals/Modulation/Ring Modulator/pedal.txt': [dict(), dict(Mix=1, Frequency=.9)], 'tests/iron.txt': [dict(Volume=1)]}
+COILS = {'tests/coils.txt': [dict(Drive=1), dict(Drive=.3)], 'tests/core.txt': [dict(Drive=1), dict(Drive=.3)], 'tests/hysteresis.txt': [dict(Drive=1), dict(Drive=.3), dict(Drive=.05)], 'pedals/Fuzzes/Transformer Octave/pedal.txt': [dict(), dict(Boost=1), dict(Octave=0)], 'pedals/Fuzzes/Brassmaster/pedal.txt': [dict(), {'Brass EQ': 1}, {'Harmonic': 1, 'Sense': 1}, {'Harmonic': 1, 'Brass EQ': 1, 'Sense': .3, 'Bass': 1, 'Brass': 1}], 'pedals/Modulation/Ring Modulator/pedal.txt': [dict(), dict(Mix=1, Frequency=.9)], 'tests/iron.txt': [dict(Volume=1)]}
 
 AMP = where('5E3 Iron')/'fender-5e3-iron.cir'
 def iron():
@@ -618,7 +615,7 @@ def iron():
 def coil_truth(a):
     n, k, u = a; f = HERE/n
     if 'iron' in n:                                                          # the amp's own netlist, with its three transformer coils on a core
-        c = AMP; w = {l.split()[0]: l.split()[1:3]+[old.dk.num(l.split()[3])] for l in c.read_text(encoding='utf-8').splitlines() if re.match('L[12S] ', l)}; m = re.search(r'\.model SMALL CORE (.*)', f.read_text())[1].split()
+        c = AMP; w = {l.split()[0]: l.split()[1:3]+[num(l.split()[3])] for l in c.read_text(encoding='utf-8').splitlines() if re.match('L[12S] ', l)}; m = re.search(r'\.model SMALL CORE (.*)', f.read_text())[1].split()
         d = [l for l in native(c, **k) if not re.match('R?L[12S]s? ', l)]+core(['K1', 'L2', 'L1', 'LS', '1', 'SMALL'], w, {'SMALL': ('CORE', m)})+re.findall(r'(?m)^CW.*', f.read_text()); d[1] = '.options reltol=.001 method=trap cshunt=1e-13'
     else: d = deck(f, **k)
     return kept('box_coil_'+re.sub(r'\W+', '_', n)+'_'.join(f'{q}{v}' for q, v in k.items()), u, d, step=1e-6 if 'Ring' in n else 2e-6, reltol=1e-5 if n in ('tests/coils.txt', 'tests/core.txt', 'tests/hysteresis.txt') else 1e-4)

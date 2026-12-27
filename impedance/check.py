@@ -1,5 +1,5 @@
 """Checks the measuring without a box: simulated boxes, interfaces and guitars, their values drawn at random within what parts and pots really do. Usage: python check.py [guitars] [-v]
-With PCBstuff beside this repository (or its path in PCBSTUFF) the guitar is played with a real recording, otherwise with made-up notes."""
+The guitar is played with the recording in ../tests, or with made-up notes if that is missing."""
 import os, sys, time
 os.environ.setdefault('OPENBLAS_NUM_THREADS', '1')
 from concurrent.futures import ProcessPoolExecutor
@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import impedance as im
 
-RECORDING = Path(os.environ.get('PCBSTUFF', im.HERE.parents[1]/'PCBstuff'))/'Silicon-Bender-R1__Neon-05b/soundtest/Pedaltest v2 - Clean DI.wav'
+RECORDING = im.HERE.parent/'tests/guitar.flac'
 IRON, PARTS, LEVEL = (float(os.environ.get(k, d)) for k, d in (('IRON', .35), ('PARTS', .1), ('LEVEL', -3)))   # losses in the pickups' metal, how far the tone pot and its capacitor are from what is assumed, how loud the tones are in dB
 PLACES = [(1, 1), (.9, 1), (.7, 1), (.5, 1), (.3, 1), (.1, 1), (1, .7), (1, .4), (.8, .4), (.5, .4), (1, .4), (1, .1), (.6, .1), (1, .1), (1, 0), (.7, 0), (1, .5), (.8, .8)]
 

@@ -37,10 +37,10 @@ Pin 1 is at the notch, on the left. The pins run down the left side to 8 and up 
 
 ## Measuring
 
-From the repository's folder:
+From the repository's folder, with [the packages of the checks](../README.md#checks):
 
 ```
-../PCBstuff/tmp/nam/venv/Scripts/python cd4046/cd4046.py measure TI-1 --device "mini (1+2)"
+python cd4046/cd4046.py measure TI-1 --device "mini (1+2)"
 ```
 
 `TI-1` is a name for the chip. `list` instead of `measure TI-1` shows the inputs, and `--device` takes any part of a name that only one of them has. On the Quad Cortex mini use input 1, set USB to dry and turn the input gate off.
@@ -60,7 +60,7 @@ Measure each R1 with the ohms range before it goes into the breadboard. The prog
 ## The result
 
 ```
-../PCBstuff/tmp/nam/venv/Scripts/python cd4046/cd4046.py fit TI-1
+python cd4046/cd4046.py fit TI-1
 ```
 
 This prints each reading beside what the Flock's present oscillator and the new one would do, and then the new line. Several names also give the middle of those chips.

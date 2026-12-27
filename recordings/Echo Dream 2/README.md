@@ -21,7 +21,7 @@ Set **Speed** to its minimum, so that one sweep takes about ten seconds and the 
 
 ## Before you record
 
-- [ ] Run `../PCBstuff/tmp/nam/venv/Scripts/python "recordings/Echo Dream 2/echo.py" make` from the PedalBox folder. It writes `Echo test file.wav` and `1 volt tone.wav` here.
+- [ ] Run `python "recordings/Echo Dream 2/echo.py" make` from the PedalBox folder, with [the packages of the checks](../../README.md#checks). It writes `Echo test file.wav` and `1 volt tone.wav` here.
 - [ ] Turn the monitors down. Take 11 howls.
 - [ ] Set up the Quad Cortex: computer, USB, FX loop send, pedal, FX loop return, USB, computer. Nothing else in the preset: no gate, amp or EQ. Send at 0 dB.
 - [ ] Set the project to 48 kHz. Record 24 bits, no normalising, no effects on the track.
@@ -53,7 +53,7 @@ Play `Echo test file.wav` from its start for each one, and keep recording until 
 
 ## Before you unplug
 
-- [ ] Run `../PCBstuff/tmp/nam/venv/Scripts/python "recordings/Echo Dream 2/echo.py" check`. It names every take to record again: missing, clipped, cut short or 16 bits. It also measures the echo times and the sweeps.
+- [ ] Run `python "recordings/Echo Dream 2/echo.py" check`. It names every take to record again: missing, clipped, cut short or 16 bits. It also measures the echo times and the sweeps.
 - [ ] Take a photo of the pedal's front. The build document does not show where the knobs sit.
 
 `check` was tried on made-up takes, played by the pedal here with hiss and a late start added. That gave the numbers to compare yours with:

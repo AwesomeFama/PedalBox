@@ -1,11 +1,11 @@
-"""Recordings of a Behringer SF300 for comparing it with ../../pedals/Fuzzes/Boss FZ-2. Usage: python sf300.py make | check [folder]
+"""Recordings of a Behringer SF300 for comparing it with ../../pedals/Fuzzes/FZ-2. Usage: python sf300.py make | check [folder]
 make writes the two files to play, check looks through the takes in this folder and tells which ones to record again. See README.md."""
 import sys
 from pathlib import Path
 import numpy as np, soundfile as sf
 from scipy.signal import resample_poly
 
-HERE = Path(__file__).resolve().parent; DI = HERE.parents[2]/'PCBstuff/Silicon-Bender-R1__Neon-05b/soundtest/Pedaltest v2 - Clean DI.wav'
+HERE = Path(__file__).resolve().parent; DI = HERE.parents[1]/'tests/guitar.flac'
 SR = 48000; VOLTS = 5.                                                    # the Quad Cortex's send at digital full scale, fitted to the breadboard recordings
 LEVELS = (-60, -50, -40, -30, -20, -10, 0)                                # dBV rms
 PASSAGES = {'low E': (4, 9), 'notes': (22, 25.5), 'high note': (33.5, 38.5), 'second chord': (55.8, 60.8), 'riff': (70, 73.5), 'riff ending': (77, 82)}
@@ -22,7 +22,7 @@ def parts():
     for f in (640, 160):
         for l in LEVELS: out[f'{f} Hz {l} dBV'] = 10**(l/20)*2**.5*np.sin(2*np.pi*f*t)
         out[f'rest {f}'] = quiet(.4)
-    x, rate = sf.read(DI); x = x[:, 0]; assert rate == 44100
+    x, rate = sf.read(DI); assert rate == 44100
     for n, (a, b) in PASSAGES.items(): out[n] = edge(resample_poly(x[round((a-.5)*rate):round(b*rate)], 160, 147), .05)*VOLTS   # half a second of lead-in each
     out['last rest'] = quiet(.5); out['last click'] = click; out['end'] = quiet(1); return out
 

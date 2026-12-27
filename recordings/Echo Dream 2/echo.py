@@ -21,7 +21,7 @@ def parts():
     t = np.arange(round(.6*SR))/SR
     for l in LEVELS: out[f'640 Hz {l} dBV'] = edge(10**(l/20)*2**.5*np.sin(2*np.pi*640*t))
     out['rest 2'] = quiet(3); t = np.arange(12*SR)/SR; out['steady'] = edge(.1*2**.5*np.sin(2*np.pi*640*t)); out['rest 3'] = quiet(2)
-    x, rate = sf.read(DI); x = x[:, 0]; assert rate == 44100
+    x, rate = sf.read(DI); assert rate == 44100
     for n in ('notes', 'second chord'): a, b = PASSAGES[n]; out[n] = edge(resample_poly(x[round((a-.5)*rate):round(b*rate)], 160, 147), .05)*VOLTS; out[f'rest after {n}'] = quiet(3)
     out['last click'] = click; out['end'] = quiet(2); return out
 

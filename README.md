@@ -2097,9 +2097,18 @@ With the same transformer circuit in both, written for robine-spice as an ideal 
 
 ## Checks
 
-Run with `../PCBstuff/tmp/nam/venv/Scripts/python`. Built files and pictures go to `out/`.
+They need Python 3.10 or newer and these packages:
 
-The checks need the PCBstuff repository beside this one, or its path in the environment variable `PCBSTUFF`: the ngspice references, the measuring code and our own designs are there. Building and using the plugin does not.
+```
+python -m pip install numpy scipy soundfile sounddevice pillow
+python build.py render plugin
+```
+
+- `check.py` runs `out/render.exe` (`out/render` on macOS and Linux). `host.py` loads the built plugin and runs on Windows only.
+- The comparisons with ngspice take its library from [KiCad](https://www.kicad.org), or from the path in the environment variable `NGSPICE_LIB`. ngspice's answers are kept in `out/reference/`, so the first run takes much longer than the next ones.
+- The sound played through the circuits is `tests/guitar.flac`, a clean electric guitar.
+- Built files and pictures go to `out/`.
+- Only `designs.py` needs the PCBstuff repository beside this one, or its path in the environment variable `PCBSTUFF`: our own boards are designed there.
 
 | Command | What it checks |
 |---|---|
@@ -2109,6 +2118,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `check.py vibe` | the Uni-Vibe: the whole pedal against ngspice, and a photocell against resistances measured in an original |
 | `check.py mutron` | the Mu-Tron III: the whole pedal against ngspice, and where its filter rests against the formula |
 | `check.py porpoise` | the Special Porpoise oscillating by itself against ngspice: how fast it pulses, pitch, level and octave bands |
+| `check.py dream` | the Echo Dream 2: its sound path and its sweep against ngspice |
 | `check.py insurgent` | the Insurgent against ngspice, and that Octave halves the pulses |
 | `check.py jazz` | the JC-120: both speakers and the slow oscillator against ngspice |
 | `check.py chips` | the delay chips, the photocell and the LM13700 against their data sheets |
@@ -2139,7 +2149,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 - [`.github/workflows/build.yml`](.github/workflows/build.yml) builds, validates (`clap-validator` + Steinberg VST3 `validator`), and packages both CLAP and VST3 for Windows, macOS (Universal), and Linux on every push/PR, and publishes a GitHub Release on `v*` tags.
 - The version is the one in `src/plugin.cpp`.
 - Only files that git knows go in, and of each pedal only `pedal.txt`, its `.cir` files and `face.png`.
-- `KEEP_BACK` in `build.py` lists the categories that stay out even if git knows them: Personal and Testing circuits.
+- `KEEP_BACK` in `build.py` lists the categories that stay out even if git knows them: Personal.
 - [The licence](LICENSE) goes in as `Licence.txt`.
 - To check an unpacked CLAP package, put the path of its `Pedal Box.clap` in the environment variable `PEDALBOX_CLAP` and run `host.py`.
 
@@ -2157,9 +2167,12 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `CMakeLists.txt`, `build.py` | CMake (`clap-wrapper` CLAP + VST3) and Python build/packaging scripts |
 | `designs.py`, `designs_check.py` | our own pedals: written from the designs, versions, comparison with ngspice |
 | `src/render.cpp` | the engine as a command-line program, for the checks |
+| `check.py`, `reference.py` | the checks of the engine, and what they compare with: ngspice, the recorded guitar, the error figures |
+| `host.py` | the checks of the built plugin |
 | [`impedance/`](impedance/README.md) | measures a guitar's impedance live through a box with one resistor, and gives its values for the plugin, or tells the plugin while you play. Tried on simulated guitars only |
 | [`cd4046/`](cd4046/README.md) | measures the oscillator of a CD4046 on a breadboard, for the Flock. Tried on simulated chips only |
 | [`recordings/SF300/`](recordings/SF300/README.md) | what to record from a Behringer SF300, the test file for it, and a check of the takes. Nothing is recorded yet |
+| [`recordings/Echo Dream 2/`](recordings/Echo%20Dream%202/README.md) | the same for an Echo Dream 2 or its clone |
 
 ## Names and licence
 
