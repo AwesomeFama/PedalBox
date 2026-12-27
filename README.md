@@ -16,7 +16,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 
 | Category | Pedals | What goes in |
 |---|---|---|
-| Amps and preamps | 29 | anything that needs a cabinet after it |
+| Amps and preamps | 30 | anything that needs a cabinet after it |
 | Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 5 | compressors, wahs, EQs and envelope filters |
 | Delays and reverbs | 8 | echoes and reverbs |
@@ -192,7 +192,7 @@ These also play robine-spice's files and models unchanged, except the JCM800 Pre
 
 - **The JCM800 Preamp is corrected after Marshall's drawings** since 2026-12-26. robine-spice's file had two resistors that are not in the amp (47k and 68k), a linear Master and two smaller supply capacitors. Its [circuit file](pedals/Amps%20and%20preamps/JCM800%20Preamp/marshall-jcm800-2203-preamp.cir) lists the changes. The load is from before them.
 - **None of these is shown to sound like the real thing.** robine-spice's own comparisons with captures of the real devices mostly found them different, and we have made none.
-- **The preamps and amps need a cabinet after them**, as an impulse response in the next plugin. A preamp can go through the [Marshall 100W Power Amp](#marshall-100w-power-amp), the [Mesa Dual Rectifier Power Amp](#mesa-dual-rectifier-power-amp) or the [Fender Twin Reverb Power Amp](#fender-twin-reverb-power-amp) first. The whole amps have a **Load** switch, see [Speaker or resistor](#speaker-or-resistor).
+- **The preamps and amps need a cabinet after them**, as an impulse response in the next plugin. A preamp can go through the [Marshall 100W Power Amp](#marshall-100w-power-amp), the [Mesa Dual Rectifier Power Amp](#mesa-dual-rectifier-power-amp), the [Fender Twin Reverb Power Amp](#fender-twin-reverb-power-amp) or the [Diezel VH4 Power Amp](#diezel-vh4-power-amp) first. The whole amps have a **Load** switch, see [Speaker or resistor](#speaker-or-resistor).
 - **Volts out differ.** Each of these files says how many volts are digital full scale, chosen so that every amp starts about 6 dB louder than the dry guitar. An amp's own volume knobs start where they sound right, so turning them up still gets loud. Resting the mouse on **Out** shows the volts.
 - **The pedals start at a similar level**, between 3 dB quieter and 8 dB louder than the guitar, through their own volume knobs. At 5 V to full scale both ways they keep their real volts, so one can follow another.
 - **Extreme input costs more.** With 5 V noise or a 5 V tone at 15 kHz the whole amps can need more than a core. With the guitar 20 times louder they do not.
@@ -516,7 +516,7 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 
 [This power amp](pedals/Amps%20and%20preamps/Fender%20Twin%20Reverb%20Power%20Amp/pedal.txt) is the back half of the Twin Reverb, from [Fender's drawing AB763](https://el34world.com/charts/Schematics/files/Fender/Fender_twin_reverb_ab763.pdf): a 12AT7, four 6L6GCs and the output transformer, into 4 ohm. It goes between a preamp and a cabinet, and **Preamp** and **Volume** work as in the [Marshall 100W Power Amp](#marshall-100w-power-amp). The amp has no Presence and no Master.
 
-- **It clips later than the other two.** It takes about 6 V at the phase inverter to reach full power, where the Marshall takes 3 V and the Mesa in Modern 2 to 3 V. With the JCM800 Preamp, as both start, it is 6 dB louder than the guitar.
+- **It clips later than the Marshall and the Mesa.** It takes about 6 V at the phase inverter to reach full power, where the Marshall takes 3 V and the Mesa in Modern 2 to 3 V. With the JCM800 Preamp, as both start, it is 6 dB louder than the guitar.
 - **Other preamps, as they start:** JCM2000 +12 dB, Rockerverb +5, Bassman +10, Figment +4. The Mofeta (-10 dB), IVP (-15) and TTTSNB (-27) are too weak for it. Turn them up, or set Preamp to JCM800, where they come out about 4 dB louder than the guitar.
 - **Power:** 91 W at 4 % distortion and 103 W at 9 %, at 1 kHz into the resistor. Fender rated the amp at 85 W.
 - **At idle** the voltages are within 4 % of the ones on the drawing, which allows 20 %.
@@ -531,6 +531,28 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 - The test chord went straight in, without a preamp, with Load on Resistor. With two of the speaker loads the worst band is 0.03 dB.
 - **Estimated, because the drawing does not say:** the output transformer (2k, as the Hammond that replaces it), and how much the supply sags.
 - The Twin is an open-backed amp with two 12 inch speakers, so **Cabinet** starts at Open back. It matters only with one of the measured speakers in **Load**, see [Speaker or resistor](#speaker-or-resistor).
+- It needs a cabinet after it and has not been compared with a real one.
+
+## Diezel VH4 Power Amp
+
+[This power amp](pedals/Amps%20and%20preamps/Diezel%20VH4%20Power%20Amp/pedal.txt) is the back half of the VH4, from [a drawing on a forum](https://music-electronics-forum.com/forum/schematic-requests/49843-), made in 2012 and not Diezel's own: a 12AX7, four EL34s or KT77s and the output transformer, into 8 ohm. It goes between a preamp and a cabinet, and **Preamp** works as in the [Marshall 100W Power Amp](#marshall-100w-power-amp). **Master** is the amp's own.
+
+- **It takes the most drive of the four:** about 8 V at its input for full power. With the JCM800 Preamp, as both start, it is 6 dB louder than the guitar.
+- **Depth** boosts the lows and low mids, by up to 14 dB at 200 Hz. **Presence** lifts everything from about 200 Hz up, by up to 9 dB. Most of both happens in the last fifth of the knob; at noon they add 1 dB.
+- **They may not be like the amp's.** Diezel's manual puts Depth at 80 to 90 Hz and Presence at 4 kHz, so the drawing may have a wrong part there. I kept it as drawn.
+- **Other preamps, as they start:** JCM2000 +15 dB, Rockerverb +5, Bassman +12, Figment +5. The Mofeta (-9 dB), IVP (-14) and TTTSNB (-26) are too weak for it. Turn them up, or set Preamp to JCM800, where they come out 3 to 6 dB louder than the guitar.
+- **Power:** 107 W at 2 % distortion and 133 W at 9 %, at 1 kHz into the resistor. Diezel rates the amp at 100 W.
+- **At idle** the four supply voltages are within 1.5 % of the ones on the drawing.
+
+| Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
+|---|---|---|---|
+| As it starts | under 0.0001 % | 0.01 dB | about 8 / 9 % |
+| JCM2000, Presence and Depth full | under 0.0001 % | 0.03 dB | about 9 / 10 % |
+| Master 30 % | under 0.0001 % | 0.01 dB | about 8 / 9 % |
+| Pedal, Presence and Depth at zero | under 0.0001 % | 0.01 dB | about 8 / 9 % |
+
+- The test chord went straight in, without a preamp, with Load on Resistor. With two of the speaker loads the worst band is 0.07 dB.
+- **Estimated, because the drawing does not say:** the output tubes (the Marshall's EL34 model; there is no KT77 in the box), their bias (39 mA each), the output transformer (1.7k, as the Marshall's) and how much the supply sags.
 - It needs a cabinet after it and has not been compared with a real one.
 
 ## Marshall 1962 Bluesbreaker

@@ -1,0 +1,196 @@
+* Power amp of the Diezel VH4: phase inverter, 4 x EL34 or KT77 and output transformer, into 8 ohm. It goes after a preamp.
+* Read from the drawings "VH4 poweramp" and "VH4 PSU" by Kojak, v1.0 of December 2012. They are not Diezel's own:
+*   https://music-electronics-forum.com/forum/schematic-requests/49843- , "DIEZEL VH4 Power Amp.pdf", pages 2 and 3
+* R and C numbers are the drawing's. It has two C7: C7D is Depth's here, C7P Presence's. Its input is the point after the effects return.
+*
+* Preamp sets how many volts digital full scale means at the input. Each preamp in this box has its own, the second number of its .volts line, and
+*   E1 is that number over 5. "Pedal" is 5 V, for a guitar or a pedal straight in. python check.py tubes compares these with the preamps' files.
+* Master is the amp's own, which only loads R1: at full it still takes a sixth of the volts.
+* Depth takes the feedback away around the resonance of C7D and L1, about 150 Hz; Presence takes it away from some 100 Hz up.
+*
+* The drawing leaves these out, so they are estimates:
+* - The output tubes' type. The amp was sold with KT77s and takes EL34s; the model is the EL34 of the Marshall 100W Power Amp.
+* - The output transformer. 1.7k plate to plate, as for the Marshall's four EL34s; 10 H and 30 ohm per half, 20 mH of leakage.
+* - The bias. -42.5 V, for about 39 mA in each tube. The amp has a trimmer for it.
+* - The supply behind B+1. The drawing has 463 V there, and it comes through 90 ohm: 50 ohm for what 100 uF loses between 50 Hz peaks, the rest the
+*   windings. So it sags, but it has no hum.
+* - RIDLE stands for the 13 mA that the amp's own preamp takes from B+4: the drawing's 13 V across 1k.
+* - RL1, the winding of L1, and the tapers of the knobs.
+* Known differences from the real amp:
+* - R6 is 120k and R7 100k, as drawn. Most amps have the smaller one at the side of the input, which would balance the two halves better.
+* - Diezel's manual puts Depth (there Deep) at 80 to 90 Hz and Presence at 4 kHz. The parts as drawn work higher and much wider than that, so L1 or a
+*   C7 may be misread in the drawing. They are left as drawn.
+* - The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
+.pedal "Diezel VH4 Power Amp"
+.version 1
+.about "Power amp of the Diezel VH4, 4 x EL34 or KT77. Put it after a preamp and pick that preamp; needs a cabinet after it"
+.size 141 100
+.led 0 -6
+.foot 0 -39
+.volts 5 470
+.knob Master       -54 26 1
+.knob Presence      18 26 0.5
+.knob Depth         54 26 0.5
+.switch Preamp     -18 26 "JCM800" "JCM800" "JCM2000" "Rockerverb" "Bassman" "Figment" "Mofeta" "IVP" "TTTSNB" "Pedal"
+.switch Load 33 -6.5 "Speaker" "Speaker" "Resistor" "Green Beret" "Veteran 30" "Jensen P12R" "Jensen C12N"
+.switch Cabinet 55 -6.5 "Closed back" "Open back" "Closed back"
+.in in
+.out spk
+
+* 12AX7/ECC83: Dempwolf and Zolzer, "A physically-motivated triode model for circuit simulations", DAFx-11, table 1, RSD-1
+.model ecc83 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* EL34: as in marshall-jcm800-2203.cir. Two in parallel, as one tube with KG1, KG2 and RGK halved
+.model el34pair PENTODE(MU=11.55 EX=1.35 KG1=325.1 KG2=710 KP=51.85 KVB=25.4 VS1=8 RGK=500 VG=1 KN=1)
+
+* ---- volts of the preamp in front ----
+RIN in 0 1Meg
+.only Preamp "JCM800"
+E1 m 0 in 0 16
+.only Preamp "JCM2000"
+E1 m 0 in 0 90
+.only Preamp "Rockerverb"
+E1 m 0 in 0 20
+.only Preamp "Bassman"
+E1 m 0 in 0 92
+.only Preamp "Figment"
+E1 m 0 in 0 19.4
+.only Preamp "Mofeta"
+E1 m 0 in 0 3.2
+.only Preamp "IVP"
+E1 m 0 in 0 1.6
+.only Preamp "TTTSNB"
+E1 m 0 in 0 .6
+.only Preamp "Pedal"
+E1 m 0 in 0 1
+.always
+
+* ---- Master, phase inverter, and feedback from the 8 ohm tap with Depth and Presence ----
+R1 m y 220k
+PMASTER 0 y y 1Meg A Master
+C1 y g1a 22n
+R2 g1a tail 1Meg
+R4 g1b tail 1Meg
+C2 g1b fb .1u
+U1A a1a g1a k1 ecc83
+U1B a1b g1b k1 ecc83
+* capacitances of a 12AX7
+CGP1A g1a a1a 1.7p
+CGK1A g1a k1 1.6p
+CGP1B g1b a1b 1.7p
+CGK1B g1b k1 1.6p
+R5 k1 tail 680
+R3 tail fb 10k
+R19 fb 0 4.7k
+R18 f1 fb 22k
+C6 spk f1 .1u
+C7D fb de 2.2u
+PDEPTH dl dl de 22k B Depth
+L1 dl dr .5
+RL1 dr 0 50
+C7P fb pr 1u
+R20 pr pp 680
+PPRESENCE 0 0 pp 22k B Presence
+R6 x a1a 120k
+R7 x a1b 100k
+C3 a1a a1b 100p
+C4 a1a ga 22n
+C5 a1b gb 22n
+
+* ---- output tubes, fixed bias. Each pair is one tube with twice the current, and half of the stoppers (10k) and screen resistors (1k) ----
+VBIAS bias 0 -42.5
+R8 ga bias 220k
+R9 gb bias 220k
+R10 ga g12 5k
+R14 gb g34 5k
+R12 a s12 500
+R16 a s34 500
+U12 pla g12 s12 0 el34pair
+U34 plb g34 s34 0 el34pair
+* Output transformer, ratio per half sqrt(1700/8)/2 = 7.289, leakage on the secondary: 20 mH / 14.58^2
+RWA pla nta 30
+LMA ht nta 10
+VTA nta tta 0
+ETA tta ht nlk 0 7.289
+FTA nlk 0 VTA -7.289
+RWB plb ntb 30
+LMB ntb ht 10
+VTB tbb ntb 0
+ETB ht tbb nlk 0 7.289
+FTB nlk 0 VTB -7.289
+LLK nlk spk 94u
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 6.7 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured.
+.only Load "Speaker"
+RSP1 spk spa 6.7
+LSP1 spa spb 600u
+RSP2 spa spb 24
+RSP3 spb 0 35
+LSP2 spb 0 15m
+CSP1 spb 0 187u
+.only Load "Resistor"
+RLOAD spk 0 8
+* Four speakers from their makers' data, in a cabinet of two, 38 litres each. LSP3 is the spring of the air in it, CSP2 the mass of the air in the open back, which SCAB closes.
+.only Load "Green Beret"
+RSP1 spk spa 8.05
+LSP1 spa spb 340u
+RSP2 spa spb 13.6
+RSP3 spb 0 56.8
+LSP2 spb 0 7.57m
+CSP1 spb 0 232u
+LSP3 spb box 15.3m
+RSP4 spb box 212
+CSP2 box 0 120u
+RSP5 box 0 56.5
+SCAB box 0 Cabinet "Closed back"
+.only Load "Veteran 30"
+RSP1 spk spa 7.99
+LSP1 spa spb 350u
+RSP2 spa spb 14
+RSP3 spb 0 124
+LSP2 spb 0 17.2m
+CSP1 spb 0 178u
+LSP3 spb box 19.7m
+RSP4 spb box 231
+CSP2 box 0 93.4u
+RSP5 box 0 72.7
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen P12R"
+RSP1 spk spa 6.05
+LSP1 spa spb 500u
+RSP2 spa spb 20
+RSP3 spb 0 31.6
+LSP2 spb 0 4.81m
+CSP1 spb 0 906u
+LSP3 spb box 3.43m
+RSP4 spb box 38.2
+CSP2 box 0 537u
+RSP5 box 0 12.6
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen C12N"
+RSP1 spk spa 6.05
+LSP1 spa spb 900u
+RSP2 spa spb 36
+RSP3 spb 0 38.6
+LSP2 spb 0 7.22m
+CSP1 spb 0 298u
+LSP3 spb box 12.2m
+RSP4 spb box 157
+CSP2 box 0 151u
+RSP5 box 0 44.9
+SCAB box 0 Cabinet "Closed back"
+.always
+
+* ---- supplies: ht is the drawing's B+1, a B+2 for the screens, x B+3 for the phase inverter, p B+4 for the preamp ----
+VHT src 0 478
+RHT src ht 90
+CHT ht 0 100u
+RBL1 ht 0 220k
+LCH ht ch 12
+RCH ch a 140
+CA a 0 100u
+RBL2 a 0 220k
+R47 a x 4.7k
+CX x 0 100u
+R1K x p 1k
+CP p 0 100u
+RIDLE p 0 28k

@@ -808,5 +808,41 @@
   "stuck": 0,
   "worst_iterations": 1,
   "iterations": 1.0
+ },
+ "Diezel VH4 Power Amp, start": {
+  "esr": 3.6332067562243505e-08,
+  "band": 0.004320398588226888,
+  "load": 0.0799,
+  "ngspice_load": 68.24081912499992,
+  "stuck": 0,
+  "worst_iterations": 7,
+  "iterations": 1.035
+ },
+ "Diezel VH4 Power Amp, {'Preamp': 1, 'Presence': 1, 'Depth': 1}": {
+  "esr": 2.6250776556162883e-07,
+  "band": 0.0257541721903122,
+  "load": 0.09108,
+  "ngspice_load": 74.4634987500001,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 1.242
+ },
+ "Diezel VH4 Power Amp, {'Master': 0.3}": {
+  "esr": 1.3862469984446389e-08,
+  "band": 0.0077587697554294685,
+  "load": 0.07725,
+  "ngspice_load": 66.04063062499961,
+  "stuck": 0,
+  "worst_iterations": 2,
+  "iterations": 1.0
+ },
+ "Diezel VH4 Power Amp, {'Preamp': 8, 'Presence': 0, 'Depth': 0}": {
+  "esr": 4.3471201508192684e-08,
+  "band": 0.008584290356896625,
+  "load": 0.07783,
+  "ngspice_load": 62.59380275000012,
+  "stuck": 0,
+  "worst_iterations": 1,
+  "iterations": 1.0
  }
 }
