@@ -1,0 +1,263 @@
+* Mesa/Boogie Bass 400, about 200 W, 6 x 6550 or 6L6, two inputs, six-band graphic EQ, output transformer, into 4 ohm.
+* Read from Mesa's own drawing of 1985, https://el34world.com/charts/Schematics/files/Mesa_boogie/Boogie_bass400.pdf
+* It is the six-tube Bass 400, not the later Bass 400+ with twelve. The drawing asks for "STR 418 6550 or 6L6" with the same bias, so Tubes only changes the tubes.
+* EQ: Out takes the whole EQ out of the path, as in the amp. Its filters resonate where the drawing's coils and capacitors do, and the knobs are named after that. Right boosts.
+* The EQ's four transistors are the Mark IIC+'s ideal follower and an amplifier that stops where they do: at ground and at -32 V, from the drawing's -20.7 V at rest, less 0.8 V.
+* The effects loop has nothing in it, and Effects blend is at 0. The headphone and slave outputs are left out.
+*
+* The drawing leaves these out, or cannot be read there, so they are estimates:
+* - The output transformer. 1900 ohm plate to plate, as Tube Amp Doctor's for Mesa amps with six 6L6; 10 H and 15 ohm per half, 5 mH of leakage. The power it gives fits: 206 W at 10 % distortion.
+* - The supply. 560 V behind 55 ohm, which leave the drawing's 540 V at idle. The 55 ohm are calculated from the bridge, the reservoir (550 uF) and 15 ohm of windings, between idle and full
+*   power. So it sags, but it has no hum. The choke is 4 H and 140 ohm, for the drawing's 535 V after it.
+* - 1 Meg from the grid of each input tube to ground, which the drawing lacks. With it both tubes idle at the drawing's voltages.
+* - The plate resistors of V4, 47k, for the drawing's 276 V.
+* - The Treble pot, 250k. The two resistors around the EQ's amplifier, 3.3k as in the Mark IIC+, and 330k after it, where the drawing seems to say 3300: that would cut everything below 480 Hz.
+* - The tapers: volumes, Bass and Master log, the others linear.
+* Known differences from the real amp:
+* - Three equal tubes play as one with three times the current, so there is no difference between them.
+* - The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
+.pedal "Bass 400"
+.version 1
+.about "Whole bass amp of 1985 with six 6550 or 6L6 tubes and a graphic EQ, into 4 ohm; needs a cabinet after it"
+.size 157 122
+.led 0 -1
+.foot 0 -48
+.volts 5 720
+.knob "Volume 1"  -66 46.5 0.4
+.knob "Volume 2"  -44 46.5 0.4
+.knob Treble      -22 46.5 0.4
+.knob Bass          0 46.5 0.5
+.knob Middle       22 46.5 0.6
+.knob Master       44 46.5 0.4
+.knob "34 Hz"     -66 22.5 0.5
+.knob "107 Hz"    -44 22.5 0.5
+.knob "255 Hz"    -22 22.5 0.5
+.knob "723 Hz"      0 22.5 0.5
+.knob "1.6 kHz"    22 22.5 0.5
+.knob "4 kHz"      44 22.5 0.5
+.switch Input          -66 0.5 "1" "1" "2" "Linked"
+.switch "Bright 1"     -44 0.5 "Off" "Off" "On"
+.switch "Bright 2"     -22 0.5 "Off" "Off" "On"
+.switch "Treble shift"  22 0.5 "Off" "Off" "On"
+.switch "Bass shift"    44 0.5 "On" "Off" "On"
+.switch EQ              66 22.5 "In" "Out" "In"
+.switch Tubes          -44 -23.5 "6550" "6550" "6L6"
+.switch Load            44 -23.5 "Speaker" "Speaker" "Resistor"
+.in in
+.out spk
+
+* 12AX7: Dempwolf and Zolzer, DAFx-11, table 1, RSD-1
+.model ecc83 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* three 6550 in parallel: as in the SVT
+.model t6550x3 PENTODE(MU=7.9 EX=1.35 KG1=296.7 KG2=1600 KP=60 KVB=24 VS2=35 RGK=333 VG=1 KN=1)
+* three 6L6GC in parallel: the one of the Twin Reverb, KG1, KG2 and RGK divided by 3
+.model t6l6x3 PENTODE(MU=10.4 EX=1.248 KG1=261.7 KG2=1452 KP=37.12 KVB=35.19 VS1=4.4 RGK=333 VG=1 KN=1)
+
+* ---- inputs. 1 and 2 go through one half of V1 each and are mixed at the grid of V2A ----
+.only Input "1" "Linked"
+R1 in 0 1Meg
+C1 in g1a 47n
+R2 g1a 0 1Meg
+U1A a1a g1a k1a ecc83
+R3 c a1a 100k
+R4 k1a 0 1.5k
+C2 k1a 0 15u
+* interelectrode capacitances of a 12AX7 half, grid to plate and grid to cathode
+CGP1A g1a a1a 1.7p
+CGK1A g1a k1a 1.6p
+C3 a1a v1 47n
+PVOL1 0 w1 v1 1Meg 15A "Volume 1"
+C4 v1 br1 120p
+SBR1 br1 w1 "Bright 1" "On"
+RLEAK1 br1 w1 1G
+R5 w1 g2a 1.5Meg
+.only Input "2" "Linked"
+R6 in 0 1Meg
+C5 in g1b 47n
+R7 g1b 0 1Meg
+U1B a1b g1b k1b ecc83
+R8 c a1b 150k
+R9 k1b 0 1.2k
+C6 k1b 0 15u
+CGP1B g1b a1b 1.7p
+CGK1B g1b k1b 1.6p
+C7 a1b v2 47n
+PVOL2 0 w2 v2 1Meg 15A "Volume 2"
+C8 v2 br2 120p
+SBR2 br2 w2 "Bright 2" "On"
+RLEAK2 br2 w2 1G
+R10 w2 g2a 470k
+* what the input that is not used leaves on the mixer with its volume at 0, and draws from the supply
+.only Input "1"
+R10 g2a 0 470k
+IIDLE c 0 1m
+.only Input "2"
+R5 g2a 0 1.5Meg
+IIDLE c 0 1.2m
+.always
+R11 g2a 0 470k
+
+* ---- V2: amplifier, tone controls, follower ----
+U2A a2a g2a k2a ecc83
+R12 c a2a 100k
+R13 k2a 0 1k
+C9 k2a 0 .15u
+C10 k2a bs 15u
+R14 bs 0 33k
+SBS bs 0 "Bass shift" "On"
+CGP2A g2a a2a 1.7p
+CGK2A g2a k2a 1.6p
+C11 a2a tt 250p
+C12 a2a tc 750p
+R15 tc tt 10Meg
+STS tc tt "Treble shift" "On"
+R16 a2a ts 100k
+C13 ts tb 47n
+C14 ts tm .1u
+PTREBLE tb tw tt 250k B Treble
+PBASS tm tb tb 250k 15A Bass
+PMIDDLE 0 tm tm 10k B Middle
+C15 tw g2b 47n
+R17 c g2b 3.3Meg
+U2B c g2b k2b ecc83
+CGP2B g2b c 1.7p
+CGK2B g2b k2b 1.6p
+R18 k2b 0 33k
+C16 k2b fx .1u
+R19 fx 0 15k
+
+* ---- graphic equalizer
+.subckt eqamp inp inn out vcc vee
+Ggain 0 stage inp inn 2e-1
+Rstage stage 0 1e6
+Cstage stage 0 5n
+Dhigh stage vcc clamp
+Dlow vee stage clamp
+Gout 0 out stage out 1e-2
+.ends
+.model clamp D(IS=8e-16 N=1)
+.only EQ "In"
+VTOP top 0 19.9
+VBOT bot 0 -10.5
+C17 fx q1b .1u
+R20 q1b 0 320k
+EQ1 q1e 0 q1b 0 1
+R21 q1e cut 3.3k
+XEQ cut boost q4c top bot eqamp
+R22 boost q4c 3.3k
+C18 boost q4c 10p
+PEQ1 cut e1 boost 50k B "34 Hz"
+R23 e1 e1a 470
+L1 e1a e1b 1
+C19 e1b 0 22u
+PEQ2 cut e2 boost 50k B "107 Hz"
+R24 e2 e2a 470
+L2 e2a e2b 1
+C20 e2b 0 2.2u
+PEQ3 cut e3 boost 50k B "255 Hz"
+R25 e3 e3a 470
+L3 e3a e3b .39
+C21 e3b 0 1u
+PEQ4 cut e4 boost 50k B "723 Hz"
+R26 e4 e4a 470
+L4 e4a e4b .22
+C22 e4b 0 .22u
+PEQ5 cut e5 boost 50k B "1.6 kHz"
+R27 e5 e5a 470
+L5 e5a e5b 68m
+C23 e5b 0 .15u
+PEQ6 cut e6 boost 50k B "4 kHz"
+R28 e6 e6a 680
+L6 e6a e6b 33m
+C24 e6b 0 47n
+C25 q4c m .1u
+R29 m 0 330k
+.only EQ "Out"
+RBYP fx m 1
+.always
+PMASTER 0 g3a m 250k 15A Master
+
+* ---- phase inverter and drivers ----
+U3A a3a g3a k3 ecc83
+U3B a3b 0 k3 ecc83
+R30 c a3a 33k
+R31 c a3b 33k
+R32 k3 f 33k
+CGP3A g3a a3a 1.7p
+CGK3A g3a k3 1.6p
+CGP3B a3b 0 1.7p
+CGK3B k3 0 1.6p
+C26 a3a p1 47n
+C27 a3b p2 47n
+R33 p1 0 62k
+R34 p2 0 62k
+R35 p1 g4a 470k
+R36 g4a 0 220k
+R37 p2 g4b 470k
+R38 g4b 0 220k
+U4A a4a g4a k4 ecc83
+U4B a4b g4b k4 ecc83
+R39 c a4a 47k
+R40 c a4b 47k
+R41 k4 0 470
+CGP4A g4a a4a 1.7p
+CGK4A g4a k4 1.6p
+CGP4B g4b a4b 1.7p
+CGK4B g4b k4 1.6p
+C28 a4a go1 .1u
+C29 a4b go2 .1u
+R42 go1 d 100k
+R43 go2 d 100k
+
+* ---- output tubes: 2200 ohm in each grid and 2700 in each screen, so a third of them here ----
+R44 go1 gp1 733
+R45 go2 gp2 733
+R46 b sp1 900
+R47 b sp2 900
+.only Tubes "6550"
+U5 pla gp1 sp1 0 t6550x3
+U8 plb gp2 sp2 0 t6550x3
+.only Tubes "6L6"
+U5 pla gp1 sp1 0 t6l6x3
+U8 plb gp2 sp2 0 t6l6x3
+.always
+* Output transformer, ratio per half sqrt(1900/4)/2 = 10.9, leakage on the secondary: 5 mH / 21.8^2
+RWA pla nta 15
+LMA ht nta 10
+VTA nta tta 0
+ETA tta ht nlk 0 10.9
+FTA nlk 0 VTA -10.9
+RWB plb ntb 15
+LMB ntb ht 10
+VTB tbb ntb 0
+ETB ht tbb nlk 0 10.9
+FTB nlk 0 VTB -10.9
+LLK nlk spk 10.5u
+* An estimate of a closed bass cabinet, the SVT's
+.only Load "Speaker"
+RSP1 spk spa 3.2
+LSP1 spa spb 250u
+RSP2 spa spb 16
+RSP3 spb 0 14
+LSP2 spb 0 9.9m
+CSP1 spb 0 455u
+.only Load "Resistor"
+RLOAD spk 0 4
+.always
+
+* ---- supplies, named as on the drawing: ht is A, b the screens, c the 12AX7s, d the bias, f the phase inverter ----
+VHT src 0 560
+RHT src ht 55
+CHT ht 0 550u
+RB1 ht 0 124k
+LCH ht ch 4
+RCH ch b 140
+CB b 0 20u
+RB2 b 0 300k
+RC b c 10k
+CC c 0 30u
+VD bias 0 -69
+RD bias d 10k
+RB3 d 0 103k
+CD d 0 50u
+VF f 0 -68

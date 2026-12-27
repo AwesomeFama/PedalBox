@@ -1,0 +1,332 @@
+* Gallien-Krueger 800RB, 1982, solid state: a preamp with a four-band active EQ, a crossover, and two power amps, 300 W into 4 ohm and 100 W into 8 ohm.
+* Read from Gallien-Krueger's service manual, https://el34world.com/charts/Schematics/files/Gallien_krueger/Gallien_krueger_800rb_sm1.pdf : the drawings 60045A (preamp) and 60044A (power amps) of
+*   5 November 1982. The manual also holds the later preamp 60045C, whose EQ has other impedances; it is not used.
+* Checked against the drawings and the manual's test procedures:
+* - With 2 mV at 200 Hz and all knobs full up, the levels from the first op-amp to the JFET's drain are within 2 dB of the ones on the drawing (19 mV to 1.1 V).
+* - The waveforms of a 200 Hz square wave at the EQ's extremes, Lo-cut, Contour, Hi-boost and the crossover have the shapes of the manual's sixteen photographs. They are about half as high at the same knob
+*   positions, because of the taper guessed for Volume.
+* - 300 W amp: 36 V rms at slight clipping (manual 36) and 44 V with square waves; 100 W amp: 34 V (manual 28 to 32) and 39 V.
+*
+* Simplified for real-time speed (measured against the full circuit: error .001 to .05 % at the start position, up to 1.3 % clipping hard, no third of an octave more than 1.9 dB apart):
+* - The output transistors and their drivers, with D10 or D4, are a gain of 1 with .15 or .4 ohm, clamps 1.6 V below the supplies, and a current drawn from the supplies and from the voltage amplifier. The
+*   full circuit has 5 mV across each .33 ohm at rest, and a little more crossover distortion: 1.1 instead of .5 % at 3 W in the 300 W amp.
+* - The current limiters (Q15 and Q16, Q3 and Q6) are left out. They made no difference that counts in the full circuit with these loads.
+* - The bias spreaders (Q13 and Q14, Q4 and Q5) are part of that.
+*
+* The drawings leave these out, so they are estimates:
+* - The tapers. Volume is a 15 % log pot, the others are linear.
+* - The transistors and op-amps: typical values. The J113 is fitted to the drawing's 1.5 V at its source and 1.375 mA. The 2.7k that feed the voltage amplifiers are 3.1k and 3k here, which gives the
+*   drawing's resting voltages at the op-amp and at the voltage amplifier: with 2.7k, its own numbers do not agree.
+* - The resistance of the supplies: 4 ohm for 85 V and 5 ohm for 60 V. They sag, but have no hum, and each power amp has its own, while the real ones share a transformer.
+* - The speakers: 4 and 8 ohm, with their resonance and the rise of their impedance in the treble.
+* Known differences from the real amp:
+* - Output picks which power amp you hear. "Both" adds the two voltages, like two equal microphones in front of two equal cabinets.
+* - Left out: the effects loop's sockets, the direct outputs, the footswitch's TL604 (its resistance is ignored) and the 12 V zener pairs, which no signal reaches.
+* - The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
+.pedal "800RB"
+.version 1
+.about "Whole solid-state bass amp of 1982: preamp, crossover, 300 W and 100 W power amps; needs a cabinet after it"
+.size 157 100
+.led 0 -12
+.foot 0 -37
+.volts 5 400
+.knob Volume         -66 35.5 0.5
+.knob Treble         -44 35.5 0.5
+.knob Hi-mid         -22 35.5 0.5
+.knob Lo-mid           0 35.5 0.5
+.knob Bass            22 35.5 0.5
+.knob "Boost level"   44 35.5 0.5
+.knob Crossover       22 11.5 0.5
+.knob "Master 300 W"  44 11.5 0.5
+.knob "Master 100 W"  66 11.5 0.5
+.switch Boost         66 35.5 "Off" "Off" "On"
+.switch "-10 dB"     -66 11.5 "Off" "Off" "On"
+.switch Lo-cut       -44 11.5 "Off" "Off" "On"
+.switch Contour      -22 11.5 "Off" "Off" "On"
+.switch Hi-boost       0 11.5 "Off" "Off" "On"
+.switch Biamp        -44 -12.5 "Off" "Off" "On"
+.switch Output       -22 -12.5 "300 W" "300 W" "100 W" "Both"
+.switch Load          44 -12.5 "Speaker" "Speaker" "Resistor"
+.in in
+.out spk
+
+.model j113 NJF VTO=-2.03 BETA=4.9m LAMBDA=5m IS=30f CGS=6p CGD=6p PB=1
+.model ota3080 OTA BF=125
+.model mpsa06 NPN IS=1.5e-14 BF=150 VAF=150 IKF=.4 BR=4 RB=20 RC=.3 CJE=50p CJC=12p TF=1n TR=100n
+.model mj15023 PNP IS=3e-12 BF=100 ISE=10n NE=2 VAF=150 IKF=8 BR=4 RB=3 RC=.05 CJE=3n CJC=800p TF=35n TR=500n
+.model mje15031 PNP IS=1e-12 BF=100 ISE=1n NE=2 VAF=150 IKF=3 BR=4 RB=3 RC=.1 CJE=800p CJC=250p TF=5n TR=200n
+.model dclamp D(IS=1e-12 N=1 RS=.2)
+.model d1n4002 D(IS=1e-9 N=1.9 RS=.04 CJO=30p TT=2u)
+
+.subckt LF353 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 3.98e-11
+Vhigh vcc top 1.7
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.7
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+.model opamp_limit D IS=1e-14 N=1
+
+VP p15 0 15
+VN n15 0 -15
+
+* ---- input ----
+R1 in j1 12k
+C1 j1 a1 100n
+C2 a1 0 100p
+R3 a1 0 1Meg
+XU1A a1 m1 o1 p15 n15 LF353
+R4 o1 m1 33k
+C5 o1 m1 560p
+R2 o1 pad 4.7k
+SPAD pad m1 "-10 dB" "On"
+RPAD pad 0 1G
+C3 m1 lc 10u
+C4 lc lc2 220n
+SLC lc lc2 Lo-cut "Off"
+R5 lc2 0 3.3k
+
+* ---- Volume, with the highs around it, and the mid contour ----
+PVOLUME 0 vw o1 25k 15A Volume
+C6 o1 hb 22n
+R8 hb hb2 220k
+SHB hb hb2 Hi-boost "On"
+R9 hb2 vw 3.3k
+C10A vw n 3.3u
+R10 n p 12k
+C7 p q 4.7n
+R12 p m2 120k
+R11 q o2 33k
+C8 q m2 4.7n
+C9 o2 m2 560p
+R13 o2 m2 220k
+XU1B 0 m2 o2 p15 n15 LF353
+C10 o2 co 220n
+R14 co 0 220k
+SCO1 n a3 Contour "Off"
+SCO2 co a3 Contour "On"
+R15 a3 0 33k
+XU2A a3 m3 o3 p15 n15 LF353
+R6 o3 m3 22k
+C26 o3 m3 560p
+R16 m3 0 4.7k
+
+* ---- Hi-mid ----
+R17 o3 hx 4.7k
+C11 hx hy 4.7n
+R18 hx hh 22k
+PHIMID hy hw hh 25k B Hi-mid
+R22 hy o4 4.7k
+C12 hw m4 4.7n
+R20 o3 m4 220k
+R21 m4 o4 220k
+XU2B 0 m4 o4 p15 n15 LF353
+C15 o4 l1 220n
+
+* ---- Lo-mid ----
+R23 l1 lx 4.7k
+C13 lx ly 22n
+R24 lx lh 22k
+PLOMID ly lw lh 25k B Lo-mid
+R27 ly o5 4.7k
+C14 lw m5 22n
+R26 l1 m5 220k
+R28 m5 o5 220k
+XU3A 0 m5 o5 p15 n15 LF353
+
+* ---- Bass and Treble ----
+R29 o5 bx 3.3k
+C16 bx by 220n
+R30 bx bh 12k
+PBASS by bw bh 25k B Bass
+R32 by o6 3.3k
+R35 bw m6 22k
+R33 o5 th 3.3k
+PTREBLE tl tw th 25k B Treble
+R36 tl o6 3.3k
+C17 tw m6 4.7n
+XU3B 0 m6 o6 p15 n15 LF353
+
+* ---- effects loop (nothing in it), Boost, and the JFET ----
+C18 o6 s1 220n
+R37 s1 s2 4.7k
+C19 s2 s3 220n
+R38 s3 d 12k
+PBOOST bo bow d 25k B "Boost level"
+R40 bo 0 3.3k
+SB1 bow g Boost "On"
+SB2 bo g Boost "Off"
+R42 g 0 220k
+R44 p15 p13 1k
+C23 p13 0 10u
+R45 p13 dr 4.7k
+J1 dr g sj j113
+R43 sj n15 12k
+C21 sj sj2 10u
+R46 sj2 0 100
+C22 dr m 220n
+
+* ---- crossover ----
+.only Biamp "Off"
+RWH m hi 1m
+RWL m lo 1m
+.only Biamp "On"
+R52 m xp 120k
+R59 xp xb 120k
+R53 xm hi 120k
+R65 xm lo 120k
+XU6A xp xm hi p15 n15 LF353
+R54 hi xi1 33k
+R57 xi1 0 1k
+YU8 xs1 xi1 0 xc1 p15 n15 ota3080
+C27 xs1 xb 100n
+XU9 0 xs1 xb p15 n15 LF353
+R60 xb xi2 33k
+R61 xi2 0 1k
+YU7 xs2 xi2 0 xc2 p15 n15 ota3080
+C28 xs2 lo 100n
+XU6B 0 xs2 lo p15 n15 LF353
+* a 3080 has one diode at its bias pin, the LM13700 of the model two
+VX1 xd1 xc1 -.6
+VX2 xd2 xc2 -.6
+R58 xw xd1 22k
+R62 xw xd2 22k
+R68 n15 xl 4.7k
+PCROSS xl xw xh 25k B Crossover
+R66 xh p15 4.7k
+.always
+PMASTERH 0 hm hi 25k B "Master 100 W"
+PMASTERL 0 lm lo 25k B "Master 300 W"
+
+* ======== 300 W power amp ========
+.only Output "300 W" "Both"
+C30 lm i3 220n
+R28P i3 0 100k
+EIN3 ib3 0 i3 0 1
+R29P ib3 a3m 47k
+C8P a3m a3c 100n
+R30P a3c a3o 1Meg
+D7 a3o a3m d1n4002
+XU1P a3p a3m a3o p15 n15 LF353
+R31P a3p 0 12k
+R32P a3p s3o 56k
+C10P a3p s3o 27p
+C9P a3p a3g 10u
+R33P a3g 0 1k
+R34P a3o e11 3.3k
+R35P e11 s3o 56k
+Q11 b12 0 e11 mpsa06
+R36P p85 b12 1k
+R37P p85 e12 100
+C11P b12 k3 100p
+Q12 k3 b12 e12 mj15023
+R40P k3n bs3 3.1k
+R41P bs3 n85 3.1k
+C14P s3o bs3 220u
+V3A k3 k3c 1.1
+V3B k3c k3n 1.1
+EBUF3 s3oi 0 k3c 0 1
+ROUT3 s3oi s3o 0.15
+VBOT3 bot3 n85 .6
+DBOT3 bot3 k3n dclamp
+ISUP3 p85 n85 .06
+ERECT3 rect3 0 s3oi s3o 66.6667
+DPOS3 rect3 rp3 dclamp
+RPOS3 rp3 rpp3 10
+VPOS3 rpp3 0 0
+FSUP3 p85 0 VPOS3 1
+DNEG3 rn3 rect3 dclamp
+RNEG3 rnn3 rn3 10
+VNEG3 0 rnn3 0
+FSUN3 0 n85 VNEG3 1
+FBP3 k3 s3o VPOS3 2.8e-4
+FBN3 s3o k3n VNEG3 2.8e-4
+R57P s3o z3 5
+C13P z3 0 100n
+V85P sp85 0 85.5
+RSP85 sp85 p85 4
+CSP85 p85 0 3000u
+V85N sn85 0 -85.5
+RSN85 sn85 n85 4
+CSN85 n85 0 3000u
+.only Output "100 W" "Both"
+C29 hm i1 220n
+R1Q i1 0 100k
+EIN1 ib1 0 i1 0 1
+R2Q ib1 a1m 47k
+C1Q a1m a1c 100n
+R3Q a1c a1o 1Meg
+D1Q a1o a1m d1n4002
+XU1Q a1p a1m a1o p15 n15 LF353
+R4Q a1p 0 12k
+R5Q a1p s1o 56k
+C3Q a1p s1o 27p
+C2Q a1p a1g 10u
+R8Q a1g 0 1k
+R7Q a1o e1 3.3k
+R6Q e1 s1o 56k
+Q1 b2 0 e1 mpsa06
+R10Q p60 b2 1k
+R11Q p60 e2 100
+C4Q b2 k1 100p
+Q2 k1 b2 e2 mje15031
+R17Q k1n bs1 3k
+R18Q bs1 n60 3k
+C7Q s1o bs1 220u
+V1A k1 k1c 1.1
+V1B k1c k1n 1.1
+EBUF1 s1oi 0 k1c 0 1
+ROUT1 s1oi s1o 0.4
+VBOT1 bot1 n60 .6
+DBOT1 bot1 k1n dclamp
+ISUP1 p60 n60 .03
+ERECT1 rect1 0 s1oi s1o 25
+DPOS1 rect1 rp1 dclamp
+RPOS1 rp1 rpp1 10
+VPOS1 rpp1 0 0
+FSUP1 p60 0 VPOS1 1
+DNEG1 rn1 rect1 dclamp
+RNEG1 rnn1 rn1 10
+VNEG1 0 rnn1 0
+FSUN1 0 n60 VNEG1 1
+FBP1 k1 s1o VPOS1 2e-4
+FBN1 s1o k1n VNEG1 2e-4
+R27Q s1o z1 5
+C6Q z1 0 100n
+V60P sp60 0 60.3
+RSP60 sp60 p60 5
+CSP60 p60 0 1000u
+V60N sn60 0 -60.3
+RSN60 sn60 n60 5
+CSN60 n60 0 1000u
+.only Output "300 W"
+ESPK spk 0 s3o 0 1
+.only Output "100 W"
+ESPK spk 0 s1o 0 1
+.only Output "Both"
+ESPK spk both s3o 0 1
+ESPK2 both 0 s1o 0 1
+.always
+
+* ---- loads: 4 ohm at the 300 W amp, 8 ohm at the 100 W amp ----
+.only Load "Speaker"
+RSP1 s3o spa 3.2
+LSP1 spa spb 250u
+RSP2 spa spb 16
+RSP3 spb 0 14
+LSP2 spb 0 9.9m
+CSP1 spb 0 455u
+RSP4 s1o spc 6.4
+LSP4 spc spd 500u
+RSP5 spc spd 32
+RSP6 spd 0 28
+LSP5 spd 0 19.8m
+CSP4 spd 0 228u
+.only Load "Resistor"
+RLOAD s3o 0 4
+RLOAD2 s1o 0 8
+.always
