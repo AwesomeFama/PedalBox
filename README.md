@@ -17,7 +17,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Category | Pedals | What goes in |
 |---|---|---|
 | Amps and preamps | 33 | anything for guitar that needs a cabinet after it |
-| Bass amps | 1 | bass amps, which need a cabinet after them too |
+| Bass amps | 2 | bass amps, which need a cabinet after them too |
 | Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 5 | compressors, wahs, EQs and envelope filters |
 | Delays and reverbs | 8 | echoes and reverbs |
@@ -218,7 +218,7 @@ These also play robine-spice's files and models unchanged, except the JCM800 Pre
 
 The whole amps have a **Load** switch. **Speaker**, where they start, gives the output transformer the impedance of a 12 inch guitar speaker in its cabinet. **Resistor** gives it a plain resistor, as before. Four more positions are real speakers, and with those the **Cabinet** switch sets an open or a closed back. All of it changes what the amp puts out, not the sound of a cabinet, so an impulse response still has to follow.
 
-**The bass amp has only Speaker and Resistor**, and its Speaker is a bass speaker: see [Ampeg B-15N](#ampeg-b-15n). The rest of this section is about the guitar amps.
+**The two bass amps have only Speaker and Resistor**, and their Speaker is a bass speaker: see [Ampeg B-15N](#ampeg-b-15n) and [Ampeg SVT](#ampeg-svt). The rest of this section is about the guitar amps.
 
 A speaker's impedance rises at its resonance and in the treble, and a tube amp gives more voltage where it does. With the knobs as they start and a chord, against Resistor:
 
@@ -811,6 +811,32 @@ The processor load is about 13 / 18 % (mono / stereo), measured while the comput
 - **The voltages at idle** are within 16 % of the ones on the drawing.
 - **Estimated, because the drawing does not say:** the output transformer (6.5k), how much the supply sags, and the tapers of the tone knobs.
 - **Speaker** in **Load** is not the guitar speaker of the other amps, but a Jensen C15N in a vented cabinet, calculated from its data sheet. It gives 4 dB more at 120 Hz and 4 to 5 dB more from 3 kHz up. See [Speaker or resistor](#speaker-or-resistor).
+- It needs a cabinet after it and has not been compared with a real one.
+
+## Ampeg SVT
+
+[This whole bass amp](pedals/Bass%20amps/Ampeg%20SVT/pedal.txt) is the 300 W head with both channels, from [Ampeg's own drawings](https://el34world.com/charts/Schematics/files/Ampeg/) 05804 (preamp, June 1969) and 05800 (power amp, October 1970). Six 6550s into 4 ohm.
+
+**Input** picks the channel: I, II, or Linked, as with a cable between the two. Midrange, **Range** (its frequency: about 220 Hz, 800 Hz or 3 kHz) and **Bass select** act on I only. **Jack** is the Normal or Bright one.
+
+With the knobs as they start it gives 303 W at 100 Hz up to 5 % distortion and 357 W at 1 kHz, and about 500 W fully squared. There is no master volume.
+
+| Setting | Error against ngspice | Worst 1/3-octave band |
+|---|---|---|
+| I (as it starts) | under 0.0001 % | 0.01 dB |
+| I, Bass select 2, Volume I 0.6, Range and Midrange at 0 | 0.0002 % | 0.03 dB |
+| II, Bright, Ultra low II on, Volume II 0.7 | under 0.0001 % | 0.02 dB |
+
+The processor load is about 37 / 61 % (mono / stereo) as it starts and 52 / 85 % with Input on Linked, measured while the computer was busy.
+
+- **Not compared:** Input on Linked, and channel I turned up further. With Volume I full, ngspice stops with every setting tried.
+- The error is that of the solver, with Load on Resistor. It says nothing about how well the drawing or the tube models match a real amp.
+- **6550, not 6146:** the first SVTs had 6146B output tubes in nearly the same circuit, for the same 300 W. They were unreliable, and Ampeg changed to the 6550 in 1970.
+- **Why these drawings:** those of 1974 and later have other tubes in the preamp but still show the old ones' voltages, which no longer add up.
+- **The voltages at idle** are within 18 % of the ones on the drawings, except at one tube: V3A has 145 V on its plate, where the drawing has 200 V.
+- **Estimated, because the drawings do not say:** the output transformer (1850 ohm, from the voltages that a later drawing gives at full power), the screens' supply (350 V, from the same one), how much the supplies sag, the midrange coil (100, 300 and 800 mH, as people measured it) and the tapers of the tone knobs.
+- Three output tubes on each side play as one, so there is no difference between them.
+- **Speaker** in **Load** is not the guitar speaker of the other amps, but an estimate of a closed 8x10 cabinet. It gives 4 dB more at 60 to 80 Hz and 3 dB more from 5 kHz up. See [Speaker or resistor](#speaker-or-resistor).
 - It needs a cabinet after it and has not been compared with a real one.
 
 ## TTTSNB, whole and in two halves
