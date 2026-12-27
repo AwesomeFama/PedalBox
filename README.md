@@ -804,7 +804,7 @@ With the knobs as they start it gives 42 W up to 5 % distortion, at 100 Hz and a
 | Bright, Ultra low on, Volume 0.7, Bass 0.9 | under 0.0001 % | 0.01 dB |
 | Volume 0.15 | under 0.0001 % | 0.02 dB |
 
-The processor load is about 13 / 18 % (mono / stereo), measured while the computer was busy.
+The processor load is about 10 / 14 % (mono / stereo).
 
 - The error is that of the solver, with Load on Resistor. It says nothing about how well the drawing or the tube models match a real amp.
 - **Why this drawing:** it is the one whose values and voltages can all be read and fit together. Joe Piazza's redraw of the 1968 amp has two resistors that belong to the B-15NF, and the B-15NC of 1964 is another circuit, with cathode bias.
@@ -824,12 +824,13 @@ With the knobs as they start it gives 303 W at 100 Hz up to 5 % distortion and 3
 | Setting | Error against ngspice | Worst 1/3-octave band |
 |---|---|---|
 | I (as it starts) | under 0.0001 % | 0.01 dB |
-| I, Bass select 2, Volume I 0.6, Range and Midrange at 0 | 0.0002 % | 0.03 dB |
+| I, Bass select on Ultra low, Volume I 0.6, Range and Midrange at 0 | 0.0002 % | 0.03 dB |
 | II, Bright, Ultra low II on, Volume II 0.7 | under 0.0001 % | 0.02 dB |
+| Linked, Bass select on Bass cut, Ultra high II on | 0.0003 % | 0.04 dB |
 
-The processor load is about 37 / 61 % (mono / stereo) as it starts and 52 / 85 % with Input on Linked, measured while the computer was busy.
+The processor load is about 28 / 46 % (mono / stereo) as it starts and 40 / 62 % with Input on Linked.
 
-- **Not compared:** Input on Linked, and channel I turned up further. With Volume I full, ngspice stops with every setting tried.
+- **Not compared:** Volume I full, where ngspice stops with every setting tried.
 - The error is that of the solver, with Load on Resistor. It says nothing about how well the drawing or the tube models match a real amp.
 - **6550, not 6146:** the first SVTs had 6146B output tubes in nearly the same circuit, for the same 300 W. They were unreliable, and Ampeg changed to the 6550 in 1970.
 - **Why these drawings:** those of 1974 and later have other tubes in the preamp but still show the old ones' voltages, which no longer add up.
@@ -854,11 +855,12 @@ It gives 115 W at 220 Hz up to 5 % distortion and 161 W fully squared.
 | Linked, Volume I, Bass and Presence full, Volume II 0.6 | 0.02 % | 0.75 dB |
 | I, volume 0.15 | under 0.0001 % | 0.04 dB |
 
+The processor load is about 12 / 21 % (mono / stereo) as it starts and 18 / 30 % on Linked with Volume I, Bass and Presence full.
+
 - The error is that of the solver, with Load on Resistor. It says nothing about how well the drawing or the tube models match a real amp.
 - **Estimated, because the drawing does not say:** the output transformer, the supply and its sag, the bias and the tapers, all as in the Super Lead.
 - **Corrected:** the drawing has 820K at V2's cathode. It is read as 820 ohm, as in every other Marshall.
 - **Speaker** in **Load** is an estimate of four 12 inch bass speakers in a closed cabinet. It gives 2.5 dB more at 80 Hz and 3 dB more at 8 kHz.
-- **Not measured yet:** the processor load.
 - It needs a cabinet after it and has not been compared with a real one.
 
 ## DR201
@@ -875,11 +877,12 @@ It gives 160 W with less than 1 % distortion, and 212 to 233 W at 7 to 11 %.
 | Brilliant, volume and Treble 0.8, Master 0.7 | 0.001 % | 0.02 dB |
 | Linked, both volumes, Master and Presence full | 0.04 % | 0.20 dB |
 
+The processor load is about 14 / 21 % (mono / stereo) as it starts. On Linked with both volumes, Master and Presence full it is about 35 % in mono and 80 to 110 % in stereo, so **it can crackle in stereo with everything full**. Presence at the middle brings that down to about 60 %, and Master or the volumes at 0.5 to 0.7 to about 35 %.
+
 - The error is that of the solver, with Load on Resistor. It says nothing about how well the drawing or the tube models match a real amp.
 - **Estimated, because the drawings do not say:** the output transformer (2.8k, which gives the 200 W of the name) and how much the supply sags. The bias is -40 V, for 27 mA in each EL34. At the -46 V drawn, this model of an EL34 idles too low for the drawing's own supply voltage.
 - **One version of several:** some DR201s have four KT88s.
 - **It hardly minds the speaker**, because of its strong feedback: Speaker changes no band by more than 0.7 dB.
-- **Not measured yet:** the processor load.
 - It needs a cabinet after it and has not been compared with a real one.
 
 ## 360-361

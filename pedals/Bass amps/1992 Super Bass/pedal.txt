@@ -17,7 +17,7 @@
 * - The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
 .pedal "1992 Super Bass"
 .version 1
-.about "Whole 100 watt JMP bass amp of 1970 with both channels, into an 8 ohm speaker or resistor; needs a cabinet after it"
+.about "Whole 100 watt JMP bass amp of 1970 with both channels, 8 ohm load; needs a cabinet after it"
 .size 119 94
 .led 0 -9
 .foot 0 -36

@@ -292,7 +292,7 @@ TUBED = {'Cry Baby': [dict(), dict(Filter=0), dict(Filter=1)], 'OCD': [dict(), d
          '5150': [dict(), {'Lead pre': 1, 'Lead post': .8, 'Presence': 1, 'Resonance': 1}, {'Channel': 0, 'Rhythm pre': .6, 'Rhythm post': .8}, {'Channel': 0, 'Crunch': 1, 'Rhythm pre': 1, 'Rhythm post': .8}],
          'Express': [dict(), dict(Tubes=1), dict(Volume=1, Treble=.8, Presence=1), dict(Tubes=1, Volume=1, Bright=2), dict(Volume=.15)],
          'B-15N': [dict(), {'Volume': 1, 'Ultra high': 1, 'Treble': .8}, {'Input': 1, 'Ultra low': 1, 'Volume': .7, 'Bass': .9}, {'Volume': .15}],
-         'SVT': [dict(), {'Bass select': 2, 'Volume I': .6, 'Range': 0, 'Midrange': 0}, {'Input': 1, 'Jack': 1, 'Ultra low II': 1, 'Volume II': .7}],
+         'SVT': [dict(), {'Bass select': 2, 'Volume I': .6, 'Range': 0, 'Midrange': 0}, {'Input': 1, 'Jack': 1, 'Ultra low II': 1, 'Volume II': .7}, {'Input': 2, 'Bass select': 0, 'Ultra high II': 1}],
          '1992 Super Bass': [dict(), {'Input': 1, 'Volume II': .8, 'Treble': .8, 'Middle': 1}, {'Input': 2, 'Volume I': 1, 'Volume II': .6, 'Bass': 1, 'Presence': 1}, {'Volume I': .15}],
          'DR201': [dict(), {'Input': 1, 'Brilliant volume': .8, 'Master volume': .7, 'Treble': .8}, {'Input': 2, 'Normal volume': 1, 'Brilliant volume': 1, 'Master volume': 1, 'Presence': 1}],
          '360-361': [dict(), {'Bright': 1, 'Volume': .8, 'Treble': .8}, {'Variamp range': 0, 'Variamp effect': 1}, {'Fuzz': 1}, {'Fuzz': 1, 'Fuzz attack': 1, 'Fuzz gain': 1}],
