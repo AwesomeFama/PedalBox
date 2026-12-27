@@ -1,0 +1,158 @@
+* Marshall JMP 1992 Super Bass, 100 W, 4 x EL34, output transformer, into 8 ohm.
+* Read from the drawing of Unicord, Marshall's American importer, dated July 1970 (70-13-11), https://www.drtube.com/schematics/marshall/1992u.gif
+* It is the 1959 Super Lead of the same month with other values: both halves of V1 share one cathode resistor with 320 uF, all the coupling capacitors are 22 nF or more, there is no bright capacitor,
+*   V2's cathode is not bypassed, and the tone controls have 56k, 250 pF and a 250k Bass.
+* Input: "I" is the high jack of channel I, "II" that of channel II, "Linked" has the guitar in the first jack of I and a cable from its second jack to II, as players do to use both.
+*   Both volumes always load the mixer, as in the amp. Channel I is a little brighter, from the 500 pF across its 470k.
+*
+* The drawing leaves these out, so they are estimates, the same as in the Super Lead:
+* - The output transformer. 1.7k plate to plate, as in a Marshall 2203 with the same tubes; 10 H and 30 ohm per half, 20 mH of leakage.
+* - The supply. 468 V at idle, as measured in a JCM800 (mhuss.com), behind 140 ohm: 100 ohm for what 50 uF loses between 50 Hz peaks, the rest the
+*   windings. So it sags, but it has no hum. The choke is 5 H, as Hammond lists for the JCM800, and 100 ohm.
+* - The bias. -44 V, for about 37 mA in each EL34.
+* - The tapers: volumes and Bass log, the others linear. The drawing has no letters.
+* Known differences from the real amp:
+* - It is one version of several. The American "Mark II" (70-6-11 revision B) has the same preamp with 6550 output tubes.
+* - Where the drawing says 820K for V2's cathode, this has 820 ohm, as in every other Marshall.
+* - The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
+.pedal "Marshall 1992 Super Bass"
+.version 1
+.about "Whole 100 watt JMP bass amp of 1970 with both channels, into an 8 ohm speaker or resistor; needs a cabinet after it"
+.size 119 94
+.led 0 -9
+.foot 0 -36
+.volts 5 1500
+.knob Presence     -47.5 26 0.5
+.knob Bass         -28.5 26 0.5
+.knob Middle        -9.5 26 0.5
+.knob Treble         9.5 26 0.5
+.knob "Volume I"    28.5 26 0.4
+.knob "Volume II"   47.5 26 0.4
+.switch Input      -38 -10.5 "I" "I" "II" "Linked"
+.switch Load        38 -10.5 "Speaker" "Speaker" "Resistor"
+.in in
+.out spk
+
+* 12AX7/ECC83: Dempwolf and Zolzer, "A physically-motivated triode model for circuit simulations", DAFx-11, table 1, RSD-1
+.model ecc83 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* EL34: as in marshall-jcm800-2203.cir. Two in parallel, as one tube with KG1, KG2 and RGK halved
+.model el34pair PENTODE(MU=11.55 EX=1.35 KG1=325.1 KG2=710 KP=51.85 KVB=25.4 VS1=8 RGK=500 VG=1 KN=1)
+
+* ---- the jacks. An empty one is shorted to ground, and each channel's second jack follows its first ----
+S1A in j1 Input "I" "Linked"
+S1B j1 0 Input "II"
+S1C j1 j2 Input "I" "II"
+S1D j2 j3 Input "Linked"
+S1E in j3 Input "II"
+S1F j3 0 Input "I"
+R1 j1 0 1Meg
+R2 j1 g1a 68k
+R3 j2 g1a 68k
+R4 j3 0 1Meg
+R5 j3 g1b 34k
+
+* ---- V1: channel I and channel II, with their volumes and the mixer ----
+U1A a1a g1a k1 ecc83
+R6 b1 a1a 100k
+R7 k1 0 820
+C1 k1 0 320u
+U1B a1b g1b k1 ecc83
+R8 b1 a1b 100k
+* interelectrode capacitances of a 12AX7 half, grid to plate and grid to cathode
+CGP1A g1a a1a 1.7p
+CGK1A g1a k1 1.6p
+CGP1B g1b a1b 1.7p
+CGK1B g1b k1 1.6p
+C3 a1a v1 22n
+PVOL1 0 w1 v1 1Meg 15A "Volume I"
+C5 a1b v2 22n
+PVOL2 0 w2 v2 1Meg 15A "Volume II"
+R10 w1 g2 470k
+C6 w1 g2 500p
+R11 w2 g2 470k
+
+* ---- V2: gain and cathode follower ----
+U2A a2 g2 k2 ecc83
+R12 b2 a2 100k
+R13 k2 0 820
+CGP2A g2 a2 1.7p
+CGK2A g2 k2 1.6p
+U2B b2 a2 cf ecc83
+R14 cf 0 100k
+
+* ---- tone controls ----
+C8 cf tt 250p
+R15 cf ts 56k
+C9 ts tb 22n
+C10 ts mw 22n
+PTREBLE tb tw tt 250k B Treble
+PBASS tm tb tb 250k 15A Bass
+PMIDDLE 0 mw tm 25k B Middle
+
+* ---- phase inverter V3, with Presence in the feedback ----
+C11 tw g3a 22n
+R16 g3a tail 1Meg
+R17 g3b tail 1Meg
+C12 g3b fb .1u
+U3A a3a g3a k3 ecc83
+U3B a3b g3b k3 ecc83
+CGP3A g3a a3a 1.7p
+R18 k3 tail 470
+R19 tail fb 10k
+PPRESENCE 0 pw fb 5k B Presence
+C13 pw 0 .1u
+R20 spk fb 47k
+R21 b3 a3a 82k
+R22 b3 a3b 100k
+C14 a3a a3b 47p
+C15 a3a ga .1u
+C16 a3b gb .1u
+
+* ---- output tubes V4 to V7, fixed bias. Each pair with its two 5.6k and its two 1k in parallel ----
+VBIAS bias 0 -44
+R23 ga bias 220k
+R24 gb bias 220k
+R25 ga g45 2.8k
+R26 gb g67 2.8k
+R27 a s45 500
+R28 a s67 500
+U45 pla g45 s45 0 el34pair
+U67 plb g67 s67 0 el34pair
+* Output transformer, ratio per half sqrt(1700/8)/2 = 7.289, leakage on the secondary: 20 mH / 14.58^2
+RWA pla nta 30
+LMA ht nta 10
+VTA nta tta 0
+ETA tta ht nlk 0 7.289
+FTA nlk 0 VTA -7.289
+RWB plb ntb 30
+LMB ntb ht 10
+VTB tbb ntb 0
+ETB ht tbb nlk 0 7.289
+FTB nlk 0 VTB -7.289
+LLK nlk spk 94u
+* A closed cabinet of four 12 inch bass speakers of 8 ohm in all: an estimate, like the guitar one of the Super Lead but with its resonance at 75 Hz
+.only Load "Speaker"
+RSP1 spk spa 6.4
+LSP1 spa spb 700u
+RSP2 spa spb 28
+RSP3 spb 0 33
+LSP2 spb 0 17.5m
+CSP1 spb 0 257u
+.only Load "Resistor"
+RLOAD spk 0 8
+.always
+
+* ---- supplies: ht feeds the output transformer, a the screens, b3 the phase inverter, b2 V2, b1 V1. The 56k across each big capacitor drain it ----
+VHT src 0 493
+RHT src ht 140
+C17 ht 0 50u
+LCH ht ch 5
+RCH ch a 100
+C18 a 0 50u
+R29 a 0 112k
+R30 a b3 20k
+C19 b3 0 100u
+R31 b3 b2 10k
+C20 b2 0 50u
+R32 b2 b1 10k
+C21 b1 0 50u

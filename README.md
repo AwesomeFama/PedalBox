@@ -17,7 +17,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Category | Pedals | What goes in |
 |---|---|---|
 | Amps and preamps | 33 | anything for guitar that needs a cabinet after it |
-| Bass amps | 2 | bass amps, which need a cabinet after them too |
+| Bass amps | 3 | bass amps, which need a cabinet after them too |
 | Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 5 | compressors, wahs, EQs and envelope filters |
 | Delays and reverbs | 8 | echoes and reverbs |
@@ -218,7 +218,7 @@ These also play robine-spice's files and models unchanged, except the JCM800 Pre
 
 The whole amps have a **Load** switch. **Speaker**, where they start, gives the output transformer the impedance of a 12 inch guitar speaker in its cabinet. **Resistor** gives it a plain resistor, as before. Four more positions are real speakers, and with those the **Cabinet** switch sets an open or a closed back. All of it changes what the amp puts out, not the sound of a cabinet, so an impulse response still has to follow.
 
-**The two bass amps have only Speaker and Resistor**, and their Speaker is a bass speaker: see [Ampeg B-15N](#ampeg-b-15n) and [Ampeg SVT](#ampeg-svt). The rest of this section is about the guitar amps.
+**The three bass amps have only Speaker and Resistor**, and their Speaker is a bass speaker: see [Ampeg B-15N](#ampeg-b-15n), [Ampeg SVT](#ampeg-svt) and [Marshall 1992 Super Bass](#marshall-1992-super-bass). The rest of this section is about the guitar amps.
 
 A speaker's impedance rises at its resonance and in the treble, and a tube amp gives more voltage where it does. With the knobs as they start and a chord, against Resistor:
 
@@ -837,6 +837,28 @@ The processor load is about 37 / 61 % (mono / stereo) as it starts and 52 / 85 %
 - **Estimated, because the drawings do not say:** the output transformer (1850 ohm, from the voltages that a later drawing gives at full power), the screens' supply (350 V, from the same one), how much the supplies sag, the midrange coil (100, 300 and 800 mH, as people measured it) and the tapers of the tone knobs.
 - Three output tubes on each side play as one, so there is no difference between them.
 - **Speaker** in **Load** is not the guitar speaker of the other amps, but an estimate of a closed 8x10 cabinet. It gives 4 dB more at 60 to 80 Hz and 3 dB more from 5 kHz up. See [Speaker or resistor](#speaker-or-resistor).
+- It needs a cabinet after it and has not been compared with a real one.
+
+## Marshall 1992 Super Bass
+
+[This whole bass amp](pedals/Bass%20amps/Marshall%201992%20Super%20Bass/pedal.txt) is the 100 W JMP head, from the [drawing of Marshall's American importer](https://www.drtube.com/schematics/marshall/1992u.gif) of July 1970. Four EL34s into 8 ohm. It is a [Super Lead](#marshall-1959-super-lead) with other values, so that more bass gets through.
+
+**Input** picks channel I, II, or Linked, as with a cable between the two. Both volumes always work, as in the amp. I is the brighter one.
+
+It gives 115 W at 220 Hz up to 5 % distortion and 161 W fully squared.
+
+| Setting | Error against ngspice | Worst 1/3-octave band |
+|---|---|---|
+| I (as it starts) | under 0.0001 % | 0.02 dB |
+| II, volume and Treble 0.8, Middle full | 0.001 % | 0.26 dB |
+| Linked, Volume I, Bass and Presence full, Volume II 0.6 | 0.02 % | 0.75 dB |
+| I, volume 0.15 | under 0.0001 % | 0.04 dB |
+
+- The error is that of the solver, with Load on Resistor. It says nothing about how well the drawing or the tube models match a real amp.
+- **Estimated, because the drawing does not say:** the output transformer, the supply and its sag, the bias and the tapers, all as in the Super Lead.
+- **Corrected:** the drawing has 820K at V2's cathode. It is read as 820 ohm, as in every other Marshall.
+- **Speaker** in **Load** is an estimate of four 12 inch bass speakers in a closed cabinet. It gives 2.5 dB more at 80 Hz and 3 dB more at 8 kHz.
+- **Not measured yet:** the processor load.
 - It needs a cabinet after it and has not been compared with a real one.
 
 ## TTTSNB, whole and in two halves
