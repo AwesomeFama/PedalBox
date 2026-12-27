@@ -192,7 +192,7 @@ These also play robine-spice's files and models unchanged, except the JCM800 Pre
 
 - **The JCM800 Preamp is corrected after Marshall's drawings** since 2026-12-26. robine-spice's file had two resistors that are not in the amp (47k and 68k), a linear Master and two smaller supply capacitors. Its [circuit file](pedals/Amps%20and%20preamps/JCM800%20Preamp/marshall-jcm800-2203-preamp.cir) lists the changes. The load is from before them.
 - **None of these is shown to sound like the real thing.** robine-spice's own comparisons with captures of the real devices mostly found them different, and we have made none.
-- **The preamps and amps need a cabinet after them**, as an impulse response in the next plugin. A preamp can go through the [Marshall 100W Power Amp](#marshall-100w-power-amp) or the [Mesa Dual Rectifier Power Amp](#mesa-dual-rectifier-power-amp) first. The whole amps have a **Load** switch, see [Speaker or resistor](#speaker-or-resistor).
+- **The preamps and amps need a cabinet after them**, as an impulse response in the next plugin. A preamp can go through the [Marshall 100W Power Amp](#marshall-100w-power-amp), the [Mesa Dual Rectifier Power Amp](#mesa-dual-rectifier-power-amp) or the [Fender Twin Reverb Power Amp](#fender-twin-reverb-power-amp) first. The whole amps have a **Load** switch, see [Speaker or resistor](#speaker-or-resistor).
 - **Volts out differ.** Each of these files says how many volts are digital full scale, chosen so that every amp starts about 6 dB louder than the dry guitar. An amp's own volume knobs start where they sound right, so turning them up still gets loud. Resting the mouse on **Out** shows the volts.
 - **The pedals start at a similar level**, between 3 dB quieter and 8 dB louder than the guitar, through their own volume knobs. At 5 V to full scale both ways they keep their real volts, so one can follow another.
 - **Extreme input costs more.** With 5 V noise or a 5 V tone at 15 kHz the whole amps can need more than a core. With the guitar 20 times louder they do not.
@@ -511,6 +511,27 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 - The test chord went straight in, without a preamp, with Load on Resistor.
 - **Estimated, because the drawing does not say:** the output transformer (2.2k), and how much the supply sags with either rectifier.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
+
+## Fender Twin Reverb Power Amp
+
+[This power amp](pedals/Amps%20and%20preamps/Fender%20Twin%20Reverb%20Power%20Amp/pedal.txt) is the back half of the Twin Reverb, from [Fender's drawing AB763](https://el34world.com/charts/Schematics/files/Fender/Fender_twin_reverb_ab763.pdf): a 12AT7, four 6L6GCs and the output transformer, into 4 ohm. It goes between a preamp and a cabinet, and **Preamp** and **Volume** work as in the [Marshall 100W Power Amp](#marshall-100w-power-amp). The amp has no Presence and no Master.
+
+- **It clips later than the other two.** It takes about 6 V at the phase inverter to reach full power, where the Marshall takes 3 V and the Mesa in Modern 2 to 3 V. With the JCM800 Preamp, as both start, it is 6 dB louder than the guitar.
+- **Other preamps, as they start:** JCM2000 +12 dB, Rockerverb +5, Bassman +10, Figment +4. The Mofeta (-10 dB), IVP (-15) and TTTSNB (-25) are too weak for it. Turn them up, or set Preamp to JCM800, where they come out about 4 dB louder than the guitar.
+- **Power:** 91 W at 4 % distortion and 103 W at 9 %, at 1 kHz into the resistor. Fender rated the amp at 85 W.
+- **At idle** the voltages are within 4 % of the ones on the drawing, which allows 20 %.
+
+| Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
+|---|---|---|---|
+| As it starts | under 0.0001 % | 0.01 dB | about 8 / 9 % |
+| JCM2000 | under 0.0001 % | 0.01 dB | about 8 / 9 % |
+| Volume 30 % | under 0.0001 % | 0.01 dB | about 8 / 9 % |
+| Pedal | under 0.0001 % | 0.01 dB | about 8 / 9 % |
+
+- The test chord went straight in, without a preamp, with Load on Resistor. With two of the speaker loads the worst band is 0.03 dB.
+- **Estimated, because the drawing does not say:** the output transformer (2k, as the Hammond that replaces it), and how much the supply sags.
+- The Twin is an open-backed amp with two 12 inch speakers, so **Cabinet** starts at Open back. It matters only with one of the measured speakers in **Load**, see [Speaker or resistor](#speaker-or-resistor).
+- It needs a cabinet after it and has not been compared with a real one.
 
 ## Marshall 1962 Bluesbreaker
 

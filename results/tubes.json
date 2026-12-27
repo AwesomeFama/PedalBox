@@ -610,5 +610,41 @@
   "stuck": 0,
   "worst_iterations": 1,
   "iterations": 1.0
+ },
+ "Fender Twin Reverb Power Amp, start": {
+  "esr": 3.114358592943062e-08,
+  "band": 0.004876863078201168,
+  "load": 0.1612,
+  "ngspice_load": 79.46497675000046,
+  "stuck": 0,
+  "worst_iterations": 7,
+  "iterations": 1.031
+ },
+ "Fender Twin Reverb Power Amp, {'Preamp': 1}": {
+  "esr": 9.21709288253481e-08,
+  "band": 0.010991444954828181,
+  "load": 0.12244,
+  "ngspice_load": 86.90554799999973,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 1.258
+ },
+ "Fender Twin Reverb Power Amp, {'Volume': 0.3}": {
+  "esr": 4.1040724820395734e-08,
+  "band": 0.011994450921138447,
+  "load": 0.11073,
+  "ngspice_load": 101.36272799999972,
+  "stuck": 0,
+  "worst_iterations": 1,
+  "iterations": 1.0
+ },
+ "Fender Twin Reverb Power Amp, {'Preamp': 8}": {
+  "esr": 2.6128417087785093e-08,
+  "band": 0.011524472669769954,
+  "load": 0.10032,
+  "ngspice_load": 72.9529210000004,
+  "stuck": 0,
+  "worst_iterations": 1,
+  "iterations": 1.0
  }
 }
