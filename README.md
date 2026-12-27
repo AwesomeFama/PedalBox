@@ -17,7 +17,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Category | Pedals | What goes in |
 |---|---|---|
 | Amps and preamps | 33 | anything for guitar that needs a cabinet after it |
-| Bass amps | 4 | bass amps, which need a cabinet after them too |
+| Bass amps | 5 | bass amps, which need a cabinet after them too |
 | Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 5 | compressors, wahs, EQs and envelope filters |
 | Delays and reverbs | 8 | echoes and reverbs |
@@ -218,7 +218,7 @@ These also play robine-spice's files and models unchanged, except the JCM800 Pre
 
 The whole amps have a **Load** switch. **Speaker**, where they start, gives the output transformer the impedance of a 12 inch guitar speaker in its cabinet. **Resistor** gives it a plain resistor, as before. Four more positions are real speakers, and with those the **Cabinet** switch sets an open or a closed back. All of it changes what the amp puts out, not the sound of a cabinet, so an impulse response still has to follow.
 
-**The four bass amps have only Speaker and Resistor**, and their Speaker is a bass speaker: see [Ampeg B-15N](#ampeg-b-15n), [Ampeg SVT](#ampeg-svt), [Marshall 1992 Super Bass](#marshall-1992-super-bass) and [Hiwatt DR201](#hiwatt-dr201). The rest of this section is about the guitar amps.
+**The five bass amps have only Speaker and Resistor**, and their Speaker is a bass speaker: see [Ampeg B-15N](#ampeg-b-15n), [Ampeg SVT](#ampeg-svt), [Marshall 1992 Super Bass](#marshall-1992-super-bass), [Hiwatt DR201](#hiwatt-dr201) and [Acoustic 360-361](#acoustic-360-361). The rest of this section is about the guitar amps.
 
 A speaker's impedance rises at its resonance and in the treble, and a tube amp gives more voltage where it does. With the knobs as they start and a chord, against Resistor:
 
@@ -880,6 +880,22 @@ It gives 160 W with less than 1 % distortion, and 212 to 233 W at 7 to 11 %.
 - **One version of several:** some DR201s have four KT88s.
 - **It hardly minds the speaker**, because of its strong feedback: Speaker changes no band by more than 0.7 dB.
 - **Not measured yet:** the processor load.
+- It needs a cabinet after it and has not been compared with a real one.
+
+## Acoustic 360-361
+
+[This whole bass amp](pedals/Bass%20amps/Acoustic%20360-361/pedal.txt) is solid state, from [Acoustic's service manual](http://www.ozvalveamps.org/repairs/circuits/amps/acoustic-service-manual-360-361.pdf) of 1970. **The 360 is the preamp and the 361 the powered cabinet**, 200 W into an 18 inch speaker. They are two halves of one amp, so they are one pedal.
+
+**Variamp range** picks one of five frequencies, and **Variamp effect** cuts it below the middle and boosts it above, by up to 20 to 27 dB down and 10 dB up. **Fuzz** has its own attack and gain. The Low input halves the signal.
+
+It gives about 190 W up to 5 % distortion, at 100 Hz and at 1 kHz, and 250 to 300 W fully squared.
+
+- **Against the manual's test voltages:** the preamp, tone controls and Variamp are close, 10 to 20 % off at most places. The fuzz gives 2.55 and 4.1 V where the manual has 2.5 and 5, with the waveforms of its photographs. The file lists the numbers.
+- **Not compared with ngspice**, unlike the other amps. It stops at this file's transistor names that are only digits, such as 40409.
+- **The fuzz is heavy on the processor.** In a rough test on a busy computer, the amp took 55 to 58 % of a core with Fuzz off and 114 % with it on, where the [SVT](#ampeg-svt) took 49 %. So it may crackle.
+- **Estimated:** all the transistors, for which no published models were found, the resistance of the Variamp's coil, how much the supply sags, and the speaker.
+- **Left out:** the current limiter, which only matters in a short circuit, and the tuning fork.
+- **Speaker** in **Load** is an estimate of the 361's 18 inch speaker. It gives 1.7 dB more at 30 Hz.
 - It needs a cabinet after it and has not been compared with a real one.
 
 ## TTTSNB, whole and in two halves

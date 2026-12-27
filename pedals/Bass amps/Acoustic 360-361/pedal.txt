@@ -1,0 +1,237 @@
+* Acoustic Control Corporation 360 preamp and 361 powered speaker cabinet, 1970, 200 W, solid state, into 4 ohm. They are the two halves of one bass amp: neither makes a sound without the other.
+* Read from Acoustic's service manual, http://www.ozvalveamps.org/repairs/circuits/amps/acoustic-service-manual-360-361.pdf : drawings 1006A (360) and 1005A (361), both rev A of 10 July 1970.
+* R6 is 470k in the parts list, which is followed here.
+* The manual gives test voltages, and the circuit was checked against them. With 100 mV peak to peak at the input: Q4 collector 4.57 V (manual 4.7), Q5 base 1.58 V at 50 Hz and 3.70 V at 5 kHz with
+*   Treble and Bass full up (1.6 and 3.7), the Variamp's five boosts 1.64 to 2.07 V (1.7 to 1.9) and cuts 18 to 39 mV (22 to 40), the fuzz 2.55 and 4.1 V (2.5 and 5) with the waveforms of its photographs.
+*   It calls the third Variamp range 136 Hz, but its own coil and capacitor tune to 190 Hz.
+*
+* The drawings leave these out, so they are estimates:
+* - The resistance of the Variamp's coil: 150 ohm, which gives the manual's cuts and boosts.
+* - The transistors. No published models were found, so these are typical values for their kind. Q9 of the fuzz is a germanium 2N1306, as in the drawing and the parts list, yet the manual measures a
+*   silicon transistor's .5 V at its base; here it is .1 V. A silicon one makes the fuzz 6 % louder and otherwise looks the same.
+* - The resistance of the supply, 1 ohm behind the drawing's 7800 uF. So it sags, but it has no hum. The preamp's regulated 25 V are fixed, and so is Q7, which is only a 7.4 V zener.
+* - The trimmers: R5 for half the supply at the output, R14 for a little current in the output transistors at rest.
+* - The 361's 18 inch speaker: 3.2 ohm, with its resonance and the rise of its impedance in the treble.
+* Known differences from the real amp:
+* - The current limiter, Q3 and Q4 with D3 and D4, is left out. It protects the output against a short circuit and does next to nothing into 4 ohm.
+* - Three equal output transistors play as one of three times the size, so there is no difference between them.
+* - The electronic tuning fork, which plays a note to tune to, is left out.
+* - The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
+.pedal "Acoustic 360-361"
+.version 1
+.about "Whole solid-state bass rig of 1970: the 360 preamp with Variamp and fuzz and the 361's 200 watt power amp, into a 4 ohm speaker or resistor; needs a cabinet after it"
+.size 157 94
+.led 0 -9
+.foot 0 -36
+.volts 5 160
+.knob Volume           -66 26 0.5
+.knob Treble           -44 26 0.5
+.knob Bass             -22 26 0.5
+.knob "Variamp effect"  22 26 0.5
+.knob "Fuzz attack"     44 26 0.5
+.knob "Fuzz gain"       66 26 0.3
+.switch Input  -66 -2 "High" "High" "Low"
+.switch Bright -44 -2 "Off" "Off" "On"
+.switch "Variamp range" 0 26 "3" "1" "2" "3" "4" "5"
+.switch Fuzz    55 -2 "Off" "Off" "On"
+.switch Load    55 -26 "Speaker" "Speaker" "Resistor"
+.in in
+.out spk
+
+* 2N3391: the 2N3392 of the Big Muff with the gain of its group, and MPS-A09: another low-noise NPN with much gain
+.model 2N3391 NPN IS=6e-14 BF=480 VAF=100 IKF=.1 ISE=1e-14 NE=1.6 BR=4 RB=50 RC=1 CJE=8p CJC=4p TF=.8n TR=50n
+.model MPSA09 NPN IS=6e-14 BF=400 VAF=100 IKF=.1 ISE=1e-14 NE=1.6 BR=4 RB=50 RC=1 CJE=8p CJC=4p TF=.8n TR=50n
+* 2N1306: germanium
+.model 2N1306 NPN IS=1u BF=100 BR=10 ISC=.5u NC=1.5 VAF=20 IKF=.15 RB=30 RE=.5 RC=2 CJE=20p CJC=20p TF=8n TR=100n
+.model 2N4248 PNP IS=1.4f BF=150 VAF=40 IKF=80m RB=10 RC=2.5 CJE=8p CJC=9.7p TF=.18n TR=34n
+* RCA's 40408 and 40409 with their complement 40410, and the 40411 power transistor, here three in parallel
+.model 40409 NPN IS=3e-14 BF=100 VAF=100 IKF=.5 BR=4 RB=10 RC=.5 CJE=60p CJC=20p TF=1.5n TR=100n
+.model 40410 PNP IS=3e-14 BF=100 VAF=100 IKF=.5 BR=4 RB=10 RC=.5 CJE=60p CJC=30p TF=1.5n TR=100n
+.model 40411 NPN IS=1p BF=80 VAF=80 IKF=6 BR=3 RB=1 RC=.05 CJE=1n CJC=500p TF=200n TR=1u
+.model 40411x3 NPN IS=3p BF=80 VAF=80 IKF=18 BR=3 RB=.333 RC=.0167 CJE=3n CJC=1.5n TF=200n TR=1u
+.model d1n914 D(IS=2.52n N=1.752 RS=.568 CJO=4p TT=20n)
+* MR2361: two diodes in a row in one case
+.model d2361 D(IS=1e-13 N=2 RS=2)
+
+* ======== the 360 preamp ========
+V25 p25 0 25
+* ---- the jacks: "Low" also grounds the other 22k, which halves the signal ----
+R1 in j 22k
+R2 j j2 22k
+S1A j2 in Input "High"
+S1B j2 0 Input "Low"
+C2 j b1 1u
+R3 p25 b1 1Meg
+R4 b1 0 4.7Meg
+C3 b1 p25 100p
+Q1 p25 b1 e1 MPSA09
+R5 e1 0 100k
+C4 e1 line 1u
+
+* ---- the relay: it connects the volume control to the line or to the fuzz ----
+SRA line v Fuzz "Off"
+R6 v 0 470k
+PVOL1 vr vw v 50k B Volume
+C5 v br 10n
+SBR br br2 Bright "On"
+RBR br2 0 1G
+R8 br2 vw 2.2k
+C6 vw b2 1u
+R9 vr vc 8.2k
+C7 vc c2 1u
+Q2 c2 b2 e2 2N3391
+R10 c2 b2 2.7Meg
+R11 p25 c2 10k
+R12 e2 0 680
+Q3 p25 c2 e3 2N3391
+R13 e3 0 10k
+C8 e3 b4 1u
+Q4 c4 b4 e4 2N3391
+R14 c4 b4 270k
+R16 p25 c4 3.9k
+R15 e4 0 680
+
+* ---- Treble and Bass ----
+R17 c4 n 10k
+C40 c4 tt 2.5n
+PTREBLE m tw tt 25k B Treble
+C10 n m 1u
+C11 n bb 470n
+PBASS bb m m 25k B Bass
+R20 bb 0 680
+C12 tw b5 1u
+
+* ---- Variamp: L1 with one of five capacitors, cutting on one side of the middle and boosting on the other.
+* RL1 is the resistance of the coil, chosen so that cut and boost are the manual's ----
+Q5 c5 b5 e5 2N3391
+R21 c5 b5 1Meg
+R22 p25 c5 4.7k
+R23 e5 0 2.2k
+C14 c5 et 6.8u
+PEFFECT et ew eb 50k B "Variamp effect"
+R25 eb ec 680
+C13 ec e5 6.8u
+R26 ew 0 100k
+L1 ew lq 1.5
+.only "Variamp range" "1"
+RL1 lq 0 150
+.only "Variamp range" "2"
+RL1 lq l 150
+C15 l 0 2.2u
+.only "Variamp range" "3"
+RL1 lq l 150
+C16 l 0 470n
+.only "Variamp range" "4"
+RL1 lq l 150
+C17 l 0 100n
+.only "Variamp range" "5"
+RL1 lq l 150
+C18 l 0 27n
+.always
+Q6 p25 c5 e6 2N3391
+R27 e6 0 10k
+C19 e6 o1 1u
+R28 o1 out 8.2k
+PVOL2 0 out out 50k B Volume
+
+* ---- the fuzz. Its first transistor always hears the bass, as in the amp. The rest is only there when it is heard ----
+R30 line fi 22k
+R31 fi 0 100k
+C21 fi b8 100n
+Q8 c8 b8 0 2N3391
+R32 b8 fw 470k
+R33 fw c8 680k
+C22 fw 0 100n
+C23 c8 b8 150p
+R34 p7 c8 22k
+.only Fuzz "Off"
+R38 at 0 22k
+.only Fuzz "On"
+C39 c8 b9 1u
+Q9 c9 b9 0 2N1306
+R35 c9 b9 1Meg
+R37 c9 ft 47k
+C25 ft 0 100n
+R36 ft p7 100k
+C26 c9 at 2.5n
+R38 at 0 22k
+C27 c8 ab 1n
+PATTACK ab aw at 500k B "Fuzz attack"
+PGAIN 0 gw aw 500k B "Fuzz gain"
+C28 gw b10 1u
+R42 p25 b10 1Meg
+C29 b10 p25 100p
+Q10 p25 b10 e10 2N3391
+R44 e10 0 10k
+C30 e10 v 1u
+R45 v 0 100k
+.always
+* its 7.5 V supply, with Q7 as a zener
+R39 p25 p7 6.8k
+C20 p7 0 100u
+RZ p7 z7 30
+VZ z7 0 7.4
+
+* ======== the 361 power amp ========
+CP2 out p1 470n
+RP2 p1 0 10k
+CP3 p1 g 100n
+RP3 g bias 47k
+RP4 p80 bias 100k
+RP5 bias 0 33.3k
+CP4 bias 0 10u
+RP35 g ba 1k
+DP1 ba bf d1n914
+DP2 bf ba d1n914
+QP1 ca ba ee 2N4248
+QP15 0 bf ee 2N4248
+RP8 ee x1 10k
+CP5 x1 0 10u
+DP5 x2 x1 d1n914
+RP7 p80 x2 15k
+RP36 ca bd 2.2k
+RP6 ca 0 1k
+DP6 bd 0 d2361
+RP11 mid bf 100k
+RP9 bf f1 470
+RP10 f1 0 100k
+CP6 f1 0 10u
+QP2 k bd ed 40409
+CP8 k bd 750p
+RP16 ed 0 18
+* ---- the bias of the output stage. The trimmer R14 and its 270 ohm ----
+DP7 d7 k d2361
+RP14 h d7 100
+RP13 bs h 3.3k
+RP12 p80 bs 1.5k
+CP7 bs mid 10u
+QP5 p80 h e5p 40409
+RP21 e5p r7 100
+CP11 p80 h 470p
+CP12 p80 e5p 470p
+QP7 p80 e5p r7 40411
+RP24 r7 mid .47
+QP9 p80 r7 u9 40411x3
+RP26 u9 mid .0333
+QP6 b8p k e6p 40410
+RP23 e6p low 10
+RP22 b8p r8 100
+QP8 low b8p r8 40411
+RP25 r8 0 .47
+QP10 low r8 u10 40411x3
+RP28 u10 0 .0333
+RP27 low mid .0333
+CP9 mid spk 3900u
+.only Load "Speaker"
+RSP1 spk spa 3.2
+LSP1 spa spb 500u
+RSP2 spa spb 16
+RSP3 spb 0 12
+LSP2 spb 0 14m
+CSP1 spb 0 900u
+.only Load "Resistor"
+RLOAD spk 0 4
+.always
+VS s80 0 81
+RS s80 p80 1
+CP1 p80 0 7800u
