@@ -268,6 +268,7 @@ static const clap_plugin_params PARAMS = {
         if (id == ID_PICKUP) { for (int k = 0; k < box::PICKUPS; k++) if (pedal::low(box::GUITARS[k].name) == pedal::low(t) || std::to_string(k) == t) { *x = k; return true; } return false; }
         if (id == ID_GATE) { for (int k = 0; k < GATES; k++) { const string s = pedal::low(b.text(id, k)); if (s == pedal::low(t) || s == pedal::low(t)+" db" || std::to_string(k) == t) { *x = k; return true; } } return false; }
         if (const auto* c = b.control(id); c && c->isSwitch()) { for (size_t k = 0; k < c->positions.size(); k++) if (pedal::low(c->positions[k]) == pedal::low(t)) { *x = box::place(*c, (int)k); return true; } return false; }
+        else if (!c && id >= ID_SLOT && string(t) == "-") { *x = 0; return true; }
         char* e; const double v = strtod(t, &e); if (e == t) return false;
         *x = id == ID_IN || id == ID_OUT ? std::clamp(v, -TRIM, TRIM) : std::clamp(v/100, 0., 1.); return true;
     },
