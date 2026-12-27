@@ -50,7 +50,7 @@ DESIGNS = {
     models={'BC847C': BC847C, '1N4148W': 'D IS=4.352n N=1.906 RS=.6458 CJO=7.048p VJ=.869 M=.03 TT=3.48n', 'B5819W': B5819W},
     opamp=dict(gbw=10e6, low=1.3, high=1.6, ro=75, rin='1Meg', sections={'A': (3, 2, 1), 'B': (5, 6, 7)}, supply=(8, 4), iq='8m'), closed=('JP1',),
     led=(0, 22.1), face=dict(title='MUFF-TS', subtitle='FUZZ  +  OVERDRIVE', background=['#2f6a45', '#0c1f13'], ink='#f3d27a', lever=['GATE MOD', 'OFF'])),
- 'Clean Boost': dict(rev='R2', category='Boosts and overdrives', source='clean-boost-r2/circuit.py', about='Op-amp boost, 0 to +20.6 dB',
+ 'Clean Boost': dict(rev='R2', source='clean-boost-r2/circuit.py', about='Op-amp boost, 0 to +20.6 dB',
     knobs=[('Level', 'RV1', M_, 25.4, 0.39)], models={'B5819W': B5819W},
     opamp=dict(gbw=3e6, low=1.2, high=1.2, ro=300, sections={'A': (3, 2, 1)}, supply=(8, 4), iq='2.8m'), open=('JP1',),
     face=dict(title='CLEAN\nBOOST', subtitle='0  TO  +20 dB', background=['#e8e2d2', '#a79f8a'], ink='#2a2620')),
@@ -142,8 +142,8 @@ def circuit(d, text):
 # ---------------------------------------------------------------- the version marks
 def git(*a): return subprocess.run(['git', *a], cwd=PCBSTUFF, capture_output=True, text=True, check=True).stdout.strip()
 def folder(name):
-    """The pedal's folder, in whichever category it is; a new one goes to the category of its design."""
-    n = f"{name} {DESIGNS[name]['rev']}"; return next((HERE/'pedals').glob('*/'+n), HERE/'pedals'/DESIGNS[name].get('category', 'Fuzzes')/n)
+    """The pedal's folder, in whichever category it is; a new one goes to Personal, which git ignores."""
+    n = f"{name} {DESIGNS[name]['rev']}"; return next((HERE/'pedals').glob('*/'+n), HERE/'pedals/Personal'/n)
 def digest(lines): return hashlib.sha1('\n'.join(lines).encode()).hexdigest()[:8]
 
 def pedal(name):

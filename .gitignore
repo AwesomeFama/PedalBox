@@ -9,3 +9,5 @@ __pycache__/
 impedance/measured/
 # Recordings of real pedals and the files to play for them; the script beside them writes those again
 recordings/*/*.wav
+# One's own pedal designs: the plugin shows them as a category, but they are neither published nor packed
+/pedals/Personal/

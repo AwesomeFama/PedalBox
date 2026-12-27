@@ -18,13 +18,13 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 |---|---|---|
 | Amps and preamps | 38 | anything for guitar that needs a cabinet after it |
 | Bass amps | 7 | bass amps, which need a cabinet after them too |
-| Boosts and overdrives | 8 | boosts, and overdrives that keep some of the clean sound |
+| Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 6 | compressors, wahs, EQs and envelope filters |
 | Delays and reverbs | 8 | echoes and reverbs |
 | Distortions | 4 | hard clipping |
-| Fuzzes | 29 | fuzzes, octave fuzzes and the Big Muff family |
+| Fuzzes | 23 | fuzzes, octave fuzzes and the Big Muff family |
 | Modulation | 8 | chorus, phaser, tremolo, ring modulator, octaver, and later flangers and vibratos |
-| Testing circuits | 1 | breadboards and experiments |
+| Personal | your own | your own designs and breadboards. Git ignores this folder, and neither the packages nor the checks use it |
 
 To add, rename or remove a category, do it to the folder. A pedal folder straight in `pedals` also works and is listed below the categories. A project remembers the category and the pedal. If the pedal has moved since, the plugin finds it by the name of its own folder, so keep those names different from each other.
 
@@ -123,7 +123,7 @@ Pedals that play a robine-spice file keep that file's own curve.
 
 ## Our own pedals and their versions
 
-`designs.py` writes these from the part lists of the designs in the PCBstuff repository, so a changed board can be carried over with one command.
+`designs.py` writes these from the part lists of the designs in the PCBstuff repository, so a changed board can be carried over with one command. They live in `pedals/Personal`, which git ignores: they are not in this repository or in the packages, and `git clean -fdx` deletes them.
 
 | Pedal | Made from | Worst error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|---|
@@ -145,7 +145,7 @@ The version is in the pedal's name and at the bottom of its window: revision, da
 | `designs.py face "Argus"` | draws the face again |
 | `designs.py check "Argus"` | compares it with ngspice running the design's own simulation, about 40 s for all six |
 
-For a new revision, change `rev` and `source` in `DESIGNS` in `designs.py`, then build, face and check. It gets a folder of its own, so the old revision stays for projects that use it. A new design goes in Fuzzes unless `DESIGNS` gives it another `category`; after that its folder can be moved freely.
+For a new revision, change `rev` and `source` in `DESIGNS` in `designs.py`, then build, face and check. It gets a folder of its own, so the old revision stays for projects that use it. A new design goes in Personal unless `DESIGNS` gives it another `category`; after that its folder can be moved freely.
 
 - Trimmers on the board are knobs marked INSIDE. Solder jumpers are as they come from the factory, except the Muff-TS gate, which is a switch.
 - The Muff-TS has the jumper of its gate mod (JP2) as the Gate mod switch, starting on, and the trimmer (RV8) as the Gate knob, starting at 0. Off is the board without the mod, and the Gate knob then does nothing. On with Gate at 0 is close to that but not the same, because the trimmer's 100k stays across R14: 0.4 to 0.7 dB quieter on normal notes and about 2 dB on the quietest. The gate is useful up to about 0.5; near 1 the pedal is silent.
@@ -188,7 +188,7 @@ These play robine-spice's circuit files and op-amp models unchanged ([licence](p
 - The Phase 90's **Trimmer** starts at 0.54 instead of the file's 0.56, where the bottom of the sweep just reaches the JFETs' pinch-off (−2.02 V) and the two notches span 4.3 octaves (58–1169 Hz and 341–6814 Hz) instead of 2.1.
 - The Klon could need a full core with extreme input (10 V noise, or 5 V at 15 kHz), and 24 % with the guitar 20 times louder. That was before the engine got faster; its normal load has since dropped by about a third.
 
-**An op-amp in your own pedal** is a `.subckt` copied from one of these files and an `X` line for each amplifier. [Clean Boost](pedals/Boosts%20and%20overdrives/Clean%20Boost%20R2/pedal.txt) is an example.
+**An op-amp in your own pedal** is a `.subckt` copied from one of these files and an `X` line for each amplifier. [TS9](pedals/Boosts%20and%20overdrives/TS9/pedal.txt) is an example.
 
 ## Tube, MOSFET and coil pedals and amps from robine-spice
 
@@ -2014,7 +2014,7 @@ Against ngspice with the same parts. Error is the energy of the difference divid
 | Clipping diodes and a 2N3904 | under 0.0001 % | 0.06 dB | 5 % |
 | LM13700 as a volume control, clipping at its input and output | under 0.0001 % | 0.01 dB | 5 % |
 
-Loads are on a Ryzen 5 5600X. The Mk I's 0.2 dB is not explained yet.
+Loads are on a Ryzen 5 5600X. The Mk I's 0.2 dB is not explained yet. The Silicon Bender is one of our own designs and no longer part of the checks, so its row is the last one measured.
 
 This only shows that the plugin solves the circuit correctly. Whether the circuit matches the real pedal has been measured for the Mk II alone: about 1.2 % error with schematic values, see `Realtime-Model-v1` in PCBstuff. The FZ-2 was compared with somebody else's published measurements of one Behringer SF300, not with a recording of ours, and not with a Boss: see [its section](#fz-2). **No real JFET or tube circuit has been compared.**
 
@@ -2103,7 +2103,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the FZ-2, the Fuzz Face, the Big Muffs, the Fuzz Factory, the Pyrocumulus Fuzz, the Scythe, the Ungula, the War Scythe, the Woolly Mammoth and the Special Porpoise where it is silent, the op-amp pedals with the IVP, the Protolith, the Bass Balls, the B3K, the Bass Driver and the parts of the Flock and the OC-2 without logic, and the tube, MOSFET and coil ones |
+| `check.py devices`, `opamps`, `tubes` | against ngspice: one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the FZ-2, the Fuzz Face, the Big Muffs, the Fuzz Factory, the Pyrocumulus Fuzz, the Scythe, the Ungula, the War Scythe, the Woolly Mammoth and the Special Porpoise where it is silent, the op-amp pedals with the IVP, the Protolith, the Bass Balls, the B3K, the Bass Driver and the parts of the Flock and the OC-2 without logic, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell, two on one LED, the filament lamp |
 | `check.py flanger` | the BF-2: sound path and sweep against ngspice, how far the delay goes, that Res does not whistle |
 | `check.py vibe` | the Uni-Vibe: the whole pedal against ngspice, and a photocell against resistances measured in an original |
@@ -2115,7 +2115,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `check.py logic` | the logic against its formulas, the CD4046's oscillator against its data sheet, a phase-locked loop against one solved from edge to edge, an oscillator made of a Schmitt gate against its formula, a Schmitt trigger against its own thresholds |
 | `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the four transformer pedals |
 | `check.py knobs`, `rates` | moving knobs, other sample rates |
-| `check.py pickup` | the pickup setting against the guitar wired into the pedal, fully up and turned down: in ngspice for seven fuzzes, in the engine for every pedal |
+| `check.py pickup` | the pickup setting against the guitar wired into the pedal, fully up and turned down: in ngspice for four fuzzes, in the engine for every pedal |
 | `check.py live` | the same for a guitar that is measured while its own knobs turn: in ngspice for four fuzzes, in the engine for every pedal |
 | `check.py loud` | every pedal at three levels: no sample may be left unsolved |
 | `host.py sound`, `state`, `hands` | the built plugin: sound, saved projects, mouse |
@@ -2139,7 +2139,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 - [`.github/workflows/build.yml`](.github/workflows/build.yml) builds, validates (`clap-validator` + Steinberg VST3 `validator`), and packages both CLAP and VST3 for Windows, macOS (Universal), and Linux on every push/PR, and publishes a GitHub Release on `v*` tags.
 - The version is the one in `src/plugin.cpp`.
 - Only files that git knows go in, and of each pedal only `pedal.txt`, its `.cir` files and `face.png`.
-- `KEEP_BACK` in `build.py` lists the categories that stay out, now Testing circuits.
+- `KEEP_BACK` in `build.py` lists the categories that stay out even if git knows them: Personal and Testing circuits.
 - [The licence](LICENSE) goes in as `Licence.txt`.
 - To check an unpacked CLAP package, put the path of its `Pedal Box.clap` in the environment variable `PEDALBOX_CLAP` and run `host.py`.
 

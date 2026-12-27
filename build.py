@@ -1,6 +1,6 @@
 """Builds the plugin and the test program. Usage: python build.py [plugin] [vst3] [render]
 Builds and packs plugins with their pedals into zips to give out: python build.py package [package_vst3]
-Makes a pedal's face picture from its FaceplateMaker spec: python build.py face "Silicon Bender" """
+Makes a pedal's face picture from its FaceplateMaker spec: python build.py face "FZ-2" """
 import os, platform, re, shlex, shutil, subprocess, sys, zipfile
 from pathlib import Path
 
@@ -34,7 +34,7 @@ FACEPLATES = HERE.parent/'FaceplateMaker/packages/cli/src/main.ts'
 FLAGS = '/nologo /O2 /Oi /fp:fast /arch:AVX2 /std:c++20 /EHsc /MT /W3 /utf-8'
 UNIX_FLAGS = ['-O3', '-std=c++20', '-ffast-math', '-fno-finite-math-only', '-Wall', '-fPIC', '-fvisibility=hidden']
 X86_SIMD = ['-mavx2', '-mfma', '-mbmi', '-mbmi2']
-KEEP_BACK = ['Testing circuits']                                                # categories that are not given out
+KEEP_BACK = ['Personal', 'Testing circuits']                                    # categories that are not given out
 
 def where(pedal):
     """The folder of a pedal, in whichever category it is."""
