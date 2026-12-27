@@ -175,9 +175,9 @@ def twice():
     sys.path.insert(0, str(HERE)); from check import feed, play, SPANS
     ok = lambda y, t: print('ok ' if y else 'BAD', t); x = (feed(SPANS['second chord'])[:96000]/5).astype(np.float32); z = (.6*x[::-1]).astype(np.float32); same = np.array_equal
     def one(n, left=x, right=None, two=0, rate=48000, moves=(), **k): b = Box(); assert b.load(pedal(n)); b.put(Stereo=two, **k); b.start(rate); y = b.run(left, 512, moves, right); t = 100*b.took*rate/len(left); late = b.latency.get(b.p); b.close(); return y, t, late
-    for n, full in (('FZ-2', 5), ('Express', 55), ('PT2399 Echo', 5), ('Flock', 5)):
+    for n in ('FZ-2', 'Express', 'PT2399 Echo', 'Flock'):
         (a, t1, _), (b, t2, late), (c, t3, _), (l, _, _), (d, _, _) = one(n), one(n, Double_rate=1), one(n, x, z, 1, Double_rate=1), one(n, z, Double_rate=1), one(n, x, z, 1)
-        y, s = play(where(n)/'pedal.txt', 5*x.astype(float), f'twice {n}', extra=['twice']); m = len(x)-31; e = diff(b[0][31:], y[:m]/full)
+        y, s = play(where(n)/'pedal.txt', 5*x.astype(float), f'twice {n}', extra=['twice']); m = len(x)-31; e = diff(b[0][31:], y[:m]/top(n))
         ok(e < 1e-9 and s['over'] == 8 and late == 31 and not same(a[0], b[0]), f'{n}: with 2x the plugin plays what the engine does at 384 kHz, {e:.1e}; it differs from normal by {diff(b[0], a[0]):.1e}'); e = max(diff(c[0], b[0]), diff(c[1], l[0])); ok(e < 1e-6, f'    each side in stereo is that pedal in mono: {e:.1e}; load {t1:.1f} % normal, {t2:.1f} % with 2x, {t3:.1f} % in stereo')
     n = 'FZ-2'; a, b = one(n)[0][0], one(n, Double_rate=1)[0][0]; ok(same(one(n, Double_rate=0)[0][0], a), 'off is the default'); y = one(n, moves=[(20000, 'Double rate', 1), (60000, 'Double rate', 0)])[0][0]
     ok(same(y[:20000], a[:20000]) and diff(y[40000:60000], b[40000:60000]) < 1e-3 and diff(y[80000:], a[80000:]) < 1e-3, f'switched while it plays: {diff(y[40000:60000], b[40000:60000]):.1e} from the start with 2x, {diff(y[80000:], a[80000:]):.1e} back at normal'); jump = lambda q: np.abs(np.diff(q)).max(); ok(max(jump(y[19990:23000]), jump(y[59990:63000])) < 1.2*jump(a), 'without a click')
@@ -210,10 +210,10 @@ def pickup():
     ok = lambda y, t: print('ok ' if y else 'BAD', t); x = (feed(SPANS['second chord'])[:96000]/5).astype(np.float32); z = (.6*x[::-1]).astype(np.float32); same = np.array_equal; P = 'Pickup loading'; names = ['Off', *GUITARS]
     def one(n, left, right=None, guitar=0, two=0, rate=48000, moves=()): b = Box(); assert b.load(pedal(n)); b.put(Stereo=two, Pickup_loading=guitar); b.start(rate); b.run(np.zeros(rate//5, np.float32), right=np.zeros(rate//5)); y = b.run(left, 512, moves, right); b.close(); return y
     b = Box(); b.load(pedal('Kewpie Fuzz')); ok([b.text(P, k) for k in range(4)] == names and b.get(P) == 0, f'the choices are {names}, off at first'); q = b.names()[P]; ok((q.min, q.max, q.flags) == (0, 3, 1), 'four steps, not automatable'); v = dbl(); ok(all(b.params.parse(b.p, q.id, t.encode(), C.byref(v)) and v.value == k for k, t in enumerate(names)), 'typed by name'); b.close()
-    for n, full in (('Kewpie Fuzz', 5), ('Fuzz Face', 5), ('TS9', 5), ('5E3', 30)):
+    for n in ('Kewpie Fuzz', 'Fuzz Face', 'TS9', '5E3'):
         off = one(n, x)[0]
         for k, g in enumerate(GUITARS, 1):
-            y = one(n, x, guitar=k)[0]; ref, s = play(where(n)/'pedal.txt', np.concatenate([np.zeros(9600), x.astype(float)*5]), 'host pickup', extra=['pickup='+':'.join(map(repr, GUITARS[g]))]); late = s['latency']; e = diff(y[late:], ref[9600:][:len(x)-late]/full)
+            y = one(n, x, guitar=k)[0]; ref, s = play(where(n)/'pedal.txt', np.concatenate([np.zeros(9600), x.astype(float)*5]), 'host pickup', extra=['pickup='+':'.join(map(repr, GUITARS[g]))]); late = s['latency']; e = diff(y[late:], ref[9600:][:len(x)-late]/top(n))
             ok(e < 1e-9 and not s['stuck'], f'{n}, {g}: differs from the test program by {e:.1e}, and from the same pedal without loading by {diff(off, y):.1e}')
     n = 'Kewpie Fuzz'; both = one(n, x, z, 2, 1); left, right, plain = one(n, x, guitar=2)[0], one(n, z, guitar=2)[0], one(n, x)[0]; e = max(diff(both[0], left), diff(both[1], right)); ok(e < 1e-9, f'in stereo each side has a guitar of its own: {e:.1e}')
 
@@ -228,8 +228,8 @@ def guitar():
     ok = lambda y, t: print('ok ' if y else 'BAD', t); x = (feed(SPANS['second chord'])[:96000]/5).astype(np.float32); z = (.6*x[::-1]).astype(np.float32); same = np.array_equal; V, T = 'Guitar volume', 'Guitar tone'; names = list(GUITARS)
     def one(n, left, right=None, at=(1, 1), guitar=2, two=0, moves=(), block=512, **k): b = Box(); assert b.load(pedal(n)); b.put(Stereo=two, Pickup_loading=guitar, Guitar_volume=at[0], Guitar_tone=at[1], **k); b.start(); b.run(np.zeros(9600, np.float32), right=np.zeros(9600)); y = b.run(left, block, moves, right); b.close(); return y
     b = Box(); b.load(pedal('Kewpie Fuzz')); q = [b.names()[n] for n in (V, T)]; ok(all((i.min, i.max, i.default, i.flags) == (0, 1, 1, 32) for i in q) and b.get(V) == b.get(T) == 1, 'both go from 0 to 1, are automatable and full up at first'); v = dbl(); ok(b.text(V, .7) == '70 %' and all(b.params.parse(b.p, i.id, b'35', C.byref(v)) and abs(v.value-.35) < 1e-12 for i in q), 'shown and typed in percent'); b.close()
-    for n, full, k, at in (('Kewpie Fuzz', 5, 1, (.8, 1)), ('Kewpie Fuzz', 5, 2, (.5, 0)), ('Fuzz Face', 5, 3, (.6, .3)), ('5E3', 30, 1, (0, .5)), ('TS9', 5, 2, (.7, .2))):
-        y = one(n, x, at=at, guitar=k)[0]; ref, s = play(where(n)/'pedal.txt', np.concatenate([np.zeros(9600), x.astype(float)*5]), 'host guitar', extra=['pickup='+':'.join(map(repr, (*GUITARS[names[k-1]], *at)))]); late = s['latency']; r = ref[9600:][:len(x)-late]/full; e = np.abs(y[late:]-r).max()
+    for n, k, at in (('Kewpie Fuzz', 1, (.8, 1)), ('Kewpie Fuzz', 2, (.5, 0)), ('Fuzz Face', 3, (.6, .3)), ('5E3', 1, (0, .5)), ('TS9', 2, (.7, .2))):
+        y = one(n, x, at=at, guitar=k)[0]; ref, s = play(where(n)/'pedal.txt', np.concatenate([np.zeros(9600), x.astype(float)*5]), 'host guitar', extra=['pickup='+':'.join(map(repr, (*GUITARS[names[k-1]], *at)))]); late = s['latency']; r = ref[9600:][:len(x)-late]/top(n); e = np.abs(y[late:]-r).max()
         ok(e < 1e-5*max(1, np.abs(r).max()) and not s['stuck'], f'{n}, {names[k-1]}, volume {at[0]:.0%}, tone {at[1]:.0%}: at most {e:.1e} from the test program, whose peak is {np.abs(r).max():.2g}')
     n = 'Kewpie Fuzz'; full = one(n, x)[0]; down = one(n, x, at=(.6, .3))[0]; off = one(n, x, guitar=0)[0]; ok(same(one(n, x, at=(.6, .3), guitar=0)[0], off), 'without a pickup in front they change nothing')
     both = one(n, x, z, (.6, .3), two=1); e = max(diff(both[0], down), diff(both[1], one(n, z, at=(.6, .3))[0])); ok(e < 1e-9, f'in stereo they turn on both sides: {e:.1e}')
