@@ -319,6 +319,8 @@ struct Device {
     double is = 0, nf = VT, nr = VT, bf = 1, br = 1, ivaf = 0, ivar = 0, ikf = 0, ikr = 0, ise = 0, ne = VT, isc = 0, nc = VT, tf = 0, tr = 0, beta = 0, vto = 0, lambda = 0;
     double mu = 0, ex = 1.5, kg1 = 1, kp = 1, kvb = 1, gg = 0, cg = 1, xg = 1.5, g = 0, c = 1, ig0 = 0, kg2 = 1, rgk = 1, vg = 0, kn = 1;
     double turned = 0, near1 = 0, near2 = 0;                               // a pentode: pi/2 if its screen takes what the plate turns away, and how fast that falls with the plate voltage and its square
+    // Koren's formula has a pentode's current start all at once at a screen of 0 V if the grid is positive. A tube wired as a triode, whose screen goes down with the plate, then has no solution there. Below SPACE volts the current falls to nothing with the screen instead.
+    static constexpr double SPACE = 5;
     double blunt = 1;                                                      // how many times wider than it is a transconductance amplifier is taken, on the way to the resting point
     double spare = GMIN;                                                   // a diode: the conductance across it that keeps the sums finite, less what the circuit has there in its place
     double ra = 1, pa = 1, rb = 0, pb = 1, dark = 0; bool held = false;     // a core: pa half its power less one, ra what the air keeps; a cell: g its conductance; held: it stays during a sample and Cell moves it
@@ -391,8 +393,8 @@ inline void device(const Device& d, const double* v, double* i, double* G, doubl
         const double a = v[0]-d.vg, vs = v[1], vp = v[2]; double ig = 0, g = 0, s; if (a > d.kn) { ig = a/d.rgk; g = 1/d.rgk; } else if (a > -d.kn) { ig = (a+d.kn)*(a+d.kn)/(4*d.kn*d.rgk); g = (a+d.kn)/(2*d.kn*d.rgk); }
         const double is = raise(vs/d.mu+v[0], d.ex, s)/d.kg2; s /= d.kg2; double ip = 0, pg = 0, ps = 0, pp = 0, it = 0, tg = 0, ts = 0, tp = 0;
         if (vs > 0) {
-            const double z = d.kp*(1/d.mu+v[0]/vs), sp = softplus(z), sg = sigmoid(z), low = std::max(vp, 0.), x = low/d.kvb, shape = std::atan(x), f = 1/(1+low*(d.near1+low*d.near2)), share = d.turned*f; double t; const double all = 2/d.kg1*raise(vs/d.kp*sp, d.ex, t); t *= 2/d.kg1;
-            pg = t*sg; ps = t*(sp/d.kp-sg*v[0]/vs); it = all*share; tg = pg*share; ts = ps*share; ip = all*shape; pg *= shape; ps *= shape; if (vp > 0) { pp = all/(d.kvb*(1+x*x)); tp = -it*f*(d.near1+2*low*d.near2); }
+            const double vb = std::max(vs, d.SPACE), z = d.kp*(1/d.mu+v[0]/vb), sp = softplus(z), sg = sigmoid(z), low = std::max(vp, 0.), x = low/d.kvb, shape = std::atan(x), f = 1/(1+low*(d.near1+low*d.near2)), share = d.turned*f; double t; const double all = 2/d.kg1*raise(vs/d.kp*sp, d.ex, t); t *= 2/d.kg1;
+            pg = t*sg*(vs/vb); ps = t*(sp/d.kp-(vs > d.SPACE ? sg*v[0]/vs : 0)); it = all*share; tg = pg*share; ts = ps*share; ip = all*shape; pg *= shape; ps *= shape; if (vp > 0) { pp = all/(d.kvb*(1+x*x)); tp = -it*f*(d.near1+2*low*d.near2); }
         }
         i[0] = ig+GMIN*v[0]; i[1] = is+it+GMIN*vs; i[2] = ip+GMIN*vp; G[0] = g+GMIN; G[1] = G[2] = 0; G[3] = s+tg; G[4] = s/d.mu+ts+GMIN; G[5] = tp; G[6] = pg; G[7] = ps; G[8] = pp+GMIN; q[0] = 0;
     } else if (d.kind == 'T') {                                            // Koren's triode, with a smooth 3/2-power grid current
@@ -586,9 +588,9 @@ struct alignas(32) Pentodes : Pack {                                       // Ko
         const V a = u0-vg, b = vmax(a+w, 0.), h = b*r2w, on = less(w, a), ig = pick(on, a*r, V(.5)*b*h), gg = pick(on, r, h);
         const V x = fma(u1, m, u0); V is = 0., gs = 0.;
         if (bits(less(none, x)) & active) { const V xs = vmax(x, 1e-30), pm = pick(less(none, x), V(k2)*vexp(pm1*vlog(xs)), none); is = pm*xs; gs = p*pm; }
-        const V vs = vmax(u1, 1e-9), vp = vmax(u2, 0.), t = u0/vs, z = V(kp)*(m+t), e = vexp(vmin(z, 40.)), sp = pick(less(40., z), z, vlog(one+e))*ikp, sg = e/(one+e);
+        const V vs = vmax(u1, 0.), vb = vmax(u1, Device::SPACE), vp = vmax(u2, 0.), t = u0/vb, z = V(kp)*(m+t), e = vexp(vmin(z, 40.)), sp = pick(less(40., z), z, vlog(one+e))*ikp, sg = e/(one+e);
         const V y = vmax(vs*sp, 1e-30), pm = pick(less(none, u1), k1, none)*vexp(pm1*vlog(y)), all = pm*y, s = vp*kvb, shape = vatan(s), high = less(none, u2);
-        const V f = one/fma(fma(near2, vp, near1), vp, one), share = f*turned, it = all*share, dg = p*pm*sg, ds = p*pm*(sp-sg*t);
+        const V f = one/fma(fma(near2, vp, near1), vp, one), share = f*turned, it = all*share, dg = p*pm*sg*(vs/vb), ds = p*pm*(sp-pick(less(Device::SPACE, u1), sg*t, none));
         i[at] = fma(leak, u0, ig); i[at+1] = fma(leak, u1, is+it); i[at+2] = fma(leak, u2, all*shape);
         G[0] = gg+leak; G[1] = fma(dg, share, gs); G[2] = fma(gs, m, leak)+ds*share; G[3] = pick(high, -it*f*fma(V(near2)+near2, vp, near1), none); G[4] = dg*shape; G[5] = ds*shape; G[6] = pick(high, all*kvb/fma(s, s, one), none)+leak;
     }
@@ -1161,7 +1163,7 @@ private:
     struct Bulb { Filament wire; Device* device; int lane; }; vector<Bulb> bulbs; struct Glow { Cell cell; Device* device; int lane, bulb; }; struct Drag { int port, lane; std::unique_ptr<Friction> friction; }; vector<Glow> glows; vector<Drag> drags;
     vector<Bipolars> bipolars; vector<Jfets> jfets; vector<Mosfets> mosfets; vector<Twins> twins; vector<Diodes> diodes; vector<Triodes> triodes; vector<Korens> korens; vector<Pentodes> pentodes; vector<Amplifiers> amplifiers; vector<Others> lone, pairs; std::deque<PowTab> powTabs;
     // flips: transistors that may feed each other, and nothing here that flip() could not follow; last: the state one step ago, or its change within a short step
-    static constexpr int HARD = 30, SLOW = 16; bool flips = false, slow = false; double last[2*(MAXX+2*MAXF+12)] = {}; V flow[MAXP];
+    static constexpr int HARD = 30, SLOW = 16, CREEP = 1000; bool flips = false, slow = false; double last[2*(MAXX+2*MAXF+12)] = {}; V flow[MAXP];
     struct Fine { Matrix A, B, K; Packed a4, b4, k4; Ease ease; vector<double> gc; vector<Bipolars> bipolars; vector<Jfets> jfets; vector<Twins> twins; vector<Diodes> diodes; V reach[MAXP]; bool floating = false, stale = true; } fine;
     bool alone[MAXP] = {};                                                 // a diode without charge at a node that only diodes reach: even its smallest slope counts
     bool floating = false;                                                 // a node that only devices reach, like the middle of two diodes in a row
@@ -1862,6 +1864,38 @@ private:
         for (int r = n-1; r >= 0; r--) { double s = at(r, n); for (int k = r+1; k < n; k++) s -= at(r, k)*x[k*step]; x[r*step] = s/at(r, r); }
     }
 
+    // An output tube whose plate is pulled down to its cathode by the transformer, with feedback around it: now and then Newton's method goes round in circles there and never settles.
+    // Then the sample starts again from the last one, where all is solved, and goes to the new one in steps small enough for the method. p: what the circuit gives without the junctions. Returns the iterations.
+    template<int C> int creep(const V* p, V* dv, bool& done) {
+        alignas(32) V away[MAXP], to[MAXP], from[MAXP]; int all = 0; const double small = floating ? 0 : 1e-6;
+        auto residual = [&](const V* t, V* r) {
+            alignas(32) double c[MAXP*C+4]; const double* now = (const double*)i; if (k4.full) { gather<C>(now, c); now = c; }
+            alignas(32) V base[MAXP]; for (int g = 0; g < nv; g++) base[g] = t[g]-v[g]; mul<C>(k4, K.data(), now, (double*)base, (double*)r);
+        };
+        for (int g = 0; g < nv; g++) from[g] = v[g] = vold[g]; junctions(); residual(p, away);      // so much is missing at the start
+        double at = 0, stride = .25;
+        while (at < 1 && all < CREEP) {
+            const double next = std::min(1., at+stride); const V left = 1-next; for (int g = 0; g < nv; g++) to[g] = p[g]-left*away[g];
+            bool ok = false; int n = 0;
+            while (!ok && n < 20) {
+                n++; junctions(); newton<C>(to, dv, small); V big = 0., fine = less(0., 1.);
+                for (int g = 0; g < nv; g++) { const V a = vabs(dv[g]); fine = fine&less(a, 1e200); const V dead = less(v[g], offCut[g])&less(v[g]+dv[g], offCut[g]); big = vmax(pick(dead, 0., a*sharp[g]), big); }
+                if (bits(fine) != 15) break;
+                for (int g = 0; g < nv; g++) {
+                    const V s = dv[g]&mirror[g], t = v[g]^s, e = dv[g]^s, l = tight[g], hi = top[g];
+                    dv[g] = vmin(vmax(pick(less(hi, t+e)&less(l, e), pick(less(hi, t), l, vmax(hi-t, l)), e), -far[g]), far[g])^s; v[g] = v[g]+dv[g];
+                }
+                for (int g : plates) { double *a = (double*)(v+g), *b = (double*)(dv+g); for (int l = 0; l < 4; l++) { const double was = a[l]-b[l]; a[l] = corner(was, a[l]); b[l] = a[l]-was; } }
+                for (int g : inputs) { const V was = v[g]-dv[g]; v[g] = pick(less(v[g]*was, 0.)&less(2*VT, vabs(was)), 0., v[g]); dv[g] = v[g]-was; }
+                ok = bits(less(big, 1.)) == 15;
+            }
+            all += n;
+            if (ok) { at = next; stride *= 2; for (int g = 0; g < nv; g++) from[g] = v[g]; }
+            else { stride /= 4; for (int g = 0; g < nv; g++) v[g] = from[g]; if (stride < 1e-6) break; }
+        }
+        done = at >= 1; return all;
+    }
+
     template<int C> void step(const double* u, double* out) {
         double *next = nextBuf, *leap = leapBuf, *gone = goneBuf; V *p = (V*)room, *dv = (V*)deltaBuf, stop = 0.; int n = 0; bool done = false; double* x = state.data();
         if (NF) {
@@ -1903,6 +1937,7 @@ private:
             for (int g : inputs) { const V was = v[g]-dv[g]; v[g] = pick(less(v[g]*was, 0.)&less(2*VT, vabs(was)), 0., v[g]); dv[g] = v[g]-was; }
             done = bits(less(big, 1.)) == 15;
         }
+        if (!done && !flips && !slow && !bits(stop) && !pentodes.empty()) n += creep<C>(p, dv, done);
         if (bits(stop)) { junctions(); for (int g = 0; g < nv; g++) dv[g] = 0.; done = false; }
         steps++; iterations += n; worst = std::max(worst, n); stuck += !done;
         each([&](auto& p) { p.carry(dv, i, q); });                         // the last step was tiny: carry currents and charges along their slopes

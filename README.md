@@ -216,7 +216,6 @@ A speaker's impedance rises at its resonance and in the treble, and a tube amp g
 - **CPU:** 1 to 13 % less than with Resistor in the 5E3, AC30 and Super Lead. Resistor takes what the amps took before. The four real speakers take 1 to 5 % more than Speaker, and 9 % more at worst, in the AC30. A load that is not picked takes nothing.
 - Resistor sounds exactly as the amps did before the switch. The errors and powers in the amps' own sections were measured with it.
 - **Against ngspice with Speaker**, 40 settings of eleven amps differ by 0.14 % at most, and by 0.6 dB at most in any band, both with the knobs at full. Not compared yet: the Rockerverb with its springs on, two settings of the Trainwreck and one of the Super Lead.
-- In the Super Lead, two samples of the test chord do not settle with Speaker.
 - The JC-120 has no such switch. A speaker changes it by 0.25 dB at most, because its output barely gives way.
 
 **A more detailed speaker was tried and left out.** What each step changes, with the same chord, in the Super Lead, Trainwreck, 5E3, JCM800 and AC30. Difference is the share of the signal that changes. Going from Resistor to Speaker changes 28 to 44 %.
@@ -248,7 +247,6 @@ So the details matter about as much as which speaker it is, and mostly less. Tha
 - **How much it changes**, on average over five amps, in the share of the signal: another speaker 26 %, up to 5 dB between 4 and 10 kHz. A cabinet 12 %, up to 4.4 dB between 80 and 125 Hz. Both 28 %. Closed cabinets of different sizes differ by only 4 %.
 - **Match them to the impulse response**, for example Veteran 30 and Closed back for a closed 4x12 with Vintage 30s. The response holds how the speaker sounds, not how it loads this amp, unless a tube amp drove it.
 - **Against ngspice**, nine settings of the new loads, in the 5E3, both JCM800s, both AC30s, SLO-100, Mark IIC+ and 100W Power Amp, differ by 0.002 % at most, and by 0.2 dB at most in any band. The other combinations were only checked to play.
-- **In the Mark IIC+ with the Jensen C12N, some samples of a loud chord do not settle**: 57 in 1.5 seconds with an open back, 34 with a closed one. A few of them leave a click of up to 2.5 times the wave's height. The other loads do not have this. In the Super Lead up to two samples do not settle, as with Speaker.
 - **Opening a pedal takes a little longer and more memory**, because every switch position is built then: 0.25 seconds and 80 MB at most, for the Rockerverb, SLO-100 and Dual Rectifier. The BE-100 now has more than 128 circuits, like the Mark IIC+, so it builds each one when you flip to it.
 
 ## Figment Preamp
@@ -1277,7 +1275,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `.circuit "file.cir"` | a robine-spice circuit file from the same folder, with its own knobs |
 | `.rename R13 Volume` | another name for a knob in that file; goes above `.circuit` |
 | `.model name TYPE KEY=value` | `D`, `NPN`, `PNP`, `NJF`, `PJF`, `NMOS`, `PMOS` (level 1), `TRIODE` (Koren's formula), and robine-spice's `DZTRIODE`, `CLTRIODE` and `PENTODE` |
-| `.model name PENTODE … VS1=8 VS2=14` | our addition: the screen takes over the current that the plate turns away at low voltage. They are the plate volts at which that has faded, `VS1` slowly (EL34, EL84), `VS2` quickly (beam tubes such as the 6V6, KT66 and 6550). Without them the screen ignores the plate, as in Koren's formula |
+| `.model name PENTODE … VS1=8 VS2=14` | our addition: the screen takes over the current that the plate turns away at low voltage. They are the plate volts at which that has faded, `VS1` slowly (EL34, EL84), `VS2` quickly (beam tubes such as the 6V6, KT66 and 6550). Without them the screen ignores the plate, as in Koren's formula. Below 5 V at the screen the current falls to nothing with it, where the formula has it jump. Only a tube wired as a triode gets there, as in the Mark IIC+ |
 | `.model name BBD STAGES=1024 SMEAR=.15 K2=.0075 K3=.01 FULL=2.03` | bucket brigade: stages, charge left behind, distortion, volts at which it clips |
 | `.model name ECHO CELLS=44000 BASE=… SCALE=… K3=… K3S=… FULL=…` | PT2399; copy it from [PT2399 Echo](pedals/Delays%20and%20reverbs/PT2399%20Echo/pedal.txt) |
 | `.model name SPRING T1=33m T2=41m DECAY=2.4 FC=4300 CHIRPS=100 A=.75 DAMP=10.6k RIPPLE=.12 HIGH=.008 GAIN=.116` | two-spring tank after Välimäki, Parker and Abel (JAES 2010), running at ~48 kHz outside the matrix solver: one-way spring delays (`T2=0` for one spring), decay time, transition frequency, stretched all-pass count per spring (0 to 256), dispersion coefficient, loop damping, all-pass pre-echo/ripple diffusion, high-frequency chirp mix, and output transfer gain |

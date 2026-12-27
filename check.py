@@ -209,7 +209,7 @@ def tube(w, models):
     n = w[0]; kind, q = models[w[-1].lower()]; m = {**TUBES[kind], **q}; f = lambda t, **k: t.format(**{a: repr(float(b)) for a, b in m.items()}, **k); K = w[-2]; P, G = f'V({w[1]},{K})', f'V({w[2]},{K})'
     if kind == 'cltriode': return [f'B{n}p {w[1]} {K} I='+f('{k}*pwr(max({mu}*{G}+{P},0),1.5)', P=P, G=G)]
     if kind == 'dztriode': return [f'B{n}c {w[1]} {K} I='+f('{g}*pwr({s}/{c},{gamma})', s=SOFT.format(f('({c}*({P}/{mu}+{G}))', P=P, G=G))), f'B{n}g {w[2]} {K} I=V(g{n})', f'B{n}p {K} {w[1]} I=V(g{n})', f'B{n}i g{n} 0 V='+f('{gg}*pwr({s}/{cg},{xi})+{ig0}', s=SOFT.format(f('({cg}*{G})', G=G)))]
-    S = f'V({w[3]},{K})'; arg = f('({kp}*(1/{mu}+{G}/max({S},1e-3)))', G=G, S=S)
+    S = f'V({w[3]},{K})'; arg = f('({kp}*(1/{mu}+{G}/max({S},{low})))', G=G, S=S, low='5' if w[1].lower() == w[3].lower() else '1e-3')   # below 5 V the engine lets the current fall to nothing with the screen. Only a tube wired as a triode gets there
     a, b = (1/m[q] if m[q] else 0 for q in ('vs1', 'vs2')); near = f('+pi*pwr(V(e{n}),{ex})/{kg1}', n=n)+f'/(1+max({P},0)*({a!r}+{b*b!r}*max({P},0)))' if a or b else ''   # what the plate turns away
     return [f'B{n}g {w[2]} {K} I='+f('{G}<{vg}-{kn}?0:({G}>{vg}+{kn}?({G}-{vg})/{rgk}:pwr({G}-{vg}+{kn},2)/(4*{kn}*{rgk}))', G=G), f'B{n}s {w[3]} {K} I='+f('pwr(max({S}/{mu}+{G},0),{ex})/{kg2}', S=S, G=G)+near,
             f'B{n}e e{n} 0 V='+f('max({S},0)/{kp}*{s}', S=S, s=SOFT.format(arg)), f'B{n}p {w[1]} {K} I='+f('2*pwr(V(e{n}),{ex})/{kg1}*atan(max({P},0)/{kvb})', n=n, P=P)]
