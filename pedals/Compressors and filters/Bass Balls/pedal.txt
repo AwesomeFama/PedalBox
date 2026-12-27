@@ -1,0 +1,130 @@
+* Electro-Harmonix's Bass Balls envelope filter, from their own drawing EH-4250 by D. Cockerell, 4-12-78:
+* https://www.synthxl.com/wp-content/uploads/2020/11/Electro-Harmonix-Bass-Balls-Schematic.pdf  Part names from FuzzDog's copy of it: http://pedalparts.co.uk/docs/BassBalls-V2.pdf
+* Two filters that peak at different pitches move up together when you play. The same op-amp stage measures the loudness and makes the fuzz.
+*
+* The drawing leaves these out, so they are estimates:
+* - The 1458's detector half has its + input at ground, below where it works. A 741, which is the same circuit, simulated transistor by transistor from its published schematic settles with that input shut off:
+*   the output then goes low when the - input is above 1.7 V, and stops at 1.2 V below and about 8.4 V above. detector below does the same and is that simulation in short. Another op-amp here makes another pedal.
+* - Where the two trimmers inside stand. They are set by ear, so they are knobs here.
+* Left out: the bypass, which goes through the first op-amp.
+.pedal "Bass Balls"
+.version 1
+.face face.png 56 111
+.about "Electro-Harmonix, 1978. Two filters that open as you play. Low and High are the trimmers inside"
+.led 0 47
+.foot 0 -45.1
+*       name          x mm   y mm  start
+.knob   Sensitivity   -14    30    0.7
+.switch Fuzz           14    30    "Off"  "On" "Off"
+.knob   Low           -14     3    0.6
+.knob   High           14     3    0.6
+.in SRC
+.out OUT
+
+.model 1N4148 D IS=2.52n N=1.752 RS=.568 CJO=4p TT=20n
+.model 2N5088 NPN IS=5.9e-15 BF=1120 VAF=62 IKF=15m ISE=5.9e-15 NE=1.39 BR=1.27 RB=10 RC=1.6 CJE=5p CJC=4p TF=.82n TR=5n
+
+* Supply
+VCC V+ 0 9
+R1 V+ VB 47k
+R2 VB 0 47k
+C3 VB 0 10u
+
+* Input
+RSOURCE SRC IN 1k
+C1 IN A 47n
+R3 A VB 220k
+R4 A P3 2.7k
+X1A P3 BUF BUF V+ 0 mc1458
+C4 BUF D 10u
+P_SENSITIVITY 0 W D 10k B Sensitivity
+
+* How loud the bass is, on C6
+R5 W W1 4.7k
+C5 W1 M6 470n
+R8 M6 0 2.2Meg
+R7 M6 P7 220k
+X1B M6 P7 V+ 0 detector
+D1 P7 K1 1N4148
+R6 K1 ENV 100
+C6 ENV 0 4.7u
+R9 ENV 0 330k
+Q1 V+ ENV SWEEP 2N5088
+
+* The fuzz is the detector's output
+C7 P7 E1 47n
+R10 E1 E 100k
+R11 E 0 47k
+S1A F E Fuzz On
+S1B F D Fuzz Off
+C8 F FI 47n
+
+* Low filter
+R12 FI M2 470k
+R13 M2 O1 470k
+X2A VB M2 O1 V+ 0 rc4558
+C9 O1 0 560p
+C10 M2 T1 22n
+C11 O1 T1 22n
+R14 T1 0 47k
+Q2 T1 BL 0 2N5088
+R15 BL WL 22k
+P_LOW 0 WL SWEEP 10k B Low
+
+* High filter
+R16 FI M3 470k
+R17 M3 O2 470k
+X2B VB M3 O2 V+ 0 rc4558
+C12 O2 0 560p
+C13 M3 T2 4.7n
+C14 O2 T2 4.7n
+R18 T2 0 47k
+Q3 T2 BH 0 2N5088
+R19 BH WH 22k
+P_HIGH 0 WH SWEEP 10k B High
+
+* Output, and the next input
+R20 O1 SUM 2.7k
+R21 O2 SUM 2.7k
+C15 SUM OUT 1u
+R22 OUT 0 47k
+RLOAD OUT 0 1Meg
+
+* 1458: 1 MHz, stops 1.2 V above ground and 0.6 V below the supply, 75 ohm
+.subckt mc1458 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 159p
+Vhigh vcc top 1.2
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.8
+Dlow bottom stage opamp_limit
+Gout 0 out stage out .01333
+.ends
+* The same with + shut off: it compares - with 1.7 V
+.subckt detector minus out vcc vee
+Vself self vee 1.7
+Rin self minus 1e9
+Ggain 0 stage self minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 159p
+Vhigh vcc top 1.2
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.82
+Dlow bottom stage opamp_limit
+Gout 0 out stage out .01333
+.ends
+* RC4558: 3 MHz, stops 1.2 V from either supply, 100 ohm
+.subckt rc4558 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 5.305e-11
+Vhigh vcc top 1.8
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.8
+Dlow bottom stage opamp_limit
+Gout 0 out stage out .01
+.ends
+.model opamp_limit D IS=1e-14 N=1

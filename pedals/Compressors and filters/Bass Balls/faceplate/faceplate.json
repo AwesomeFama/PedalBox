@@ -1,0 +1,15 @@
+{
+  "name": "Bass Balls",
+  "enclosure": "125B",
+  "layout": {"pots": [[-14, 30], [-14, 3], [14, 3]], "toggles": [[14, 30]], "led": [0, 47]},
+  "knob_d": 19.0,
+  "notes": "For the plugin. The places and the looks are ours, as in ../pedal.txt.",
+  "labels": {"K1": "SENSITIVITY", "K2": "LOW", "K3": "HIGH", "T1": ["FUZZ", "CLEAN"]},
+  "front": {
+    "background": {"gradient": ["#d9dadb", "#a3a5a8"], "direction": "vertical"},
+    "grain": 6,
+    "label_color": "#16181b",
+    "items": [{"text": "BASS BALLS", "at": [0, -22], "cap": 6, "color": "#b3261e"}],
+    "shadow": false
+  }
+}

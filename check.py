@@ -253,6 +253,7 @@ OPAMPS = {'TS9': [dict(), dict(Drive=1, Tone=.8)], 'SD-1': [dict(), dict(Drive=1
           'Flock': [dict(Base=1, Oct1=0, Oct2=0, Master=.5), dict(Base=.5, Oct1=0, Oct2=0, Master=1)],   # the part without logic
           'OC-2': [{'Oct 1': 0, 'Oct 2': 0}, {'Oct 1': 0, 'Oct 2': 0, 'Direct': 1}],   # the same
           'Protolith': [dict(), dict(Drive=1, Tone=.8), dict(Drive=0, Volume=1), dict(Drive=1, Volume=1, Tone=0)],
+          'Bass Balls': [dict(), dict(Fuzz=0, Sensitivity=1), dict(Sensitivity=.8, Low=.8, High=.3), dict(Fuzz=0, Sensitivity=.3, Low=1, High=1)],
           'B3K': [dict(), dict(Drive=1, Blend=1, Level=1, Attack=0, Grunt=0), dict(Drive=.2, Blend=.5, Attack=2, Grunt=2), dict(Drive=1, Blend=1, Attack=2, Grunt=1), dict(Drive=0, Blend=1, Grunt=0)],
           'Bass Driver': [dict(), dict(Drive=1, Blend=1, Level=1, Presence=1), dict(Drive=0, Blend=.5, Bass=1, Treble=1, Presence=0), dict(Drive=.8, Blend=1, Bass=0, Treble=0, Presence=.8), dict(Drive=.5, Blend=1, Level=.7, Presence=1, Treble=.8)]}
 
@@ -261,7 +262,7 @@ netlist = lambda n: next(where(n).glob('*.cir'), where(n)/'pedal.txt')
 def opamp_truth(a):
     n, k = a; u = feed(SPANS[SPAN]); f = netlist(n); d = native(f, **k) if f.suffix == '.cir' else deck(f, **k)
     if n == 'Phase 90': d[1] = '.options method=gear'                # with trap ngspice stops at 0.8 s, when the sweep turns around: timestep too small
-    if n.startswith('TTTSNB') or n == 'B3K': d[1] += ' rshunt=1e12'                     # a capacitor at an open switch
+    if n.startswith('TTTSNB') or n in ('B3K', 'Bass Balls'): d[1] += ' rshunt=1e12'                     # a capacitor at an open switch
     if n == 'Flock': d.append('.nodeset v(square)=1.45 v(minus2)=5.2 v(vcc)=8.8 v(vref)=4.4')   # its Schmitt trigger has two resting points
     tag = '_'.join(f'{q}{v}' for q, v in k.items()); how = dict(step=2e-6, reltol=1e-4)
     return old.cached(f'box_op_{f.stem}_{tag}', u, {}, deck=d, **how) if f.suffix == '.cir' else kept(f'box_op_{n}_{tag}', u, d, **how)   # our own netlists change

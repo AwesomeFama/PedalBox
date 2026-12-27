@@ -439,5 +439,41 @@
   "stuck": 0,
   "worst_iterations": 9,
   "iterations": 1.36
+ },
+ "Bass Balls, start": {
+  "esr": 1.4887218790531245e-05,
+  "band": 0.05507729024031541,
+  "load": 0.11474,
+  "ngspice_load": 9.544166328358106,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 1.041
+ },
+ "Bass Balls, {'Fuzz': 0, 'Sensitivity': 1}": {
+  "esr": 0.00046778453215183514,
+  "band": 0.16858534340117637,
+  "load": 0.09997,
+  "ngspice_load": 9.57273931343303,
+  "stuck": 0,
+  "worst_iterations": 9,
+  "iterations": 1.101
+ },
+ "Bass Balls, {'Sensitivity': 0.8, 'Low': 0.8, 'High': 0.3}": {
+  "esr": 0.00010499446004323989,
+  "band": 0.1379041243828892,
+  "load": 0.09411,
+  "ngspice_load": 10.196326298506907,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 1.05
+ },
+ "Bass Balls, {'Fuzz': 0, 'Sensitivity': 0.3, 'Low': 1, 'High': 1}": {
+  "esr": 0.0001243133803708924,
+  "band": 0.4026203020952247,
+  "load": 0.09255,
+  "ngspice_load": 9.738438865671597,
+  "stuck": 0,
+  "worst_iterations": 4,
+  "iterations": 1.022
  }
 }

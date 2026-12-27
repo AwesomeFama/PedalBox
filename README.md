@@ -19,7 +19,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Amps and preamps | 38 | anything for guitar that needs a cabinet after it |
 | Bass amps | 5 | bass amps, which need a cabinet after them too |
 | Boosts and overdrives | 8 | boosts, and overdrives that keep some of the clean sound |
-| Compressors and filters | 5 | compressors, wahs, EQs and envelope filters |
+| Compressors and filters | 6 | compressors, wahs, EQs and envelope filters |
 | Delays and reverbs | 8 | echoes and reverbs |
 | Distortions | 4 | hard clipping |
 | Fuzzes | 29 | fuzzes, octave fuzzes and the Big Muff family |
@@ -1670,6 +1670,36 @@ The lamp and its cells are fitted to [resistances measured in an original](https
 - **Not modelled:** the Cancel switch, which turns the lamp off, hum from the supply, and how the lamp lights the four cells unevenly beyond a fixed factor for each.
 - It has not been compared with a built pedal by ear or recording.
 
+## Bass Balls
+
+[Electro-Harmonix's envelope filter for bass](pedals/Compressors%20and%20filters/Bass%20Balls/pedal.txt) is read from [their own drawing](https://www.synthxl.com/wp-content/uploads/2020/11/Electro-Harmonix-Bass-Balls-Schematic.pdf), D. Cockerell's of April 1978, and compared with [FuzzDog's copy](http://pedalparts.co.uk/docs/BassBalls-V2.pdf). Two filters that peak at different pitches move up together when you play, which sounds more like a voice than one filter does.
+
+| | |
+|---|---|
+| Worst error against ngspice, four settings | 0.05 % |
+| Worst 1/3-octave band | 0.40 dB |
+| Load, mono / stereo | about 10 / 13 %, measured in turns with Muff-TS R4 and Percolator R1 and scaled to their figures |
+
+ngspice read the same `pedal.txt`, so that does not check the typing. The parts and connections were compared with the drawing by eye.
+
+| Knob | What it does |
+|---|---|
+| Sensitivity | how far your playing opens the filters. With Fuzz on it is also how much fuzz, and fully down there is next to no sound |
+| Fuzz | feeds the filters from the part that measures the loudness, which distorts. It is 10 to 13 dB louder than without |
+| Low, High | the two trimmers inside the pedal: where each filter rests and how far it goes. Up is higher |
+
+| Where the filters peak | Low filter | High filter |
+|---|---|---|
+| At rest | 110 Hz | 540 Hz |
+| Played hard | 1.1 kHz | 4.6 kHz |
+
+These are for where Low and High start.
+
+- **The 1458 op-amp is used outside its range, and that is the fuzz.** One input is at ground, where the chip cannot follow it. No measurements of that were found, so a 741, the same circuit, was simulated transistor by transistor from [its schematic in a textbook](https://www.ece.mcgill.ca/~grober4/SPICE/SPICE_Decks/1st_Edition/chapter10/Chapter%2010%20%20Analog%20Integrated%20Circuits%20web%20version.html). It settles at 1.9 V and cuts off one half of the wave early. The pedal has a simpler block that does the same: with the transistors in its place, no 1/3-octave band changes by more than 0.8 dB. Whether a real 1458 rests just there is not known.
+- **Where the trimmers start is a choice.** The originals were set by ear, and they are sensitive: 5 % of a turn changes single bands by up to 12 dB. A different op-amp or transistor moves the sweep about as much, so two real ones will not sound alike with the same trimmers.
+- **Not modelled:** noise, and the original's bypass, which went through the first op-amp. Bypass here is the untouched bass.
+- It has not been compared with a built pedal or an original.
+
 ## Mu-Tron III
 
 [The Musitronics envelope filter of 1972](pedals/Compressors%20and%20filters/Mu-Tron%20III/pedal.txt): the louder you play, the brighter an LED shines on two photocells, and they move a filter. The circuit is that of the Neutron, R. G. Keen's copy of it, from [General Guitar Gadgets' schematic](https://generalguitargadgets.com/pdf/ggg_neutron_sc.pdf) and [building notes](https://generalguitargadgets.com/wp-content/uploads/neutron_filter.pdf).
@@ -2021,7 +2051,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the FZ-2, the Fuzz Face, the Big Muffs, the Fuzz Factory, the Pyrocumulus Fuzz, the Scythe, the Ungula, the War Scythe, the Woolly Mammoth and the Special Porpoise where it is silent, the op-amp pedals with the IVP, the Protolith, the B3K, the Bass Driver and the parts of the Flock and the OC-2 without logic, and the tube, MOSFET and coil ones |
+| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the FZ-2, the Fuzz Face, the Big Muffs, the Fuzz Factory, the Pyrocumulus Fuzz, the Scythe, the Ungula, the War Scythe, the Woolly Mammoth and the Special Porpoise where it is silent, the op-amp pedals with the IVP, the Protolith, the Bass Balls, the B3K, the Bass Driver and the parts of the Flock and the OC-2 without logic, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell, two on one LED, the filament lamp |
 | `check.py flanger` | the BF-2: sound path and sweep against ngspice, how far the delay goes, that Res does not whistle |
 | `check.py vibe` | the Uni-Vibe: the whole pedal against ngspice, and a photocell against resistances measured in an original |
