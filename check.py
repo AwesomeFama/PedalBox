@@ -294,7 +294,7 @@ TUBED = {'Dunlop Cry Baby': [dict(), dict(Filter=0), dict(Filter=1)], 'Fulltone 
          'Ampeg B-15N': [dict(), {'Volume': 1, 'Ultra high': 1, 'Treble': .8}, {'Input': 1, 'Ultra low': 1, 'Volume': .7, 'Bass': .9}, {'Volume': .15}],
          'Ampeg SVT': [dict(), {'Bass select': 2, 'Volume I': .6, 'Range': 0, 'Midrange': 0}, {'Input': 1, 'Jack': 1, 'Ultra low II': 1, 'Volume II': .7}],
          'Marshall 1992 Super Bass': [dict(), {'Input': 1, 'Volume II': .8, 'Treble': .8, 'Middle': 1}, {'Input': 2, 'Volume I': 1, 'Volume II': .6, 'Bass': 1, 'Presence': 1}, {'Volume I': .15}],
-         'Hiwatt DR201': [dict(), {'Input': 1, 'Brilliant volume': .8, 'Master volume': .7, 'Treble': .8}],
+         'Hiwatt DR201': [dict(), {'Input': 1, 'Brilliant volume': .8, 'Master volume': .7, 'Treble': .8}, {'Input': 2, 'Normal volume': 1, 'Brilliant volume': 1, 'Master volume': 1, 'Presence': 1}],
          'Sunn Model T': [dict(), dict(Brite=1, Normal=1, Bass=1, Mid=1, Treble=1, Volume=1, Presence=1), dict(Volume=.15, Presence=0)]}
 
 def tube_feed(n):                                                            # whole amps take ngspice over a minute for each second, so they play the chord alone

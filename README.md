@@ -873,8 +873,8 @@ It gives 160 W with less than 1 % distortion, and 212 to 233 W at 7 to 11 %.
 |---|---|---|
 | Normal (as it starts) | under 0.0001 % | 0.08 dB |
 | Brilliant, volume and Treble 0.8, Master 0.7 | 0.001 % | 0.02 dB |
+| Linked, both volumes, Master and Presence full | 0.04 % | 0.20 dB |
 
-- **Not compared:** Linked with both volumes, Master and Presence full. ngspice had not finished.
 - The error is that of the solver, with Load on Resistor. It says nothing about how well the drawing or the tube models match a real amp.
 - **Estimated, because the drawings do not say:** the output transformer (2.8k, which gives the 200 W of the name) and how much the supply sags. The bias is -40 V, for 27 mA in each EL34. At the -46 V drawn, this model of an EL34 idles too low for the drawing's own supply voltage.
 - **One version of several:** some DR201s have four KT88s.
