@@ -5,7 +5,7 @@ import os, platform, re, shlex, shutil, subprocess, sys, zipfile
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent; OUT = HERE/'out'
-PCBSTUFF = Path(os.environ.get('PCBSTUFF', HERE.parent/'PCBstuff'))          # the repository with the pedal designs, the ngspice references and Python's packages
+PCBSTUFF = Path(os.environ.get('PCBSTUFF', HERE.parent/'PCBstuff'))          # the repository with our own pedal designs, for designs.py only
 def _find_vcvars():
     if env := os.environ.get('VCVARS'): return env
     vswhere = Path(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)'))/'Microsoft Visual Studio/Installer/vswhere.exe'
@@ -34,7 +34,7 @@ FACEPLATES = HERE.parent/'FaceplateMaker/packages/cli/src/main.ts'
 FLAGS = '/nologo /O2 /Oi /fp:fast /arch:AVX2 /std:c++20 /EHsc /MT /W3 /utf-8'
 UNIX_FLAGS = ['-O3', '-std=c++20', '-ffast-math', '-fno-finite-math-only', '-Wall', '-fPIC', '-fvisibility=hidden']
 X86_SIMD = ['-mavx2', '-mfma', '-mbmi', '-mbmi2']
-KEEP_BACK = ['Personal', 'Testing circuits']                                    # categories that are not given out
+KEEP_BACK = ['Personal']                                                  # categories that are not given out
 
 def where(pedal):
     """The folder of a pedal, in whichever category it is."""
