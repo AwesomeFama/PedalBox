@@ -1,0 +1,131 @@
+* Fender Champ, circuit 5F1, the smallest tweed amp: one 12AX7, one 6V6GT, output transformer, into 4 ohm.
+* From Fender's drawing "Champ-Amp 5F1", https://el34world.com/charts/Schematics/files/Fender/Fender_champ_5f1_schem.pdf
+* The drawing has no part numbers, so the names are ours. The guitar is in jack 1.
+*
+* The drawing leaves these out, so they are estimates:
+* - The output transformer. 7k to 4 ohm (Hammond's replacements are 5k to 8k); 10 H and 350 ohm of primary, 60 mH of leakage. Its iron never saturates here.
+* - The supply. The drawing's 340 V at idle, behind 900 ohm: 260 ohm for what 16 uF loses between 60 Hz peaks, the rest the 5Y3GT and the windings.
+*   So it sags, but it has no hum.
+* - The taper of Volume, log.
+* Known differences from the real amp:
+* - The speakers under Load are 12 inch types, brought to 4 ohm, not the 8 inch one of the amp.
+* - The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
+.pedal "Champ 5F1"
+.version 1
+.about "Whole 5 W tweed amp with one knob, into a 4 ohm speaker or resistor; needs a cabinet after it"
+.size 119 94
+.led 0 -9
+.foot 0 -36
+.volts 5 90
+.knob Volume 0 24 0.5
+.switch Load -40 24 "Speaker" "Speaker" "Resistor" "Green Beret" "Veteran 30" "Jensen P12R" "Jensen C12N"
+.switch Cabinet 40 24 "Open back" "Open back" "Closed back"
+.in in
+.out spk
+
+* 12AX7/ECC83: Dempwolf and Zolzer, "A physically-motivated triode model for circuit simulations", DAFx-11, table 1, RSD-1
+.model ecc83 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* 6V6: fitted to Tung-Sol's 6V6GTA data sheet of August 1955 (tubedata.jp), whose plate currents it meets within 3 mA; the grid is taken from the EL34.
+* VS1 and VS2 are fitted to its screen currents.
+.model 6v6 PENTODE(MU=9.285 EX=1.395 KG1=2720 KG2=11000 KP=55.22 KVB=29.79 VS1=74 VS2=25 RGK=1e3 VG=1 KN=1)
+
+* ---- V1: two stages with Volume between them; the speaker's feedback goes into the second cathode ----
+RIN in 0 1Meg
+RG1 in g1 34k
+U1 a1 g1 k1 ecc83
+CGP1 g1 a1 1.7p
+CGK1 g1 k1 1.6p
+RP1 c a1 100k
+RK1 k1 0 1.5k
+C1 a1 v .02u
+PVOLUME 0 g2 v 1Meg 15A Volume
+U2 a2 g2 k2 ecc83
+CGP2 g2 a2 1.7p
+CGK2 g2 k2 1.6p
+RP2 c a2 100k
+RK2 k2 0 1.5k
+RFB spk k2 22k
+C2 a2 g3 .02u
+
+* ---- output tube, biased by its cathode ----
+RG3 g3 0 220k
+RK3 k3 0 470
+CK3 k3 0 25u
+U3 pl g3 b k3 6v6
+* Output transformer, ratio sqrt(7000/4) = 41.83, leakage on the secondary: 60 mH / 41.83^2
+RW a np 350
+LM np pl 10
+VT np npt 0
+ET pl npt nlk 0 41.83
+FT nlk 0 VT 41.83
+LLK nlk spk 34.3u
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 3.35 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
+.only Load "Speaker"
+RSP1 spk spa 3.35
+LSP1 spa spb 300u
+RSP2 spa spb 12
+RSP3 spb 0 17.5
+LSP2 spb 0 7.5m
+CSP1 spb 0 374u
+.only Load "Resistor"
+RLOAD spk 0 4
+* Four speakers from their makers' data, in a cabinet of two, 38 litres each. LSP3 is the spring of the air in it, CSP2 the mass of the air in the open back, which SCAB closes.
+.only Load "Green Beret"
+RSP1 spk spa 4.03
+LSP1 spa spb 170u
+RSP2 spa spb 6.8
+RSP3 spb 0 28.4
+LSP2 spb 0 3.79m
+CSP1 spb 0 463u
+LSP3 spb box 7.67m
+RSP4 spb box 106
+CSP2 box 0 240u
+RSP5 box 0 28.3
+SCAB box 0 Cabinet "Closed back"
+.only Load "Veteran 30"
+RSP1 spk spa 4
+LSP1 spa spb 175u
+RSP2 spa spb 7
+RSP3 spb 0 62.2
+LSP2 spb 0 8.6m
+CSP1 spb 0 357u
+LSP3 spb box 9.87m
+RSP4 spb box 116
+CSP2 box 0 187u
+RSP5 box 0 36.3
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen P12R"
+RSP1 spk spa 3.02
+LSP1 spa spb 250u
+RSP2 spa spb 10
+RSP3 spb 0 15.8
+LSP2 spb 0 2.41m
+CSP1 spb 0 1.81m
+LSP3 spb box 1.72m
+RSP4 spb box 19.1
+CSP2 box 0 1.07m
+RSP5 box 0 6.32
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen C12N"
+RSP1 spk spa 3.02
+LSP1 spa spb 450u
+RSP2 spa spb 18
+RSP3 spb 0 19.3
+LSP2 spb 0 3.61m
+CSP1 spb 0 597u
+LSP3 spb box 6.09m
+RSP4 spb box 78.6
+CSP2 box 0 302u
+RSP5 box 0 22.4
+SCAB box 0 Cabinet "Closed back"
+.always
+
+* ---- supplies: a feeds the output transformer, b the screen, c V1 ----
+VSUP src 0 385
+RSUP src a 900
+CRES a 0 16u
+RAB a b 10k
+CSB b 0 8u
+RBC b c 22k
+CSC c 0 8u

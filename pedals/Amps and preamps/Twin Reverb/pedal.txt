@@ -1,0 +1,308 @@
+* Fender Twin Reverb, circuit AB763: both channels, spring reverb, tremolo, 4 x 6L6GC, output transformer, into 4 ohm.
+* From Fender's drawing "Twin Reverb-Amp AB763", https://el34world.com/charts/Schematics/files/Fender/Fender_twin_reverb_ab763.pdf
+* The drawing has no part numbers, so the names are ours. Its supply points B, C and D are b, c and d here. The guitar is in jack 1 of the channel.
+* The channel that is not playing is left out, and its supply current kept (I1 to I3). So are the reverb and the tremolo when they are off.
+* Reverb and tremolo only work on the Vibrato channel, as in the amp. On Normal, switch them off to save load.
+* From the phase inverter on it is the Twin Reverb Power Amp of this box, with the same estimates.
+*
+* The drawing leaves these out, so they are estimates:
+* - The output transformer, 125A29A. 2k plate to plate, as Hammond's 1750W that replaces it; 10 H and 30 ohm per half, 20 mH of leakage.
+* - The supply. The 460 V of the drawing at idle, behind 160 ohm: 120 ohm for what 35 uF (two 70 uF in series) loses between 60 Hz peaks, the rest the
+*   windings. So it sags, but it has no hum. The choke is 4 H and 108 ohm, as Hammond's 194B that replaces the 125C1A.
+* - The reverb transformer, 23k to 8 ohm, and the tank: as in the Rockerverb 50.
+* - The neon bulb and photocell of the tremolo. The bulb is 60 V, without the higher voltage that a real one needs to light. The photocell has the VTL5C3's
+*   curve with half its resistance, 5 kohm at the brightest and over 1 Mohm in the dark, as people report. That sets how deep the tremolo gets, and is a guess.
+* Known differences from the real amp:
+* - The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
+.pedal "Twin Reverb"
+.version 1
+.about "Whole 85 W blackface amp with spring reverb and tremolo, into a 4 ohm speaker or resistor; needs a cabinet after it"
+.size 119 100
+.led 0 -9
+.foot 0 -39
+.volts 5 500
+.knob Volume             -47.5   35.5  0.39
+.knob Treble             -28.5   35.5  0.5
+.knob Middle              -9.5   35.5  0.5
+.knob Bass                 9.5   35.5  0.39
+.knob Reverb              28.5   35.5  0.3
+.knob Speed               47.5   35.5  0.5
+.knob "Normal volume"      -44   11.5  0.39
+.knob "Normal treble"      -22   11.5  0.5
+.knob "Normal middle"        0   11.5  0.5
+.knob "Normal bass"         22   11.5  0.39
+.knob Intensity             44   11.5  0.7
+.switch Channel -47.5 -10.5 "Vibrato" "Normal" "Vibrato"
+.switch Bright -28.5 -10.5 "Off" "Off" "On"
+.switch "Normal bright" 28.5 -10.5 "Off" "Off" "On"
+.switch Springs 47.5 -10.5 "On" "Off" "On"
+.switch Tremolo -24 -35 "Off" "Off" "On"
+.switch Load -47 -35 "Speaker" "Speaker" "Resistor" "Green Beret" "Veteran 30" "Jensen P12R" "Jensen C12N"
+.switch Cabinet 47 -35 "Open back" "Open back" "Closed back"
+.in in
+.out spk
+
+* 12AX7/ECC83: Dempwolf and Zolzer, "A physically-motivated triode model for circuit simulations", DAFx-11, table 1, RSD-1
+.model ecc83 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* 12AT7 / ECC81: Koren's triode fitted to twelve points of Philips' 1951 curves (10 mA, 5.5 mA/V, 11 kohm at 250 V, -2 V)
+.model ecc81 TRIODE(MU=71.9 EX=1.1 KG1=344.4 KP=267.7 KVB=1684)
+* Both halves in parallel, as one tube with KG1 halved
+.model ecc81pair TRIODE(MU=71.9 EX=1.1 KG1=172.2 KP=267.7 KVB=1684)
+* 6L6GC: ours, fitted to the curves of General Electric's data sheet ET-T1515A of 1959, plates and screens; two in parallel. Koren's formula has a softer knee than theirs
+.model tube6l6pair PENTODE(MU=10.4 EX=1.248 KG1=392.6 KG2=2177 KP=37.12 KVB=35.19 VS1=4.4 RGK=5e2 VG=1 KN=1)
+
+* ---- Vibrato channel. I1 to I3 are what the tubes of the channel that is left out draw, the second into the cathode that both share ----
+RK2 k2 0 820
+CK2 k2 0 25u
+RE e 0 820
+CE e 0 25u
+.only Channel "Vibrato"
+RINV in 0 1Meg
+RGV1 in gV1 34k
+UV1 aV1 gV1 kV1 ecc83
+CGPV1 gV1 aV1 1.7p
+CGKV1 gV1 kV1 1.6p
+RPV1 d aV1 100k
+RKV1 kV1 0 1.5k
+CKV1 kV1 0 25u
+CTV aV1 ttV 250p
+RSV aV1 tsV 100k
+CBV tsV tbV .1u
+CMV tsV tmV 47n
+PVT tbV vtV ttV 250k 15A Treble
+PVB tmV tbV tbV 250k 15A Bass
+PVM 0 tmV tmV 10k 15A Middle
+PVV 0 gV2 vtV 1Meg 15A Volume
+CBRV vtV brV 120p
+SBRV brV gV2 Bright "On"
+UV2 aV2 gV2 k2 ecc83
+CGPV2 gV2 aV2 1.7p
+CGKV2 gV2 k2 1.6p
+RPV2 d aV2 100k
+CV aV2 v 20n
+R33 v g3 3.3Meg
+C33 v g3 10p
+RG3 g3 0 220k
+R47 g3 rw 470k
+PREVERB 0 rw rh 100k B Reverb
+U3 a3 g3 e ecc83
+CGP3 g3 a3 1.7p
+CGK3 g3 e 1.6p
+RP3 d a3 100k
+CP3 a3 m .1u
+PINTENSITY 0 ldr m 50k 15C Intensity
+RMV m pin 220k
+I1 d 0 1.45m
+I2 d k2 1.45m
+* the Normal channel's output, silent
+CNX pin nx 47n
+RNX nx 0 258k
+
+* ---- Normal channel ----
+.only Channel "Normal"
+RINN in 0 1Meg
+RGN1 in gN1 34k
+UN1 aN1 gN1 kN1 ecc83
+CGPN1 gN1 aN1 1.7p
+CGKN1 gN1 kN1 1.6p
+RPN1 d aN1 100k
+RKN1 kN1 0 1.5k
+CKN1 kN1 0 25u
+CTN aN1 ttN 250p
+RSN aN1 tsN 100k
+CBN tsN tbN .1u
+CMN tsN tmN 47n
+PNT tbN vtN ttN 250k 15A "Normal treble"
+PNB tmN tbN tbN 250k 15A "Normal bass"
+PNM 0 tmN tmN 10k 15A "Normal middle"
+PNV 0 gN2 vtN 1Meg 15A "Normal volume"
+CBRN vtN brN 120p
+SBRN brN gN2 "Normal bright" "On"
+UN2 aN2 gN2 k2 ecc83
+CGPN2 gN2 aN2 1.7p
+CGKN2 gN2 k2 1.6p
+RPN2 d aN2 100k
+CN aN2 n 47n
+RMN n pin 220k
+I1 d 0 1.45m
+I2 d k2 1.45m
+I3 d e 1.3m
+* the Vibrato channel's output, silent, and its ends of the reverb
+RNX pin 0 242k
+RV v 0 38k
+RRH rh 0 100k
+
+* ---- reverb: driver, transformer, tank, recovery. Off leaves them out, as the footswitch would silence them ----
+.only Springs "On"
+CRV v grv 500p
+RGRV grv 0 1Meg
+TRV arv grv krv ecc81pair
+CGPRV grv arv 3.2p
+RKRV krv 0 2.2k
+CKRV krv 0 25u
+* Reverb transformer: 1k and 10 H of primary, ideal turns ratio sqrt(23000/8) = 53.6; 220k of iron loss and 200 pF of winding take the current when the driver cuts off
+RWP b np 1k
+LMP np arv 10
+RIP np arv 220k
+CWP np arv 200p
+VTR np npt 0
+ETR npt arv rs 0 53.6
+FTR rs 0 VTR -53.6
+* The tank: its input coil of 0.81 ohm and 1.27 mH, two springs of 33 and 41 ms, 2.4 s of decay, and the end of its band near 4.3 kHz, all as in the Rockerverb 50 here
+LTI rs ti 1.27m
+RTI ti 0 .81
+.model tank SPRING T1=33m T2=41m DECAY=2.4 FC=4300 CHIRPS=100 A=.75 DAMP=10.6k RIPPLE=.12 HIGH=.008 GAIN=.116
+ATANK q2 0 ti 0 tank
+R1T q2 q3 1k
+L1T q3 grc 37m
+C1T grc 0 37n
+RGRC grc 0 220k
+U4 a4 grc e ecc83
+CGP4 grc a4 1.7p
+CGK4 grc e 1.6p
+RP4 d a4 100k
+CRC a4 rh 3n
+.only Springs "Off"
+I4 d e 1.35m
+RRC rh rr 38k
+CRC rr 0 3n
+RREV b 0 115k
+
+* ---- tremolo: oscillator, and the tube that lights the neon bulb beside the photocell ----
+.only Tremolo "On"
+U5 ao go ko ecc83
+RPO b ao 220k
+RKO ko 0 2.7k
+CKO ko 0 25u
+CO1 ao x .02u
+PSPEED so so x 3Meg 15C Speed
+RSO so 0 100k
+CO2 x y 10n
+RO1 y pd 1Meg
+CO3 y go 10n
+RO2 go pd 1Meg
+VPEDAL pd 0 PULSE(-52 0 0 1m 1m 1e8 1e9)   ; the footswitch grounds this point, which else holds both tubes off with the bias
+U6 an y kn ecc83
+RKN kn 0 100k
+CKN kn 0 25u
+RPN b an 10Meg
+RNE b ne1 100k
+VNEON ne1 ne2 60
+O1 ne2 an ldr 0 roach
+.model roach OPTO RA=8870 RB=6270
+.always
+
+* ---- phase inverter, and feedback from the speaker ----
+CIN pin g1a 1n
+RG1A g1a tail 1Meg
+RG1B g1b tail 1Meg
+CG1B g1b fb .1u
+T1A a1a g1a k1 ecc81
+T1B a1b g1b k1 ecc81
+* grid to plate capacitance of a 12AT7 half
+CGP1A g1a a1a 1.6p
+CGP1B g1b a1b 1.6p
+RK k1 tail 470
+RTAIL tail fb 22k
+RFB spk fb 820
+RFB0 fb 0 100
+RA1A c a1a 82k
+RA1B c a1b 100k
+CA a1a ga .1u
+CB a1b gb .1u
+
+* ---- output tubes, fixed bias. Each pair is one tube with twice the current, and half of the stoppers (1.5k) and screen resistors (470) ----
+VBIAS bias 0 -52
+RBA ga bias 220k
+RBB gb bias 220k
+RSTOPA ga g23 750
+RSTOPB gb g45 750
+RSCA b s23 235
+RSCB b s45 235
+U23 pla g23 s23 0 tube6l6pair
+U45 plb g45 s45 0 tube6l6pair
+* Output transformer, ratio per half sqrt(2000/4)/2 = 11.18, leakage on the secondary: 20 mH / 22.36^2
+RWA pla nta 30
+LMA a nta 10
+VTA nta tta 0
+ETA tta a nlk 0 11.18
+FTA nlk 0 VTA -11.18
+RWB plb ntb 30
+LMB ntb a 10
+VTB tbb ntb 0
+ETB a tbb nlk 0 11.18
+FTB nlk 0 VTB -11.18
+LLK nlk spk 40u
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 3.35 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
+.only Load "Speaker"
+RSP1 spk spa 3.35
+LSP1 spa spb 300u
+RSP2 spa spb 12
+RSP3 spb 0 17.5
+LSP2 spb 0 7.5m
+CSP1 spb 0 374u
+.only Load "Resistor"
+RLOAD spk 0 4
+* Four speakers from their makers' data, in a cabinet of two, 38 litres each. LSP3 is the spring of the air in it, CSP2 the mass of the air in the open back, which SCAB closes.
+.only Load "Green Beret"
+RSP1 spk spa 4.03
+LSP1 spa spb 170u
+RSP2 spa spb 6.8
+RSP3 spb 0 28.4
+LSP2 spb 0 3.79m
+CSP1 spb 0 463u
+LSP3 spb box 7.67m
+RSP4 spb box 106
+CSP2 box 0 240u
+RSP5 box 0 28.3
+SCAB box 0 Cabinet "Closed back"
+.only Load "Veteran 30"
+RSP1 spk spa 4
+LSP1 spa spb 175u
+RSP2 spa spb 7
+RSP3 spb 0 62.2
+LSP2 spb 0 8.6m
+CSP1 spb 0 357u
+LSP3 spb box 9.87m
+RSP4 spb box 116
+CSP2 box 0 187u
+RSP5 box 0 36.3
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen P12R"
+RSP1 spk spa 3.02
+LSP1 spa spb 250u
+RSP2 spa spb 10
+RSP3 spb 0 15.8
+LSP2 spb 0 2.41m
+CSP1 spb 0 1.81m
+LSP3 spb box 1.72m
+RSP4 spb box 19.1
+CSP2 box 0 1.07m
+RSP5 box 0 6.32
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen C12N"
+RSP1 spk spa 3.02
+LSP1 spa spb 450u
+RSP2 spa spb 18
+RSP3 spb 0 19.3
+LSP2 spb 0 3.61m
+CSP1 spb 0 597u
+LSP3 spb box 6.09m
+RSP4 spb box 78.6
+CSP2 box 0 302u
+RSP5 box 0 22.4
+SCAB box 0 Cabinet "Closed back"
+.always
+
+* ---- supplies: a feeds the output transformer, b the screens, the reverb driver and the tremolo, c the phase inverter, d the preamp ----
+VSUP src 0 482.5
+RSUP src a 160
+CRES a 0 35u
+LCH a ch 4
+RCH ch b 108
+CSB b 0 20u
+RBC b c 1k
+CSC c 0 20u
+RCD c d 4.7k
+CSD d 0 20u

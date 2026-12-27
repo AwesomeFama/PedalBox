@@ -1,0 +1,243 @@
+* Fender Princeton Reverb, circuit AA1164: spring reverb, tremolo, 2 x 6V6GT, output transformer, into 8 ohm.
+* From Fender's drawing "Princeton Reverb-Amp AA1164", https://el34world.com/charts/Schematics/files/Fender/Fender_princeton_reverb_aa1164.pdf
+* The drawing has no part numbers, so the names are ours. Its supply points B and D are b and d here. The guitar is in jack 1.
+* The tremolo moves the bias of the output tubes. With it off its tube is left out, and so is the reverb with Springs off; their supply current is kept.
+*
+* The drawing leaves these out, so they are estimates:
+* - The output transformer, 125A10B. 8k plate to plate, as Hammond's 1750E that replaces it; 10 H and 150 ohm per half, 20 mH of leakage.
+* - The supply. The peak of the drawing's 340 V windings, 481 V, behind the 740 ohm that leave its 420 V at idle. So it sags, but it has no hum.
+* - The reverb transformer, 23k to 8 ohm, and the tank: as in the Rockerverb 50.
+* - The bias supply, which is a fixed voltage here.
+* Known differences from the real amp:
+* - The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
+.pedal "Princeton Reverb"
+.version 1
+.about "Whole small blackface amp with spring reverb and tremolo, into an 8 ohm speaker or resistor; needs a cabinet after it"
+.size 119 100
+.led 0 -9
+.foot 0 -39
+.volts 5 350
+.knob Volume               -33   35.5  0.39
+.knob Treble               -11   35.5  0.5
+.knob Bass                  11   35.5  0.39
+.knob Reverb                33   35.5  0.3
+.knob Speed                -14   11.5  0.5
+.knob Intensity             14   11.5  0.7
+.switch Springs -47.5 -10.5 "On" "Off" "On"
+.switch Tremolo -28.5 -10.5 "Off" "Off" "On"
+.switch Load 28.5 -10.5 "Speaker" "Speaker" "Resistor" "Green Beret" "Veteran 30" "Jensen P12R" "Jensen C12N"
+.switch Cabinet 47.5 -10.5 "Open back" "Open back" "Closed back"
+.in in
+.out spk
+
+* 12AX7/ECC83: Dempwolf and Zolzer, "A physically-motivated triode model for circuit simulations", DAFx-11, table 1, RSD-1
+.model ecc83 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* Both halves in parallel, as one tube with KG1 halved
+.model ecc81pair TRIODE(MU=71.9 EX=1.1 KG1=172.2 KP=267.7 KVB=1684)
+* 6V6: fitted to Tung-Sol's 6V6GTA data sheet of August 1955 (tubedata.jp), whose plate currents it meets within 3 mA; the grid is taken from the EL34.
+* VS1 and VS2 are fitted to its screen currents.
+.model 6v6 PENTODE(MU=9.285 EX=1.395 KG1=2720 KG2=11000 KP=55.22 KVB=29.79 VS1=74 VS2=25 RGK=1e3 VG=1 KN=1)
+
+* ---- V1: two stages with the tone controls and Volume between them ----
+RIN in 0 1Meg
+RG1 in g1 34k
+U1 a1 g1 k1 ecc83
+CGP1 g1 a1 1.7p
+CGK1 g1 k1 1.6p
+RP1 d a1 100k
+RK1 k1 0 1.5k
+CK1 k1 0 25u
+CT a1 tt 250p
+RS a1 ts 100k
+CB ts tb .1u
+CM ts tm 47n
+PTREBLE tb vt tt 250k 15A Treble
+PBASS tm tb tb 250k 15A Bass
+RM tm 0 6.8k
+PVOLUME 0 g2 vt 1Meg 15A Volume
+U2 a2 g2 k2 ecc83
+CGP2 g2 a2 1.7p
+CGK2 g2 k2 1.6p
+RP2 d a2 100k
+RK2 k2 0 1.5k
+CK2 k2 0 25u
+CV a2 v 20n
+
+* ---- the stage where dry and reverb meet; the speaker's feedback goes into its cathode ----
+R33 v g3 3.3Meg
+C33 v g3 10p
+R47 g3 rw 470k
+PREVERB 0 rw rh 100k B Reverb
+U3 a3 g3 k3 ecc83
+CGP3 g3 a3 1.7p
+CGK3 g3 k3 1.6p
+RP3 d a3 100k
+RK3 k3 fb 1.5k
+CK3 k3 fb 25u
+RFB spk fb 2.7k
+RFB0 fb 0 47
+
+* ---- reverb: driver, transformer, tank, recovery ----
+.only Springs "On"
+CRV v grv 500p
+RGRV grv 0 1Meg
+TRV arv grv krv ecc81pair
+CGPRV grv arv 3.2p
+RKRV krv 0 2.2k
+CKRV krv 0 25u
+* Reverb transformer: 1k and 10 H of primary, ideal turns ratio sqrt(23000/8) = 53.6; 220k of iron loss and 200 pF of winding take the current when the driver cuts off
+RWP b np 1k
+LMP np arv 10
+RIP np arv 220k
+CWP np arv 200p
+VTR np npt 0
+ETR npt arv rs 0 53.6
+FTR rs 0 VTR -53.6
+* The tank: its input coil of 0.81 ohm and 1.27 mH, two springs of 33 and 41 ms, 2.4 s of decay, and the end of its band near 4.3 kHz, all as in the Rockerverb 50 here
+LTI rs ti 1.27m
+RTI ti 0 .81
+.model tank SPRING T1=33m T2=41m DECAY=2.4 FC=4300 CHIRPS=100 A=.75 DAMP=10.6k RIPPLE=.12 HIGH=.008 GAIN=.116
+ATANK q2 0 ti 0 tank
+R1T q2 q3 1k
+L1T q3 grc 37m
+C1T grc 0 37n
+RGRC grc 0 220k
+U4 a4 grc k4 ecc83
+CGP4 grc a4 1.7p
+CGK4 grc k4 1.6p
+RP4 d a4 100k
+RK4 k4 0 1.5k
+CK4 k4 0 25u
+CRC a4 rh 3n
+.only Springs "Off"
+I4 d 0 .8m
+RRC rh rr 38k
+CRC rr 0 3n
+RREV b 0 110k
+.always
+
+* ---- phase inverter ----
+CIN a3 gp 20n
+RGP gp kj 1Meg
+U5 ap gp kp ecc83
+CGP5 gp ap 1.7p
+CGK5 gp kp 1.6p
+RPP d ap 56k
+RKP kp kj 1k
+RKJ kj 0 56k
+CA kp ga .1u
+CB ap gb .1u
+
+* ---- tremolo: the oscillator adds to the bias by way of Intensity ----
+VBIAS bias 0 -34
+PINTENSITY bias wb z2 250k B Intensity
+CZ2 z z2 .1u
+CZ z 0 .02u
+.only Tremolo "On"
+U6 ao go ko ecc83
+RPO b ao 220k
+RKO ko 0 3.3k
+CKO ko 0 25u
+CO1 ao x .02u
+PSPEED so so x 3Meg 15C Speed
+RSO so 0 100k
+CO2 x y 10n
+RO1 y ko 1Meg
+CO3 y go 10n
+RO2 go kick 1Meg
+VKICK kick 0 PULSE(0 -3 0 1m 1m 30m 1e6)   ; starts it at once
+RZ ao z 1Meg
+.only Tremolo "Off"
+I5 b 0 .6m
+RZ z 0 1.2Meg
+.always
+
+* ---- output tubes, fixed bias, no grid stoppers and no screen resistors ----
+RBA ga wb 220k
+RBB gb wb 220k
+UA pla ga b 0 6v6
+UB plb gb b 0 6v6
+* Output transformer, ratio per half sqrt(8000/8)/2 = 15.811, leakage on the secondary: 20 mH / 31.62^2
+RWA pla nta 150
+LMA a nta 10
+VTA nta tta 0
+ETA tta a nlk 0 15.811
+FTA nlk 0 VTA -15.811
+RWB plb ntb 150
+LMB ntb a 10
+VTB tbb ntb 0
+ETB a tbb nlk 0 15.811
+FTB nlk 0 VTB -15.811
+LLK nlk spk 20u
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 6.7 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
+.only Load "Speaker"
+RSP1 spk spa 6.7
+LSP1 spa spb 600u
+RSP2 spa spb 24
+RSP3 spb 0 35
+LSP2 spb 0 15m
+CSP1 spb 0 187u
+.only Load "Resistor"
+RLOAD spk 0 8
+* Four speakers from their makers' data, in a cabinet of two, 38 litres each. LSP3 is the spring of the air in it, CSP2 the mass of the air in the open back, which SCAB closes.
+.only Load "Green Beret"
+RSP1 spk spa 8.05
+LSP1 spa spb 340u
+RSP2 spa spb 13.6
+RSP3 spb 0 56.8
+LSP2 spb 0 7.57m
+CSP1 spb 0 232u
+LSP3 spb box 15.3m
+RSP4 spb box 212
+CSP2 box 0 120u
+RSP5 box 0 56.5
+SCAB box 0 Cabinet "Closed back"
+.only Load "Veteran 30"
+RSP1 spk spa 7.99
+LSP1 spa spb 350u
+RSP2 spa spb 14
+RSP3 spb 0 124
+LSP2 spb 0 17.2m
+CSP1 spb 0 178u
+LSP3 spb box 19.7m
+RSP4 spb box 231
+CSP2 box 0 93.4u
+RSP5 box 0 72.7
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen P12R"
+RSP1 spk spa 6.05
+LSP1 spa spb 500u
+RSP2 spa spb 20
+RSP3 spb 0 31.6
+LSP2 spb 0 4.81m
+CSP1 spb 0 906u
+LSP3 spb box 3.43m
+RSP4 spb box 38.2
+CSP2 box 0 537u
+RSP5 box 0 12.6
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen C12N"
+RSP1 spk spa 6.05
+LSP1 spa spb 900u
+RSP2 spa spb 36
+RSP3 spb 0 38.6
+LSP2 spb 0 7.22m
+CSP1 spb 0 298u
+LSP3 spb box 12.2m
+RSP4 spb box 157
+CSP2 box 0 151u
+RSP5 box 0 44.9
+SCAB box 0 Cabinet "Closed back"
+.always
+
+* ---- supplies: a feeds the output transformer, b the screens, the reverb driver and the tremolo, d the preamp and the phase inverter ----
+VSUP src 0 481
+RSUP src a 740
+CRES a 0 20u
+RAB a b 1k
+CSB b 0 20u
+RBC b c 18k
+CSC c 0 20u
+RCD c d 18k
+CSD d 0 20u
