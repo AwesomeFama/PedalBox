@@ -16,7 +16,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 
 | Category | Pedals | What goes in |
 |---|---|---|
-| Amps and preamps | 21 | anything that needs a cabinet after it |
+| Amps and preamps | 28 | anything that needs a cabinet after it |
 | Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 5 | compressors, wahs, EQs and envelope filters |
 | Delays and reverbs | 8 | echoes and reverbs |
@@ -33,7 +33,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 - The sides never mix. Each one is what the pedal gives in mono with that side's signal.
 - Chorus, phaser and tremolo swing in step on both sides, so they do not widen a mono signal.
-- It takes about 1.4 times the processor load of mono, 1.9 times at most. The heaviest in stereo, in % of one core as they start and with every knob full: the Friedman BE-100 (15 and 64), the Orange Rockerverb 50 (32 and 49, and 19 as it starts without its springs), the Roland JC-120 (34 and 40), the JCM800 (17 and 39), the Dumble ODS (17 and 38), the Trainwreck Express (25 and 31), the Uni-Vibe (30 and 30), the AC30 (20 and 27), the Sunn Model T (15 and 26), Muff-TS R4 (17 and 21) and the Desolate Fuzz (17 and 20). The Marshall 1959, 2204 and 1962 take 14 to 20 as they start, and up to 34 with every knob full and different playing on each side.
+- It takes about 1.4 times the processor load of mono, 1.9 times at most. The heaviest in stereo, in % of one core as they start and with every knob full: the Mesa Mark IIC+ (42 and 58), the Friedman BE-100 (15 and 64), the Orange Rockerverb 50 (32 and 49, and 19 as it starts without its springs), the Roland JC-120 (34 and 40), the Soldano SLO-100 (32 and 38), the JCM800 (17 and 39), the Dumble ODS (17 and 38), the Trainwreck Express (25 and 31), the Uni-Vibe (30 and 30), the Mesa Dual Rectifier (24 and 26), the AC30 (20 and 27), the Sunn Model T (15 and 26), Muff-TS R4 (17 and 21) and the Desolate Fuzz (17 and 20). The Marshall 1959, 2204 and 1962 take 14 to 20 as they start, and up to 34 with every knob full and different playing on each side.
 - **Muff-TS R4 and a whole amp fit on one track in stereo**, though REAPER runs a track's effects on one core. At 48 kHz with blocks of 128 samples, one after the other:
 
   | Muff-TS R4 into | Average, one core | Slowest block |
@@ -50,7 +50,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 **Click 2x at the bottom right for cleaner highs.** A pedal then works at twice its internal rate: 384 kHz instead of 192 in a 48 kHz project. Hard distortion makes overtones too high for any rate, and what does not fit folds back as harsh tones that are not in tune with the note. It is off at first, and works with every pedal.
 
 - With 2x the folded tones are 3 to 7 dB lower in the Trainwreck Express played hard, 5 to 7 dB in the JCM800, and 7 to 21 dB in the Silicon Bender (notes of 662 and 1249 Hz). On a clean sound there is next to nothing to hear.
-- It takes about twice the processor load; the Trainwreck Express only about 1.3 times. In stereo the Roland JC-120 takes about 61 % of a core with it and the Orange Rockerverb 50 about 57 %. With every knob full they have single blocks that take longer than they last, so they may crackle with small blocks. The Uni-Vibe takes about 54 % and the Sunn Model T about 29 %.
+- It takes about twice the processor load; the Trainwreck Express only about 1.3 times. In stereo the Roland JC-120 takes about 61 % of a core with it and the Orange Rockerverb 50 about 57 %. With every knob full they have single blocks that take longer than they last, so they may crackle with small blocks. The Mesa Mark IIC+ takes about 73 % and the Soldano SLO-100 about 54 %. The Uni-Vibe takes about 54 % and the Sunn Model T about 29 %.
 - Switching starts the pedal afresh with a 20 ms fade. It cannot be automated.
 - The project remembers it, and it stays when you change pedal. Projects from before it open with it off.
 - The delay stays 31 samples. Only at 176.4 kHz and above it goes from none to 31, and the plugin asks the host to restart it for that.
@@ -206,8 +206,8 @@ A speaker's impedance rises at its resonance and in the treble, and a tube amp g
 
 | | 80–125 Hz | 250–1000 Hz | 2–4 kHz | 4–10 kHz |
 |---|---|---|---|---|
-| Without feedback: 5E3, 5E3 Iron, AC30 | +5 to +6 dB | -1 dB | +2 to +3 dB | +6 dB |
-| Rockerverb, BE-100, Super Lead, JCM800s, Trainwreck, Dumble | +3 to +6 dB | -0.5 dB | +1.5 to +3 dB | +2 to +5 dB |
+| Without feedback: 5E3, 5E3 Iron, both AC30s, Dual Rectifier | +5 to +7 dB | -1 dB | +2 to +3 dB | +6 to +7 dB |
+| Rockerverb, BE-100, Super Lead, JCM800s, Trainwreck, Dumble, SLO-100, Mark IIC+ | +3 to +6 dB | -0.5 dB | +1 to +3 dB | +1.5 to +5 dB |
 | Bluesbreaker, Sunn | +1.5 dB | 0 dB | +1 dB | +2 dB |
 
 - **Pick Resistor if the impulse response was recorded through a tube amp.** Such a recording holds the same lift already, and it would count twice. One made with a solid-state amp does not. Neither holds what the amp's clipping does with it.
@@ -552,6 +552,95 @@ With the knobs as they start it gives 41 W at 1 kHz up to 5 % distortion, and ab
 - **The voltages fit the chart on Marshall's drawing.** All the plates and supplies compared are within 5 % of it.
 - The KT66 is fitted to GEC's data sheet of April 1977, its screen current included.
 - **Estimated, because the drawing does not say:** the output transformer (6.6k), how much the supply sags, the tapers of the knobs, and the small capacitor across the second channel's mixing resistor, which is hard to read (56 pF). No data sheet was found for the tremolo's transistor, a 2G374, so the Fuzz Face's germanium one stands in for it. It only works as a switch.
+- It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
+
+## Vox AC30-6 Top Boost
+
+[This whole amp](pedals/Amps%20and%20preamps/Vox%20AC30-6%20Top%20Boost/pedal.txt) is the all-tube AC30/6 of the 1960s, from Jennings' drawings [OS/065](https://www.voxac30.org.uk/images/schematics/closeups/large_os_065.jpg) of 1964 and [OS/013](https://www.voxac30.org.uk/images/schematics/closeups/vsl_os013.jpg), the Top Boost unit. ECC83s and four EL84s into 8 ohm. **Vox AC30** in the same menu is another circuit, the AC30C2 of 2009.
+
+**Input** picks the channel: Normal, Brilliant (with Treble and Bass), or Linked, as with a cable between the two. **Cut takes highs away** as it is turned up.
+
+With the knobs as they start it gives 26 W at 1 kHz up to 5 % distortion, and 49 to 54 W driven hard. The processor load is about 12 / 16 % (mono / stereo), and 13 / 17 % with every knob full.
+
+| Setting | Error against ngspice | Worst 1/3-octave band |
+|---|---|---|
+| Brilliant (as it starts) | under 0.0001 % | 0.03 dB |
+| Brilliant, Volume full, Treble 0.8, Cut 0 | 0.006 % | 0.20 dB |
+| Linked, both volumes 0.8 | 0.0002 % | 0.02 dB |
+| Normal, Volume full, Cut full | under 0.0001 % | 0.01 dB |
+
+- The error is that of the solver. It says nothing about how well the drawing or the tube models match a real amp. That goes for the next three amps as well.
+- The processor loads of these four amps were counted in processor cycles, in turns with three of the older amps on a busy computer, and scaled to their figures. They are with the same signal on both sides.
+- The errors and powers of these four amps are with Load on Resistor.
+- **Left out:** the Vib/Trem channel. Its current is kept.
+- **Estimated, because the drawings do not say:** the output transformer (4k, as in replacements), the supply (320 V at idle, as drawn) and how much it sags, and the tapers of the knobs.
+- It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
+
+## Soldano SLO-100
+
+[This whole amp](pedals/Amps%20and%20preamps/Soldano%20SLO-100/pedal.txt) is the Super Lead Overdrive of [a drawing of March 1996](https://el34world.com/charts/Schematics/files/Soldano/Soldano_slo100.pdf), compared with [Rob Robinette's](https://robrobinette.com/How_the_Saldano_SLO-100_Works.htm). 12AX7s and four 6L6GCs into 8 ohm.
+
+**Channel** picks Overdrive or Normal, each with its own gain and master. Crunch and Bright act on Normal only. The effects loop has nothing in it.
+
+Normal with its master full gives 144 W at 1 kHz up to 5 % distortion, and about 220 W fully squared. The processor load is about 23 / 32 % as it starts, 13 / 20 % in Normal and 29 / 38 % with every knob full.
+
+| Setting | Error against ngspice | Worst 1/3-octave band |
+|---|---|---|
+| Overdrive (as it starts) | 0.0006 % | 0.07 dB |
+| Overdrive, gain, master and Presence full | 0.01 % | 0.13 dB |
+| Normal, gain 0.6, master 0.8 | 0.0004 % | 0.01 dB |
+| Normal, Crunch and Bright, gain full | 0.0006 % | 0.04 dB |
+
+- The voltages at idle are within 4 % of those on the drawing.
+- **The wiring's capacitance is in it, 10 to 60 pF at eleven points, estimated.** Without it the stages from V3 on rang for a few samples when every knob was full, with spikes of over 500 V at the output. With it the peaks stay near 150 V.
+- **Estimated, because the drawing does not say:** the output transformer (2.2k, as Robinette has it), how much the supply sags, the bias (-52 V, about 42 mA in each 6L6GC) and the tapers of the knobs.
+- It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
+
+## Mesa Dual Rectifier
+
+[This whole amp](pedals/Amps%20and%20preamps/Mesa%20Dual%20Rectifier/pedal.txt) is the two-channel Solo Head from [Mesa's drawings](https://el34world.com/charts/Schematics/files/Mesa_boogie/Boogie_dualrectifier.pdf) of May 1993. 12AX7s and four 6L6GCs into 8 ohm.
+
+- **Mode** picks the channel and its voice: Orange Clean, Normal or Modern, Red Vintage or Normal. Each channel has its own six knobs, and the other channel's do nothing. Only "Orange presence" also acts in Red, as in the amp.
+- **Orange Modern and Red Normal have no feedback around the power amp**, so they are louder and looser. Orange Clean has the most.
+- **Rectifier** picks silicon diodes, or the two 5U4s, which give less voltage that sags more.
+
+Orange Clean gives 29 W at 1 kHz up to 5 % distortion with its master as it starts, and 89 W driven hard. The processor load is about 18 / 23 % as it starts, 14 / 20 % in Orange Clean and 18 / 26 % with every knob full.
+
+| Setting | Error against ngspice | Worst 1/3-octave band |
+|---|---|---|
+| Red Normal (as it starts) | 0.0005 % | 0.10 dB |
+| Orange Clean, gain and master 0.8 | 0.0008 % | 0.16 dB |
+| Orange Normal | 0.0004 % | 0.03 dB |
+| Orange Modern, gain full, master 0.8 | 0.002 % | 0.24 dB |
+| Red Vintage, tube rectifier, gain full, master 0.8 | 0.001 % | 0.22 dB |
+
+- The voltages at idle are within 6 % of those on the drawing, except at the cathode of the third stage: 4 V here, 6 V there.
+- **Left out:** the effects loop, which is bypassed, and the 1M resistor between the channels that keeps the switch from popping.
+- **Estimated, because the drawings do not say:** the output transformer (2.2k), how much the supply sags with each rectifier (the 5U4's drop is from RCA's data sheet) and the tapers of the knobs.
+- It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
+
+## Mesa Mark IIC+
+
+[This whole amp](pedals/Amps%20and%20preamps/Mesa%20Mark%20IIC%2B/pedal.txt) is the Simul-Class one with the graphic EQ, from [Mesa's own drawing](https://el34world.com/charts/Schematics/files/Mesa_boogie/Boogie_mkiic_plus.pdf). 12AX7s and four 6L6GCs into 8 ohm. The [TTTSNB](#tttsnb-preamp-and-tttsnb-eq) is an op-amp version of its lead channel.
+
+- **Channel:** in Lead, Volume sets how hard the lead tubes are fed. Then come Lead drive and Lead master, and Master as in Rhythm.
+- **Treble, Bass and Middle come before the distortion**, the five EQ sliders after it. Players keep Bass low and add the lows with the EQ. The switches Treble shift, Bass shift, Deep and Lead bright are the pull knobs.
+- **Power:** Class A leaves only the two 6L6GCs wired as triodes. Simul-Class adds the two pentodes.
+
+Rhythm with Master full gives 71 W at 1 kHz up to 5 % distortion, where Mesa rates it at 75, and about 115 W fully squared. Class A gives 26 and about 44 W. **Its processor load is the highest of the amps here:** about 27 / 42 % as it starts, 21 / 30 % in Rhythm and 37 / 58 % with every knob full.
+
+| Setting | Error against ngspice | Worst 1/3-octave band |
+|---|---|---|
+| Lead (as it starts) | 0.003 % | 0.07 dB |
+| Lead, Volume, Lead drive and both masters full | 0.05 % | 0.08 dB |
+| Rhythm, Volume 0.7, Master 0.8 | 0.008 % | 0.05 dB |
+| Lead, Class A, EQ out | 0.002 % | 0.10 dB |
+| Lead, all pull switches changed, 60 Hz full, 750 Hz at 0 | 0.007 % | 0.07 dB |
+
+- **Several values on the drawing are hard to read.** They come from [Mesa's clearer drawing of the Mark III](https://el34world.com/charts/Schematics/files/Mesa_boogie/Boogie_mkiii.pdf) and from [Bancika's preamp after the IIC+](https://diy-fever.com/amps/mesa-mark-iic-preamp/). The file lists which.
+- **The EQ bands are not where their names say.** The parts as drawn put them at 77, 372, 980, 1576 and 4823 Hz.
+- **Left out:** the reverb. The effects loop has nothing in it.
+- **Estimated, because the drawing does not say:** the output transformer (4k), how much the supply sags, two resistors that feed the bias (220k, chosen for the voltages on the drawing), the coupling out of the EQ, the wiring's capacitance and the tapers of the knobs.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
 ## Roland JC-120

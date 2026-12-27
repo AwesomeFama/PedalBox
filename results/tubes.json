@@ -503,6 +503,168 @@
   "worst_iterations": 7,
   "iterations": 1.243
  },
+ "Vox AC30-6 Top Boost, start": {
+  "esr": 6.361804883220092e-07,
+  "band": 0.03478116534652938,
+  "load": 0.16647,
+  "ngspice_load": 109.99032312499992,
+  "stuck": 0,
+  "worst_iterations": 7,
+  "iterations": 1.109
+ },
+ "Vox AC30-6 Top Boost, {'Brilliant': 1, 'Treble': 0.8, 'Cut': 0}": {
+  "esr": 6.49808350817502e-05,
+  "band": 0.1981352607798239,
+  "load": 0.21683,
+  "ngspice_load": 114.51923899999997,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 1.347
+ },
+ "Vox AC30-6 Top Boost, {'Input': 2, 'Normal': 0.8, 'Brilliant': 0.8}": {
+  "esr": 2.3249618812820208e-06,
+  "band": 0.016892615616448833,
+  "load": 0.22024,
+  "ngspice_load": 111.03924925000001,
+  "stuck": 0,
+  "worst_iterations": 7,
+  "iterations": 1.227
+ },
+ "Vox AC30-6 Top Boost, {'Input': 0, 'Normal': 1, 'Cut': 1}": {
+  "esr": 2.825620455020461e-07,
+  "band": 0.009563375627158406,
+  "load": 0.20333,
+  "ngspice_load": 106.59892599999978,
+  "stuck": 0,
+  "worst_iterations": 6,
+  "iterations": 1.045
+ },
+ "Soldano SLO-100, start": {
+  "esr": 6.0460806757387075e-06,
+  "band": 0.07137267794719644,
+  "load": 0.37499,
+  "ngspice_load": 168.2616363750003,
+  "stuck": 0,
+  "worst_iterations": 11,
+  "iterations": 1.323
+ },
+ "Soldano SLO-100, {'OD gain': 1, 'OD master': 1, 'Presence': 1}": {
+  "esr": 0.00011606601006211092,
+  "band": 0.13391098401378174,
+  "load": 0.47246,
+  "ngspice_load": 224.18517912500022,
+  "stuck": 0,
+  "worst_iterations": 17,
+  "iterations": 1.797
+ },
+ "Soldano SLO-100, {'Channel': 0, 'Normal gain': 0.6, 'Normal master': 0.8}": {
+  "esr": 4.453570082625009e-06,
+  "band": 0.007391736045435174,
+  "load": 0.25577,
+  "ngspice_load": 149.76136524999959,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 1.326
+ },
+ "Soldano SLO-100, {'Channel': 0, 'Crunch': 1, 'Bright': 1, 'Normal gain': 1}": {
+  "esr": 6.157233388856706e-06,
+  "band": 0.044859844810571294,
+  "load": 0.28543,
+  "ngspice_load": 136.4860145,
+  "stuck": 0,
+  "worst_iterations": 13,
+  "iterations": 1.345
+ },
+ "Mesa Dual Rectifier, start": {
+  "esr": 4.631343016620543e-06,
+  "band": 0.0982199285609924,
+  "load": 0.29726,
+  "ngspice_load": 139.77241600000013,
+  "stuck": 0,
+  "worst_iterations": 19,
+  "iterations": 1.53
+ },
+ "Mesa Dual Rectifier, {'Mode': 0, 'Orange gain': 0.8, 'Orange master': 0.8}": {
+  "esr": 7.5516868297953026e-06,
+  "band": 0.16365665287889633,
+  "load": 0.27519,
+  "ngspice_load": 177.22374050000042,
+  "stuck": 0,
+  "worst_iterations": 15,
+  "iterations": 1.37
+ },
+ "Mesa Dual Rectifier, {'Mode': 1}": {
+  "esr": 4.065553876232965e-06,
+  "band": 0.03463188571099174,
+  "load": 0.32012,
+  "ngspice_load": 303.7756011250002,
+  "stuck": 0,
+  "worst_iterations": 19,
+  "iterations": 1.495
+ },
+ "Mesa Dual Rectifier, {'Mode': 2, 'Orange gain': 1, 'Orange master': 0.8}": {
+  "esr": 1.561308975309768e-05,
+  "band": 0.23859205092977884,
+  "load": 0.35211,
+  "ngspice_load": 151.26195287499968,
+  "stuck": 0,
+  "worst_iterations": 19,
+  "iterations": 1.578
+ },
+ "Mesa Dual Rectifier, {'Mode': 3, 'Rectifier': 1, 'Red gain': 1, 'Red master': 0.8}": {
+  "esr": 1.1613296455568819e-05,
+  "band": 0.22317548699290504,
+  "load": 0.34455,
+  "ngspice_load": 387.4324464999998,
+  "stuck": 0,
+  "worst_iterations": 18,
+  "iterations": 1.519
+ },
+ "Mesa Mark IIC+, start": {
+  "esr": 3.0158903868895096e-05,
+  "band": 0.0661828718395429,
+  "load": 0.51587,
+  "ngspice_load": 211.26630200000022,
+  "stuck": 0,
+  "worst_iterations": 10,
+  "iterations": 1.59
+ },
+ "Mesa Mark IIC+, {'Volume': 1, 'Lead drive': 1, 'Lead master': 1, 'Master': 1}": {
+  "esr": 0.00048735121102611495,
+  "band": 0.08106798331344792,
+  "load": 0.74011,
+  "ngspice_load": 260.4188211249999,
+  "stuck": 0,
+  "worst_iterations": 14,
+  "iterations": 2.204
+ },
+ "Mesa Mark IIC+, {'Channel': 0, 'Volume': 0.7, 'Master': 0.8}": {
+  "esr": 8.0671205228705e-05,
+  "band": 0.049086207269598295,
+  "load": 0.52833,
+  "ngspice_load": 197.76773350000013,
+  "stuck": 0,
+  "worst_iterations": 9,
+  "iterations": 2.1
+ },
+ "Mesa Mark IIC+, {'Power': 0, 'EQ': 0}": {
+  "esr": 2.262420348533817e-05,
+  "band": 0.10407390679187083,
+  "load": 0.42373,
+  "ngspice_load": 139.22777762500004,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 1.384
+ },
+ "Mesa Mark IIC+, {'Bright': 1, 'Treble shift': 0, 'Bass shift': 1, 'Deep': 1, 'Lead bright': 1, '60 Hz': 1, '750 Hz': 0}": {
+  "esr": 7.285644535054889e-05,
+  "band": 0.0658667737091957,
+  "load": 0.77869,
+  "ngspice_load": 239.77736887500015,
+  "stuck": 0,
+  "worst_iterations": 11,
+  "iterations": 2.223
+ },
  "Trainwreck Express, start": {
   "esr": 0.00022748037238654766,
   "band": 0.04491915325037944,
