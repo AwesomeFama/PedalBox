@@ -1,0 +1,96 @@
+* The circuit is the file dumble-ods-1997.cir from robine-spice, unchanged. See ../../robine-spice licence.txt.
+.pedal "ODS"
+.version 1
+.about "Whole Overdrive Special into an 8 ohm speaker or resistor; Channel up is overdrive; needs a cabinet after it"
+.size 119 94
+.led 0 -9
+.foot 0 -36
+.volts 5 170
+.rename CleanMaster "Clean master"
+.rename ODTrim "OD trim"
+.rename ODTreble "OD treble"
+.rename ODMiddle "OD middle"
+.rename ODBass "OD bass"
+.rename ODLevel "OD level"
+.knob Volume          -47.5  32.5
+.knob Treble          -28.5  32.5
+.knob Middle           -9.5  32.5
+.knob Bass              9.5  32.5
+.knob "Clean master"   28.5  32.5
+.knob Presence         47.5  32.5
+.knob "OD trim"       -47.5  11.5
+.knob Drive           -28.5  11.5
+.knob "OD treble"      -9.5  11.5
+.knob "OD middle"       9.5  11.5
+.knob "OD bass"        28.5  11.5
+.knob "OD level"       47.5  11.5
+.knob Channel         -47.5 -10.5
+.switch Load 28.5 -10.5 "Speaker" "Speaker" "Resistor" "Green Beret" "Veteran 30" "Jensen P12R" "Jensen C12N"
+.switch Cabinet 47.5 -10.5 "Open back" "Open back" "Closed back"
+.circuit "dumble-ods-1997.cir"
+
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 6.7 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
+* The .cir has an 8 ohm resistor there. GLOAD takes its current away again, so that file can stay as it is.
+.only Load "Speaker"
+GLOAD 0 spk spk 0 0.125
+RSP1 spk spa 6.7
+LSP1 spa spb 600u
+RSP2 spa spb 24
+RSP3 spb 0 35
+LSP2 spb 0 15m
+CSP1 spb 0 187u
+* Four speakers from their makers' data, in a cabinet of two, 38 litres each. LSP3 is the spring of the air in it, CSP2 the mass of the air in the open back, which SCAB closes.
+.only Load "Green Beret"
+GLOAD 0 spk spk 0 0.125
+RSP1 spk spa 8.05
+LSP1 spa spb 340u
+RSP2 spa spb 13.6
+RSP3 spb 0 56.8
+LSP2 spb 0 7.57m
+CSP1 spb 0 232u
+LSP3 spb box 15.3m
+RSP4 spb box 212
+CSP2 box 0 120u
+RSP5 box 0 56.5
+SCAB box 0 Cabinet "Closed back"
+.only Load "Veteran 30"
+GLOAD 0 spk spk 0 0.125
+RSP1 spk spa 7.99
+LSP1 spa spb 350u
+RSP2 spa spb 14
+RSP3 spb 0 124
+LSP2 spb 0 17.2m
+CSP1 spb 0 178u
+LSP3 spb box 19.7m
+RSP4 spb box 231
+CSP2 box 0 93.4u
+RSP5 box 0 72.7
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen P12R"
+GLOAD 0 spk spk 0 0.125
+RSP1 spk spa 6.05
+LSP1 spa spb 500u
+RSP2 spa spb 20
+RSP3 spb 0 31.6
+LSP2 spb 0 4.81m
+CSP1 spb 0 906u
+LSP3 spb box 3.43m
+RSP4 spb box 38.2
+CSP2 box 0 537u
+RSP5 box 0 12.6
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen C12N"
+GLOAD 0 spk spk 0 0.125
+RSP1 spk spa 6.05
+LSP1 spa spb 900u
+RSP2 spa spb 36
+RSP3 spb 0 38.6
+LSP2 spb 0 7.22m
+CSP1 spb 0 298u
+LSP3 spb box 12.2m
+RSP4 spb box 157
+CSP2 box 0 151u
+RSP5 box 0 44.9
+SCAB box 0 Cabinet "Closed back"
+.always

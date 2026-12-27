@@ -1,0 +1,306 @@
+* Friedman BE-100, second version, REV 1.5: Clean, BE and HBE, 4 x EL34, output transformer, into 8 ohm.
+* Read from a drawing dated 3 May 2014 ("Layout by Equinox", "Drawing by Patrice Frey"), redrawn from an amp, not Friedman's own.
+* Part names are the drawing's, with a P in front of the pots' (VR1 to VR9). BE goes straight into V2A; HBE puts V1A in front of it; Clean is V1A, its own tone controls and V1B.
+* The tubes of the channels that are not playing are left out and their supply current kept (RIDLE), so the plugin only works on what is heard.
+*
+* The drawing leaves these out, so they are estimates:
+* - The output transformer. 1.7k plate to plate, as in a 100 W Marshall with the same tubes; 10 H and 30 ohm per half, 20 mH of leakage.
+* - The supply. 468 V at idle, as measured in a JCM800 (mhuss.com), behind 120 ohm: 83 ohm for what 50 uF loses between 60 Hz peaks, the rest the
+*   windings. So it sags, but it has no hum. The choke is 5 H, as Hammond lists for the JCM800, and 100 ohm.
+* - The bias. -44 V, for about 37 mA in each EL34.
+* - The clean volume pot, 1M log, and the taper of Gain, log. They have no value and no letter in the drawing.
+* - The saturation clipper: 8 V, of which 7.4 V is the reverse breakdown of an MPSA06's emitter. The data sheet promises at least 4 V.
+* - Which way the Presence and C45 switch turn. The drawing does not mark it: here up is more treble, and C45 "On" is the brighter position.
+* Known differences from the real amp:
+* - The effects loop is switched to bypass, as its switch can do. Its two transistors only draw their current, 2.1 mA.
+* - In HBE the clean controls load V1A, as they do in the amp, but the grid of V1B and the Bright switch do not.
+* - The line output is left out. The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
+.pedal "BE-100"
+.version 1
+.about "Whole amp with its three channels, into an 8 ohm speaker or resistor; needs a cabinet after it"
+.size 119 100
+.led 0 -9
+.foot 0 -39
+.volts 5 480
+.knob Gain            -47.5  35.5  0.39
+.knob Treble          -28.5  35.5  0.5
+.knob Middle           -9.5  35.5  0.5
+.knob Bass              9.5  35.5  0.39
+.knob Master           28.5  35.5  0.299
+.knob Presence         47.5  35.5  0.5
+.knob "Clean volume"  -24    11.5  0.39
+.knob "Clean treble"    0    11.5  0.39
+.knob "Clean bass"     24    11.5  0.39
+.switch Channel       -47.5 -10.5  "BE"   "Clean" "BE" "HBE"
+.switch Fat           -28.5 -10.5  "Off"  "Off" "On"
+.switch C45            -9.5 -10.5  "Off"  "Off" "On"
+.switch Sat             9.5 -10.5  "Off"  "Off" "On"
+.switch Voice          28.5 -10.5  "Off"  "500p" "Off" "470u"
+.switch Bright         47.5 -10.5  "Off"  "100p" "Off" "220p"
+.switch Load -40 -35 "Speaker" "Speaker" "Resistor" "Green Beret" "Veteran 30" "Jensen P12R" "Jensen C12N"
+.switch Cabinet 40 -35 "Closed back" "Open back" "Closed back"
+.in in
+.out spk
+
+* 12AX7/ECC83: Dempwolf and Zolzer, "A physically-motivated triode model for circuit simulations", DAFx-11, table 1, RSD-1
+.model ecc83 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* EL34: as in marshall-jcm800-2203.cir. Two in parallel, as one tube with KG1, KG2 and RGK halved
+.model el34pair PENTODE(MU=11.55 EX=1.35 KG1=325.1 KG2=710 KP=51.85 KVB=25.4 VS1=8 RGK=500 VG=1 KN=1)
+.model be D(IS=1e-14)
+
+* ---- V1A: first tube of Clean and HBE. Clean takes its signal from the middle of the plate load ----
+.only Channel "Clean" "HBE"
+R1 in 0 1Meg
+R2 in g1a 33k
+U1A a1a g1a k1a ecc83
+R3 m1 a1a 100k
+C8 m1 a1a 500p
+R9 d m1 220k
+R4 k1a 0 2.7k
+C5 k1a 0 .68u
+C3 a1a c3 2.2n
+R5 c3 h 1Meg
+R6 h 0 68k
+* interelectrode capacitances of a 12AX7 half, grid to plate and grid to cathode
+CGP1A g1a a1a 1.7p
+CGK1A g1a k1a 1.6p
+* clean tone controls and volume
+C10 m1 ct 50p
+R25 m1 cs 100k
+C7 cs cb 22n
+C2 cs cm 22n
+PVR2 cb cw ct 1Meg 15A "Clean treble"
+PVR1 cb cm 0 250k 15A "Clean bass"
+R42 cm 0 10k
+PVR3 0 cv cw 1Meg 15A "Clean volume"
+
+* ---- V1B, clean ----
+.only Channel "Clean"
+C11 b220 cw 220p
+S4A b220 cv Bright "220p"
+S4B b220 cw Bright "100p" "Off"
+C12 b100 cw 100p
+S4C b100 cv Bright "100p"
+S4D b100 cw Bright "220p" "Off"
+U1B a1b cv k1b ecc83
+R12 d a1b 100k
+R14 k1b 0 820
+C21 k1b 0 10u
+C9 a1b c9 22n
+R15 c9 mix 470k
+R22 mix 0 470k
+CGP1B cv a1b 1.7p
+CGK1B cv k1b 1.6p
+RIDLE2 d 0 253k
+RIDLE3 c 0 100k
+
+.only Channel "BE"
+RIDLE1A d 0 626k
+R11B in 0 10Meg
+R7B in g2a 33k
+.only Channel "HBE"
+R11H h 0 10Meg
+R7H h g2a 33k
+.only Channel "BE" "HBE"
+RIDLE1B d 0 235k
+
+* ---- V2A, Fat and C45 ----
+U2A a2a g2a k2a ecc83
+R17 m2 a2a 100k
+C13 m2 a2a 500p
+R18 d m2 220k
+R10 k2a 0 2.7k
+C20 k2a 0 .68u
+CGP2A g2a a2a 1.7p
+CGK2A g2a k2a 1.6p
+C14 a2a n 2.2n
+C15 fat n 22n
+S9A fat a2a Fat "On"
+S9B fat n Fat "Off"
+R19 n p1 68k
+S2A p1 p C45 "Off"
+R16 p2 0 68k
+S8A p p2 C45 "Off"
+R20 n p3 560k
+C16 n p3 680p
+S2B p3 p C45 "On"
+R26 p4 0 220k
+S8B p p4 C45 "On"
+
+* ---- V2B and Gain ----
+R23 p g2b 33k
+U2B a2b g2b k2b ecc83
+R21 d a2b 100k
+R24 k2b 0 2.7k
+C17 k2b 0 .68u
+CGP2B g2b a2b 1.7p
+CGK2B g2b k2b 1.6p
+C19 a2b gt 2.2n
+PVR4 0 gw gt 1Meg 15A Gain
+R30 gw g3a 470k
+C26 gw g3a 500p
+R28 g3a 0 470k
+
+* ---- V3A, V3B (cathode follower) and Voice ----
+U3A a3a g3a k3a ecc83
+R27 c a3a 100k
+C27 c a3a 500p
+R29 k3a 0 820
+C24 k3a 0 .68u
+CGP3A g3a a3a 1.7p
+CGK3A g3a k3a 1.6p
+C43 k3a v470 470u
+S3A v470 0 Voice "470u"
+S3B v470 k3a Voice "500p" "Off"
+U3B c a3a cf ecc83
+R31 cf 0 100k
+C42 cf v500 500p
+S3C v500 0 Voice "500p"
+S3D v500 cf Voice "470u" "Off"
+
+* ---- Sat: two MPSA06 with their emitters joined, from base to base. One conducts forwards, the other breaks down backwards ----
+S7A cf s1 Sat "On"
+S7B s1 0 Sat "Off"
+R33 s1 s2 10k
+C25 s2 s3 100n
+R38 s3 0 1Meg
+DZ1 s3 zp be
+VZ1 zp 0 7.4
+DZ2 zn s3 be
+VZ2 zn 0 -7.4
+
+* ---- tone controls and Master ----
+C4 cf tt 500p
+R8 cf ts 33k
+C1 ts tb 22n
+C6 ts tm 22n
+PVR6 tb tw tt 250k B Treble
+PVR8 tn tb tb 1Meg 15A Bass
+PVR7 0 tm tn 25k B Middle
+R59 tw mt 220k
+R32 mt 0 1Meg
+PVR5 0 mix mt 1Meg 15A Master
+.always
+
+* ---- phase inverter V4, with Presence in the feedback ----
+C31 mix g4a 22n
+R37 g4a tail 1Meg
+R41 g4b tail 1Meg
+C35 g4b fb .1u
+U4A a4a g4a k4 ecc83
+U4B a4b g4b k4 ecc83
+CGP4A g4a a4a 1.7p
+R39 k4 tail 470
+R40 tail fb 10k
+PVR9 0 pw fb 5k B Presence
+C33 pw 0 .1u
+R36 b a4a 82k
+R35 b a4b 100k
+C32 a4a a4b 100p
+C18 a4a ga 22n
+C34 a4b gb 22n
+
+* ---- output tubes V5 to V8, fixed bias. In each pair one grid is fed directly and one through 1.5k (R66, R67): as one tube with its 500 ohm of grid, 214 ohm ----
+R44 ga bias 220k
+R45 gb bias 220k
+VBIAS bias 0 -44
+R66 ga g57 214
+R67 gb g68 214
+RSC57 a s57 500
+RSC68 a s68 500
+U57 pla g57 s57 0 el34pair
+U68 plb g68 s68 0 el34pair
+* Output transformer, ratio per half sqrt(1700/8)/2 = 7.289, leakage on the secondary: 20 mH / 14.58^2
+RWA pla nta 30
+LMA ht nta 10
+VTA nta tta 0
+ETA tta ht nlk 0 7.289
+FTA nlk 0 VTA -7.289
+RWB plb ntb 30
+LMB ntb ht 10
+VTB tbb ntb 0
+ETB ht tbb nlk 0 7.289
+FTB nlk 0 VTB -7.289
+LLK nlk spk 94u
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 6.7 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
+.only Load "Speaker"
+RSP1 spk spa 6.7
+LSP1 spa spb 600u
+RSP2 spa spb 24
+RSP3 spb 0 35
+LSP2 spb 0 15m
+CSP1 spb 0 187u
+.only Load "Resistor"
+RLOAD spk 0 8
+* Four speakers from their makers' data, in a cabinet of two, 38 litres each. LSP3 is the spring of the air in it, CSP2 the mass of the air in the open back, which SCAB closes.
+.only Load "Green Beret"
+RSP1 spk spa 8.05
+LSP1 spa spb 340u
+RSP2 spa spb 13.6
+RSP3 spb 0 56.8
+LSP2 spb 0 7.57m
+CSP1 spb 0 232u
+LSP3 spb box 15.3m
+RSP4 spb box 212
+CSP2 box 0 120u
+RSP5 box 0 56.5
+SCAB box 0 Cabinet "Closed back"
+.only Load "Veteran 30"
+RSP1 spk spa 7.99
+LSP1 spa spb 350u
+RSP2 spa spb 14
+RSP3 spb 0 124
+LSP2 spb 0 17.2m
+CSP1 spb 0 178u
+LSP3 spb box 19.7m
+RSP4 spb box 231
+CSP2 box 0 93.4u
+RSP5 box 0 72.7
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen P12R"
+RSP1 spk spa 6.05
+LSP1 spa spb 500u
+RSP2 spa spb 20
+RSP3 spb 0 31.6
+LSP2 spb 0 4.81m
+CSP1 spb 0 906u
+LSP3 spb box 3.43m
+RSP4 spb box 38.2
+CSP2 box 0 537u
+RSP5 box 0 12.6
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen C12N"
+RSP1 spk spa 6.05
+LSP1 spa spb 900u
+RSP2 spa spb 36
+RSP3 spb 0 38.6
+LSP2 spb 0 7.22m
+CSP1 spb 0 298u
+LSP3 spb box 12.2m
+RSP4 spb box 157
+CSP2 box 0 151u
+RSP5 box 0 44.9
+SCAB box 0 Cabinet "Closed back"
+.always
+* feedback from the tap in use
+R51 spk nfb 220k
+C36 spk nfb 4.7n
+R50 nfb fb 47k
+
+* ---- supplies: ht feeds the output transformer, a the screens, b the phase inverter and the loop, c V3, d V1 and V2 ----
+VHT src 0 489
+RHT src ht 120
+C37 ht 0 50u
+LCH ht ch 5
+RCH ch a 100
+C47 a 0 16.5u
+R69 a 0 200k
+R68 a 0 552k
+R53 a b 14.7k
+C30 b 0 100u
+ILOOP b 0 2.1m
+R43 b c 10k
+C29 c 0 22u
+R34 c d 10k
+C28 d 0 22u

@@ -1,0 +1,163 @@
+* Boss BF-2 flanger, 1980. From madbean's Fraudhacker 2024, page 14, a copy of the BF-2's circuit: https://www.madbeanpedals.com/projects/_folders/FilterMod/pdf/Fraudhacker24.pdf
+* That one switches with a relay, so the BF-2's own electronic switch and the buffer behind it are not here.
+.pedal "BF-2"
+.version 1
+.about "Flanger from 1980, 1 to 10 ms"
+.led 0 47
+.foot 0 -45.1
+*      name      x mm   y mm  start
+.knob  Manual   -22.86  31.75 0.5
+.knob  Depth     -7.62  31.75 0.7
+.knob  Rate       7.62  31.75 0.474
+.knob  Res       22.86  31.75 0.701
+.in SRC
+.out OUT
+
+.model 2N5088 NPN IS=5.9e-15 BF=1120 VAF=62 IKF=15m ISE=5.9e-15 NE=1.39 RB=10 RC=1.6 CJE=5p CJC=4p TF=.82n TR=5n
+.model 1N914 D IS=2.52n N=1.752 RS=.568 CJO=4p M=.4 TT=20n
+.model MN3207 BBD STAGES=1024 SMEAR=.15 K2=.016 K3=.09 FULL=.479 BASE=.7m SCALE=141n
+
+* Supplies: the battery behind its diode, and the 5 V regulator standing on another one
+VCC VC 0 8.8
+VDD VD 0 5.6
+R52 VC VB 33k
+R53 VB 0 33k
+C35 VB 0 33u
+
+* Input, with the treble lifted
+RSOURCE SRC IN 1k
+R1 IN 0 1Meg
+R2 IN IN2 1k
+C1 IN2 B1 47n
+R3 B1 VB 470k
+Q1 VC B1 E1 2N5088
+R4 E1 0 10k
+C2 E1 N1 1u
+R5 N1 M1 47k
+C3 N1 N1T 6.8n
+R6 N1T M1 10k
+R7 M1 PRE 47k
+C4 M1 PRE 100p
+R8 VB P1 10k
+XIC1B P1 M1 PRE VC 0 NJM4558
+
+* Dry and delayed sound together, with the treble taken back
+R9 PRE M2 47k
+R11 M2 MIX 47k
+C5 M2 MIX 100p
+C6 M2 M2T 6.8n
+R10 M2T MIX 10k
+XIC1A VB M2 MIX VC 0 NJM4558
+R12 MIX MIX2 470
+C7 MIX2 OUT 1u
+R13 OUT 0 100k
+RLOAD OUT 0 1Meg
+
+* Into the delay chip: limiter and low-pass
+R15 PRE N2 82k
+R14 PRE N2T 220k
+C8 N2T N2 220p
+C9 N2 M3 47n
+R17 M3 LIM 47k
+R16 M3 LIMD 4.7k
+D1 LIMD LIM 1N914
+D2 LIM LIMD 1N914
+R18 VB P3 10k
+XIC2A P3 M3 LIM VC 0 NJM4558
+R19 LIM F1 10k
+R20 F1 B2 10k
+C10 F1 E2 12n
+C11 B2 0 150p
+Q2 VC B2 E2 2N5088
+R21 E2 0 10k
+C12 E2 BBDIN 33n
+R22 BBDIN 0 100k   ; the bias trim behind it only centres the chip, which the model is by itself
+
+* The delay chip. The current through VCLOCK drives its clock.
+A1 BBDOUT 0 BBDIN 0 MN3207 BY=VCLOCK
+R23 BBDOUT 0 56k
+
+* Out of the delay chip: two low-passes
+C14 BBDOUT F2 33n
+R24 F2 VB 330k
+R25 F2 F3 10k
+C15 F3 0 3.9n
+R26 F3 F4 10k
+C16 F4 E3 8.2n
+R27 F4 B3 10k
+C17 B3 0 330p
+Q3 VC B3 E3 2N5088
+R28 E3 0 10k
+C18 E3 F5 220n
+R29 F5 F6 47k
+C19 F6 0 1n
+R31 F6 WETO 47k
+R30 F6 M4 22k
+C20 M4 WETO 150p
+XIC2B VB M4 WETO VC 0 NJM4558
+C21 WETO WET 220n
+R32 WET M2 27k
+
+* Resonance: back into the limiter
+C22 WET RES_H 47n
+PRES 0 RES_W RES_H 50k 15C Res
+C23 RES_W RES_T 47n
+RT1 RES_T RES_R 9k   ; trim, 22k: with less than this, Res fully up whistles by itself
+R33 RES_R M3 39k
+
+* Sweep
+R34 VD VREF 10k
+R35 VREF 0 10k
+C24 VREF 0 47u
+R36 VREF MS 100k
+C25 MS SQR 10n
+R38 PS SQR 220k
+R37 PS TRI 180k
+XIC5B PS MS SQR VD 0 TL022
+PRATE RATE RATE SQR 250k 15C Rate
+R39 RATE MT 1.5k
+C26 MT TRI 16.5u   ; two of 33u back to back
+XIC5A VREF MT TRI VD 0 TL022
+
+* Manual, Depth and the current for the clock
+PMANUAL 0 MAN_W VD 50k B Manual
+R40 MAN_W B4 68k
+R41 VD B4 150k
+R42 B4 0 470k
+Q4 VD B4 E4 2N5088
+R43 E4 0 4.7k
+PDEPTH E4 DEP_W TRI 50k B Depth
+R44 DEP_W B6 220k
+C28 B6 0 22u
+R45 B6 B7 4.7k
+Q7 B7 B7 0 2N5088
+R46 VD B7 580k   ; 330k and the clock trim
+Q6 C6 B6 0 2N5088
+VCLOCK VPIN C6 0
+VOX VPIN 0 2.5
+
+.subckt NJM4558 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 5.305e-11
+Vhigh vcc top 1.8
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.8
+Dlow bottom stage opamp_limit
+Gout 0 out stage out .01
+.ends
+.model opamp_limit D IS=1e-14 N=1
+
+* Its bandwidth is lowered, so that the sweep turns round over several samples
+.subckt TL022 plus minus out vcc vee
+Rin plus minus 2Meg
+Ggain 0 stage plus minus 200
+Rgain stage 0 1k
+Cgain stage 0 1.6m
+Vhigh vcc top 1.3
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.3
+Dlow bottom stage opamp_limit
+Gout 0 out stage out .01333
+.ends

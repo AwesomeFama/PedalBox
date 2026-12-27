@@ -1,0 +1,209 @@
+* Marshall JCM800 2204, 50 W with master volume, 2 x EL34, output transformer, into 8 ohm.
+* Read from Marshall's drawings 2204 PREM (issue 4, May 1988) and 2204 PWR (issues 1 and 2, 1988 and 1989),
+*   https://www.drtube.com/schematics/marshall/2204prem.gif and 2204pwrm.gif
+* Input: "High" goes through all of the preamp, "Low" skips the first tube. That tube is then left out, and its supply current kept (RIDLE).
+*
+* The drawings leave these out, so they are estimates:
+* - The output transformer (Marshall's 789-139). 3.4k plate to plate, twice that of the 100 W amp with twice the tubes; 10 H and 50 ohm per half,
+*   20 mH of leakage.
+* - The supply. 468 V at idle, as measured in this amp (mhuss.com/MyJCM), behind 125 ohm: 50 ohm for what 100 uF loses between 50 Hz peaks, the
+*   rest the windings. So it sags, but it has no hum. The choke is 5 H, as Hammond lists for the JCM800, and 100 ohm.
+* - The bias. -44 V, for about 37 mA in each EL34. Marshall leaves it to a trimmer.
+* - The tapers: Gain, Master and Bass log, the others linear.
+* Known differences from the real amp:
+* - The feedback comes from the 4 ohm tap, here 0.707 of the voltage on the 8 ohm load.
+* - A chart measured in an amp of May 1983 (mhuss.com/MyJCM/JCM800_2204.gif) has one 10k more, between the phase inverter and V2, so its first tubes run
+*   on 334 and 348 V, not 377 and 389.
+* - The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
+.pedal "JCM800 2204"
+.version 1
+.about "Whole 50 W master volume amp, into an 8 ohm speaker or resistor; needs a cabinet after it"
+.size 119 94
+.led 0 -9
+.foot 0 -36
+.volts 5 840
+.knob Presence     -47.5 26 0.5
+.knob Bass         -28.5 26 0.39
+.knob Middle        -9.5 26 0.5
+.knob Treble         9.5 26 0.5
+.knob Master        28.5 26 0.299
+.knob Gain          47.5 26 0.39
+.switch Input -28.5 -10.5 "High" "Low" "High"
+.switch Load 28.5 -10.5 "Speaker" "Speaker" "Resistor" "Green Beret" "Veteran 30" "Jensen P12R" "Jensen C12N"
+.switch Cabinet 47.5 -10.5 "Closed back" "Open back" "Closed back"
+.in in
+.out spk
+
+* 12AX7/ECC83: Dempwolf and Zolzer, "A physically-motivated triode model for circuit simulations", DAFx-11, table 1, RSD-1
+.model ecc83 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* EL34: as in marshall-jcm800-2203.cir
+.model el34 PENTODE(MU=11.55 EX=1.35 KG1=650.2 KG2=1420 KP=51.85 KVB=25.4 VS1=8 RGK=1e3 VG=1 KN=1)
+
+* ---- V1A, first tube of the High input ----
+R1 in 0 1Meg
+.only Input "High"
+R2 in g1a 68k
+U1A a1a g1a k1a ecc83
+R3 b1 a1a 100k
+R4 k1a 0 2.7k
+C1 k1a 0 .68u
+C2 a1a k1a 100p
+* interelectrode capacitances of a 12AX7 half, grid to plate and grid to cathode
+CGP1A g1a a1a 1.7p
+CGK1A g1a k1a 1.6p
+C3 a1a p 22n
+.only Input "Low"
+RLOW in p 1
+RIDLE b1 0 430k
+.always
+
+* ---- Gain (Marshall's Preamp Volume) and V1B ----
+R5 p pt 470k
+C4 p pt 470p
+PGAIN 0 g1b pt 1Meg 15A Gain
+C5 pt g1b 1n
+U1B a1b g1b k1b ecc83
+R7 b1 a1b 100k
+R6 k1b 0 10k
+CGP1B g1b a1b 1.7p
+CGK1B g1b k1b 1.6p
+C7 a1b n 22n
+R10 n g2 470k
+C8 n g2 470p
+R11 g2 0 470k
+
+* ---- V2: gain and cathode follower ----
+U2A a2 g2 k2 ecc83
+R12 b2 a2 100k
+R13 k2 0 820
+CGP2A g2 a2 1.7p
+CGK2A g2 k2 1.6p
+U2B b2 a2 cf ecc83
+R14 cf 0 100k
+
+* ---- tone controls and Master ----
+C10 cf tt 470p
+R15 cf ts 33k
+C11 ts tb 22n
+C12 ts mm 22n
+PTREBLE tb tw tt 220k B Treble
+PBASS tm tb tb 1Meg 15A Bass
+PMIDDLE 0 mm tm 22k B Middle
+PMASTER 0 mw tw 1Meg 15A Master
+
+* ---- phase inverter V3, with Presence in the feedback ----
+C9 mw g3a 22n
+R16 g3a tail 1Meg
+R17 g3b tail 1Meg
+C15 g3b fb .1u
+U3A a3a g3a k3 ecc83
+U3B a3b g3b k3 ecc83
+CGP3A g3a a3a 1.7p
+R18 k3 tail 470
+R19 tail fb 10k
+R23 fb 0 4.7k
+PPRESENCE pw pw fb 22k B Presence
+C17 pw 0 .1u
+ENFB tap 0 spk 0 .7071
+R22 tap fb 100k
+R20 b2 a3a 82k
+R21 b2 a3b 100k
+C13 a3a ga 22n
+C14 a3b gb 22n
+C18 ga gb 47p
+
+* ---- output tubes V4 and V5, fixed bias ----
+VBIAS bias 0 -44
+R24 ga bias 220k
+R25 gb bias 220k
+R26 ga g4 5.6k
+R27 gb g5 5.6k
+R28 a s4 1k
+R30 a s5 1k
+U4 pla g4 s4 0 el34
+U5 plb g5 s5 0 el34
+* Output transformer, ratio per half sqrt(3400/8)/2 = 10.308, leakage on the secondary: 20 mH / 20.62^2
+RWA pla nta 50
+LMA ht nta 10
+VTA nta tta 0
+ETA tta ht nlk 0 10.308
+FTA nlk 0 VTA -10.308
+RWB plb ntb 50
+LMB ntb ht 10
+VTB tbb ntb 0
+ETB ht tbb nlk 0 10.308
+FTB nlk 0 VTB -10.308
+LLK nlk spk 47u
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 6.7 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
+.only Load "Speaker"
+RSP1 spk spa 6.7
+LSP1 spa spb 600u
+RSP2 spa spb 24
+RSP3 spb 0 35
+LSP2 spb 0 15m
+CSP1 spb 0 187u
+.only Load "Resistor"
+RLOAD spk 0 8
+* Four speakers from their makers' data, in a cabinet of two, 38 litres each. LSP3 is the spring of the air in it, CSP2 the mass of the air in the open back, which SCAB closes.
+.only Load "Green Beret"
+RSP1 spk spa 8.05
+LSP1 spa spb 340u
+RSP2 spa spb 13.6
+RSP3 spb 0 56.8
+LSP2 spb 0 7.57m
+CSP1 spb 0 232u
+LSP3 spb box 15.3m
+RSP4 spb box 212
+CSP2 box 0 120u
+RSP5 box 0 56.5
+SCAB box 0 Cabinet "Closed back"
+.only Load "Veteran 30"
+RSP1 spk spa 7.99
+LSP1 spa spb 350u
+RSP2 spa spb 14
+RSP3 spb 0 124
+LSP2 spb 0 17.2m
+CSP1 spb 0 178u
+LSP3 spb box 19.7m
+RSP4 spb box 231
+CSP2 box 0 93.4u
+RSP5 box 0 72.7
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen P12R"
+RSP1 spk spa 6.05
+LSP1 spa spb 500u
+RSP2 spa spb 20
+RSP3 spb 0 31.6
+LSP2 spb 0 4.81m
+CSP1 spb 0 906u
+LSP3 spb box 3.43m
+RSP4 spb box 38.2
+CSP2 box 0 537u
+RSP5 box 0 12.6
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen C12N"
+RSP1 spk spa 6.05
+LSP1 spa spb 900u
+RSP2 spa spb 36
+RSP3 spb 0 38.6
+LSP2 spb 0 7.22m
+CSP1 spb 0 298u
+LSP3 spb box 12.2m
+RSP4 spb box 157
+CSP2 box 0 151u
+RSP5 box 0 44.9
+SCAB box 0 Cabinet "Closed back"
+.always
+
+* ---- supplies: ht feeds the output transformer, a the screens, b2 the phase inverter and V2, b1 V1 ----
+VHT src 0 480
+RHT src ht 125
+C23 ht 0 100u
+LCH ht ch 5
+RCH ch a 100
+C22 a 0 100u
+R29 a b2 10k
+C20 b2 0 50u
+R8 b2 b1 10k
+C21 b1 0 50u

@@ -1,0 +1,194 @@
+* Power amp of the Mesa/Boogie Dual Rectifier Solo Head: phase inverter, 4 x 6L6GC and output transformer, into 8 ohm. It goes after a preamp.
+* The same circuit as in "Mesa Dual Rectifier", from C28 on, and with the same estimates of the output transformer and the supply; they are described there.
+* From Mesa's drawing of May 1993, page 2, https://el34world.com/charts/Schematics/files/Mesa_boogie/Boogie_dualrectifier.pdf
+*
+* Mode is the feedback around the power amp, which the amp switches with its channels: none in Orange Modern and Red Normal ("Modern"),
+*   through 47k in Orange Normal and Red Vintage ("Vintage"), and through half of that in Orange Clean ("Clean").
+* Presence is Orange's. It works on the feedback, so in Modern it does next to nothing. Red's is a part of the preamp.
+* Rectifier: silicon diodes, or the two 5U4s, which give less voltage that sags more.
+* Preamp sets how many volts digital full scale means at the input. Each preamp in this box has its own, the second number of its .volts line, and
+*   E1 is that number over 5. "Pedal" is 5 V, for a guitar or a pedal straight in. python check.py tubes compares these with the preamps' files.
+* Volume is not in the amp: a 1M pot in front, which does nothing at full.
+*
+* Estimates of this file:
+* - RIDLE stands for the 8.5 mA that the amp's own preamp and effects loop take from the inverter's supply.
+* - RPRE, 100k, stands for the tone controls and the Master in front, which weaken as soon as the inverter's grid draws current. The preamps' files give
+*   their volts as if nothing were connected.
+* Known differences from the real amp:
+* - The primary is at Bold, and the bias at 6L6.
+* - The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
+.pedal "Dual Rectifier Power Amp"
+.version 1
+.about "Power amp of the Dual Rectifier, 4 x 6L6. Put it after a preamp and pick that preamp; needs a cabinet after it"
+.size 141 100
+.led 0 -6
+.foot 0 -39
+.volts 5 1150
+.knob Volume       -47 26 1
+.knob Presence      47 26 0.5
+.switch Preamp       0 26 "JCM800" "JCM800" "JCM2000" "Rockerverb" "Bassman" "Figment" "Mofeta" "IVP" "TTTSNB" "Pedal"
+.switch Mode -55 -6.5 "Modern" "Modern" "Vintage" "Clean"
+.switch Rectifier -28 -6.5 "Silicon" "Silicon" "Tubes"
+.switch Load 33 -6.5 "Speaker" "Speaker" "Resistor" "Green Beret" "Veteran 30" "Jensen P12R" "Jensen C12N"
+.switch Cabinet 55 -6.5 "Closed back" "Open back" "Closed back"
+.in in
+.out spk
+
+* 12AX7/ECC83: Dempwolf and Zolzer, "A physically-motivated triode model for circuit simulations", DAFx-11, table 1, RSD-1
+.model ecc83 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* 6L6GC: ours, fitted to the curves of General Electric's data sheet ET-T1515A of 1959, plates and screens; two in parallel. Koren's formula has a softer knee than theirs
+.model tube6l6pair PENTODE(MU=10.4 EX=1.248 KG1=392.6 KG2=2177 KP=37.12 KVB=35.19 VS1=4.4 RGK=5e2 VG=1 KN=1)
+
+* ---- volts of the preamp in front ----
+RIN in 0 1Meg
+.only Preamp "JCM800"
+E1 m 0 in 0 16
+.only Preamp "JCM2000"
+E1 m 0 in 0 90
+.only Preamp "Rockerverb"
+E1 m 0 in 0 20
+.only Preamp "Bassman"
+E1 m 0 in 0 92
+.only Preamp "Figment"
+E1 m 0 in 0 19.4
+.only Preamp "Mofeta"
+E1 m 0 in 0 3.2
+.only Preamp "IVP"
+E1 m 0 in 0 1.6
+.only Preamp "TTTSNB"
+E1 m 0 in 0 .6
+.only Preamp "Pedal"
+E1 m 0 in 0 1
+.always
+PVOLUME 0 w m 1Meg 15A Volume
+RPRE w mv 100k
+
+* ---- phase inverter, Presence, and feedback from the 8 ohm tap ----
+C28 mv g5b 20n
+R214 g5b tail 1Meg
+R213 g5a tail 1Meg
+U5B a5b g5b k5 ecc83
+U5A a5a g5a k5 ecc83
+CGP5B g5b a5b 1.7p
+CGK5B g5b k5 1.6p
+CGP5A g5a a5a 1.7p
+CGK5A g5a k5 1.6p
+R341 k5 tail 470
+R353 tail fb 10k
+R372 fb 0 4.7k
+C40 fb g5a .1u
+C52 fb pr .1u
+PPRESENCE pr pr 0 25k B Presence
+.only Mode "Vintage" "Clean"
+C51 spk f1 .1u
+R276 f1 fb 47k
+.only Mode "Clean"
+R275 f1 fb 47k
+.always
+R281 c a5b 82k
+C1 c a5b 120p
+R104 c a5a 90k
+C2 c a5a 120p
+C3 a5b a5a 75p
+C34 a5b ga 47n
+C35 a5a gb 47n
+
+* ---- output tubes, fixed bias. Each pair is one tube with twice the current, and half of the stoppers (1.5k) and screen resistors (1k) ----
+VBIAS bias 0 -51
+R223 ga bias 220k
+R222 gb bias 220k
+RSTOPA ga g67 750
+RSTOPB gb g89 750
+RSCA b s67 500
+RSCB b s89 500
+U67 pla g67 s67 0 tube6l6pair
+U89 plb g89 s89 0 tube6l6pair
+* Output transformer, ratio per half sqrt(2200/8)/2 = 8.292, leakage on the secondary: 20 mH / 16.58^2
+RWA pla nta 30
+LMA a nta 10
+VTA nta tta 0
+ETA tta a nlk 0 8.292
+FTA nlk 0 VTA -8.292
+RWB plb ntb 30
+LMB ntb a 10
+VTB tbb ntb 0
+ETB a tbb nlk 0 8.292
+FTB nlk 0 VTB -8.292
+LLK nlk spk 73u
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 6.7 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured.
+.only Load "Speaker"
+RSP1 spk spa 6.7
+LSP1 spa spb 600u
+RSP2 spa spb 24
+RSP3 spb 0 35
+LSP2 spb 0 15m
+CSP1 spb 0 187u
+.only Load "Resistor"
+RLOAD spk 0 8
+* Four speakers from their makers' data, in a cabinet of two, 38 litres each. LSP3 is the spring of the air in it, CSP2 the mass of the air in the open back, which SCAB closes.
+.only Load "Green Beret"
+RSP1 spk spa 8.05
+LSP1 spa spb 340u
+RSP2 spa spb 13.6
+RSP3 spb 0 56.8
+LSP2 spb 0 7.57m
+CSP1 spb 0 232u
+LSP3 spb box 15.3m
+RSP4 spb box 212
+CSP2 box 0 120u
+RSP5 box 0 56.5
+SCAB box 0 Cabinet "Closed back"
+.only Load "Veteran 30"
+RSP1 spk spa 7.99
+LSP1 spa spb 350u
+RSP2 spa spb 14
+RSP3 spb 0 124
+LSP2 spb 0 17.2m
+CSP1 spb 0 178u
+LSP3 spb box 19.7m
+RSP4 spb box 231
+CSP2 box 0 93.4u
+RSP5 box 0 72.7
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen P12R"
+RSP1 spk spa 6.05
+LSP1 spa spb 500u
+RSP2 spa spb 20
+RSP3 spb 0 31.6
+LSP2 spb 0 4.81m
+CSP1 spb 0 906u
+LSP3 spb box 3.43m
+RSP4 spb box 38.2
+CSP2 box 0 537u
+RSP5 box 0 12.6
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen C12N"
+RSP1 spk spa 6.05
+LSP1 spa spb 900u
+RSP2 spa spb 36
+RSP3 spb 0 38.6
+LSP2 spb 0 7.22m
+CSP1 spb 0 298u
+LSP3 spb box 12.2m
+RSP4 spb box 157
+CSP2 box 0 151u
+RSP5 box 0 44.9
+SCAB box 0 Cabinet "Closed back"
+.always
+
+* ---- supplies, named as on the drawing: a feeds the output transformer, b the screens, c the phase inverter ----
+.only Rectifier "Silicon"
+VSI src 0 480
+RSI src a 140
+.only Rectifier "Tubes"
+VTU src 0 463
+RTU src a 320
+.always
+CRES a 0 110u
+LCH a ch 5
+RCH ch b 40
+C64 b 0 30u
+R502 b c 2.7k
+C63 c 0 30u
+RIDLE c 0 50k

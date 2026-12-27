@@ -34,15 +34,15 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 - The sides never mix. Each one is what the pedal gives in mono with that side's signal.
 - Chorus, phaser and tremolo swing in step on both sides, so they do not widen a mono signal.
-- It takes about 1.4 times the processor load of mono, 1.9 times at most. The heaviest in stereo, in % of one core as they start and with every knob full: the Mesa Mark IIC+ (42 and 58), the Peavey 5150 (42 and 47), the Friedman BE-100 (15 and 64), the Orange Rockerverb 50 (32 and 49, and 19 as it starts without its springs), the Roland JC-120 (34 and 40), the Hiwatt DR103 (20 and 40), the Soldano SLO-100 (32 and 38), the JCM800 (17 and 39), the Dumble ODS (17 and 38), the Trainwreck Express (25 and 31), the Uni-Vibe (30 and 30), the Mesa Dual Rectifier (24 and 26), the AC30 (20 and 27), the Sunn Model T (15 and 26), Muff-TS R4 (17 and 21) and the Desolate Fuzz (17 and 20). The Marshall 1959, 2204 and 1962 take 14 to 20 as they start, and up to 34 with every knob full and different playing on each side.
+- It takes about 1.4 times the processor load of mono, 1.9 times at most. The heaviest in stereo, in % of one core as they start and with every knob full: the Mark IIC+ (42 and 58), the 5150 (42 and 47), the BE-100 (15 and 64), the Rockerverb 50 (32 and 49, and 19 as it starts without its springs), the JC-120 (34 and 40), the DR103 (20 and 40), the SLO-100 (32 and 38), the JCM800 (17 and 39), the ODS (17 and 38), the Express (25 and 31), the Uni-Vibe (30 and 30), the Dual Rectifier (24 and 26), the AC30 (20 and 27), the Model T (15 and 26), Muff-TS R4 (17 and 21) and the Desolate Fuzz (17 and 20). The Marshall 1959, 2204 and 1962 take 14 to 20 as they start, and up to 34 with every knob full and different playing on each side.
 - **Muff-TS R4 and a whole amp fit on one track in stereo**, though REAPER runs a track's effects on one core. At 48 kHz with blocks of 128 samples, one after the other:
 
   | Muff-TS R4 into | Average, one core | Slowest block |
   |---|---|---|
-  | Marshall JCM800 | 61 % | 83 % |
-  | Vox AC30 | 51 % | 66 % |
-  | Dumble ODS | 43 % | 52 % |
-  | Fender 5E3 | 41 % | 56 % |
+  | JCM800 | 61 % | 83 % |
+  | AC30 | 51 % | 66 % |
+  | ODS | 43 % | 52 % |
+  | 5E3 | 41 % | 56 % |
 
   An amp works harder behind a fuzz than with a clean guitar, so these are more than the two loads added up. They were measured before the engine last got faster, so they may be a little lower now. REAPER itself rendered 40 s of the first two in 68 % and 56 % of real time, loading included.
 - Switching starts the pedal afresh with a 20 ms fade, which cuts off echo and reverb tails. The setting cannot be automated.
@@ -50,8 +50,8 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 **Click 2x at the bottom right for cleaner highs.** A pedal then works at twice its internal rate: 384 kHz instead of 192 in a 48 kHz project. Hard distortion makes overtones too high for any rate, and what does not fit folds back as harsh tones that are not in tune with the note. It is off at first, and works with every pedal.
 
-- With 2x the folded tones are 3 to 7 dB lower in the Trainwreck Express played hard, 5 to 7 dB in the JCM800, and 7 to 21 dB in the Silicon Bender (notes of 662 and 1249 Hz). On a clean sound there is next to nothing to hear.
-- It takes about twice the processor load; the Trainwreck Express only about 1.3 times. In stereo the Roland JC-120 takes about 61 % of a core with it and the Orange Rockerverb 50 about 57 %. With every knob full they have single blocks that take longer than they last, so they may crackle with small blocks. The Peavey 5150 takes about 76 %, the Mesa Mark IIC+ about 73 % and the Soldano SLO-100 about 54 %. The Uni-Vibe takes about 54 % and the Sunn Model T about 29 %.
+- With 2x the folded tones are 3 to 7 dB lower in the Express played hard, 5 to 7 dB in the JCM800, and 7 to 21 dB in the Silicon Bender (notes of 662 and 1249 Hz). On a clean sound there is next to nothing to hear.
+- It takes about twice the processor load; the Express only about 1.3 times. In stereo the JC-120 takes about 61 % of a core with it and the Rockerverb 50 about 57 %. With every knob full they have single blocks that take longer than they last, so they may crackle with small blocks. The 5150 takes about 76 %, the Mark IIC+ about 73 % and the SLO-100 about 54 %. The Uni-Vibe takes about 54 % and the Model T about 29 %.
 - Switching starts the pedal afresh with a 20 ms fade. It cannot be automated.
 - The project remembers it, and it stays when you change pedal. Projects from before it open with it off.
 - The delay stays 31 samples. Only at 176.4 kHz and above it goes from none to 31, and the plugin asks the host to restart it for that.
@@ -151,14 +151,14 @@ For a new revision, change `rev` and `source` in `DESIGNS` in `designs.py`, then
 - Loads in this table and the next ones are the quickest of three runs in the plugin at 48 kHz, playing a guitar chord with the knobs at their starting positions. With other programs using most of the processor they can double.
 - None of these has been compared with a built pedal.
 
-## Tube Screamer TS9 and Boss SD-1
+## TS9 and SD-1
 
 Until 2026-12-26 these played robine-spice's files, which left out both buffers and the supply and had an ideal op-amp. They are now whole circuits from drawings, with a JRC4558 on 9 V.
 
 | Pedal | Drawn from | Worst error against ngspice | Worst 1/3-octave band |
 |---|---|---|---|
-| Tube Screamer TS9 | [ElectroSmash's TS808](https://www.electrosmash.com/posts/tube-screamer-analysis/) with the TS9's two output resistors | under 0.0001 % | 0.23 dB |
-| Boss SD-1 | [Boss's own drawing](https://electricdruid.net/images/overdrive/BossSD-1SuperOverdrive.gif) | under 0.0001 % | 0.21 dB |
+| TS9 | [ElectroSmash's TS808](https://www.electrosmash.com/posts/tube-screamer-analysis/) with the TS9's two output resistors | under 0.0001 % | 0.23 dB |
+| SD-1 | [Boss's own drawing](https://electricdruid.net/images/overdrive/BossSD-1SuperOverdrive.gif) | under 0.0001 % | 0.21 dB |
 
 - **The TS9's Drive is now logarithmic**, as in the real one. In the middle it has less gain than the old linear one, and the ends are the same.
 - The real Tone pots have special tapers, steep at both ends and flat in the middle. Here they are linear, so only the ends and the middle agree.
@@ -173,12 +173,12 @@ These play robine-spice's circuit files and op-amp models unchanged ([licence](p
 
 | Pedal | Op-amp model | Worst error against ngspice | Worst 1/3-octave band | Load, mono / stereo | Compared with a real one by robine-spice |
 |---|---|---|---|---|---|
-| Marshall Blues Breaker | ideal | under 0.0001 % | 0.14 dB | 4 / 5 % | no |
-| MXR Distortion+ | 741 | under 0.0001 % | 0.01 dB | 2 / 3 % | bronze: 2 of 3 settings close |
+| Blues Breaker | ideal | under 0.0001 % | 0.14 dB | 4 / 5 % | no |
+| Distortion+ | 741 | under 0.0001 % | 0.01 dB | 2 / 3 % | bronze: 2 of 3 settings close |
 | Orange Squeezer | ideal | under 0.0001 % | 0.004 dB | 4 / 4 % | no |
-| Pro Co Rat | LM308 | 0.0001 % | 0.14 dB | 4 / 4 % | tin: 0 of 1 settings close |
-| MXR Phase 90 | ideal, oscillator with supply limits | 0.0002 % | 0.005 dB | 8 / 11 % | no |
-| Klon Centaur | TL072 | under 0.0001 % | 0.14 dB | 3 / 5 % | silver: 6 of 8 comparisons close |
+| Rat | LM308 | 0.0001 % | 0.14 dB | 4 / 4 % | tin: 0 of 1 settings close |
+| Phase 90 | ideal, oscillator with supply limits | 0.0002 % | 0.005 dB | 8 / 11 % | no |
+| Centaur | TL072 | under 0.0001 % | 0.14 dB | 3 / 5 % | silver: 6 of 8 comparisons close |
 
 - **A small error against ngspice does not mean it sounds like the pedal.** It means the plugin solves the file correctly. We have not compared any of these with a real pedal.
 - An ideal op-amp never clips. The Blues Breaker clips in its diodes instead, but where a real op-amp would run out of supply voltage, it does not.
@@ -190,25 +190,25 @@ These play robine-spice's circuit files and op-amp models unchanged ([licence](p
 
 ## Tube, MOSFET and coil pedals and amps from robine-spice
 
-These also play robine-spice's files and models unchanged, except the JCM800 Preamp and the 6V6 of the Fender 5E3. robine-spice's passes nearly twice the current of the data sheet and gave the amp 23 W at 10 % distortion. Ours is fitted to [Tung-Sol's data sheet](https://tubedata.jp/sheets/127/6/6V6GTA.pdf) and gives 15 W, which is what the real amp is rated at.
+These also play robine-spice's files and models unchanged, except the JCM800 Preamp and the 6V6 of the 5E3. robine-spice's passes nearly twice the current of the data sheet and gave the amp 23 W at 10 % distortion. Ours is fitted to [Tung-Sol's data sheet](https://tubedata.jp/sheets/127/6/6V6GTA.pdf) and gives 15 W, which is what the real amp is rated at.
 
 | Pedal | Parts | Worst error against ngspice | Worst 1/3-octave band | Load, mono / stereo | Compared with a real one by robine-spice |
 |---|---|---|---|---|---|
-| Dunlop Cry Baby | transistors and a coil | 0.0001 % | 0.02 dB | 4 / 6 % | not compared |
-| Fulltone OCD | MOSFETs, op-amps | under 0.0001 % | 0.12 dB | 3 / 5 % | 0 of 7 settings close |
+| Cry Baby | transistors and a coil | 0.0001 % | 0.02 dB | 4 / 6 % | not compared |
+| OCD | MOSFETs, op-amps | under 0.0001 % | 0.12 dB | 3 / 5 % | 0 of 7 settings close |
 | MOSFET Overdrive | MOSFETs (BS170) | under 0.0001 % | 0.02 dB | 8 / 13 % | not a copy of a pedal |
 | Bassman Preamp | 12AY7, 12AX7 | 0.0001 % | 0.03 dB | 6 / 6 % | not compared |
 | JCM800 Preamp | 12AX7 | 0.001 % | 0.04 dB | 5 / 7 % | not compared |
 | JCM2000 Preamp | 12AX7 | 0.01 % | 0.05 dB | 5 / 7 % | not compared |
 | Rockerverb Preamp | 12AX7 | 0.01 % | 0.02 dB | 5 / 8 % | 0 of 12 settings close |
-| Fender 5E3 | whole amp, 6V6, 15 W | 0.0007 % | 0.16 dB | 8 / 10 % | 0 of 9 settings close, with the old 6V6 |
-| Dumble ODS | whole amp, EL34, 50 W | 0.02 % | 0.32 dB | 15 / 19 % | not compared |
-| Vox AC30 | whole amp, EL84, 30 W | 0.0003 % | 0.03 dB | 20 / 25 % | 0 of 11 settings close |
-| Marshall JCM800 | whole amp (2203), EL34, 100 W | 0.04 % | 0.08 dB | 12 / 17 % | 0 of 7 settings close |
+| 5E3 | whole amp, 6V6, 15 W | 0.0007 % | 0.16 dB | 8 / 10 % | 0 of 9 settings close, with the old 6V6 |
+| ODS | whole amp, EL34, 50 W | 0.02 % | 0.32 dB | 15 / 19 % | not compared |
+| AC30 | whole amp, EL84, 30 W | 0.0003 % | 0.03 dB | 20 / 25 % | 0 of 11 settings close |
+| JCM800 | whole amp (2203), EL34, 100 W | 0.04 % | 0.08 dB | 12 / 17 % | 0 of 7 settings close |
 
 - **The JCM800 Preamp is corrected after Marshall's drawings** since 2026-12-26. robine-spice's file had two resistors that are not in the amp (47k and 68k), a linear Master and two smaller supply capacitors. Its [circuit file](pedals/Amps%20and%20preamps/JCM800%20Preamp/marshall-jcm800-2203-preamp.cir) lists the changes. The load is from before them.
 - **None of these is shown to sound like the real thing.** robine-spice's own comparisons with captures of the real devices mostly found them different, and we have made none.
-- **The preamps, amps and bass amps need a cabinet after them**, as an impulse response in the next plugin. A preamp can go through the [Marshall 100W Power Amp](#marshall-100w-power-amp), the [Mesa Dual Rectifier Power Amp](#mesa-dual-rectifier-power-amp), the [Fender Twin Reverb Power Amp](#fender-twin-reverb-power-amp) or the [Diezel VH4 Power Amp](#diezel-vh4-power-amp) first. The whole amps have a **Load** switch, see [Speaker or resistor](#speaker-or-resistor).
+- **The preamps, amps and bass amps need a cabinet after them**, as an impulse response in the next plugin. A preamp can go through the [100W Power Amp](#marshall-100w-power-amp), the [Dual Rectifier Power Amp](#mesa-dual-rectifier-power-amp), the [Twin Reverb Power Amp](#fender-twin-reverb-power-amp) or the [VH4 Power Amp](#diezel-vh4-power-amp) first. The whole amps have a **Load** switch, see [Speaker or resistor](#speaker-or-resistor).
 - **Volts out differ.** Each of these files says how many volts are digital full scale, chosen so that every amp starts about 6 dB louder than the dry guitar. An amp's own volume knobs start where they sound right, so turning them up still gets loud. Resting the mouse on **Out** shows the volts.
 - **The pedals start at a similar level**, between 3 dB quieter and 8 dB louder than the guitar, through their own volume knobs. At 5 V to full scale both ways they keep their real volts, so one can follow another.
 - **Extreme input costs more.** With 5 V noise or a 5 V tone at 15 kHz the whole amps can need more than a core. With the guitar 20 times louder they do not.
@@ -218,7 +218,7 @@ These also play robine-spice's files and models unchanged, except the JCM800 Pre
 
 The whole amps have a **Load** switch. **Speaker**, where they start, gives the output transformer the impedance of a 12 inch guitar speaker in its cabinet. **Resistor** gives it a plain resistor, as before. Four more positions are real speakers, and with those the **Cabinet** switch sets an open or a closed back. All of it changes what the amp puts out, not the sound of a cabinet, so an impulse response still has to follow.
 
-**The five bass amps have only Speaker and Resistor**, and their Speaker is a bass speaker: see [Ampeg B-15N](#ampeg-b-15n), [Ampeg SVT](#ampeg-svt), [Marshall 1992 Super Bass](#marshall-1992-super-bass), [Hiwatt DR201](#hiwatt-dr201) and [Acoustic 360-361](#acoustic-360-361). The rest of this section is about the guitar amps.
+**The five bass amps have only Speaker and Resistor**, and their Speaker is a bass speaker: see [B-15N](#ampeg-b-15n), [SVT](#ampeg-svt), [1992 Super Bass](#marshall-1992-super-bass), [DR201](#hiwatt-dr201) and [360-361](#acoustic-360-361). The rest of this section is about the guitar amps.
 
 A speaker's impedance rises at its resonance and in the treble, and a tube amp gives more voltage where it does. With the knobs as they start and a chord, against Resistor:
 
@@ -284,7 +284,7 @@ So the details matter about as much as which speaker it is, and mostly less. Tha
 
 ## Mofeta
 
-[PedalPCB's Mofeta](https://docs.pedalpcb.com/project/Mofeta-PedalPCB.pdf) (2021) is a Sunn Model T style preamp with JFETs in place of the tubes: two channels, a gain stage and a follower with 2N5457s, the tone controls, a phase inverter with two 2N5088s, and a TL072 around the Master. It is the whole audio circuit of the document's schematic. The guitar goes into both channels at once. Turn Brite or Normal down to play the other alone.
+[PedalPCB's Mofeta](https://docs.pedalpcb.com/project/Mofeta-PedalPCB.pdf) (2021) is a Model T style preamp with JFETs in place of the tubes: two channels, a gain stage and a follower with 2N5457s, the tone controls, a phase inverter with two 2N5088s, and a TL072 around the Master. It is the whole audio circuit of the document's schematic. The guitar goes into both channels at once. Turn Brite or Normal down to play the other alone.
 
 | | |
 |---|---|
@@ -298,7 +298,7 @@ So the details matter about as much as which speaker it is, and mostly less. Tha
 - **It can get loud.** With every knob but the trimmers up, the peaks reach 7.8 V, 4 dB over digital full scale. Turn Out down there.
 - It needs a cabinet after it, and has not been compared with a built one.
 
-## Intersound IVP
+## IVP
 
 [Aion FX's IVP Preamp](https://aionfx.com/app/files/docs/ivp_documentation.pdf) (document of October 2025) is a pedal version of the solid state preamp of 1978: Bass and Treble, four movable EQ bands, then a Clean or a Tube channel. "Tube" is an op-amp, a pair of 2N5088s and a small transformer. The **Channel** switch is the pedal's right footswitch.
 
@@ -315,9 +315,9 @@ So the details matter about as much as which speaker it is, and mostly less. Tha
 - **Set Input to High for loud signals.** Low is for guitars.
 - It needs a cabinet after it, and has not been compared with a built one.
 
-## Sunn Model T
+## Model T
 
-[This whole amp](pedals/Amps%20and%20preamps/Sunn%20Model%20T/sunn-model-t.cir) is read from [Sunn's own drawing](https://schematicheaven.net/newamps/sunn_model_t.pdf) of 1973, the first generation: two channels, 12AX7s, four 6550s, 150 W into 4 ohm. The guitar goes into both channels at once. Turn Brite or Normal down to play the other alone.
+[This whole amp](pedals/Amps%20and%20preamps/Model%20T/sunn-model-t.cir) is read from [Sunn's own drawing](https://schematicheaven.net/newamps/sunn_model_t.pdf) of 1973, the first generation: two channels, 12AX7s, four 6550s, 150 W into 4 ohm. The guitar goes into both channels at once. Turn Brite or Normal down to play the other alone.
 
 | | |
 |---|---|
@@ -343,9 +343,9 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 - **One value is a reading of handwriting:** the capacitor across R13, 22 µF. If it is 2.2 µF, the amp is 3 dB quieter at 30 and 60 Hz.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
-## Orange Rockerverb 50
+## Rockerverb 50
 
-[This whole amp](pedals/Amps%20and%20preamps/Orange%20Rockerverb%2050/pedal.txt) is read from [Orange's own drawings](https://www.scribd.com/document/353017945/Orange-Rockerverb-Guitar-Amplifier-Schematic) of 2004 ([a sharper copy](https://el34world.com/charts/Schematics/files/Orange/Orange_rockreverb_50w.pdf)): the clean and the dirty channel, the spring reverb with its own two tube stages, the phase inverter and four 6V6s, 50 W into 8 ohm. The Rockerverb Preamp above is only the dirty channel, from robine-spice.
+[This whole amp](pedals/Amps%20and%20preamps/Rockerverb%2050/pedal.txt) is read from [Orange's own drawings](https://www.scribd.com/document/353017945/Orange-Rockerverb-Guitar-Amplifier-Schematic) of 2004 ([a sharper copy](https://el34world.com/charts/Schematics/files/Orange/Orange_rockreverb_50w.pdf)): the clean and the dirty channel, the spring reverb with its own two tube stages, the phase inverter and four 6V6s, 50 W into 8 ohm. The Rockerverb Preamp above is only the dirty channel, from robine-spice.
 
 **Channel** picks the channel, **Springs** turns the reverb off and saves its load, and **Feedback** picks how much of the output goes back into the phase inverter. The channel that does not play is left out of the work.
 
@@ -365,9 +365,9 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 - **The springs themselves are not compared**, because ngspice has no such part. With the springs on, both play with a silent tank, so the table covers its driver and everything after it.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
-## Friedman BE-100
+## BE-100
 
-[This whole amp](pedals/Amps%20and%20preamps/Friedman%20BE-100/pedal.txt) is read from [a drawing of the second version](https://elektrotanya.com/freidman_be100_-v2_rev1.5_amplifier_sch.pdf/download.html), REV 1.5 of May 2014. It was redrawn from an amp by others and is not Friedman's own. 12AX7s, four EL34s, 100 W into 8 ohm.
+[This whole amp](pedals/Amps%20and%20preamps/BE-100/pedal.txt) is read from [a drawing of the second version](https://elektrotanya.com/freidman_be100_-v2_rev1.5_amplifier_sch.pdf/download.html), REV 1.5 of May 2014. It was redrawn from an amp by others and is not Friedman's own. 12AX7s, four EL34s, 100 W into 8 ohm.
 
 **Channel** picks Clean, BE or HBE, which is BE with one more tube stage in front. The two gain channels share Gain, Treble, Middle, Bass and Master; Clean has its own three knobs and Bright. The tubes that do not play are left out of the work, and their supply current is kept, so the voltages stay the same.
 
@@ -389,9 +389,9 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 - The effects loop is bypassed and the line output is left out. In HBE the clean controls load the first tube, as in the amp, but the clean tube's grid and Bright do not.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
-## Trainwreck Express
+## Express
 
-[This whole amp](pedals/Amps%20and%20preamps/Trainwreck%20Express/pedal.txt) is version A1a, page 3 of [a collection of Express schematics](https://www.scribd.com/document/597539829/Trainwreck-express), dated 29 September 2000. It was drawn from what someone reported seeing in an amp by Ken Fischer. It is not his own drawing, and nobody is known to have confirmed it. 12AX7s and two output tubes into 8 ohm.
+[This whole amp](pedals/Amps%20and%20preamps/Express/pedal.txt) is version A1a, page 3 of [a collection of Express schematics](https://www.scribd.com/document/597539829/Trainwreck-express), dated 29 September 2000. It was drawn from what someone reported seeing in an amp by Ken Fischer. It is not his own drawing, and nobody is known to have confirmed it. 12AX7s and two output tubes into 8 ohm.
 
 **Tubes** picks EL34 or 6V6. The bias stays the same, because the amp is made to take either without adjusting.
 
@@ -414,14 +414,14 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 - The error is that of the solver. It says nothing about how well the drawing or the tube models match a real Express.
 - The stereo loads were measured next to the JCM800 and scaled to its figure.
 - [Builders report](https://ampgarage.com/forum/viewtopic.php?p=383972) about 36 W with EL34 and 22 W with 6V6 before it distorts.
-- **The 6V6 is fitted to [Tung-Sol's data sheet](https://tubedata.jp/sheets/127/6/6V6GTA.pdf).** The 5E3 and the Orange Rockerverb 50 use the same one.
+- **The 6V6 is fitted to [Tung-Sol's data sheet](https://tubedata.jp/sheets/127/6/6V6GTA.pdf).** The 5E3 and the Rockerverb 50 use the same one.
 - **Another bias would not make it less harsh.** From -44 to -30 V the highs of a hard chord change by 0.3 dB, and the tones folded back by the sample rate by at most 1.5 dB with EL34 and 3.5 dB with 6V6 (2x off). At -44 V a clean tone distorts over 5 times as much with EL34 as at -36 V, and at -30 V both kinds of tube run hotter than their limit (28 W of 25, 18 W of 14).
 - **Estimated, because the drawing does not say:** the bias (-36 V; the two published figures are -30 and -40 V), the output transformer beyond its 6.6k, how much the supply sags, the taper of Treble, which way Presence turns, and the Off position of Bright.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
-## Marshall 1959 Super Lead
+## 1959 Super Lead
 
-[This whole amp](pedals/Amps%20and%20preamps/Marshall%201959%20Super%20Lead/pedal.txt) is the 100 W JMP head of [a drawing by Unicord](https://www.drtube.com/schematics/marshall/1959u.gif), Marshall's American importer, dated July 1970. 12AX7s and four EL34s into 8 ohm.
+[This whole amp](pedals/Amps%20and%20preamps/1959%20Super%20Lead/pedal.txt) is the 100 W JMP head of [a drawing by Unicord](https://www.drtube.com/schematics/marshall/1959u.gif), Marshall's American importer, dated July 1970. 12AX7s and four EL34s into 8 ohm.
 
 **Input** picks the jack: I is the bright channel, II the normal one, and Linked plays both, as with a cable between the channels. There is no master volume, so the power tubes distort along with the rest.
 
@@ -435,15 +435,15 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 | I, Volume 0.2 | 0.03 % | 0.51 dB | about 17 / 22 % |
 
 - The error is that of the solver. It says nothing about how well the drawing or the tube models match a real amp. That goes for the next two amps as well.
-- The largest band differences, here and in the JCM800 2204 with its knobs full, are at 16 kHz; up to 8 kHz none is over 0.2 dB. It is the same small delay as in the Friedman BE-100, and not explained either.
+- The largest band differences, here and in the JCM800 2204 with its knobs full, are at 16 kHz; up to 8 kHz none is over 0.2 dB. It is the same small delay as in the BE-100, and not explained either.
 - The stereo loads of these three amps are with the same signal on both sides. Different playing on each side takes up to 1.4 times as much.
 - **Estimated, because the drawing does not say:** the output transformer (1.7k, as in the 2203), the supply (468 V at idle, as measured in a JCM800) and how much it sags, the bias (-44 V, about 37 mA in each EL34) and the tapers of the knobs.
 - It is one version of many. A drawing of 1988 has less feedback.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
-## Marshall JCM800 2204
+## JCM800 2204
 
-[This whole amp](pedals/Amps%20and%20preamps/Marshall%20JCM800%202204/pedal.txt) is the 50 W master volume amp of Marshall's drawings of 1988 and 1989, [preamp](https://www.drtube.com/schematics/marshall/2204prem.gif) and [power amp](https://www.drtube.com/schematics/marshall/2204pwrm.gif). 12AX7s and two EL34s into 8 ohm. **Marshall JCM800** in the same menu is the 100 W model, the 2203.
+[This whole amp](pedals/Amps%20and%20preamps/JCM800%202204/pedal.txt) is the 50 W master volume amp of Marshall's drawings of 1988 and 1989, [preamp](https://www.drtube.com/schematics/marshall/2204prem.gif) and [power amp](https://www.drtube.com/schematics/marshall/2204pwrm.gif). 12AX7s and two EL34s into 8 ohm. **JCM800** in the same menu is the 100 W model, the 2203.
 
 **Input** picks the jack. High goes through the whole preamp, Low skips the first tube. Gain is what Marshall calls Preamp Volume.
 
@@ -467,9 +467,9 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 - That amp has one resistor more in the supply than the drawings. Its first tubes run on about 40 V less than here.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
-## Marshall 100W Power Amp
+## 100W Power Amp
 
-[This power amp](pedals/Amps%20and%20preamps/Marshall%20100W%20Power%20Amp/pedal.txt) is everything behind the Master of the JCM800 2203, from [Marshall's drawing of 1988](https://www.drtube.com/schematics/marshall/2203pwrm.gif): a 12AX7, four EL34s and the output transformer, into 4 ohm. It turns a preamp into a whole amp: preamp, power amp, cabinet, each in its own Pedal Box or plugin.
+[This power amp](pedals/Amps%20and%20preamps/100W%20Power%20Amp/pedal.txt) is everything behind the Master of the JCM800 2203, from [Marshall's drawing of 1988](https://www.drtube.com/schematics/marshall/2203pwrm.gif): a 12AX7, four EL34s and the output transformer, into 4 ohm. It turns a preamp into a whole amp: preamp, power amp, cabinet, each in its own Pedal Box or plugin.
 
 **Set Preamp to the preamp in front, and leave that one's Out and this one's In at 0 dB.** Each preamp puts out other volts at digital full scale, and this tells the power amp how many. **The preamp's own volume knob is then the amp's Master.** Volume here is one more, for when you would rather not touch the preamp's; at full, where it starts, it does nothing.
 
@@ -487,7 +487,7 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 - **The last three are too weak for it**, as they would be for the real one, which needs 3 V for full power. Turn up their volume, or set Preamp to JCM800, which plays them as if they had more volts: they then come out 3 to 4 dB louder than the guitar.
 - **Pedal** takes digital full scale as 5 V, for a guitar or a pedal straight in.
 - **Power:** 122 W at 4.6 % distortion and 139 W at 10 %, at 1 kHz into the resistor. [Marshall's sheet](https://www.drtube.com/schematics/marshall/2203specs.gif) says 115 W at 4 % and 170 W at 10 %.
-- **JCM800 Preamp and this against the whole Marshall JCM800:** no 1/3-octave band differs by more than 2 dB, and it is about 1 dB quieter, 1.6 dB at most. Nearly all of that is the supply: here it sags, there it does not. On the same stiff supply 0.02 % of the energy differs as they start, and 0.7 % with Gain and Master full.
+- **JCM800 Preamp and this against the whole JCM800:** no 1/3-octave band differs by more than 2 dB, and it is about 1 dB quieter, 1.6 dB at most. Nearly all of that is the supply: here it sags, there it does not. On the same stiff supply 0.02 % of the energy differs as they start, and 0.7 % with Gain and Master full.
 
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|
@@ -501,9 +501,9 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 - The tone controls and the Master in front stand as 100k. They weaken when the first tube's grid draws current, and the preamps' files do not say how much.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
-## Mesa Dual Rectifier Power Amp
+## Dual Rectifier Power Amp
 
-[This power amp](pedals/Amps%20and%20preamps/Mesa%20Dual%20Rectifier%20Power%20Amp/pedal.txt) is everything behind the Masters of the [whole Dual Rectifier](pedals/Amps%20and%20preamps/Mesa%20Dual%20Rectifier/pedal.txt), with the same parts and from [the same drawing of 1993](https://el34world.com/charts/Schematics/files/Mesa_boogie/Boogie_dualrectifier.pdf): a 12AX7, four 6L6GCs and the output transformer, into 8 ohm. It goes between a preamp and a cabinet, and **Preamp** and **Volume** work as in the [Marshall 100W Power Amp](#marshall-100w-power-amp).
+[This power amp](pedals/Amps%20and%20preamps/Dual%20Rectifier%20Power%20Amp/pedal.txt) is everything behind the Masters of the [whole Dual Rectifier](pedals/Amps%20and%20preamps/Dual%20Rectifier/pedal.txt), with the same parts and from [the same drawing of 1993](https://el34world.com/charts/Schematics/files/Mesa_boogie/Boogie_dualrectifier.pdf): a 12AX7, four 6L6GCs and the output transformer, into 8 ohm. It goes between a preamp and a cabinet, and **Preamp** and **Volume** work as in the [100W Power Amp](#marshall-100w-power-amp).
 
 **Mode is the feedback around the power amp.** The real amp switches it with its channels. Less feedback is louder and lets the speaker's resonance and treble through.
 
@@ -530,9 +530,9 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 - **Estimated, because the drawing does not say:** the output transformer (2.2k), and how much the supply sags with either rectifier.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
-## Fender Twin Reverb Power Amp
+## Twin Reverb Power Amp
 
-[This power amp](pedals/Amps%20and%20preamps/Fender%20Twin%20Reverb%20Power%20Amp/pedal.txt) is the back half of the Twin Reverb, from [Fender's drawing AB763](https://el34world.com/charts/Schematics/files/Fender/Fender_twin_reverb_ab763.pdf): a 12AT7, four 6L6GCs and the output transformer, into 4 ohm. It goes between a preamp and a cabinet, and **Preamp** and **Volume** work as in the [Marshall 100W Power Amp](#marshall-100w-power-amp). The amp has no Presence and no Master.
+[This power amp](pedals/Amps%20and%20preamps/Twin%20Reverb%20Power%20Amp/pedal.txt) is the back half of the Twin Reverb, from [Fender's drawing AB763](https://el34world.com/charts/Schematics/files/Fender/Fender_twin_reverb_ab763.pdf): a 12AT7, four 6L6GCs and the output transformer, into 4 ohm. It goes between a preamp and a cabinet, and **Preamp** and **Volume** work as in the [100W Power Amp](#marshall-100w-power-amp). The amp has no Presence and no Master.
 
 - **It clips later than the Marshall and the Mesa.** It takes about 6 V at the phase inverter to reach full power, where the Marshall takes 3 V and the Mesa in Modern 2 to 3 V. With the JCM800 Preamp, as both start, it is 6 dB louder than the guitar.
 - **Other preamps, as they start:** JCM2000 +12 dB, Rockerverb +5, Bassman +10, Figment +4. The Mofeta (-10 dB), IVP (-15) and TTTSNB (-27) are too weak for it. Turn them up, or set Preamp to JCM800, where they come out about 4 dB louder than the guitar.
@@ -551,9 +551,9 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 - The Twin is an open-backed amp with two 12 inch speakers, so **Cabinet** starts at Open back. It matters only with one of the measured speakers in **Load**, see [Speaker or resistor](#speaker-or-resistor).
 - It needs a cabinet after it and has not been compared with a real one.
 
-## Diezel VH4 Power Amp
+## VH4 Power Amp
 
-[This power amp](pedals/Amps%20and%20preamps/Diezel%20VH4%20Power%20Amp/pedal.txt) is the back half of the VH4, from [a drawing on a forum](https://music-electronics-forum.com/forum/schematic-requests/49843-), made in 2012 and not Diezel's own: a 12AX7, four output tubes and the output transformer, into 8 ohm. It goes between a preamp and a cabinet, and **Preamp** works as in the [Marshall 100W Power Amp](#marshall-100w-power-amp). **Master** is the amp's own.
+[This power amp](pedals/Amps%20and%20preamps/VH4%20Power%20Amp/pedal.txt) is the back half of the VH4, from [a drawing on a forum](https://music-electronics-forum.com/forum/schematic-requests/49843-), made in 2012 and not Diezel's own: a 12AX7, four output tubes and the output transformer, into 8 ohm. It goes between a preamp and a cabinet, and **Preamp** works as in the [100W Power Amp](#marshall-100w-power-amp). **Master** is the amp's own.
 
 **Tubes** picks EL34, KT77 or 6L6. The amp has a trimmer for the bias, so each has its own here, for the same 39 mA per tube at idle:
 
@@ -584,9 +584,9 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 - **The tubes:** the EL34 is the Marshall's and the 6L6 the Fender's. The KT77 is fitted to [JJ's data sheet](https://www.drtube.com/datasheets/kt77-jj2005.pdf): within 2 mA of its curve for 450 V, and 11 mA on average over the plate curves for 250 V, whose bend at low plate voltages is sharper than the model's. JJ does not show what the screens take, so that is the share in [M-O Valve's sheet of 1963](https://frank.yueksel.org/sheets/084/k/KT77_GEC.pdf), whose own tube passes less current than JJ's.
 - It needs a cabinet after it and has not been compared with a real one.
 
-## Marshall 1962 Bluesbreaker
+## 1962 Bluesbreaker
 
-[This whole amp](pedals/Amps%20and%20preamps/Marshall%201962%20Bluesbreaker/pedal.txt) is the JTM45 combo with tremolo, from [Marshall's hand-drawn schematic](https://www.drtube.com/schematics/marshall/jtm45tr.gif) for the types 1961, 1962 and 1987/T. 12AX7s and two KT66s into 8 ohm.
+[This whole amp](pedals/Amps%20and%20preamps/1962%20Bluesbreaker/pedal.txt) is the JTM45 combo with tremolo, from [Marshall's hand-drawn schematic](https://www.drtube.com/schematics/marshall/jtm45tr.gif) for the types 1961, 1962 and 1987/T. 12AX7s and two KT66s into 8 ohm.
 
 **Input** picks the jack: I is the channel with the tremolo, II the brighter one, and Linked plays both. **Tremolo acts on I only.** Speed goes from 4 to 10 swings a second, and at full Intensity the volume falls by about 12 dB in each.
 
@@ -605,9 +605,9 @@ With the knobs as they start it gives 41 W at 1 kHz up to 5 % distortion, and ab
 - **Estimated, because the drawing does not say:** the output transformer (6.6k), how much the supply sags, the tapers of the knobs, and the small capacitor across the second channel's mixing resistor, which is hard to read (56 pF). No data sheet was found for the tremolo's transistor, a 2G374, so the Fuzz Face's germanium one stands in for it. It only works as a switch.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
-## Vox AC30-6 Top Boost
+## AC30-6 Top Boost
 
-[This whole amp](pedals/Amps%20and%20preamps/Vox%20AC30-6%20Top%20Boost/pedal.txt) is the all-tube AC30/6 of the 1960s, from Jennings' drawings [OS/065](https://www.voxac30.org.uk/images/schematics/closeups/large_os_065.jpg) of 1964 and [OS/013](https://www.voxac30.org.uk/images/schematics/closeups/vsl_os013.jpg), the Top Boost unit. ECC83s and four EL84s into 8 ohm. **Vox AC30** in the same menu is another circuit, the AC30C2 of 2009.
+[This whole amp](pedals/Amps%20and%20preamps/AC30-6%20Top%20Boost/pedal.txt) is the all-tube AC30/6 of the 1960s, from Jennings' drawings [OS/065](https://www.voxac30.org.uk/images/schematics/closeups/large_os_065.jpg) of 1964 and [OS/013](https://www.voxac30.org.uk/images/schematics/closeups/vsl_os013.jpg), the Top Boost unit. ECC83s and four EL84s into 8 ohm. **AC30** in the same menu is another circuit, the AC30C2 of 2009.
 
 **Input** picks the channel: Normal, Brilliant (with Treble and Bass), or Linked, as with a cable between the two. **Cut takes highs away** as it is turned up.
 
@@ -627,9 +627,9 @@ With the knobs as they start it gives 26 W at 1 kHz up to 5 % distortion, and 49
 - **Estimated, because the drawings do not say:** the output transformer (4k, as in replacements), the supply (320 V at idle, as drawn) and how much it sags, and the tapers of the knobs.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
-## Soldano SLO-100
+## SLO-100
 
-[This whole amp](pedals/Amps%20and%20preamps/Soldano%20SLO-100/pedal.txt) is the Super Lead Overdrive of [a drawing of March 1996](https://el34world.com/charts/Schematics/files/Soldano/Soldano_slo100.pdf), compared with [Rob Robinette's](https://robrobinette.com/How_the_Saldano_SLO-100_Works.htm). 12AX7s and four 6L6GCs into 8 ohm.
+[This whole amp](pedals/Amps%20and%20preamps/SLO-100/pedal.txt) is the Super Lead Overdrive of [a drawing of March 1996](https://el34world.com/charts/Schematics/files/Soldano/Soldano_slo100.pdf), compared with [Rob Robinette's](https://robrobinette.com/How_the_Saldano_SLO-100_Works.htm). 12AX7s and four 6L6GCs into 8 ohm.
 
 **Channel** picks Overdrive or Normal, each with its own gain and master. Crunch and Bright act on Normal only. The effects loop has nothing in it.
 
@@ -647,9 +647,9 @@ Normal with its master full gives 144 W at 1 kHz up to 5 % distortion, and about
 - **Estimated, because the drawing does not say:** the output transformer (2.2k, as Robinette has it), how much the supply sags, the bias (-52 V, about 42 mA in each 6L6GC) and the tapers of the knobs.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
-## Mesa Dual Rectifier
+## Dual Rectifier
 
-[This whole amp](pedals/Amps%20and%20preamps/Mesa%20Dual%20Rectifier/pedal.txt) is the two-channel Solo Head from [Mesa's drawings](https://el34world.com/charts/Schematics/files/Mesa_boogie/Boogie_dualrectifier.pdf) of May 1993. 12AX7s and four 6L6GCs into 8 ohm.
+[This whole amp](pedals/Amps%20and%20preamps/Dual%20Rectifier/pedal.txt) is the two-channel Solo Head from [Mesa's drawings](https://el34world.com/charts/Schematics/files/Mesa_boogie/Boogie_dualrectifier.pdf) of May 1993. 12AX7s and four 6L6GCs into 8 ohm.
 
 - **Mode** picks the channel and its voice: Orange Clean, Normal or Modern, Red Vintage or Normal. Each channel has its own six knobs, and the other channel's do nothing. Only "Orange presence" also acts in Red, as in the amp.
 - **Orange Modern and Red Normal have no feedback around the power amp**, so they are louder and looser. Orange Clean has the most.
@@ -670,9 +670,9 @@ Orange Clean gives 29 W at 1 kHz up to 5 % distortion with its master as it star
 - **Estimated, because the drawings do not say:** the output transformer (2.2k), how much the supply sags with each rectifier (the 5U4's drop is from RCA's data sheet) and the tapers of the knobs.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
-## Mesa Mark IIC+
+## Mark IIC+
 
-[This whole amp](pedals/Amps%20and%20preamps/Mesa%20Mark%20IIC%2B/pedal.txt) is the Simul-Class one with the graphic EQ, from [Mesa's own drawing](https://el34world.com/charts/Schematics/files/Mesa_boogie/Boogie_mkiic_plus.pdf). 12AX7s and four 6L6GCs into 8 ohm. The [TTTSNB](#tttsnb-whole-and-in-two-halves) is an op-amp version of its lead channel.
+[This whole amp](pedals/Amps%20and%20preamps/Mark%20IIC%2B/pedal.txt) is the Simul-Class one with the graphic EQ, from [Mesa's own drawing](https://el34world.com/charts/Schematics/files/Mesa_boogie/Boogie_mkiic_plus.pdf). 12AX7s and four 6L6GCs into 8 ohm. The [TTTSNB](#tttsnb-whole-and-in-two-halves) is an op-amp version of its lead channel.
 
 - **Channel:** in Lead, Volume sets how hard the lead tubes are fed. Then come Lead drive and Lead master, and Master as in Rhythm.
 - **Treble, Bass and Middle come before the distortion**, the five EQ sliders after it. Players keep Bass low and add the lows with the EQ. The switches Treble shift, Bass shift, Deep and Lead bright are the pull knobs.
@@ -694,9 +694,9 @@ Rhythm with Master full gives 71 W at 1 kHz up to 5 % distortion, where Mesa rat
 - **Estimated, because the drawing does not say:** the output transformer (4k), how much the supply sags, two resistors that feed the bias (220k, chosen for the voltages on the drawing), the coupling out of the EQ, the wiring's capacitance and the tapers of the knobs.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
-## Hiwatt DR103
+## DR103
 
-[This whole amp](pedals/Amps%20and%20preamps/Hiwatt%20DR103/pedal.txt) is the Custom 100, from [Hiwatt's own drawings](https://el34world.com/charts/Schematics/files/Hiwatt/Hiwatt_100w_dr103.pdf): the preamp of July 1979, the output stage and supply of 1994 and 1995. ECC83s and four EL34s into 8 ohm.
+[This whole amp](pedals/Amps%20and%20preamps/DR103/pedal.txt) is the Custom 100, from [Hiwatt's own drawings](https://el34world.com/charts/Schematics/files/Hiwatt/Hiwatt_100w_dr103.pdf): the preamp of July 1979, the output stage and supply of 1994 and 1995. ECC83s and four EL34s into 8 ohm.
 
 **Input** picks the channel: Normal, Brilliant, or Linked, as with a cable between the two. Both volumes always work, as in the amp. **Master volume** comes after the tone controls.
 
@@ -714,9 +714,9 @@ It gives 119 W at 1 kHz up to 5 % distortion, and 161 to 187 W driven hard. The 
 - **Estimated, because the drawings do not say:** the output transformer (1.75k, as [hiwatt.org](https://www.hiwatt.org/tech.html) has it) and how much the supply sags. The bias is -43.4 V, for 35 mA in each EL34. At the -38 V drawn, this model of an EL34 idles above what the tube may take.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
-## Orange OR120
+## OR120
 
-[This whole amp](pedals/Amps%20and%20preamps/Orange%20OR120/pedal.txt) is the Graphic MkII, from [the American importer's drawing](https://el34world.com/charts/Schematics/files/Orange/Orange_mkii1974.pdf) of January 1974, compared with [Orange's own of 1973](https://el34world.com/charts/Schematics/files/Orange/Orange_mkii1973.pdf). ECC83s and four EL34s into 8 ohm.
+[This whole amp](pedals/Amps%20and%20preamps/OR120/pedal.txt) is the Graphic MkII, from [the American importer's drawing](https://el34world.com/charts/Schematics/files/Orange/Orange_mkii1974.pdf) of January 1974, compared with [Orange's own of 1973](https://el34world.com/charts/Schematics/files/Orange/Orange_mkii1973.pdf). ECC83s and four EL34s into 8 ohm.
 
 - **FAC** cuts the bass in six steps: 1 is full, 6 is thin.
 - **Boost** lifts the treble after Volume. Some panels call it HF Drive.
@@ -734,9 +734,9 @@ With Volume full it gives 108 W at 1 kHz up to 5 % distortion, and about 150 W d
 - **Estimated, because the drawings do not say:** the output transformer and how much the supply sags. No figure for the transformer turned up, so 2k was chosen, which gives the most power before it clips. The bias is -45.5 V, for 37 mA in each EL34. At the -37 V drawn, this model idles above what the tube may take.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
-## Peavey 5150
+## 5150
 
-[This whole amp](pedals/Amps%20and%20preamps/Peavey%205150/pedal.txt) is the 120 W head of 1992, from [Peavey's own drawing](https://el34world.com/charts/Schematics/files/Peavey/Peavey_van_halen_120_preamp.pdf) of the preamp and [that of the output stage](https://el34world.com/charts/Schematics/files/Peavey/Peavey_evh5150.pdf). 12AX7s and four 6L6GCs into 8 ohm.
+[This whole amp](pedals/Amps%20and%20preamps/5150/pedal.txt) is the 120 W head of 1992, from [Peavey's own drawing](https://el34world.com/charts/Schematics/files/Peavey/Peavey_van_halen_120_preamp.pdf) of the preamp and [that of the output stage](https://el34world.com/charts/Schematics/files/Peavey/Peavey_evh5150.pdf). 12AX7s and four 6L6GCs into 8 ohm.
 
 - **Channel** picks Lead or Rhythm. Each has its own pre and post, and they share the rest.
 - **Crunch** acts on Rhythm only. At 1 kHz Rhythm has 45 dB of gain, 68 with Crunch, and Lead 90.
@@ -755,9 +755,9 @@ The power amp gives 130 W at 1 kHz at 8 % distortion, and 165 to 188 W driven ha
 - Later 5150s have other values here and there, and a Bright switch. The effects loop has nothing in it.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
-## Roland JC-120
+## JC-120
 
-[This whole Jazz Chorus](pedals/Amps%20and%20preamps/Roland%20JC-120/pedal.txt) is channel 2 and both 60 W power amps of [Roland's service notes](https://archive.org/details/Roland_JC-120_Service_Notes_5_1983), 5th edition, 20 January 1983. It has the distortion, the spring reverb, and the chorus and vibrato with their MN3007 bucket brigade.
+[This whole Jazz Chorus](pedals/Amps%20and%20preamps/JC-120/pedal.txt) is channel 2 and both 60 W power amps of [Roland's service notes](https://archive.org/details/Roland_JC-120_Service_Notes_5_1983), 5th edition, 20 January 1983. It has the distortion, the spring reverb, and the chorus and vibrato with their MN3007 bucket brigade.
 
 **Put it on a stereo track and leave the plugin on Mono.** The amp's chorus happens in the air between its two speakers: speaker 1 (left) always plays dry, speaker 2 (right) only the delayed sound at Chorus and Vibrato. Mono already plays both speakers. A mono track may hear speaker 1 alone. The plugin's Stereo is only for a guitar track that differs left and right.
 
@@ -789,9 +789,9 @@ The power amp gives 130 W at 1 kHz at 8 % distortion, and 165 to 188 W driven ha
 - **Left out:** channel 1, the detector that stops the vibrato when nobody plays, and the sag of the supply.
 - It plays into fixed resistors, which a speaker would change by 0.25 dB at most, needs a cabinet on each side after it, and has not been compared with a real one.
 
-## Ampeg B-15N
+## B-15N
 
-[This whole bass amp](pedals/Bass%20amps/Ampeg%20B-15N/pedal.txt) is the 30 W Portaflex, from [Ampeg's own drawing 591722](https://el34world.com/charts/Schematics/files/Ampeg/) of December 1968, revised in 1974. Two 6L6GCs into 8 ohm.
+[This whole bass amp](pedals/Bass%20amps/B-15N/pedal.txt) is the 30 W Portaflex, from [Ampeg's own drawing 591722](https://el34world.com/charts/Schematics/files/Ampeg/) of December 1968, revised in 1974. Two 6L6GCs into 8 ohm.
 
 The amp has two equal channels, and this is one of them. **Input** picks its Normal or Bright jack. **Ultra low** cuts everything above the bass by up to 14 dB, so turn Volume up with it. **Ultra high** lifts the treble by up to 7 dB.
 
@@ -813,9 +813,9 @@ The processor load is about 13 / 18 % (mono / stereo), measured while the comput
 - **Speaker** in **Load** is not the guitar speaker of the other amps, but a Jensen C15N in a vented cabinet, calculated from its data sheet. It gives 4 dB more at 120 Hz and 4 to 5 dB more from 3 kHz up. See [Speaker or resistor](#speaker-or-resistor).
 - It needs a cabinet after it and has not been compared with a real one.
 
-## Ampeg SVT
+## SVT
 
-[This whole bass amp](pedals/Bass%20amps/Ampeg%20SVT/pedal.txt) is the 300 W head with both channels, from [Ampeg's own drawings](https://el34world.com/charts/Schematics/files/Ampeg/) 05804 (preamp, June 1969) and 05800 (power amp, October 1970). Six 6550s into 4 ohm.
+[This whole bass amp](pedals/Bass%20amps/SVT/pedal.txt) is the 300 W head with both channels, from [Ampeg's own drawings](https://el34world.com/charts/Schematics/files/Ampeg/) 05804 (preamp, June 1969) and 05800 (power amp, October 1970). Six 6550s into 4 ohm.
 
 **Input** picks the channel: I, II, or Linked, as with a cable between the two. Midrange, **Range** (its frequency: about 220 Hz, 800 Hz or 3 kHz) and **Bass select** act on I only. **Jack** is the Normal or Bright one.
 
@@ -839,9 +839,9 @@ The processor load is about 37 / 61 % (mono / stereo) as it starts and 52 / 85 %
 - **Speaker** in **Load** is not the guitar speaker of the other amps, but an estimate of a closed 8x10 cabinet. It gives 4 dB more at 60 to 80 Hz and 3 dB more from 5 kHz up. See [Speaker or resistor](#speaker-or-resistor).
 - It needs a cabinet after it and has not been compared with a real one.
 
-## Marshall 1992 Super Bass
+## 1992 Super Bass
 
-[This whole bass amp](pedals/Bass%20amps/Marshall%201992%20Super%20Bass/pedal.txt) is the 100 W JMP head, from the [drawing of Marshall's American importer](https://www.drtube.com/schematics/marshall/1992u.gif) of July 1970. Four EL34s into 8 ohm. It is a [Super Lead](#marshall-1959-super-lead) with other values, so that more bass gets through.
+[This whole bass amp](pedals/Bass%20amps/1992%20Super%20Bass/pedal.txt) is the 100 W JMP head, from the [drawing of Marshall's American importer](https://www.drtube.com/schematics/marshall/1992u.gif) of July 1970. Four EL34s into 8 ohm. It is a [Super Lead](#marshall-1959-super-lead) with other values, so that more bass gets through.
 
 **Input** picks channel I, II, or Linked, as with a cable between the two. Both volumes always work, as in the amp. I is the brighter one.
 
@@ -861,9 +861,9 @@ It gives 115 W at 220 Hz up to 5 % distortion and 161 W fully squared.
 - **Not measured yet:** the processor load.
 - It needs a cabinet after it and has not been compared with a real one.
 
-## Hiwatt DR201
+## DR201
 
-[This whole bass amp](pedals/Bass%20amps/Hiwatt%20DR201/pedal.txt) is the Custom 200, from [Hiwatt's own drawings](https://el34world.com/charts/Schematics/files/Hiwatt/Hiwatt_200w_dr201.pdf) of July 1979. Six EL34s into 8 ohm. Its preamp is that of the [DR103](#hiwatt-dr103).
+[This whole bass amp](pedals/Bass%20amps/DR201/pedal.txt) is the Custom 200, from [Hiwatt's own drawings](https://el34world.com/charts/Schematics/files/Hiwatt/Hiwatt_200w_dr201.pdf) of July 1979. Six EL34s into 8 ohm. Its preamp is that of the [DR103](#hiwatt-dr103).
 
 **Input** picks the channel: Normal, Brilliant, or Linked, as with a cable between the two. Both volumes always work, as in the amp. **Master volume** comes after the tone controls.
 
@@ -882,9 +882,9 @@ It gives 160 W with less than 1 % distortion, and 212 to 233 W at 7 to 11 %.
 - **Not measured yet:** the processor load.
 - It needs a cabinet after it and has not been compared with a real one.
 
-## Acoustic 360-361
+## 360-361
 
-[This whole bass amp](pedals/Bass%20amps/Acoustic%20360-361/pedal.txt) is solid state, from [Acoustic's service manual](http://www.ozvalveamps.org/repairs/circuits/amps/acoustic-service-manual-360-361.pdf) of 1970. **The 360 is the preamp and the 361 the powered cabinet**, 200 W into an 18 inch speaker. They are two halves of one amp, so they are one pedal.
+[This whole bass amp](pedals/Bass%20amps/360-361/pedal.txt) is solid state, from [Acoustic's service manual](http://www.ozvalveamps.org/repairs/circuits/amps/acoustic-service-manual-360-361.pdf) of 1970. **The 360 is the preamp and the 361 the powered cabinet**, 200 W into an 18 inch speaker. They are two halves of one amp, so they are one pedal.
 
 **Variamp range** picks one of five frequencies, and **Variamp effect** cuts it below the middle and boosts it above, by up to 20 to 27 dB down and 10 dB up. **Fuzz** has its own attack and gain. The Low input halves the signal.
 
@@ -910,7 +910,7 @@ The processor load is about 13 / 27 % (mono / stereo) as it starts, 19 / 33 % wi
 
 ## TTTSNB, whole and in two halves
 
-N.E. Williams's TTTSNB (2021) is a Mesa Mark IIC+ lead channel with op-amps in place of tubes. **TTTSNB is both of its boards in one pedal**, the preamp into the EQ. TTTSNB Preamp and TTTSNB EQ are the same boards apart, to use one alone or put something between them. The preamp needs a cabinet after it.
+N.E. Williams's TTTSNB (2021) is a Mark IIC+ lead channel with op-amps in place of tubes. **TTTSNB is both of its boards in one pedal**, the preamp into the EQ. TTTSNB Preamp and TTTSNB EQ are the same boards apart, to use one alone or put something between them. The preamp needs a cabinet after it.
 
 | Pedal | Built from | Worst error against ngspice, three settings | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|---|
@@ -1155,9 +1155,9 @@ ngspice read the same `pedal.txt`, so that does not check the typing. The part v
 - **The transistors and diodes are typical models**, not measured parts. The 2N5088 is the one in Argus R1, and the germanium 1N34A the one in Percolator R1. Real 1N34As vary a lot, and both the octave and the clipping depend on them.
 - It has not been compared with a built pedal.
 
-## Maestro Brassmaster
+## Brassmaster
 
-[The Bass Brassmaster](pedals/Fuzzes/Maestro%20Brassmaster/pedal.txt), a fuzz for bass with an octave and a clean blend, is read from [Madbean's BoomBoom24 document](https://madbeanpedals.com/projects/_folders/BassSeries/pdf/BoomBoom24.pdf) of November 20, 2024. Knobs, toggles and lamp are where its drill template has them.
+[The Bass Brassmaster](pedals/Fuzzes/Brassmaster/pedal.txt), a fuzz for bass with an octave and a clean blend, is read from [Madbean's BoomBoom24 document](https://madbeanpedals.com/projects/_folders/BassSeries/pdf/BoomBoom24.pdf) of November 20, 2024. Knobs, toggles and lamp are where its drill template has them.
 
 | | |
 |---|---|
@@ -1183,9 +1183,9 @@ ngspice read the same `pedal.txt`, so that does not check the typing. The parts 
 - The transformer's core does not saturate in the model.
 - It has not been compared with a built pedal or an original.
 
-## Boss FZ-2
+## FZ-2
 
-[The Hyper Fuzz of 1993](pedals/Fuzzes/Boss%20FZ-2/pedal.txt) as Boss built it, read from [Aion FX's Hypercube document](https://aionfx.com/app/files/docs/hypercube_documentation.pdf), version 1.0.0. People also use this circuit for the Behringer SF300, whose own schematic is not to be found.
+[The Hyper Fuzz of 1993](pedals/Fuzzes/FZ-2/pedal.txt) as Boss built it, read from [Aion FX's Hypercube document](https://aionfx.com/app/files/docs/hypercube_documentation.pdf), version 1.0.0. People also use this circuit for the Behringer SF300, whose own schematic is not to be found.
 
 | | |
 |---|---|
@@ -1235,7 +1235,7 @@ ngspice read the same `pedal.txt`, so that does not check the typing. In both fu
 
 - **Choose your pickup under Pickup, or play it through a buffer on purpose.** The pedal loads the guitar so much that without the setting a third of an octave can be 8 dB off.
 - **The transistors are estimates.** The schematic names NKT275, AC128 or SFT363E but not how much they amplify or leak, and that differs from one to the next. These amplify 70 and 120 times and leak 60 and 100 µA, a pair a builder would pick.
-- ngspice read the same `pedal.txt`, so a slip in typing it would not have shown. The same goes for the Big Muffs, the Fuzz Factory, the Boss BF-2, the Uni-Vibe and the Mu-Tron III.
+- ngspice read the same `pedal.txt`, so a slip in typing it would not have shown. The same goes for the Big Muffs, the Fuzz Factory, the BF-2, the Uni-Vibe and the Mu-Tron III.
 - It has not been compared with a built pedal.
 
 ## Big Muffs
@@ -1414,9 +1414,9 @@ ngspice read `pedal.txt`, so a misread drawing or a slip in typing would not hav
 - **With Flux above 0.98 the oscillator is too fast for the engine's steps.** Its pitch is off there, but above hearing. In Down the tones above 8 kHz are then up to 6 dB off.
 - It has not been compared with a built pedal.
 
-## Boss BF-2
+## BF-2
 
-[The Boss BF-2 flanger of 1980](pedals/Modulation/Boss%20BF-2/pedal.txt), from the schematic of [madbean's Fraudhacker](https://www.madbeanpedals.com/projects/_folders/FilterMod/pdf/Fraudhacker24.pdf), a copy of it. That one switches with a relay, so the Boss's electronic switch and the buffer behind it are missing.
+[The BF-2 flanger of 1980](pedals/Modulation/BF-2/pedal.txt), from the schematic of [madbean's Fraudhacker](https://www.madbeanpedals.com/projects/_folders/FilterMod/pdf/Fraudhacker24.pdf), a copy of it. That one switches with a relay, so the Boss's electronic switch and the buffer behind it are missing.
 
 | | |
 |---|---|
@@ -1576,9 +1576,9 @@ Second, that the parts behave as their data sheets say (`check.py chips`):
 - It has not been compared with a real one yet. [The plan for that](recordings/Echo%20Dream%202/README.md).
 - Sources: [XR2206 sheet](https://www.electrokit.com/upload/product/12303/12303008/XR2206.pdf), [PT2399 sheet](https://aionfx.com/app/files/datasheets/princeton-pt2399.pdf), [Valve Wizard's notes on the PT2399](https://www.valvewizard.co.uk/PT2399_Data_Notes.pdf), [MC33172 sheet](https://intranet.ee.ucl.ac.uk/dept-facilites/teaching-lab/mc3317x.pdf).
 
-## Fender 6G15
+## 6G15
 
-[Fender's standalone tube spring reverb unit of 1961](pedals/Delays%20and%20reverbs/Fender%206G15/pedal.txt), read from [Fender's schematic and layout drawing](https://el34world.com/charts/Schematics/files/Fender/Fender_reverb_6g15_schem.pdf) (MODEL 6G15 H-FA): a 12AT7 two-stage pre-driver, a 6K6GT single-ended pentode driving the 125A12A transformer into a long-decay two-spring tank, and a 7025 for recovery and the dry cathode-follower mixer. One core takes about 16 % mono and 18 % stereo.
+[Fender's standalone tube spring reverb unit of 1961](pedals/Delays%20and%20reverbs/6G15/pedal.txt), read from [Fender's schematic and layout drawing](https://el34world.com/charts/Schematics/files/Fender/Fender_reverb_6g15_schem.pdf) (MODEL 6G15 H-FA): a 12AT7 two-stage pre-driver, a 6K6GT single-ended pentode driving the 125A12A transformer into a long-decay two-spring tank, and a 7025 for recovery and the dry cathode-follower mixer. One core takes about 16 % mono and 18 % stereo.
 
 **Dwell**, **Mixer** and **Tone** are all linear, as marked on Fender's drawing. **Cut off** is the unit's footswitch jack, which shorts the recovery grid to ground while leaving the dry cathode follower and Mixer in the path. **Tube** switches between the schematic's **6K6GT** (fitted to [RCA's](https://tubedata.jp/sheets/049/6/6K6GT.pdf) and [Tung-Sol's](https://tubedata.jp/sheets/127/6/6K6GT.pdf) data sheets) and a **6V6GT** as in later units and the '63 Reissue.
 
@@ -1604,15 +1604,15 @@ robine-spice has no coupled coils and no core that saturates or has hysteresis: 
 | Pedal | Circuit | Transformer | Worst error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|---|---|
 | Transformer Octave | the [Octavia schematic at Fuzz Central](http://fuzzcentral.ssguitar.com/octavia.php) | coupled coils with a centre tap | 0.01 % | 0.07 dB | 6 / 9 % |
-| [Maestro Brassmaster](#maestro-brassmaster) | Madbean's BoomBoom24 | coupled coils with a centre tap | 0.0001 % | 0.26 dB | 20 / 26 % |
+| [Brassmaster](#maestro-brassmaster) | Madbean's BoomBoom24 | coupled coils with a centre tap | 0.0001 % | 0.26 dB | 20 / 26 % |
 | Ring Modulator | our own, never built | two, with a ring of four diodes between them | 0.0006 % | 0.04 dB | 5 / 5 % |
-| Fender 5E3 Iron | robine-spice's 5E3 with our 6V6 | output transformer that saturates and has hysteresis | 0.0002 % | 0.04 dB | 10 / 13 % |
+| 5E3 Iron | robine-spice's 5E3 with our 6V6 | output transformer that saturates and has hysteresis | 0.0002 % | 0.04 dB | 10 / 13 % |
 
 The **Iron** switch on the 5E3 picks the transformer. The largest change in a 1/3-octave band against Perfect, with a chord of the test guitar; it is always a loss between 50 and 80 Hz:
 
 | Iron | Knee at 15 W | Half volume: saturation alone | with hysteresis | Full volume: saturation alone | with hysteresis |
 |---|---|---|---|---|---|
-| Perfect | none; the same as the Fender 5E3 | | | | |
+| Perfect | none; the same as the 5E3 | | | | |
 | Large | 40 Hz | 0.0 dB | 1.6 dB | 0.1 dB | 1.7 dB |
 | Small | 80 Hz | 0.9 dB | 1.6 dB | 1.4 dB | 2.3 dB |
 
@@ -1710,7 +1710,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 - **Pedals are data, not code.** A bad file can give an error, but it cannot run anything on the computer, and one fix to the engine helps every pedal.
 - **The host sees 32 fixed slots**, named after the current pedal's knobs, because hosts do not expect a plugin's list of knobs to change. So automation belongs to a slot, not a name: draw it after picking the pedal.
 - **Every switch position is worked out when the pedal loads.** Flipping one while playing takes effect after 30 ms and then fades over 20 ms. In those 30 ms a thread beside the audio gets the new circuit ready and it runs in unheard, so it does not pop and the audio does not wait for it. Combinations that connect the same parts share one circuit, so a switch of the channel that is not playing changes nothing.
-- **Knobs glide to where you turn them** in less than 0.1 s, in steps of 1 to 64 samples, as short as the circuit can keep up with. A jump from one end to the other in a single move can still click faintly on a few pedals with many knobs, such as the TTTSNB EQ and the Intersound IVP.
+- **Knobs glide to where you turn them** in less than 0.1 s, in steps of 1 to 64 samples, as short as the circuit can keep up with. A jump from one end to the other in a single move can still click faintly on a few pedals with many knobs, such as the TTTSNB EQ and the IVP.
 - **A pedal with more than 128 different circuits builds each one when you flip to it.** That happens beside the audio too, and it fades in the same way. An offline render builds it on the spot, so a switch changes at the right sample there, if the host tells the plugin that it is rendering.
 - **Every circuit is solved with as few unknowns as it has at that moment.** A tube without grid current has one current that answers to its voltages, not two, and a diode that blocks has none. A node that only devices reach would cost the smaller system its digits, so such a circuit is solved whole. Between diodes in a row, 100 megohms of one diode's own leakage are counted as a resistor instead, which avoids that.
 - **Circuits with eight or more unknowns keep the inverse of their matrix from one sample to the next.** What it leaves is corrected with the present slopes of the devices, until about a hundred-thousandth of the tolerance is left. A new inverse is worked out only when that takes too many rounds. It takes two fifths off the Uni-Vibe, but nothing off a whole amp with every knob full, where the power tubes change too much between samples.
@@ -1734,7 +1734,7 @@ Against ngspice with the same parts. Error is the energy of the difference divid
 
 Loads are on a Ryzen 5 5600X. The Mk I's 0.2 dB is not explained yet.
 
-This only shows that the plugin solves the circuit correctly. Whether the circuit matches the real pedal has been measured for the Mk II alone: about 1.2 % error with schematic values, see `Realtime-Model-v1` in PCBstuff. The Boss FZ-2 was compared with somebody else's published measurements of one Behringer SF300, not with a recording of ours, and not with a Boss: see [its section](#boss-fz-2). **No real JFET or tube circuit has been compared.**
+This only shows that the plugin solves the circuit correctly. Whether the circuit matches the real pedal has been measured for the Mk II alone: about 1.2 % error with schematic values, see `Realtime-Model-v1` in PCBstuff. The FZ-2 was compared with somebody else's published measurements of one Behringer SF300, not with a recording of ours, and not with a Boss: see [its section](#boss-fz-2). **No real JFET or tube circuit has been compared.**
 
 ## What ngspice leaves out
 
@@ -1769,30 +1769,30 @@ The op-amp pedals, 2026-12-24, same rate and computer, the two engines taking tu
 
 | Circuit | Pedal Box | robine-spice, built for AVX2 |
 |---|---|---|
-| Tube Screamer TS9, robine-spice's file | 2 | 6 |
-| Boss SD-1, robine-spice's file | 4 | 8 |
-| Marshall Blues Breaker | 6 | 12 |
-| MXR Distortion+ | 4 | 8 |
+| TS9, robine-spice's file | 2 | 6 |
+| SD-1, robine-spice's file | 4 | 8 |
+| Blues Breaker | 6 | 12 |
+| Distortion+ | 4 | 8 |
 | Orange Squeezer | 5 | 12 |
-| Pro Co Rat | 7 | 16 |
-| Klon Centaur | 10 | 21 |
-| MXR Phase 90 | 15–16 | 30–34 |
+| Rat | 7 | 16 |
+| Centaur | 10 | 21 |
+| Phase 90 | 15–16 | 30–34 |
 
 The tube, MOSFET and coil circuits, measured the same way with 1 s of guitar:
 
 | Circuit | Pedal Box | robine-spice, built for AVX2 |
 |---|---|---|
-| Dunlop Cry Baby | 7 | 20 |
-| Fulltone OCD | 9 | 26 |
+| Cry Baby | 7 | 20 |
+| OCD | 9 | 26 |
 | MOSFET Overdrive | 8 | 23 |
 | Bassman Preamp | 7 | 34 |
 | JCM800 Preamp, before its corrections | 10 | 52 |
 | JCM2000 Preamp | 10 | 57 |
 | Rockerverb Preamp | 10 | 51 |
-| Fender 5E3 | 27 | 90 |
-| Dumble ODS | 28 | 122 |
-| Vox AC30 | 43 | 171 |
-| Marshall JCM800 | 56 | 189 |
+| 5E3 | 27 | 90 |
+| ODS | 28 | 122 |
+| AC30 | 43 | 171 |
+| JCM800 | 56 | 189 |
 
 The delay, reverb and tremolo circuits, measured the same way, with ideal lines in both:
 
@@ -1821,14 +1821,14 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the Boss FZ-2, the Fuzz Face, the Big Muffs, the Fuzz Factory, the Pyrocumulus Fuzz, the Scythe, the Ungula, the War Scythe and the Special Porpoise where it is silent, the op-amp pedals with the Intersound IVP, the Protolith and the part of the Flock without logic, and the tube, MOSFET and coil ones |
+| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the FZ-2, the Fuzz Face, the Big Muffs, the Fuzz Factory, the Pyrocumulus Fuzz, the Scythe, the Ungula, the War Scythe and the Special Porpoise where it is silent, the op-amp pedals with the IVP, the Protolith and the part of the Flock without logic, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell, two on one LED, the filament lamp |
-| `check.py flanger` | the Boss BF-2: sound path and sweep against ngspice, how far the delay goes, that Res does not whistle |
+| `check.py flanger` | the BF-2: sound path and sweep against ngspice, how far the delay goes, that Res does not whistle |
 | `check.py vibe` | the Uni-Vibe: the whole pedal against ngspice, and a photocell against resistances measured in an original |
 | `check.py mutron` | the Mu-Tron III: the whole pedal against ngspice, and where its filter rests against the formula |
 | `check.py porpoise` | the Special Porpoise oscillating by itself against ngspice: how fast it pulses, pitch, level and octave bands |
 | `check.py insurgent` | the Insurgent against ngspice, and that Octave halves the pulses |
-| `check.py jazz` | the Roland JC-120: both speakers and the slow oscillator against ngspice |
+| `check.py jazz` | the JC-120: both speakers and the slow oscillator against ngspice |
 | `check.py chips` | the delay chips, the photocell and the LM13700 against their data sheets |
 | `check.py logic` | the logic against its formulas, the CD4046's oscillator against its data sheet, a phase-locked loop against one solved from edge to edge, an oscillator made of a Schmitt gate against its formula, a Schmitt trigger against its own thresholds |
 | `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the four transformer pedals |

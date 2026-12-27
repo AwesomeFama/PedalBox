@@ -176,7 +176,7 @@ TESTS = {'jfet': [dict(Gain=1), dict(Gain=.4)], 'tube': [dict(Gain=1), dict(Gain
          'Muffin Factory': [dict(Sustain=1), {'Sustain': .8, **dict.fromkeys(['Stage 1 Transistor', 'Stage 2 Transistor', 'Stage 1 Clipping', 'Stage 2 Clipping'], 0)}, {'Sustain': .6, **dict.fromkeys(DIPS, 1)}, {'Sustain': .3, 'Tone Section': 0, 'Stage 1 Clipping': 1, 'Stage 2 Clipping': 1, 'Stage 1 Transistor': 0, **dict.fromkeys(DIPS[::2], 1)}],
          'Nein Fuzz': [dict(Fuzz=.7), dict(Fuzz=1, Input=1, Bias=.2, Volume=1), dict(Fuzz=.3, Input=.4, Bias=.6), dict(Fuzz=.9, Input=.8, Bias=1), dict(Fuzz=0, Input=0, Bias=0)],
          'Blender': [dict(Sustain=1), dict(Sustain=.7, Boost=0), dict(Sustain=.4, Level=1, Tone=1, Blend=.5), dict(Sustain=0, Level=.8, Tone=0, Blend=.8, Boost=0), dict(Sustain=.9, Blend=0)],
-         'Boss FZ-2': [dict(Gain=.5), dict(Gain=1, Mode=1), dict(Gain=.7, Mode=2, Bass=.2, Treble=.8), dict(Gain=1, Mode=2, Bass=1, Treble=1, Level=0), dict(Gain=.3, Bass=1, Treble=1, Level=1, Balance=1), dict(Gain=0, Mode=1, Bass=0, Treble=0, Level=.8, Balance=0)],
+         'FZ-2': [dict(Gain=.5), dict(Gain=1, Mode=1), dict(Gain=.7, Mode=2, Bass=.2, Treble=.8), dict(Gain=1, Mode=2, Bass=1, Treble=1, Level=0), dict(Gain=.3, Bass=1, Treble=1, Level=1, Balance=1), dict(Gain=0, Mode=1, Bass=0, Treble=0, Level=.8, Balance=0)],
          'Fuzz Face': [dict(Fuzz=1), dict(Fuzz=.5), dict(Fuzz=0, Volume=1)],
          **{'Big Muff '+n: [dict(Sustain=1), dict(Sustain=.3, Tone=1, Volume=1), dict(Sustain=0, Tone=0)] for n in ('Triangle', "Ram's Head", 'Green Russian')},
          'Fuzz Factory': [dict(Volume=.3), dict(Volume=1, Gate=.75, Comp=0, Drive=0), dict(Volume=1, Gate=0, Comp=.25, Stab=.3), dict(Volume=1, Gate=0, Comp=1, Stab=.65)],   # the last two squeal
@@ -243,12 +243,12 @@ def native(cir, **knobs):
     assert set(knobs) <= seen, (knobs, seen)
     return d+([] if [o.lower() for o in out] == ['out'] else [f'EOUT OUT 0 {out[0]} {out[1] if len(out) > 1 else 0} 1'])
 
-OPAMPS = {'Tube Screamer TS9': [dict(), dict(Drive=1, Tone=.8)], 'Boss SD-1': [dict(), dict(Drive=1)], 'Pro Co Rat': [dict(), dict(Distortion=1, Tone=.8)], 'Klon Centaur': [dict(), dict(Gain=1), dict(Gain=.1, Treble=.8)],
-          'MXR Distortion+': [dict(), dict(Drive=1)], 'Marshall Blues Breaker': [dict(), dict(Drive=1)], 'MXR Phase 90': [dict()], 'Orange Squeezer': [dict(), dict(R5=.2)],
+OPAMPS = {'TS9': [dict(), dict(Drive=1, Tone=.8)], 'SD-1': [dict(), dict(Drive=1)], 'Rat': [dict(), dict(Distortion=1, Tone=.8)], 'Centaur': [dict(), dict(Gain=1), dict(Gain=.1, Treble=.8)],
+          'Distortion+': [dict(), dict(Drive=1)], 'Blues Breaker': [dict(), dict(Drive=1)], 'Phase 90': [dict()], 'Orange Squeezer': [dict(), dict(R5=.2)],
           'TTTSNB Preamp': [dict(), {'Volume 1': 1, 'Lead Drive': 1, 'C-Bright': 0, 'B-Shift': 0, 'T-Shift': 0}, {'Volume 1': .6, 'Lead Drive': .6, 'Bass': .8, 'T-Shift': 1, 'B-Shift': 1, 'C-Bright': 1, 'L-Bright': 1}],
           'TTTSNB EQ': [dict(), {'Low': .8, 'Low freq': .2, 'Mid': .7, 'High': .8, '80 Hz': .8, '750 Hz': .1, '6.6 kHz': .8}, {'EQF-1': 1, '240 Hz': 1, '2.2 kHz': 0}],
           'TTTSNB': [dict(), {'Volume 1': 1, 'Lead Drive': 1, 'Low boost': .8, 'Low freq': .2, 'Mid cut': .7, 'High boost': .8}, {'T-Shift': 1, 'B-Shift': 1, 'C-Bright': 1, 'L-Bright': 1, 'EQF-1': 1, 'Graphic': 1}],
-          'Intersound IVP': [dict(), {'Pregain': .8, 'Tube drive': 1}, {'Low': .9, 'Low freq': .2, 'Low-mid': .2, 'High-mid': .8, 'High-mid freq': .7, 'High': .9, 'Bass': .2, 'Treble': .8, 'Tube drive': .8}, dict(Input=0), dict(Channel=0), {'Channel': 0, 'Clean drive': 1, 'Master': 1}],
+          'IVP': [dict(), {'Pregain': .8, 'Tube drive': 1}, {'Low': .9, 'Low freq': .2, 'Low-mid': .2, 'High-mid': .8, 'High-mid freq': .7, 'High': .9, 'Bass': .2, 'Treble': .8, 'Tube drive': .8}, dict(Input=0), dict(Channel=0), {'Channel': 0, 'Clean drive': 1, 'Master': 1}],
           'Flock': [dict(Base=1, Oct1=0, Oct2=0, Master=.5), dict(Base=.5, Oct1=0, Oct2=0, Master=1)],   # the part without logic
           'Protolith': [dict(), dict(Drive=1, Tone=.8), dict(Drive=0, Volume=1), dict(Drive=1, Volume=1, Tone=0)]}
 
@@ -256,7 +256,7 @@ netlist = lambda n: next(where(n).glob('*.cir'), where(n)/'pedal.txt')
 
 def opamp_truth(a):
     n, k = a; u = feed(SPANS[SPAN]); f = netlist(n); d = native(f, **k) if f.suffix == '.cir' else deck(f, **k)
-    if n == 'MXR Phase 90': d[1] = '.options method=gear'                # with trap ngspice stops at 0.8 s, when the sweep turns around: timestep too small
+    if n == 'Phase 90': d[1] = '.options method=gear'                # with trap ngspice stops at 0.8 s, when the sweep turns around: timestep too small
     if n.startswith('TTTSNB'): d[1] += ' rshunt=1e12'                     # a capacitor at an open switch
     if n == 'Flock': d.append('.nodeset v(square)=1.45 v(minus2)=5.2 v(vcc)=8.8 v(vref)=4.4')   # its Schmitt trigger has two resting points
     tag = '_'.join(f'{q}{v}' for q, v in k.items()); how = dict(step=2e-6, reltol=1e-4)
@@ -271,37 +271,37 @@ def opamps():
         print(f"{n:22s} {str(k or 'start'):32s} ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB  peak {abs(y).max():.2f} V (ngspice {abs(y0).max():.2f})  load {100*s['load']:.1f} %  (ngspice {100*r['ngspice_load']:.0f} %)  {s['iterations']:.2f} iterations, worst {s['worst']}, stuck {s['stuck']}, {s['junctions']} junctions")
     save('opamps', out)
 
-TUBED = {'Dunlop Cry Baby': [dict(), dict(Filter=0), dict(Filter=1)], 'Fulltone OCD': [dict(), dict(Drive=1, Tone=.9)], 'MOSFET Overdrive': [dict(), dict(Gain=1)], 'Bassman Preamp': [dict(), dict(Volume=1, Treble=.8, Bass=.2)],
+TUBED = {'Cry Baby': [dict(), dict(Filter=0), dict(Filter=1)], 'OCD': [dict(), dict(Drive=1, Tone=.9)], 'MOSFET Overdrive': [dict(), dict(Gain=1)], 'Bassman Preamp': [dict(), dict(Volume=1, Treble=.8, Bass=.2)],
          'JCM800 Preamp': [dict(), dict(Gain=1, Treble=.8), dict(Gain=.2, Bass1=.9)], 'JCM2000 Preamp': [dict(), dict(Gain=1, Middle=.1)], 'Rockerverb Preamp': [dict(), dict(Gain=1, Treble=.8)],
-         'Fender 5E3': [dict(), dict(Volume=1), dict(Volume=.2, Tone=.3)], 'Dumble ODS': [dict(), dict(Channel=1, Drive=.8, ODLevel=.4), dict(Volume=.9, CleanMaster=.8, Presence=1)], 'Vox AC30': [dict(), dict(Volume=1, Cut=.9), dict(Volume=.2)], 'Marshall JCM800': [dict(), dict(Gain=1, Presence=1), dict(Master=.2)],
-         'Orange Rockerverb 50': [dict(Springs=0), dict(), dict(Springs=0, Gain=1, Volume=1, Treble=.8), {'Channel': 0, 'Springs': 0, 'Clean volume': .9, 'Feedback': 0}, dict(Channel=0)],
-         'Friedman BE-100': [dict(), dict(Gain=1, Fat=1, C45=1, Master=.8), dict(Channel=2), dict(Channel=2, Gain=1, Sat=1, Voice=2, Treble=.8), {'Channel': 0}, {'Channel': 0, 'Clean volume': 1, 'Clean treble': .9, 'Bright': 2, 'Presence': 1}],
-         'Marshall 1959 Super Lead': [dict(), {'Volume I': 1, 'Presence': 1, 'Treble': .8}, {'Input': 2, 'Volume I': .7, 'Volume II': .7}, {'Volume I': .2}],
-         'Marshall JCM800 2204': [dict(), dict(Gain=1, Master=1, Presence=1), dict(Master=.2), dict(Input=0, Master=1)],
-         'Marshall 100W Power Amp': [dict(), dict(Preamp=1, Presence=1), dict(Volume=.3), dict(Preamp=8, Presence=0)],
-         'Mesa Dual Rectifier Power Amp': [dict(), dict(Preamp=1, Mode=1, Presence=1), dict(Rectifier=1), dict(Preamp=8, Mode=2, Presence=0)],
-         'Fender Twin Reverb Power Amp': [dict(), dict(Preamp=1), dict(Volume=.3), dict(Preamp=8)],
-         'Diezel VH4 Power Amp': [dict(), dict(Preamp=1, Presence=1, Depth=1), dict(Master=.3), dict(Preamp=8, Presence=0, Depth=0), dict(Tubes=1), dict(Tubes=2)],
-         'Marshall 1962 Bluesbreaker': [dict(), {'Volume I': 1, 'Presence': 1, 'Treble': .8}, {'Input': 1, 'Volume II': .8}, dict(Tremolo=1), {'Input': 2, 'Volume I': .8, 'Tremolo': 1, 'Speed': 1, 'Intensity': 1}],
-         'Vox AC30-6 Top Boost': [dict(), dict(Brilliant=1, Treble=.8, Cut=0), dict(Input=2, Normal=.8, Brilliant=.8), dict(Input=0, Normal=1, Cut=1)],
-         'Soldano SLO-100': [dict(), {'OD gain': 1, 'OD master': 1, 'Presence': 1}, {'Channel': 0, 'Normal gain': .6, 'Normal master': .8}, {'Channel': 0, 'Crunch': 1, 'Bright': 1, 'Normal gain': 1}],
-         'Mesa Dual Rectifier': [dict(), {'Mode': 0, 'Orange gain': .8, 'Orange master': .8}, {'Mode': 1}, {'Mode': 2, 'Orange gain': 1, 'Orange master': .8}, {'Mode': 3, 'Rectifier': 1, 'Red gain': 1, 'Red master': .8}],
-         'Mesa Mark IIC+': [dict(), {'Volume': 1, 'Lead drive': 1, 'Lead master': 1, 'Master': 1}, {'Channel': 0, 'Volume': .7, 'Master': .8}, {'Power': 0, 'EQ': 0}, {'Bright': 1, 'Treble shift': 0, 'Bass shift': 1, 'Deep': 1, 'Lead bright': 1, '60 Hz': 1, '750 Hz': 0}],
-         'Hiwatt DR103': [dict(), {'Input': 2, 'Normal volume': .8, 'Brilliant volume': .8, 'Master volume': 1, 'Presence': 1}, {'Input': 0, 'Normal volume': 1, 'Bass': 1, 'Middle': 0}],
-         'Orange OR120': [dict(), {'Volume': 1, 'Boost': 1, 'Treble': .8}, {'FAC': 3, 'Volume': .8}, {'Input': 0, 'Volume': .7, 'Bass': .9}],
-         'Peavey 5150': [dict(), {'Lead pre': 1, 'Lead post': .8, 'Presence': 1, 'Resonance': 1}, {'Channel': 0, 'Rhythm pre': .6, 'Rhythm post': .8}, {'Channel': 0, 'Crunch': 1, 'Rhythm pre': 1, 'Rhythm post': .8}],
-         'Trainwreck Express': [dict(), dict(Tubes=1), dict(Volume=1, Treble=.8, Presence=1), dict(Tubes=1, Volume=1, Bright=2), dict(Volume=.15)],
-         'Ampeg B-15N': [dict(), {'Volume': 1, 'Ultra high': 1, 'Treble': .8}, {'Input': 1, 'Ultra low': 1, 'Volume': .7, 'Bass': .9}, {'Volume': .15}],
-         'Ampeg SVT': [dict(), {'Bass select': 2, 'Volume I': .6, 'Range': 0, 'Midrange': 0}, {'Input': 1, 'Jack': 1, 'Ultra low II': 1, 'Volume II': .7}],
-         'Marshall 1992 Super Bass': [dict(), {'Input': 1, 'Volume II': .8, 'Treble': .8, 'Middle': 1}, {'Input': 2, 'Volume I': 1, 'Volume II': .6, 'Bass': 1, 'Presence': 1}, {'Volume I': .15}],
-         'Hiwatt DR201': [dict(), {'Input': 1, 'Brilliant volume': .8, 'Master volume': .7, 'Treble': .8}, {'Input': 2, 'Normal volume': 1, 'Brilliant volume': 1, 'Master volume': 1, 'Presence': 1}],
-         'Acoustic 360-361': [dict(), {'Bright': 1, 'Volume': .8, 'Treble': .8}, {'Variamp range': 0, 'Variamp effect': 1}, {'Fuzz': 1}, {'Fuzz': 1, 'Fuzz attack': 1, 'Fuzz gain': 1}],
-         'Sunn Model T': [dict(), dict(Brite=1, Normal=1, Bass=1, Mid=1, Treble=1, Volume=1, Presence=1), dict(Volume=.15, Presence=0)]}
+         '5E3': [dict(), dict(Volume=1), dict(Volume=.2, Tone=.3)], 'ODS': [dict(), dict(Channel=1, Drive=.8, ODLevel=.4), dict(Volume=.9, CleanMaster=.8, Presence=1)], 'AC30': [dict(), dict(Volume=1, Cut=.9), dict(Volume=.2)], 'JCM800': [dict(), dict(Gain=1, Presence=1), dict(Master=.2)],
+         'Rockerverb 50': [dict(Springs=0), dict(), dict(Springs=0, Gain=1, Volume=1, Treble=.8), {'Channel': 0, 'Springs': 0, 'Clean volume': .9, 'Feedback': 0}, dict(Channel=0)],
+         'BE-100': [dict(), dict(Gain=1, Fat=1, C45=1, Master=.8), dict(Channel=2), dict(Channel=2, Gain=1, Sat=1, Voice=2, Treble=.8), {'Channel': 0}, {'Channel': 0, 'Clean volume': 1, 'Clean treble': .9, 'Bright': 2, 'Presence': 1}],
+         '1959 Super Lead': [dict(), {'Volume I': 1, 'Presence': 1, 'Treble': .8}, {'Input': 2, 'Volume I': .7, 'Volume II': .7}, {'Volume I': .2}],
+         'JCM800 2204': [dict(), dict(Gain=1, Master=1, Presence=1), dict(Master=.2), dict(Input=0, Master=1)],
+         '100W Power Amp': [dict(), dict(Preamp=1, Presence=1), dict(Volume=.3), dict(Preamp=8, Presence=0)],
+         'Dual Rectifier Power Amp': [dict(), dict(Preamp=1, Mode=1, Presence=1), dict(Rectifier=1), dict(Preamp=8, Mode=2, Presence=0)],
+         'Twin Reverb Power Amp': [dict(), dict(Preamp=1), dict(Volume=.3), dict(Preamp=8)],
+         'VH4 Power Amp': [dict(), dict(Preamp=1, Presence=1, Depth=1), dict(Master=.3), dict(Preamp=8, Presence=0, Depth=0), dict(Tubes=1), dict(Tubes=2)],
+         '1962 Bluesbreaker': [dict(), {'Volume I': 1, 'Presence': 1, 'Treble': .8}, {'Input': 1, 'Volume II': .8}, dict(Tremolo=1), {'Input': 2, 'Volume I': .8, 'Tremolo': 1, 'Speed': 1, 'Intensity': 1}],
+         'AC30-6 Top Boost': [dict(), dict(Brilliant=1, Treble=.8, Cut=0), dict(Input=2, Normal=.8, Brilliant=.8), dict(Input=0, Normal=1, Cut=1)],
+         'SLO-100': [dict(), {'OD gain': 1, 'OD master': 1, 'Presence': 1}, {'Channel': 0, 'Normal gain': .6, 'Normal master': .8}, {'Channel': 0, 'Crunch': 1, 'Bright': 1, 'Normal gain': 1}],
+         'Dual Rectifier': [dict(), {'Mode': 0, 'Orange gain': .8, 'Orange master': .8}, {'Mode': 1}, {'Mode': 2, 'Orange gain': 1, 'Orange master': .8}, {'Mode': 3, 'Rectifier': 1, 'Red gain': 1, 'Red master': .8}],
+         'Mark IIC+': [dict(), {'Volume': 1, 'Lead drive': 1, 'Lead master': 1, 'Master': 1}, {'Channel': 0, 'Volume': .7, 'Master': .8}, {'Power': 0, 'EQ': 0}, {'Bright': 1, 'Treble shift': 0, 'Bass shift': 1, 'Deep': 1, 'Lead bright': 1, '60 Hz': 1, '750 Hz': 0}],
+         'DR103': [dict(), {'Input': 2, 'Normal volume': .8, 'Brilliant volume': .8, 'Master volume': 1, 'Presence': 1}, {'Input': 0, 'Normal volume': 1, 'Bass': 1, 'Middle': 0}],
+         'OR120': [dict(), {'Volume': 1, 'Boost': 1, 'Treble': .8}, {'FAC': 3, 'Volume': .8}, {'Input': 0, 'Volume': .7, 'Bass': .9}],
+         '5150': [dict(), {'Lead pre': 1, 'Lead post': .8, 'Presence': 1, 'Resonance': 1}, {'Channel': 0, 'Rhythm pre': .6, 'Rhythm post': .8}, {'Channel': 0, 'Crunch': 1, 'Rhythm pre': 1, 'Rhythm post': .8}],
+         'Express': [dict(), dict(Tubes=1), dict(Volume=1, Treble=.8, Presence=1), dict(Tubes=1, Volume=1, Bright=2), dict(Volume=.15)],
+         'B-15N': [dict(), {'Volume': 1, 'Ultra high': 1, 'Treble': .8}, {'Input': 1, 'Ultra low': 1, 'Volume': .7, 'Bass': .9}, {'Volume': .15}],
+         'SVT': [dict(), {'Bass select': 2, 'Volume I': .6, 'Range': 0, 'Midrange': 0}, {'Input': 1, 'Jack': 1, 'Ultra low II': 1, 'Volume II': .7}],
+         '1992 Super Bass': [dict(), {'Input': 1, 'Volume II': .8, 'Treble': .8, 'Middle': 1}, {'Input': 2, 'Volume I': 1, 'Volume II': .6, 'Bass': 1, 'Presence': 1}, {'Volume I': .15}],
+         'DR201': [dict(), {'Input': 1, 'Brilliant volume': .8, 'Master volume': .7, 'Treble': .8}, {'Input': 2, 'Normal volume': 1, 'Brilliant volume': 1, 'Master volume': 1, 'Presence': 1}],
+         '360-361': [dict(), {'Bright': 1, 'Volume': .8, 'Treble': .8}, {'Variamp range': 0, 'Variamp effect': 1}, {'Fuzz': 1}, {'Fuzz': 1, 'Fuzz attack': 1, 'Fuzz gain': 1}],
+         'Model T': [dict(), dict(Brite=1, Normal=1, Bass=1, Mid=1, Treble=1, Volume=1, Presence=1), dict(Volume=.15, Presence=0)]}
 
 def tube_feed(n):                                                            # whole amps take ngspice over a minute for each second, so they play the chord alone
-    u = feed(SPANS[SPAN]); return u[int(1.1*SR):int(1.9*SR)] if n in ('Fender 5E3', 'Dumble ODS', 'Vox AC30', 'Marshall JCM800', 'Orange Rockerverb 50', 'Sunn Model T', 'Friedman BE-100', 'Trainwreck Express', 'Marshall 1959 Super Lead', 'Marshall JCM800 2204', 'Marshall 1962 Bluesbreaker', 'Marshall 100W Power Amp', 'Mesa Dual Rectifier Power Amp', 'Fender Twin Reverb Power Amp', 'Diezel VH4 Power Amp', 'Vox AC30-6 Top Boost', 'Soldano SLO-100', 'Mesa Dual Rectifier', 'Mesa Mark IIC+', 'Hiwatt DR103', 'Orange OR120', 'Peavey 5150', 'Ampeg B-15N', 'Ampeg SVT', 'Marshall 1992 Super Bass', 'Hiwatt DR201', 'Acoustic 360-361') else u[SR:2*SR]
+    u = feed(SPANS[SPAN]); return u[int(1.1*SR):int(1.9*SR)] if n in ('5E3', 'ODS', 'AC30', 'JCM800', 'Rockerverb 50', 'Model T', 'BE-100', 'Express', '1959 Super Lead', 'JCM800 2204', '1962 Bluesbreaker', '100W Power Amp', 'Dual Rectifier Power Amp', 'Twin Reverb Power Amp', 'VH4 Power Amp', 'AC30-6 Top Boost', 'SLO-100', 'Dual Rectifier', 'Mark IIC+', 'DR103', 'OR120', '5150', 'B-15N', 'SVT', '1992 Super Bass', 'DR201', '360-361') else u[SR:2*SR]
 
-SHUNT = [('Marshall JCM800', 0), ('Marshall JCM800', 1), ('Marshall JCM800', 2), ('Fender 5E3', 1), ('Fender 5E3', 2), ('Dumble ODS', 1), ('Dumble ODS', 2), ('Vox AC30', 1), ('Orange Rockerverb 50', 1), ('Orange Rockerverb 50', 2), ('Orange Rockerverb 50', 3), ('Orange Rockerverb 50', 4), ('Friedman BE-100', 1), *((n, i) for n, l in (('Trainwreck Express', 5), ('Marshall 1959 Super Lead', 4), ('Marshall JCM800 2204', 4), ('Marshall 1962 Bluesbreaker', 5), ('Marshall 100W Power Amp', 4), ('Mesa Dual Rectifier Power Amp', 4), ('Fender Twin Reverb Power Amp', 4), ('Diezel VH4 Power Amp', 6)) for i in range(l))]   # here ngspice stops (timestep too small) without 0.1 pF from each node to ground
+SHUNT = [('JCM800', 0), ('JCM800', 1), ('JCM800', 2), ('5E3', 1), ('5E3', 2), ('ODS', 1), ('ODS', 2), ('AC30', 1), ('Rockerverb 50', 1), ('Rockerverb 50', 2), ('Rockerverb 50', 3), ('Rockerverb 50', 4), ('BE-100', 1), *((n, i) for n, l in (('Express', 5), ('1959 Super Lead', 4), ('JCM800 2204', 4), ('1962 Bluesbreaker', 5), ('100W Power Amp', 4), ('Dual Rectifier Power Amp', 4), ('Twin Reverb Power Amp', 4), ('VH4 Power Amp', 6)) for i in range(l))]   # here ngspice stops (timestep too small) without 0.1 pF from each node to ground
 
 def kept(tag, u, deck, **kw):
     """ngspice's answer, kept on disk until the netlist changes."""
@@ -317,21 +317,21 @@ def still(n):
     if t == s: return f
     OUT.mkdir(parents=True, exist_ok=True); g = OUT/f'still {n}.txt'; g.write_text(t, encoding='utf-8'); return g
 
-GEAR = 'Vox AC30-6 Top Boost', 'Soldano SLO-100', 'Mesa Dual Rectifier', 'Mesa Mark IIC+', 'Hiwatt DR103', 'Orange OR120', 'Peavey 5150', 'Ampeg B-15N', 'Ampeg SVT', 'Marshall 1992 Super Bass', 'Hiwatt DR201', 'Acoustic 360-361'   # with trap ngspice stops at the AC30 with everything full, and takes over 40 minutes for some settings that take 3 so
+GEAR = 'AC30-6 Top Boost', 'SLO-100', 'Dual Rectifier', 'Mark IIC+', 'DR103', 'OR120', '5150', 'B-15N', 'SVT', '1992 Super Bass', 'DR201', '360-361'   # with trap ngspice stops at the AC30 with everything full, and takes over 40 minutes for some settings that take 3 so
 
 def tube_truth(a):
     n, k = a; f = netlist(n); d = native(f, **k) if f.suffix == '.cir' else deck(f, **k, **load(n))
-    if (n, TUBED[n].index(k)) in SHUNT: d[1] = '.options reltol=.001 method=trap cshunt=1e-13' if n != 'Orange Rockerverb 50' else '.options reltol=1e-4 abstol=1e-9 vntol=1e-6 itl4=200 method=gear cshunt=1e-13'   # that one stops with trap even so
-    if n == 'Orange Rockerverb 50' and k == {'Channel': 0}: d[1] = d[1].replace('reltol=1e-4', 'reltol=2e-4')   # and here with 1e-4
-    if (n, TUBED[n].index(k)) in [('Marshall 100W Power Amp', 1), ('Trainwreck Express', 0), ('Marshall JCM800 2204', 1), ('Diezel VH4 Power Amp', 5)]: d[1] = '.options reltol=1e-4 abstol=1e-9 vntol=1e-6 itl4=200 method=gear cshunt=1e-13'   # trap crawls here
+    if (n, TUBED[n].index(k)) in SHUNT: d[1] = '.options reltol=.001 method=trap cshunt=1e-13' if n != 'Rockerverb 50' else '.options reltol=1e-4 abstol=1e-9 vntol=1e-6 itl4=200 method=gear cshunt=1e-13'   # that one stops with trap even so
+    if n == 'Rockerverb 50' and k == {'Channel': 0}: d[1] = d[1].replace('reltol=1e-4', 'reltol=2e-4')   # and here with 1e-4
+    if (n, TUBED[n].index(k)) in [('100W Power Amp', 1), ('Express', 0), ('JCM800 2204', 1), ('VH4 Power Amp', 5)]: d[1] = '.options reltol=1e-4 abstol=1e-9 vntol=1e-6 itl4=200 method=gear cshunt=1e-13'   # trap crawls here
     if n in GEAR: d[1] = '.options reltol=1e-4 abstol=1e-9 vntol=1e-6 itl4=200 method=gear cshunt=1e-13'
     if 'FAC' in k: d[1] += ' rshunt=1e12'                              # the OR120's bass cut: nodes with capacitors only
     return kept('box_tube_'+(f.stem if f.suffix == '.cir' else n)+'_'+'_'.join(f'{q}{v}' for q, v in k.items()), tube_feed(n), d, step=2e-6, reltol=1e-4)
 
 def preamps():
     """Each power amp has to know the volts of each preamp that its switch names."""
-    names = ['JCM800 Preamp', 'JCM2000 Preamp', 'Rockerverb Preamp', 'Bassman Preamp', 'Figment Preamp', 'Mofeta', 'Intersound IVP', 'TTTSNB Preamp']
-    have = {n: [5*float(g) for g in re.findall(r'(?m)^E1 m 0 in 0 (\S+)', (where(n)/'pedal.txt').read_text())] for n in ('Marshall 100W Power Amp', 'Mesa Dual Rectifier Power Amp', 'Fender Twin Reverb Power Amp', 'Diezel VH4 Power Amp')}
+    names = ['JCM800 Preamp', 'JCM2000 Preamp', 'Rockerverb Preamp', 'Bassman Preamp', 'Figment Preamp', 'Mofeta', 'IVP', 'TTTSNB Preamp']
+    have = {n: [5*float(g) for g in re.findall(r'(?m)^E1 m 0 in 0 (\S+)', (where(n)/'pedal.txt').read_text())] for n in ('100W Power Amp', 'Dual Rectifier Power Amp', 'Twin Reverb Power Amp', 'VH4 Power Amp')}
     want = [float(re.search(r'(?m)^\.volts \S+ (\S+)', (where(n)/'pedal.txt').read_text(encoding='utf-8'))[1]) for n in names]+[5.]
     for n, h in have.items(): assert np.allclose(h, want), f'{n}: Preamp has {h} volts, the preamps {want}'
     volts = {n: re.search(r'(?m)^\.volts.*', (where(n)/'pedal.txt').read_text(encoding='utf-8'))[0].split() for n in ('TTTSNB', 'TTTSNB Preamp')}; assert volts['TTTSNB'] == volts['TTTSNB Preamp'], volts   # one position of the switch serves both
@@ -367,7 +367,7 @@ def delays():
 
 def flanged(part):
     """The Boss BF-2 in two halves that ngspice can solve: its sound path round an ideal delay, and its sweep with 1 V out for 10 uA into the clock."""
-    s = (where('Boss BF-2')/'pedal.txt').read_text(encoding='utf-8'); a, b = s.index('* Sweep'), s.index('.subckt NJM4558'); f = OUT/f'flanger {part}.txt'
+    s = (where('BF-2')/'pedal.txt').read_text(encoding='utf-8'); a, b = s.index('* Sweep'), s.index('.subckt NJM4558'); f = OUT/f'flanger {part}.txt'
     if part == 'sound': s = (s[:a]+s[b:]).replace('MN3207 BY=VCLOCK', 'DELAY=3m')
     else: s = s[:s.index('VCC VC 0')].replace('.out OUT', '.out CLOCK')+'VDD VD 0 5.6\nRIN SRC 0 1Meg\n'+s[a:]+'\nFCLOCK 0 CLOCK VCLOCK 1e5\nRCLOCK CLOCK 0 1\n'
     f.write_text(s, encoding='utf-8'); return f
@@ -386,12 +386,12 @@ def flanger():
         else:                                                             # the sweep may start up or down, so its ends and its time are compared
             rise = lambda q: np.flatnonzero(np.diff(np.sign(q-(q.max()+q.min())/2)) > 0); r['microamps, seconds'] = [[float(10*q.min()), float(10*q.max()), float(np.diff(rise(q)).mean()/SR)] for q in (abs(y[SR:]), abs(y0[SR:]))]; more = '{:.2f} to {:.2f} uA in {:.4f} s (ngspice {:.2f} to {:.2f} in {:.4f})'.format(*sum(r['microamps, seconds'], []))
         out[f'{part}, {k}'] = r; print(f"{part}  {str(k):42s} {more}  stuck {s['stuck']}")
-    chip = dict(q.split('=') for q in re.search(r'\.model MN3207 BBD (.*)', (where('Boss BF-2')/'pedal.txt').read_text(encoding='utf-8'))[1].split()); base, scale = (old.dk.num(chip[q]) for q in ('BASE', 'SCALE'))
+    chip = dict(q.split('=') for q in re.search(r'\.model MN3207 BBD (.*)', (where('BF-2')/'pedal.txt').read_text(encoding='utf-8'))[1].split()); base, scale = (old.dk.num(chip[q]) for q in ('BASE', 'SCALE'))
     for k in (dict(Manual=0, Depth=0), dict(Manual=.5, Depth=0), dict(Manual=1, Depth=0), dict(Depth=1, Rate=0), dict(Depth=1, Rate=.5), dict(Depth=1, Rate=1)):
         y, _ = play(files['sweep'], np.zeros(45*SR if k.get('Rate') == 0 else 8*SR), 'flanger', **k); i = np.sort(abs(y[-(len(y)*5)//8:]))*1e-5; r = [1000*(base+scale/q) for q in (i[-1], i[0])]; out[f'delay in ms, {k}'] = r; print(f'delay {str(k):42s} {r[0]:.2f} to {r[1]:.2f} ms')
     knock = np.zeros(4*SR); knock[SR//2:SR//2+20] = .05
     for m in (0, .25, .5, .75, 1):
-        y, s = play(where('Boss BF-2')/'pedal.txt', knock, 'flanger', Res=1, Manual=m, Depth=0); r = float(np.sqrt((y[-SR//2:]**2).mean())); out[f'left ringing, Manual={m}'] = r; print(f'Res 1, Manual {m}: {r:.1e} V left 3 s after a knock, stuck {s["stuck"]}')
+        y, s = play(where('BF-2')/'pedal.txt', knock, 'flanger', Res=1, Manual=m, Depth=0); r = float(np.sqrt((y[-SR//2:]**2).mean())); out[f'left ringing, Manual={m}'] = r; print(f'Res 1, Manual {m}: {r:.1e} V left 3 s after a knock, stuck {s["stuck"]}')
     save('flanger', out)
 
 def dreamt(part):
@@ -463,7 +463,7 @@ JAZZ = [('SPK1', dict(Effect=1)), ('SPK2', dict(Effect=1)), ('SPK2', dict()), ('
 
 def jazz_file(k):
     """The JC-120 with one speaker as its output, silent springs as in still(), and 4 ms in place of its bucket brigade, which check.py chips checks. 'lfo' is its slow oscillator alone."""
-    s = re.sub(r'(?m)^\.face .*$', '.size 180.3 112.2', (where('Roland JC-120')/'pedal.txt').read_text(encoding='utf-8')); s = re.sub(r'(?m)^(\.model \S+ SPRING .*\bGAIN=)\S+', r'\g<1>0', s); a = s.index('* ---- slow oscillator'); b, e = s.index('.always', a), s.index('ESW sq', a); f = OUT/f'jazz {k}.txt'
+    s = re.sub(r'(?m)^\.face .*$', '.size 180.3 112.2', (where('JC-120')/'pedal.txt').read_text(encoding='utf-8')); s = re.sub(r'(?m)^(\.model \S+ SPRING .*\bGAIN=)\S+', r'\g<1>0', s); a = s.index('* ---- slow oscillator'); b, e = s.index('.always', a), s.index('ESW sq', a); f = OUT/f'jazz {k}.txt'
     if k == 'lfo': s = re.sub(r'(?m)^\.model (?!clamp).*$', '', s[:s.index('* ---- supplies')])+'RSRC SRC 0 1Meg\nV15 v15 0 15\n'+s[a:e]; out = 'lfo'
     else: s = (s[:a]+s[b:]).replace('MN3007 BY=VCLOCK', 'DELAY=4m'); out = JAZZ[k][0]
     OUT.mkdir(parents=True, exist_ok=True); f.write_text(re.sub(r'(?m)^\.out .*$', f'.out {out}', s), encoding='utf-8'); return f
@@ -624,7 +624,7 @@ def logic():
 
 COILS = {'tests/coils.txt': [dict(Drive=1), dict(Drive=.3)], 'tests/core.txt': [dict(Drive=1), dict(Drive=.3)], 'tests/hysteresis.txt': [dict(Drive=1), dict(Drive=.3), dict(Drive=.05)], 'pedals/Fuzzes/Transformer Octave/pedal.txt': [dict(), dict(Boost=1), dict(Octave=0)], 'pedals/Fuzzes/Maestro Brassmaster/pedal.txt': [dict(), {'Brass EQ': 1}, {'Harmonic': 1, 'Sense': 1}, {'Harmonic': 1, 'Brass EQ': 1, 'Sense': .3, 'Bass': 1, 'Brass': 1}], 'pedals/Modulation/Ring Modulator/pedal.txt': [dict(), dict(Mix=1, Frequency=.9)], 'tests/iron.txt': [dict(Volume=1)]}
 
-AMP = where('Fender 5E3 Iron')/'fender-5e3-iron.cir'
+AMP = where('5E3 Iron')/'fender-5e3-iron.cir'
 def iron():
     """tests/iron.txt with the amp's netlist written into it, as the plugin does when it saves a project."""
     OUT.mkdir(parents=True, exist_ok=True); f = OUT/'iron.txt'; f.write_text((HERE/'tests/iron.txt').read_text(encoding='utf-8').replace('.amp\n', f'.spice "{AMP.name}"\n{AMP.read_text(encoding="utf-8")}.endspice\n'), encoding='utf-8'); return f

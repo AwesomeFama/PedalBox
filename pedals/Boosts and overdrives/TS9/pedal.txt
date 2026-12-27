@@ -1,0 +1,81 @@
+* Ibanez TS9 Tube Screamer. From ElectroSmash's drawing and parts list of the TS808: https://www.electrosmash.com/posts/tube-screamer-analysis/
+* The TS9 is that circuit with two other resistors at the output: 470 ohm instead of 100, 100k instead of 10k. See R.G. Keen: http://www.geofex.com/article_folders/tstech/tsxtech.htm
+* The original's Tone has a G taper, steep at both ends and flat in the middle. Here it is linear, as in ElectroSmash's parts list: the ends and the middle are the same.
+* Not in the drawing: the models, all typical. The two transistors only follow.
+* Left out: the electronic bypass switch.
+.pedal "TS9"
+.version 2
+.about "TS9 with its buffers and a JRC4558 on 9 V"
+.led 0 12.7
+.foot 0 -45.1
+*     name       x mm  y mm  start
+.knob Drive    -20.32  38.1  0.5
+.knob Tone          0  38.1  0.5
+.knob Level     20.32  38.1  0.5
+.in IN
+.out OUT
+
+.model 2SC1815 NPN IS=1e-14 BF=300 VAF=100 CJE=8p CJC=3p TF=.4n RB=50
+.model MA150 D IS=2.52n N=1.752 RS=.568 CJO=4p M=.4 TT=20n   ; a 1N914
+
+* Supply, and half of it
+VCC VC 0 9
+R32 VC VB 10k
+R33 VB 0 10k
+C16 VB 0 47u
+
+* Input buffer
+C1 IN N1 20n
+R1 N1 B1 1k
+R2 VB B1 510k
+Q1 VC B1 E1 2SC1815
+R3 E1 0 10k
+
+* Clipping amplifier. The diodes sit in the feedback, so the clean note stays under the clipped one
+C2 E1 P1 1u
+R5 VB P1 10k
+XIC1A P1 M1 CLIP VC 0 JRC4558
+R4 M1 N4 4.7k
+C3 N4 0 47n
+R6 M1 N6 51k
+PDRIVE N6 CLIP CLIP 500k 15A Drive
+C4 M1 CLIP 51p
+D1 M1 CLIP MA150
+D2 CLIP M1 MA150
+
+* Low-pass at 720 Hz, then Tone
+R8 CLIP P2 1k
+C5 P2 0 220n
+R9 VB P2 10k
+PTONE P2 TW M2 20k B Tone
+C6 TW NT 220n
+R10 NT 0 220
+XIC1B P2 M2 TONE VC 0 JRC4558
+R11 M2 TONE 1k
+
+* Level and the output buffer
+C7 TONE N7 1u
+R12 N7 LV_H 1k
+PLEVEL 0 LV_W LV_H 100k B Level
+C8 LV_W B3 100n
+R13 VB B3 510k
+Q3 VC B3 E3 2SC1815
+R14 E3 0 10k
+RB E3 N9 470
+C9 N9 OUT 10u
+RC OUT 0 100k
+RLOAD OUT 0 1Meg
+
+* 3 MHz, 100 ohm, and the output stops 1.2 V from the supply
+.subckt JRC4558 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 5.305e-11
+Vhigh vcc top 1.8
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.8
+Dlow bottom stage opamp_limit
+Gout 0 out stage out .01
+.ends
+.model opamp_limit D IS=1e-14 N=1

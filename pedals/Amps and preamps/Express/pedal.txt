@@ -1,0 +1,205 @@
+* Trainwreck Express, version A1a of 29 September 2000: 2 x EL34 or 2 x 6V6, output transformer, into 8 ohm.
+* Read from page 3 of "Trainwreck Express Schematic Overview" (scribd.com/document/597539829), drawn from what "The Mystery Man" saw in an amp
+* by Ken Fischer. It is not Fischer's own drawing, and nobody is known to have confirmed it. Part names are ours, the drawing has none.
+* One channel. Clean is the Volume down, or the guitar's own volume down.
+*
+* The drawing leaves these out, so they are estimates:
+* - The bias, -36 V for both kinds of tube, as the amp is made to change them without adjusting it. Fischer's Trainwreck Pages say -30 V, and his
+*   owner's manual -40 V according to a forum post (ampgarage.com, p=333648). At -36 V these models idle at 39 mA (EL34) and 26 mA (6V6), which is
+*   near what builders report; at -30 V they run far too hot.
+* - The output transformer. The drawing says "similar to Hammond 1650H": 6.6k plate to plate, and 72 ohm per half from the 145 ohm that is listed.
+*   10 H per half and 20 mH of leakage are guesses.
+* - The supply behind B+1, 150 ohm: 52 ohm for what 80 uF loses between 60 Hz peaks, the rest the windings. So it sags, but it has no hum.
+*   Its voltage is set for the 410 V of the drawing with 6V6, and is the same for both kinds of tube, as the mains transformer is.
+* - The taper of Treble, linear, and which way Presence turns: here up is more treble.
+* - The Off position of Bright. The drawing shows 100 pF and 500 pF.
+* Known differences from the real amp:
+* - The drawing ties the shield of the input cable to the first plate. How long that cable is nobody says, so its capacitance is left out.
+* - The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
+.pedal "Express"
+.version 1
+.about "Whole amp with EL34 or 6V6, into an 8 ohm speaker or resistor; needs a cabinet after it"
+.size 119 94
+.led 0 -9
+.foot 0 -36
+.volts 5 980
+.knob Volume   -44 26 0.39
+.knob Treble   -22 26 0.5
+.knob Middle     0 26 0.5
+.knob Bass      22 26 0.5
+.knob Presence  44 26 0.5
+.switch Bright -47.5 -10.5 "100p" "Off" "100p" "500p"
+.switch Tubes -28.5 -10.5 "EL34" "EL34" "6V6"
+.switch Load 28.5 -10.5 "Speaker" "Speaker" "Resistor" "Green Beret" "Veteran 30" "Jensen P12R" "Jensen C12N"
+.switch Cabinet 47.5 -10.5 "Open back" "Open back" "Closed back"
+.in in
+.out spk
+
+* 12AX7/ECC83: Dempwolf and Zolzer, "A physically-motivated triode model for circuit simulations", DAFx-11, table 1, RSD-1
+.model ecc83 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* EL34: as in marshall-jcm800-2203.cir.
+* 6V6: fitted to Tung-Sol's 6V6GTA data sheet of August 1955 (tubedata.jp), whose plate currents it meets within 3 mA. The grid is taken from the EL34. VS1 and VS2 are fitted to its screen currents.
+.model el34 PENTODE(MU=11.55 EX=1.35 KG1=650.2 KG2=1420 KP=51.85 KVB=25.4 VS1=8 RGK=1e3 VG=1 KN=1)
+.model 6v6 PENTODE(MU=9.285 EX=1.395 KG1=2720 KG2=11000 KP=55.22 KVB=29.79 VS1=74 VS2=25 RGK=1e3 VG=1 KN=1)
+
+* ---- V1A, with the interelectrode capacitances of a 12AX7 half: grid to plate and grid to cathode ----
+R1 in 0 1Meg
+U1A a1 in k1 ecc83
+R2 b5 a1 100k
+R3 k1 0 1.5k
+C1 k1 0 22u
+CGP1 in a1 1.7p
+CGK1 in k1 1.6p
+
+* ---- tone controls, Volume and Bright ----
+C2 a1 tt 500p
+R4 a1 ts 100k
+C3 ts tb 22n
+C4 ts tm 22n
+PTREBLE tb tw tt 1Meg B Treble
+PBASS tm tb tb 250k B Bass
+PMIDDLE 0 tm tm 25k B Middle
+PVOLUME 0 g2 tw 1Meg 15A Volume
+C5 tw b100 100p
+S1A b100 g2 Bright "100p"
+S1B b100 tw Bright "Off" "500p"
+C6 tw b500 500p
+S1C b500 g2 Bright "500p"
+S1D b500 tw Bright "Off" "100p"
+
+* ---- V1B and V2A ----
+U1B a2 g2 k2 ecc83
+R5 b5 a2 100k
+R6 k2 0 2.7k
+C7 k2 0 22u
+CGP2 g2 a2 1.7p
+CGK2 g2 k2 1.6p
+C8 a2 g3 2n
+R7 g3 0 150k
+U2A a3 g3 k3 ecc83
+R8 b4 a3 100k
+R9 k3 0 10k
+CGP3 g3 a3 1.7p
+CGK3 g3 k3 1.6p
+
+* ---- phase inverter V3, with Presence in the feedback ----
+C9 a3 g4a .1u
+R10 g4a tail 1Meg
+R11 g4b tail 1Meg
+C10 g4b fb .1u
+U3A a4a g4a k4 ecc83
+U3B a4b g4b k4 ecc83
+CGP4 g4a a4a 1.7p
+R12 k4 tail 470
+R13 tail fb 10k
+R14 spk fb 100k
+PPRESENCE 0 pw fb 5k B Presence
+C11 pw 0 .1u
+R15 b3 a4a 82k
+R16 b3 a4b 100k
+C12 a4a ga 22n
+C13 a4b gb 22n
+
+* ---- output tubes, fixed bias ----
+VBIAS bias 0 -36
+R17 ga bias 220k
+R18 gb bias 220k
+R19 ga g5 1.5k
+R20 gb g6 1.5k
+R21 b2 s5 1k
+R22 b2 s6 1k
+.only Tubes "EL34"
+U5E pla g5 s5 0 el34
+U6E plb g6 s6 0 el34
+.only Tubes "6V6"
+U5V pla g5 s5 0 6v6
+U6V plb g6 s6 0 6v6
+.always
+
+* Output transformer, ratio per half sqrt(6600/8)/2 = 14.361, leakage on the secondary: 20 mH / 28.72^2
+RWA pla nta 72
+LMA b1 nta 10
+VTA nta tta 0
+ETA tta b1 nlk 0 14.361
+FTA nlk 0 VTA -14.361
+RWB plb ntb 72
+LMB ntb b1 10
+VTB tbb ntb 0
+ETB b1 tbb nlk 0 14.361
+FTB nlk 0 VTB -14.361
+LLK nlk spk 24u
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 6.7 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
+.only Load "Speaker"
+RSP1 spk spa 6.7
+LSP1 spa spb 600u
+RSP2 spa spb 24
+RSP3 spb 0 35
+LSP2 spb 0 15m
+CSP1 spb 0 187u
+.only Load "Resistor"
+RLOAD spk 0 8
+* Four speakers from their makers' data, in a cabinet of two, 38 litres each. LSP3 is the spring of the air in it, CSP2 the mass of the air in the open back, which SCAB closes.
+.only Load "Green Beret"
+RSP1 spk spa 8.05
+LSP1 spa spb 340u
+RSP2 spa spb 13.6
+RSP3 spb 0 56.8
+LSP2 spb 0 7.57m
+CSP1 spb 0 232u
+LSP3 spb box 15.3m
+RSP4 spb box 212
+CSP2 box 0 120u
+RSP5 box 0 56.5
+SCAB box 0 Cabinet "Closed back"
+.only Load "Veteran 30"
+RSP1 spk spa 7.99
+LSP1 spa spb 350u
+RSP2 spa spb 14
+RSP3 spb 0 124
+LSP2 spb 0 17.2m
+CSP1 spb 0 178u
+LSP3 spb box 19.7m
+RSP4 spb box 231
+CSP2 box 0 93.4u
+RSP5 box 0 72.7
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen P12R"
+RSP1 spk spa 6.05
+LSP1 spa spb 500u
+RSP2 spa spb 20
+RSP3 spb 0 31.6
+LSP2 spb 0 4.81m
+CSP1 spb 0 906u
+LSP3 spb box 3.43m
+RSP4 spb box 38.2
+CSP2 box 0 537u
+RSP5 box 0 12.6
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen C12N"
+RSP1 spk spa 6.05
+LSP1 spa spb 900u
+RSP2 spa spb 36
+RSP3 spb 0 38.6
+LSP2 spb 0 7.22m
+CSP1 spb 0 298u
+LSP3 spb box 12.2m
+RSP4 spb box 157
+CSP2 box 0 151u
+RSP5 box 0 44.9
+SCAB box 0 Cabinet "Closed back"
+.always
+
+* ---- supplies: b1 feeds the output transformer, b2 the screens, b3 the phase inverter, b4 V2A, b5 V1 ----
+VHT src 0 420
+RHT src b1 150
+C14 b1 0 80u
+R23 b1 0 440k
+R24 b1 b2 1k
+C15 b2 0 40u
+R25 b2 b3 18.2k
+C16 b3 0 20u
+R26 b3 b4 9.1k
+C17 b4 0 20u
+R27 b4 b5 9.1k
+C18 b5 0 20u

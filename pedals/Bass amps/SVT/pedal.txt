@@ -1,0 +1,319 @@
+* Ampeg SVT, 300 W, 6 x 6550, output transformer, into 4 ohm.
+* Read from Ampeg's own drawings, https://el34world.com/charts/Schematics/files/Ampeg/
+* - preamp: "SVT Preamp" 05804, S.C. 6/69, revision A
+* - power amp: "SVT Power Amplifier (6550 output tubes)" 05800, S.C. 10/70
+* The first SVTs had 6146B output tubes in the same circuit, with their screens at 220 V. Ampeg changed to the 6550 in 1970 and stayed with it.
+* The drawings of 1974 and later (591719 and 591720) have 12AX7s where these have 12DW7s, but still show the 12DW7s' voltages, which then no longer add up. Here they do.
+*
+* The drawings leave these out, so they are estimates:
+* - The output transformer 320825-1. Its ratio, 10.75 per half to the 4 ohm output (1850 ohm plate to plate), comes from the a.c. voltages that 591720 gives at full power: 372 V at a plate,
+*   34.6 V at the output. 10 H and 10 ohm per half, 10 mH of leakage.
+* - The plate supply. 695 V at idle, as drawn, behind 130 ohm, for what 52 uF loses between 120 Hz peaks and the windings; this gives the 330 W that the drawing names. So it sags, but it has no hum.
+* - The screen supply E, 350 V, from 591720. This drawing gives no number, and the drivers' voltages need about as much at H, as there.
+* - The trimmers: both bias ones for 72 mV across the 1 ohm resistors, as the drawing says, the balance one for the least distortion near full power.
+* - The midrange coil: 100, 300 and 800 mH from terminal 4, as people measured it. https://archive.ampage.org/threads/1/gagd/020354/SVT_Inductor_Values-1.html
+* - The tone pots. The drawing says logarithmic: they turn like 15 % ones.
+* Known differences from the real amp:
+* - Three equal tubes play as one with three times the current, so there is no difference between them.
+* - Each position of Range has only the part of the coil that it uses. The two 220k from its other taps to ground, against pops, are left out.
+* - V3A, the second half of a 12DW7, idles at 145 V on its plate and 5.4 V on its cathode, where the drawing has 200 V and 3.2 V. The other voltages fit within about 18 %.
+* - It is one version of several.
+* - The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
+.pedal "SVT"
+.version 1
+.about "Whole 300 watt bass amp of 1970 with 6550 tubes and both channels, into a 4 ohm speaker or resistor; needs a cabinet after it"
+.size 157 94
+.led 0 -9
+.foot 0 -36
+.volts 5 1450
+.knob "Volume I"  -66 26 0.4
+.knob "Bass I"    -44 26 0.5
+.knob Midrange    -22 26 0.5
+.knob "Treble I"    0 26 0.5
+.knob "Volume II"  22 26 0.4
+.knob "Bass II"    44 26 0.5
+.knob "Treble II"  66 26 0.5
+.switch Input         -66 0 "I" "I" "II" "Linked"
+.switch "Bass select" -44 0 "Off" "Bass cut" "Off" "Ultra low"
+.switch Range         -22 0 "2" "1" "2" "3"
+.switch "Ultra high I" -44 -24 "Off" "Off" "On"
+.switch "Jack"        -66 -24 "Normal" "Normal" "Bright"
+.switch "Ultra low II" 22 0 "Off" "Off" "On"
+.switch "Ultra high II" 44 0 "Off" "Off" "On"
+.switch Load           66 0 "Speaker" "Speaker" "Resistor"
+.in in
+.out spk
+
+* 12AX7, and the first half of a 12DW7: Dempwolf & Zolzer, DAFx-11, table 1, RSD-1
+.model ecc83 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* 12AU7, 6C4, and the second half of a 12DW7: Norman Koren, https://www.normankoren.com/Audio/Tube_params.html
+.model t12au7 TRIODE(MU=21.5 EX=1.3 KG1=1180 KP=84 KVB=300)
+* 12BH7: fitted to GE's data sheet, https://polonai.se/audiofreaks/Koren_Tubes.txt
+.model t12bh7 TRIODE(MU=24.59 EX=1.343 KG1=594.4 KP=73.01 KVB=300)
+* three 6550 in parallel: as in the Sunn Model T, KG1, KG2 and RGK divided by 3
+.model t6550x3 PENTODE(MU=7.9 EX=1.35 KG1=296.7 KG2=1600 KP=60 KVB=24 VS2=35 RGK=333 VG=1 KN=1)
+* D1 and D2: 1N456, 1 V at 40 mA
+.model d1n456 D(IS=2e-9 N=1.8 RS=4)
+
+* ======== Channel I ========
+.only Input "I" "Linked"
+R4 g1a 0 5.6Meg
+U1A a1a g1a k1a ecc83
+R3 bp a1a 220k
+R5 k1a 0 3.3k
+* interelectrode capacitances, grid to plate and grid to cathode
+CGP1A g1a a1a 1.7p
+CGK1A g1a k1a 1.6p
+T1B bp a1a k1b t12au7
+CGP1B a1a bp 1.5p
+R6 k1b 0 47k
+C2 k1b x .1u
+R7 x 0 100k
+* Bass select: nothing closed cuts the bass, Off joins x and y, Ultra low makes a notch
+R8 x m1 150k
+R9 m1 m2 150k
+C3 m1 0 2n
+C4 x n1 2n
+C5 n1 y 2n
+R10 n1 p1 820k
+R11 p1 0 68k
+SOFF1 x y "Bass select" "Off"
+SOFF2 n1 y "Bass select" "Off"
+SUL1 m2 y "Bass select" "Ultra low"
+SUL2 n1 p1 "Bass select" "Ultra low"
+PVR1 0 g3a y 1Meg B "Volume I"
+C6 y uh1 500p
+SUH1 uh1 g3a "Ultra high I" "On"
+* leakage of the open switch: nothing else sets the resting voltage of this node
+RLEAK1 uh1 g3a 1G
+T3A a3a g3a k3a t12au7
+R24 bp a3a 47k
+R25 k3a 0 1.5k
+CGP3A g3a a3a 1.5p
+CGK3A g3a k3a 1.6p
+C7 a3a t1 .1u
+RT1 t1 b1 220k
+CT1 b1 bw1 1n
+CT2 bw1 b2 10n
+PVR5 b2 bw1 b1 1Meg 15A "Bass I"
+RT2 b2 0 22k
+R26 bw1 tw1 120k
+CT3 t1 tt1 470p
+PVR6 tb1 tw1 tt1 1Meg 15A "Treble I"
+CT4 tb1 0 4.7n
+* ---- the midrange control: a coil and a capacitor to ground, from the cathode of V3B for more or from the feedback for less ----
+C14 tw1 g3b 10n
+R27 g3b k3c 1Meg
+U3B a3b g3b k3b ecc83
+R28 bp a3b 220k
+R29 k3b k3c 560
+R30 k3c 0 7.5k
+CGP3B g3b a3b 1.7p
+CGK3B g3b k3b 1.6p
+C15 a3b g4a 10n
+R31 g4a 0 1Meg
+U4A a4a g4a k4a ecc83
+R32 bp a4a 470k
+R33 k4a 0 3.3k
+CGP4A g4a a4a 1.7p
+CGK4A g4a k4a 1.6p
+T4B bp a4a k4b t12au7
+CGP4B a4a bp 1.5p
+R37 k4b f1 47k
+R36 f1 0 6.8k
+R35 k4b k3b 56k
+C16 k3b c16 .68u
+R34 c16 mh 470
+PVR7 ml mw mh 50k B Midrange
+R39 ml c19 620
+C19 c19 f1 .68u
+R38 ml 0 220k
+* the leaks only set a resting voltage when Channel I is out
+.only Range "1"
+L1 mw 0 800m
+.only Range "2"
+L1 mw lc 300m
+C18 lc 0 .15u
+RLEAK3 lc 0 1G
+.only Range "3"
+L1 mw lc 100m
+C17 lc 0 33n
+RLEAK3 lc 0 1G
+.only Input "I" "Linked"
+C20 f1 mixa .1u
+R42 mixa mix 100k
+.only Input "I"
+* what Channel II, at rest, puts on the mixer
+R23 mix 0 160k
+
+* ======== Channel II ========
+.only Input "II" "Linked"
+R15 g2a 0 5.6Meg
+U2A a2a g2a k2a ecc83
+R14 bp a2a 220k
+R16 k2a 0 3.3k
+CGP2A g2a a2a 1.7p
+CGK2A g2a k2a 1.6p
+C9 a2a x2 .1u
+C10 x2 c10 .1u
+R18 c10 q 68k
+R17 q 0 1Meg
+R19 x2 y2 10Meg
+C11 x2 y2 1n
+SUL3 q 0 "Ultra low II" "On"
+SUL4 x2 y2 "Ultra low II" "On"
+PVR2 0 g2b y2 1Meg B "Volume II"
+C12 y2 uh2 500p
+SUH2 uh2 g2b "Ultra high II" "On"
+RLEAK2 uh2 g2b 1G
+U2B a2b g2b k2b ecc83
+R20 bp a2b 100k
+R21 k2b 0 3.3k
+CGP2B g2b a2b 1.7p
+CGK2B g2b k2b 1.6p
+C13 a2b t2 .1u
+RT3 t2 b3 220k
+CT5 b3 bw2 1n
+CT6 bw2 b4 10n
+PVR3 b4 bw2 b3 1Meg 15A "Bass II"
+RT4 b4 0 22k
+R22 bw2 tw2 120k
+CT7 t2 tt2 470p
+PVR4 tb2 tw2 tt2 1Meg 15A "Treble II"
+CT8 tb2 0 4.7n
+R23 tw2 mix 100k
+.only Input "II"
+* what Channel I, at rest, puts on the mixer
+R42 mix 0 106k
+.always
+
+* ---- the jacks: Bright has a resistor with a capacitor across it, Normal a plain one ----
+.only Input "I" "Linked"
+SJ1 in j1 Jack "Bright"
+SJ2 in j2 Jack "Normal"
+R1 j1 g1a 100k
+C1 j1 g1a 4.7n
+R2 j2 g1a 47k
+.only Input "II" "Linked"
+SJ3 in j3 Jack "Bright"
+SJ4 in j4 Jack "Normal"
+R12 j3 g2a 100k
+C8 j3 g2a 4.7n
+R13 j4 g2a 47k
+.always
+
+* ---- V5: the follower to the power amp ----
+C21 mix g5 20n
+T5 bp g5 k5 t12au7
+CGP5 g5 bp 1.5p
+R43 g5 k5b 1Meg
+R44 k5 k5b 1k
+R45 k5b 0 47k
+C22 k5 pre .1u
+R46P pre 0 100k
+
+* ======== Power amp ========
+R51 pre r51 1k
+R1P r51 gp1 1k
+D1 gp1 0 d1n456
+D2 0 gp1 d1n456
+R2P gp1 0 470k
+U6A ap1 gp1 kp1 ecc83
+R3P bc ap1 220k
+R4P kp1 fb 2.2k
+R5P fb 0 220
+R46 spk fb 47k
+C7P spk fb 120p
+CGP6A gp1 ap1 1.7p
+CGK6A gp1 kp1 1.6p
+C1P ap1 gp2 .1u
+C2P gp2 0 120p
+T6B ap2 gp2 kp2 t12au7
+R6P bc ap2 15k
+R7P gp2 kp3 1Meg
+R8P kp2 kp3 1k
+R9P kp3 kp4 10k
+RVR3 kp4 0 3k
+CGP6B gp2 ap2 1.5p
+* ---- drivers, and followers that can feed the output tubes' grids ----
+C3P ap2 gd1 .1u
+C4P kp2 gd2 .1u
+R10P gd1 0 470k
+R11P gd2 0 470k
+T7A ad1 gd1 kd1 t12bh7
+R15P h ad1 47k
+R12P kd1 0 1.8k
+CGP7A gd1 ad1 2.6p
+T8A ad2 gd2 kd2 t12bh7
+R14P h ad2 47k
+R13P kd2 0 1.8k
+CGP8A gd2 ad2 2.6p
+C5P ad1 n3 47n
+C6P ad2 n4 47n
+R16P n3 gf1 150k
+R17P n3 vb1 150k
+R18P n4 vb2 150k
+R19P n4 gf2 150k
+T7B e gf1 kf1 t12bh7
+CGP7B gf1 e 2.6p
+R24P kf1 d 47k
+T8B e gf2 kf2 t12bh7
+CGP8B gf2 e 2.6p
+R25P kf2 d 47k
+* bias trimmers: 39k, 15k and 22k from D to ground, here cut in two at the wiper
+RB1 d vb1 40.36k
+RB2 vb1 0 35.64k
+RB3 d vb2 40.36k
+RB4 vb2 0 35.64k
+* ---- V4 to V9: one 47k grid resistor, 3.6 ohm in the plate and 22 ohm in the screen for each, so a third of them here ----
+R29P kf1 go1 15.667k
+R26P kf2 go2 15.667k
+U9 po1 go1 so1 ko1 t6550x3
+U10 po2 go2 so2 ko2 t6550x3
+R31P e so1 7.333
+R28P e so2 7.333
+R30P pla po1 1.2
+R27P plb po2 1.2
+R35P ko1 0 1
+R36P ko2 0 1
+* Output transformer, ratio per half 10.75, leakage on the secondary: 10 mH / 21.5^2
+RWA pla nta 10
+LMA ht nta 10
+VTA nta tta 0
+ETA tta ht nlk 0 10.75
+FTA nlk 0 VTA -10.75
+RWB plb ntb 10
+LMB ntb ht 10
+VTB tbb ntb 0
+ETB ht tbb nlk 0 10.75
+FTB nlk 0 VTB -10.75
+LLK nlk spk 21.6u
+* An estimate of the closed 8 x 10 inch cabinet: nobody publishes data of its speakers
+.only Load "Speaker"
+RSP1 spk spa 3.2
+LSP1 spa spb 250u
+RSP2 spa spb 16
+RSP3 spb 0 14
+LSP2 spb 0 9.9m
+CSP1 spb 0 455u
+.only Load "Resistor"
+RLOAD spk 0 4
+.always
+
+* ---- supplies: ht (A) feeds the output transformer, bb (B) the preamp, bc (C) V1 of the power amp, e (E) the followers and screens, h (H) the drivers, d (D) the bias ----
+VHT src 0 717
+RHT src ht 130
+C10P ht 0 52u
+R47P ht 0 440k
+R49P ht bb 8.2k
+C11P bb 0 30u
+R50P bb bc 15k
+C12P bc 0 40u
+R47 bb bp 8.2k
+C23 bp 0 40u
+VE esrc 0 351
+RE esrc e 60
+C9A e 0 100u
+R52P e h 1k
+C9B h 0 40u
+VD d 0 -150

@@ -1,0 +1,205 @@
+* Vox AC30/6 with Top Boost, the all-tube amp of the 1960s, 4 x EL84, output transformer, into 8 ohm.
+* Read from Jennings' drawings OS/065 "AC30 Normal", issue 4, 1964, https://www.voxac30.org.uk/images/schematics/closeups/large_os_065.jpg,
+*   and OS/013 "Treble & Bass" (the Top Boost unit), https://www.voxac30.org.uk/images/schematics/closeups/vsl_os013.jpg.
+* It has the Normal and the Brilliant channel, with the Top Boost unit in the Brilliant one. The "Vox AC30" here is the AC30C2 of 2009, another circuit.
+* Input: "Linked" has the guitar in the first jack of Brilliant and a cable from its second jack to Normal, as players do to use both.
+*   Both volumes always load the mixer, as in the amp.
+*
+* The drawings leave these out, so they are estimates:
+* - The output transformer: 10 H and 100 ohm per half, 15 mH of leakage. Its 4k plate to plate is that of the maker's replacements.
+* - The supply: ideal behind 250 ohm, for what 16 uF loses between 100 Hz peaks, the GZ34 and the windings, and set for the 320 V of the drawing. So it
+*   sags, but it has no hum. The choke is 10 H and 100 ohm.
+* - The current of the Vib/Trem channel, 4 mA (RIDLE).
+* - The tapers: volumes, Treble, Bass and Cut log.
+* Known differences from the real amp:
+* - The Vib/Trem channel is left out, and its volume is taken as down.
+* - The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
+.pedal "AC30-6 Top Boost"
+.version 1
+.about "Whole 1960s AC30, Normal and Top Boost channels, into an 8 ohm speaker or resistor; needs a cabinet after it"
+.size 119 94
+.led 0 -9
+.foot 0 -36
+.volts 5 700
+.knob Normal       -44    24    0.39
+.knob Brilliant    -22    24    0.39
+.knob Treble         0    24    0.39
+.knob Bass          22    24    0.39
+.knob Cut           44    24    0.237
+.switch Input -44 -6 "Brilliant" "Normal" "Brilliant" "Linked"
+.switch Load 22 -6 "Speaker" "Speaker" "Resistor" "Green Beret" "Veteran 30" "Jensen P12R" "Jensen C12N"
+.switch Cabinet 44 -6 "Open back" "Open back" "Closed back"
+.in in
+.out spk
+
+* 12AX7/ECC83: Dempwolf and Zolzer, "A physically-motivated triode model for circuit simulations", DAFx-11, table 1, RSD-1
+.model ecc83 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* EL84: LiveSPICE's "EL84-JJ" (Tubes.xml, github.com/dsharlet/LiveSPICE, MIT), two in parallel, with the screen fitted to Philips' data sheet, as in the AC30C2
+.model el84pair PENTODE(MU=19.56 EX=1.35 KG1=296.5 KG2=875 KP=131.34 KVB=17.5 VS1=8 VS2=14 RGK=5e2 VG=1 KN=1)
+
+* ---- the jacks. An empty one is shorted to ground, and each channel's second jack follows its first ----
+S1A in j1 Input "Brilliant" "Linked"
+S1B j1 0 Input "Normal"
+S1C j1 j2 Input "Brilliant" "Normal"
+S1D j2 j3 Input "Linked"
+S1E in j3 Input "Normal"
+S1F j3 0 Input "Brilliant"
+R1 j1 0 1Meg
+R2 j1 g1a 68k
+R3 j2 g1a 68k
+R4 j3 0 1Meg
+R5 j3 g1b 34k
+
+* ---- V1: Brilliant (a) and Normal (b) on one cathode ----
+U1A a1a g1a k1 ecc83
+U1B a1b g1b k1 ecc83
+R6 b1 a1a 220k
+R7 b1 a1b 220k
+R8 k1 0 1.5k
+C1 k1 0 25u
+* interelectrode capacitances of a 12AX7 half, grid to plate and grid to cathode
+CGP1A g1a a1a 1.7p
+CGK1A g1a k1 1.6p
+CGP1B g1b a1b 1.7p
+CGK1B g1b k1 1.6p
+C2 a1b vn 47n
+PNORMAL 0 wn vn 500k 15A Normal
+R9 wn mix 220k
+C3 a1a vb 500p
+PBRILLIANT 0 g2 vb 500k 15A Brilliant
+C4 vb g2 100p
+
+* ---- Top Boost: gain, cathode follower and tone controls ----
+U2A a2 g2 k2 ecc83
+R10 b2 a2 100k
+R11 k2 0 1.5k
+CGP2A g2 a2 1.7p
+CGK2A g2 k2 1.6p
+U2B b2 a2 cf ecc83
+R12 cf 0 50k
+C5 cf tt 50p
+R13 cf ts 100k
+C6 ts tb 22n
+C7 ts tm 22n
+PTREBLE tb tw tt 1Meg 15A Treble
+PBASS tm tb tb 1Meg 15A Bass
+R14 tm 0 10k
+R15 tw mix 220k
+
+* ---- phase inverter. The second grid belongs to the Vib/Trem channel, whose volume is down ----
+C8 mix g3a 47n
+R16 g3a tail 1Meg
+R17 g3b tail 1Meg
+C9 g3b 0 47n
+U3A a3a g3a k3 ecc83
+U3B a3b g3b k3 ecc83
+CGP3A g3a a3a 1.7p
+CGK3A g3a k3 1.6p
+R18 k3 tail 1.2k
+R19 tail 0 47k
+R20 b3 a3a 100k
+R21 b3 a3b 100k
+C10 a3a oa .15u
+C11 a3b ob .15u
+PCUT ca ca oa 250k 15A Cut   ; no resistance fully up, the most cut
+C12 ca ob 4.7n
+R22 oa 0 220k
+R23 ob 0 220k
+
+* ---- output tubes: four EL84, cathode bias, no feedback. Each pair is one tube with twice the current, and half of the stoppers (1.5k) and screen resistors (100 ohm) ----
+R24 oa g4 750
+R25 ob g5 750
+R26 a s4 50
+R27 a s5 50
+U4 pla g4 s4 kp el84pair
+U5 plb g5 s5 kp el84pair
+R28 kp 0 50
+C13 kp 0 250u
+* Output transformer, 4k plate to plate, ratio per half sqrt(4000/8)/2 = 11.18, leakage on the secondary: 15 mH / 22.36^2
+RWA pla nta 100
+LMA ht nta 10
+VTA nta tta 0
+ETA tta ht nlk 0 11.18
+FTA nlk 0 VTA -11.18
+RWB plb ntb 100
+LMB ntb ht 10
+VTB tbb ntb 0
+ETB ht tbb nlk 0 11.18
+FTB nlk 0 VTB -11.18
+LLK nlk spk 30u
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 6.7 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured.
+.only Load "Speaker"
+RSP1 spk spa 6.7
+LSP1 spa spb 600u
+RSP2 spa spb 24
+RSP3 spb 0 35
+LSP2 spb 0 15m
+CSP1 spb 0 187u
+.only Load "Resistor"
+RLOAD spk 0 8
+* Four speakers from their makers' data, in a cabinet of two, 38 litres each. LSP3 is the spring of the air in it, CSP2 the mass of the air in the open back, which SCAB closes.
+.only Load "Green Beret"
+RSP1 spk spa 8.05
+LSP1 spa spb 340u
+RSP2 spa spb 13.6
+RSP3 spb 0 56.8
+LSP2 spb 0 7.57m
+CSP1 spb 0 232u
+LSP3 spb box 15.3m
+RSP4 spb box 212
+CSP2 box 0 120u
+RSP5 box 0 56.5
+SCAB box 0 Cabinet "Closed back"
+.only Load "Veteran 30"
+RSP1 spk spa 7.99
+LSP1 spa spb 350u
+RSP2 spa spb 14
+RSP3 spb 0 124
+LSP2 spb 0 17.2m
+CSP1 spb 0 178u
+LSP3 spb box 19.7m
+RSP4 spb box 231
+CSP2 box 0 93.4u
+RSP5 box 0 72.7
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen P12R"
+RSP1 spk spa 6.05
+LSP1 spa spb 500u
+RSP2 spa spb 20
+RSP3 spb 0 31.6
+LSP2 spb 0 4.81m
+CSP1 spb 0 906u
+LSP3 spb box 3.43m
+RSP4 spb box 38.2
+CSP2 box 0 537u
+RSP5 box 0 12.6
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen C12N"
+RSP1 spk spa 6.05
+LSP1 spa spb 900u
+RSP2 spa spb 36
+RSP3 spb 0 38.6
+LSP2 spb 0 7.22m
+CSP1 spb 0 298u
+LSP3 spb box 12.2m
+RSP4 spb box 157
+CSP2 box 0 151u
+RSP5 box 0 44.9
+SCAB box 0 Cabinet "Closed back"
+.always
+
+* ---- supplies: ht feeds the output transformer, a the screens, b1 V1, b2 the Top Boost, b3 the phase inverter ----
+VHT src 0 385
+RHT src ht 250
+C14 ht 0 16u
+LCH ht ch 10
+RCH ch a 100
+C15 a 0 16u
+RIDLE a 0 80k
+R29 a b1 22k
+C16 b1 0 8u
+R30 a b2 10k
+C17 b2 0 32u
+R31 a b3 22k
+C18 b3 0 8u

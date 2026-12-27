@@ -1,0 +1,327 @@
+* Orange Rockerverb 50, the first version: both channels, spring reverb, 4 x 6V6, output transformer, into 8 ohm.
+* Part names and values are those of Orange's own drawings: ORA-CD204 "Main preamp PCB" (27 February 2004, sheet 1 the valves, sheet 2 the supplies)
+* and ORA-CD206 "50W Valve Power Board" (issue 1.1, 10 March 2004). P in front of a name: the power board.
+* The channel that is not playing is left out and its supply current kept (RIDLE), so the plugin only works on what is heard.
+*
+* The drawings leave these out, so they are estimates:
+* - The supply voltage. 290-0-290 V a.c. through silicon diodes peaks at 408 V; 400 V under the idle load is taken.
+* - The bias. -37 V, set for 22 mA in each 6V6, 9 W of its 14 W; the drawing's circuit gives -24 to -45 V over its trimmer (simulated alone).
+* - The output transformer. 4k plate to plate, which gives 44 W at 10 % distortion (1 kHz, clean channel); 10 H and 30 ohm per half, 20 mH of leakage.
+* - The reverb transformer, 23k to 8 ohm as in Fender's reverb, and the tank: see there.
+* Known differences from the real amp:
+* - The supply for the output transformer and the screens is ideal: no rectifier, no choke, no sag, so a fully squared tone gives 75 W, more than the real amp could. The preamp's droppers and capacitors are all there.
+* - The effects loop is wired straight through.
+* - The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
+* - The interelectrode capacitances of the output tubes, V5-B and V7-A are left out: they act far above the audible.
+.pedal "Rockerverb 50"
+.version 1
+.about "Whole amp, both channels and spring reverb, into an 8 ohm speaker or resistor; needs a cabinet after it"
+.size 119 100
+.led 0 -9
+.foot 0 -39
+.volts 5 340
+.knob Volume          -44    35.5  0.39
+.knob Treble          -22    35.5  0.5
+.knob Middle            0    35.5  0.5
+.knob Bass             22    35.5  0.39
+.knob Gain             44    35.5  0.526
+.knob Reverb          -33    11.5  0.237
+.knob "Clean treble"  -11    11.5  0.5
+.knob "Clean bass"     11    11.5  0.39
+.knob "Clean volume"   33    11.5  0.526
+.switch Channel       -44   -10.5  "Dirty"  "Clean" "Dirty"
+.switch Springs       -22   -10.5  "On"     "Off" "On"
+.switch Feedback 33 -10.5 "More"   "Less" "More"
+.switch Load -47 -35 "Speaker" "Speaker" "Resistor" "Green Beret" "Veteran 30" "Jensen P12R" "Jensen C12N"
+.switch Cabinet 47 -35 "Closed back" "Open back" "Closed back"
+.in in
+.out spk
+
+* 12AX7/ECC83: Dempwolf and Zolzer, "A physically-motivated triode model for circuit simulations", DAFx-11, table 1, RSD-1
+.model ecc83 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* ECC81: Koren's triode fitted to twelve points of Philips' 1951 curves, listed at ludd.ltu.se/~ragge/kurvmatch/tubedir/ECC81: within 7 % at each.
+* 10 mA, 5.5 mA/V and 11 kohm at 250 V, -2 V
+.model ecc81 TRIODE(MU=71.9 EX=1.1 KG1=344.4 KP=267.7 KVB=1684)
+* 6V6: fitted to Tung-Sol's 6V6GTA data sheet of August 1955 (tubedata.jp), whose plate currents it meets within 3 mA; the grid is taken from the EL34.
+* VS1 and VS2 are fitted to its screen currents.
+* Two in parallel, as one tube with KG1, KG2 and RGK halved
+.model 6v6pair PENTODE(MU=9.285 EX=1.395 KG1=1360 KG2=5500 KP=55.22 KVB=29.79 VS1=74 VS2=25 RGK=500 VG=1 KN=1)
+
+* ---- input ----
+C24 in i 220n
+R42 i 0 1Meg
+
+* ---- dirty channel: V9 and V8 ----
+.only Channel "Dirty"
+R47 i g9a 68k
+U9A a3 g9a k9a ecc83
+R37 f a3 100k
+R46 k9a 0 1.5k
+C27 k9a 0 10u
+C31 a3 c31 1n
+R53 c31 n1 220k
+R60 n1 0 220k
+C42 n1 0 470p
+P4B 0 g9b n1 1Meg 15A Gain
+C36 n1 g9b 100p
+U9B a4 g9b k9b ecc83
+R38 f a4 100k
+C18 f a4 100p
+R48 k9b 0 1k
+C28 k9b 0 10u
+C23 a4 c23 2.2n
+R54 c23 n2 220k
+R61 n2 0 470k
+P4A 0 g8a n2 1Meg 15A Gain
+U8A a5 g8a k8a ecc83
+R39 e a5 100k
+C19 e a5 100p
+R49 k8a 0 2.2k
+C29 k8a 0 10u
+C32 a5 c32 4.7n
+R51 c32 g8b 470k
+R52 g8b 0 220k
+U8B a6 g8b k8b ecc83
+R40 e a6 100k
+R50 k8b 0 1.5k
+* tone stack and Volume
+C37 a6 tt 560p
+R62 a6 ts 39k
+C40 ts tb 22n
+C41 ts tm 22n
+P7 tb tw tt 250k B Treble
+P5 tn tb tb 500k 15A Bass
+P6 0 tm tn 25k B Middle
+P8 0 vw tw 500k 15A Volume
+R5 vw mix 470k
+R4 mix 0 220047
+* interelectrode capacitances of an ECC83 half: 1.7, 1.6 and 0.46 pF
+CGP9A g9a a3 1.7p
+CGK9A g9a k9a 1.6p
+CPK9A a3 k9a .46p
+CGP9B g9b a4 1.7p
+CGK9B g9b k9b 1.6p
+CPK9B a4 k9b .46p
+CGP8A g8a a5 1.7p
+CGK8A g8a k8a 1.6p
+CPK8A a5 k8a .46p
+CGP8B g8b a6 1.7p
+CGK8B g8b k8b 1.6p
+CPK8B a6 k8b .46p
+RIDLE10 f 0 154k
+
+* ---- clean channel: V10 ----
+.only Channel "Clean"
+R44 i g10a 68k
+U10A a1 g10a k10a ecc83
+R35 f a1 100k
+R43 k10a 0 1.5k
+C25 k10a 0 22u
+C30 a1 c30 1n
+R56 c30 nk 220k
+R55 nk 0 220k
+P1 0 g10b nk 500k 15A "Clean volume"
+C34 nk g10b 150p
+U10B a2 g10b k10b ecc83
+R36 f a2 100k
+R45 k10b 0 1.5k
+C26 k10b 0 22u
+C35 a2 ct 56p
+R58 a2 cs 100k
+C38 cs cb 22n
+C39 cs cm 22n
+P3 cb cw ct 250k B "Clean treble"
+P2 cb cm 0 250k 15A "Clean bass"
+R57 cm 0 6.8k
+R4 cw mix 220k
+R5 mix 0 470047
+CGP10A g10a a1 1.7p
+CGK10A g10a k10a 1.6p
+CPK10A a1 k10a .46p
+CGP10B g10b a2 1.7p
+CGK10B g10b k10b 1.6p
+CPK10B a2 k10b .46p
+RIDLE9 f 0 141k
+RIDLE8 e 0 169k
+.always
+
+* ---- loop driver and recovery: V7 (ECC81) ----
+C4 mix g7a 220n
+R16 g7a b7 1Meg
+R17 d b7 220k
+R14 b7 0 33k
+C11 b7 0 10u
+T7A d g7a k7a ecc81
+R15 k7a 0 22k
+C5 k7a c5 220n
+R6 c5 snd 150k
+R13 snd 0 68k
+C1 snd ret 220n
+R20 ret 0 1Meg
+R7 ret g7b 68k
+T7B a7 g7b k7b ecc81
+R18 d a7 56k
+R19 k7b 0 1.5k
+C6 a7 lo 220n
+CGP7B g7b a7 1.6p
+
+* ---- mixer in front of the phase inverter ----
+R21 lo 0 220k
+R9 lo p 1Meg
+R63 p 0 1Meg
+R64 p rh 220k
+P9 0 rw rh 250k 15A Reverb
+C14 a9 rw 22n
+R25 c a9 56k
+
+* ---- reverb: V6 (ECC81), transformer, tank ----
+.only Springs "On"
+R23 lo g6a 220k
+T6A a8 g6a k6a ecc81
+CGP6A g6a a8 1.6p
+R22 k6a 0 1.5k
+C12 k6a 0 22u
+R2 b rp 15k
+* Reverb transformer: 1k and 10 H of primary, ideal turns ratio sqrt(23000/8) = 53.6; 220k of iron loss and 200 pF of winding take the current when V6-A cuts off
+RWP rp np 1k
+LMP np a8 10
+RIP np a8 220k
+CWP np a8 200p
+VTR np npt 0
+ETR npt a8 rs 0 53.6
+FTR rs 0 VTR -53.6
+* The tank's input coil, as Accutronics gives it for its 8 ohm type: 0.81 ohm, 1.27 mH, 28 mA nominal
+LTI rs ti 1.27m
+RTI ti 0 .81
+* Two springs, 33 and 41 ms long, 2.4 s of decay, after Valimaki, Parker and Abel, "Parametric spring reverberation effect", JAES 58 (2010):
+* 100 interpolated stretched all-pass sections per spring up to 4.3 kHz, with all-pass ripple diffusion and a faint high-frequency metallic chirp.
+* Level: 28 mA in the input coil gives 6.5 mV at the pickup, averaged over the echoes (Accutronics' output coil B). Then the end of the band near 4.3 kHz
+.model tank SPRING T1=33m T2=41m DECAY=2.4 FC=4300 CHIRPS=100 A=.75 DAMP=10.6k RIPPLE=.12 HIGH=.008 GAIN=.116
+ATANK q2 0 ti 0 tank
+R1T q2 q3 1k
+L1T q3 q4 37m
+C1T q4 0 37n
+R8 q4 0 1Meg
+T6B a9 q4 k6b ecc81
+R24 k6b 0 1.5k
+C13 k6b 0 22u
+* Reverb off: RL2 shorts the grid of V6-B, which is then a resistance to a fixed voltage
+.only Springs "Off"
+R6OFF a9 v6off 21.5k
+V6OFF v6off 0 166
+.always
+
+* ---- phase inverter: V5 (ECC83) ----
+C3 p g5a 47n
+R26 g5a tail 1Meg
+R29 g5b tail 1Meg
+C8 g5b fb 100n
+U5A a5a g5a k5 ecc83
+U5B a5b g5b k5 ecc83
+CGP5A g5a a5a 1.7p
+R27 c a5a 82k
+R32 c a5b 100k
+R28 k5 tail 680
+R30 tail fb 15k
+R31 fb 0 100
+C7 a5a ps1 100n
+C9 a5b ps2 100n
+
+* ---- power board: 4 x 6V6, fixed bias. Each pair is one tube behind half the grid stopper and half the screen resistor ----
+R13P ps1 bias 220k
+R14P ps2 bias 220k
+VBIAS bias 0 -37
+RGS1 ps1 gp1 750
+RGS2 ps2 gp2 750
+RSC1 b sc1 500
+RSC2 b sc2 500
+UP1 pla gp1 sc1 0 6v6pair
+UP2 plb gp2 sc2 0 6v6pair
+* Output transformer, ratio per half sqrt(4000/8)/2 = 11.18, leakage on the secondary: 20 mH / 22.36^2
+RWA pla nta 30
+LMA b nta 10
+VTA nta tta 0
+ETA tta b nlk 0 11.18
+FTA nlk 0 VTA -11.18
+RWB plb ntb 30
+LMB ntb b 10
+VTB tbb ntb 0
+ETB b tbb nlk 0 11.18
+FTB nlk 0 VTB -11.18
+LLK nlk spk 40u
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 6.7 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
+.only Load "Speaker"
+RSP1 spk spa 6.7
+LSP1 spa spb 600u
+RSP2 spa spb 24
+RSP3 spb 0 35
+LSP2 spb 0 15m
+CSP1 spb 0 187u
+.only Load "Resistor"
+RLOAD spk 0 8
+* Four speakers from their makers' data, in a cabinet of two, 38 litres each. LSP3 is the spring of the air in it, CSP2 the mass of the air in the open back, which SCAB closes.
+.only Load "Green Beret"
+RSP1 spk spa 8.05
+LSP1 spa spb 340u
+RSP2 spa spb 13.6
+RSP3 spb 0 56.8
+LSP2 spb 0 7.57m
+CSP1 spb 0 232u
+LSP3 spb box 15.3m
+RSP4 spb box 212
+CSP2 box 0 120u
+RSP5 box 0 56.5
+SCAB box 0 Cabinet "Closed back"
+.only Load "Veteran 30"
+RSP1 spk spa 7.99
+LSP1 spa spb 350u
+RSP2 spa spb 14
+RSP3 spb 0 124
+LSP2 spb 0 17.2m
+CSP1 spb 0 178u
+LSP3 spb box 19.7m
+RSP4 spb box 231
+CSP2 box 0 93.4u
+RSP5 box 0 72.7
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen P12R"
+RSP1 spk spa 6.05
+LSP1 spa spb 500u
+RSP2 spa spb 20
+RSP3 spb 0 31.6
+LSP2 spb 0 4.81m
+CSP1 spb 0 906u
+LSP3 spb box 3.43m
+RSP4 spb box 38.2
+CSP2 box 0 537u
+RSP5 box 0 12.6
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen C12N"
+RSP1 spk spa 6.05
+LSP1 spa spb 900u
+RSP2 spa spb 36
+RSP3 spb 0 38.6
+LSP2 spb 0 7.22m
+CSP1 spb 0 298u
+LSP3 spb box 12.2m
+RSP4 spb box 157
+CSP2 box 0 151u
+RSP5 box 0 44.9
+SCAB box 0 Cabinet "Closed back"
+.always
+* Feedback from the 8 ohm tap: 10k on the power board, shorted by its slide switch, then 4k7
+RP6 spk nfb 10k
+SW2 spk nfb Feedback "More"
+R10 nfb fb 4.7k
+
+* ---- supplies: b, then 4k7 and 47u, 4k7 and 47u, 4k7 and 22u, 10k and 22u ----
+VB b 0 400
+R1 b c 4.7k
+C15 c 0 47u
+R33 c d 4.7k
+C16 d 0 47u
+R34 d e 4.7k
+C21 e 0 22u
+R41 e f 10k
+C20 f 0 22u

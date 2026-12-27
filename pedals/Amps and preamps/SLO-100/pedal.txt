@@ -1,0 +1,275 @@
+* Soldano SLO-100 Super Lead Overdrive, 100 W, 4 x 6L6GC, output transformer, into 8 ohm.
+* Read from the drawing "Soldano Super Lead Overdrive 100W" of March 15, 1996, https://el34world.com/charts/Schematics/files/Soldano/Soldano_slo100.pdf,
+*   and compared with Rob Robinette's, https://robrobinette.com/How_the_Saldano_SLO-100_Works.htm
+* Channel: the amp switches with four photocells, here plain switches. As in the amp, the Normal path stays in parallel in Overdrive, and the overdrive's
+*   last tube is silenced in Normal. There both of its tubes are left out, and their supply current kept (RIDLE).
+* The effects loop has nothing in it, so its send feeds its return.
+*
+* The drawings leave these out, so they are estimates:
+* - The output transformer. 2.2k plate to plate, as Robinette has it; 10 H and 30 ohm per half, 20 mH of leakage.
+* - The supply. The 497 V of the drawing at idle, behind 60 ohm: 20 ohm for what 200 uF loses between 60 Hz peaks, the rest the windings. So it sags,
+*   but it has no hum. The choke is 10 H and 100 ohm.
+* - The bias. -52 V, for about 42 mA in each 6L6GC.
+* - The capacitance of the wires, sockets and pots, 10 to 60 pF at eleven points from V3 on.
+* - The tapers: Bass and the masters log, the others linear, as Robinette has them.
+* Known differences from the real amp:
+* - The drawing notes a later change that makes the loop quieter: 1k across R28, and 25 uF across R30. This is without it.
+* - The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
+.pedal "SLO-100"
+.version 1
+.about "Whole 100 W SLO, both channels, into an 8 ohm speaker or resistor; needs a cabinet after it"
+.size 119 100
+.led 0 -9
+.foot 0 -39
+.volts 5 1200
+.knob Bass            -33     35.5  0.39
+.knob Middle          -11     35.5  0.5
+.knob Treble           11     35.5  0.5
+.knob Presence         33     35.5  0.5
+.knob "Normal gain"   -33     11.5  0.5
+.knob "Normal master" -11     11.5  0.299
+.knob "OD gain"        11     11.5  0.5
+.knob "OD master"      33     11.5  0.299
+.switch Channel       -44    -10.5  "Overdrive" "Normal" "Overdrive"
+.switch Crunch        -22    -10.5  "Clean" "Clean" "Crunch"
+.switch Bright 33 -10.5 "Off" "Off" "On"
+.switch Load -40 -35 "Speaker" "Speaker" "Resistor" "Green Beret" "Veteran 30" "Jensen P12R" "Jensen C12N"
+.switch Cabinet 40 -35 "Closed back" "Open back" "Closed back"
+.in in
+.out spk
+
+* 12AX7/ECC83: Dempwolf and Zolzer, "A physically-motivated triode model for circuit simulations", DAFx-11, table 1, RSD-1
+.model ecc83 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* 6L6GC: ours, fitted to the curves of General Electric's data sheet ET-T1515A of 1959, plates and screens; two in parallel. Koren's formula has a softer knee than theirs
+.model tube6l6pair PENTODE(MU=10.4 EX=1.248 KG1=392.6 KG2=2177 KP=37.12 KVB=35.19 VS1=4.4 RGK=5e2 VG=1 KN=1)
+
+* ---- V1B, the first tube ----
+R1 in 0 1Meg
+R2 in g1b 68k
+U1B a1b g1b k1b ecc83
+R3 b4 a1b 220k
+R4 k1b 0 1.8k
+C1 k1b 0 1u
+* interelectrode capacitances of a 12AX7 half, grid to plate and grid to cathode
+CGP1B g1b a1b 1.7p
+CGK1B g1b k1b 1.6p
+C2 a1b p 20n
+
+* ---- Normal: Crunch, Bright, Normal gain and V1A ----
+.only Crunch "Clean"
+R5 p pc 470k
+R6 nt 0 39k
+.only Crunch "Crunch"
+RCRUNCH p pc 1
+.always
+R7 pc nt 470k
+.only Bright "On"
+C3 pc nt 470p
+.always
+PNGAIN 0 g1a nt 500k B "Normal gain"
+U1A a1a g1a k1a ecc83
+R8 b4 a1a 100k
+R9 k1a 0 2.2k
+CGP1A g1a a1a 1.7p
+CGK1A g1a k1a 1.6p
+C4 a1a na 20n
+R10 na m 2.2Meg
+C5 na m 120p
+R11 m 0 330k
+
+* ---- Overdrive: OD gain, V2A and V2B, whose 39k keeps it near cutoff, so that it clips one side early ----
+R12 p ot 470k
+C6 p ot 2n
+PODGAIN 0 ow ot 500k B "OD gain"
+.only Channel "Overdrive"
+R13 ow g2a 470k
+U2A a2a g2a k2a ecc83
+R14 b3 a2a 100k
+R15 k2a 0 1.8k
+C7 k2a 0 1u
+CGP2A g2a a2a 1.7p
+CGK2A g2a k2a 1.6p
+C8 a2a oa 20n
+R16 oa g2b 470k
+R17 g2b 0 1Meg
+U2B a2b g2b k2b ecc83
+R18 b3 a2b 100k
+C9 b3 a2b 1n
+R19 k2b 0 39k
+CGP2B g2b a2b 1.7p
+CGK2B g2b k2b 1.6p
+C10 a2b m 20n
+R20 m 0 2.2Meg
+.only Channel "Normal"
+RIDLE b3 0 260k
+.always
+
+* ---- V3: a gain stage and the follower that sends to the loop ----
+R21 m g3b 220k
+U3B a3b g3b k3b ecc83
+R22 b2 a3b 220k
+R23 k3b 0 1.8k
+C11 k3b 0 1u
+CGP3B g3b a3b 1.7p
+CGK3B g3b k3b 1.6p
+U3A b2 a3b k3a ecc83
+R27 k3a send 100k
+R28 send 0 2.2k
+C12 send g4b 1u
+R29 g4b 0 1Meg
+
+* ---- V4: the return's gain stage and the follower that drives the tone controls ----
+U4B a4b g4b k4b ecc83
+R31 b2 a4b 220k
+R30 k4b 0 2.2k
+CGP4B g4b a4b 1.7p
+CGK4B g4b k4b 1.6p
+U4A b2 a4b cf ecc83
+R32 cf 0 100k
+C13 cf tt 470p
+R33 cf ts 47k
+C14 ts tb 20n
+C15 ts mw 20n
+PTREBLE tb tw tt 250k B Treble
+PBASS tm tb tb 1Meg 15A Bass
+PMIDDLE 0 mw tm 25k B Middle
+
+* ---- masters. Both load the tone controls, one is heard ----
+PODM 0 odm tw 1Meg 15A "OD master"
+PNM 0 nm tw 1Meg 15A "Normal master"
+S3 odm mv Channel "Overdrive"
+S4 nm mv Channel "Normal"
+
+* ---- phase inverter, Presence and feedback from the 4 ohm tap, 0.707 of the voltage on the 8 ohm load ----
+C16 mv g5a 20n
+R34 g5a tail 1Meg
+R35 g5b tail 1Meg
+U5A a5a g5a k5 ecc83
+U5B a5b g5b k5 ecc83
+CGP5A g5a a5a 1.7p
+CGK5A g5a k5 1.6p
+CGP5B g5b a5b 1.7p
+CGK5B g5b k5 1.6p
+* Capacitance of the wires, sockets and pots, estimates. Without it the stages from V3 on ring for a few samples when every knob is full, with spikes of hundreds of volts at the output
+CW1 a3b 0 10p
+CW2 a4b 0 10p
+CW3 tt 0 20p
+CW4 mv 0 40p
+CW5 g5a 0 10p
+CW6 g5b 0 10p
+CW7 k5 0 10p
+CW8 a5a 0 20p
+CW9 a5b 0 20p
+CW10 g67 0 60p
+CW11 g89 0 60p
+R36 k5 tail 470
+R37 tail fb 10k
+R38 fb 0 4.7k
+C17 fb g5b .1u
+C18 fb pr .1u
+PPRESENCE pr pr 0 25k B Presence
+ENFB tap 0 spk 0 .7071
+R39 tap fb 39k
+R40 b2 a5a 82k
+R41 b2 a5b 100k
+C19 a5a a5b 47p
+C20 a5a ga 47n
+C21 a5b gb 47n
+
+* ---- output tubes, fixed bias. Each pair is one tube with twice the current, and half of the stoppers (2.2k) and screen resistors (475 ohm) ----
+VBIAS bias 0 -52
+R42 ga bias 220k
+R43 gb bias 220k
+R44 ga g67 1.1k
+R45 gb g89 1.1k
+R46 a s67 237
+R47 a s89 237
+U67 pla g67 s67 0 tube6l6pair
+U89 plb g89 s89 0 tube6l6pair
+* Output transformer, ratio per half sqrt(2200/8)/2 = 8.292, leakage on the secondary: 20 mH / 16.58^2
+RWA pla nta 30
+LMA ht nta 10
+VTA nta tta 0
+ETA tta ht nlk 0 8.292
+FTA nlk 0 VTA -8.292
+RWB plb ntb 30
+LMB ntb ht 10
+VTB tbb ntb 0
+ETB ht tbb nlk 0 8.292
+FTB nlk 0 VTB -8.292
+LLK nlk spk 73u
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 6.7 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured.
+.only Load "Speaker"
+RSP1 spk spa 6.7
+LSP1 spa spb 600u
+RSP2 spa spb 24
+RSP3 spb 0 35
+LSP2 spb 0 15m
+CSP1 spb 0 187u
+.only Load "Resistor"
+RLOAD spk 0 8
+* Four speakers from their makers' data, in a cabinet of two, 38 litres each. LSP3 is the spring of the air in it, CSP2 the mass of the air in the open back, which SCAB closes.
+.only Load "Green Beret"
+RSP1 spk spa 8.05
+LSP1 spa spb 340u
+RSP2 spa spb 13.6
+RSP3 spb 0 56.8
+LSP2 spb 0 7.57m
+CSP1 spb 0 232u
+LSP3 spb box 15.3m
+RSP4 spb box 212
+CSP2 box 0 120u
+RSP5 box 0 56.5
+SCAB box 0 Cabinet "Closed back"
+.only Load "Veteran 30"
+RSP1 spk spa 7.99
+LSP1 spa spb 350u
+RSP2 spa spb 14
+RSP3 spb 0 124
+LSP2 spb 0 17.2m
+CSP1 spb 0 178u
+LSP3 spb box 19.7m
+RSP4 spb box 231
+CSP2 box 0 93.4u
+RSP5 box 0 72.7
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen P12R"
+RSP1 spk spa 6.05
+LSP1 spa spb 500u
+RSP2 spa spb 20
+RSP3 spb 0 31.6
+LSP2 spb 0 4.81m
+CSP1 spb 0 906u
+LSP3 spb box 3.43m
+RSP4 spb box 38.2
+CSP2 box 0 537u
+RSP5 box 0 12.6
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen C12N"
+RSP1 spk spa 6.05
+LSP1 spa spb 900u
+RSP2 spa spb 36
+RSP3 spb 0 38.6
+LSP2 spb 0 7.22m
+CSP1 spb 0 298u
+LSP3 spb box 12.2m
+RSP4 spb box 157
+CSP2 box 0 151u
+RSP5 box 0 44.9
+SCAB box 0 Cabinet "Closed back"
+.always
+
+* ---- supplies: ht feeds the output transformer, a the screens, b2 V3 to V5, b4 V1, b3 V2 ----
+VHT src 0 508
+RHT src ht 60
+C22 ht 0 200u
+LCH ht ch 10
+RCH ch a 100
+C23 a 0 100u
+R48 a b2 10k
+C24 b2 0 40u
+R49 b2 b4 15k
+C25 b4 0 10u
+R50 b2 b3 15k
+C26 b3 0 10u

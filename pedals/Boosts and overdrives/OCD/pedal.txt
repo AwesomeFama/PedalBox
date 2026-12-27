@@ -1,0 +1,10 @@
+* The circuit is the file fulltone-ocd.cir from robine-spice, unchanged. See ../../robine-spice licence.txt.
+.pedal "OCD"
+.version 1
+.about "OCD 1.7 circuit, clipping in MOSFETs"
+.led 0 12.7
+.foot 0 -45.1
+.knob Drive             -17  38.1
+.knob Tone                0  38.1
+.knob Volume             17  38.1  0.15
+.circuit "fulltone-ocd.cir"

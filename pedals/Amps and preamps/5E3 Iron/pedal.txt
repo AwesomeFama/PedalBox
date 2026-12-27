@@ -1,0 +1,93 @@
+* The circuit is the file fender-5e3.cir from robine-spice with its output transformer written as coils and another 6V6 (see the end of it). See ../../robine-spice licence.txt.
+.pedal "5E3 Iron"
+.version 1
+.about "The 5E3 with an output transformer that saturates and has hysteresis; needs a cabinet after it"
+.size 119 94
+.led 0 -9
+.foot 0 -36
+.volts 5 520
+.rename Unused "Other volume"
+.knob "Other volume"    -30    24
+.knob Volume              0    24
+.knob Tone               30    24
+.switch Iron -30 -4 "Small"  "Perfect" "Large" "Small"
+.switch Load 20 -4 "Speaker" "Speaker" "Resistor" "Green Beret" "Veteran 30" "Jensen P12R" "Jensen C12N"
+.switch Cabinet 48 -4 "Open back" "Open back" "Closed back"
+.circuit "fender-5e3-iron.cir"
+
+* A core at its knee when the amp gives its 15 W (15.5 V at the load, 178 V across half the primary) at this many hertz, with half of the magnetising current there from hysteresis. Estimates: no data sheet gives them.
+.model LARGE CORE VOLTS=178 HERTZ=40 HYST=.5
+.model SMALL CORE VOLTS=178 HERTZ=80 HYST=.5
+.only Iron "Perfect"
+K1 L2 L1 LS 1
+.only Iron "Large"
+K1 L2 L1 LS 1 LARGE
+.only Iron "Small"
+K1 L2 L1 LS 1 SMALL
+.always
+
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 13.4 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
+* The .cir has a 16 ohm resistor there. GLOAD takes its current away again, so that file can stay as it is.
+.only Load "Speaker"
+GLOAD 0 out out 0 0.0625
+RSP1 out spa 13.4
+LSP1 spa spb 1.2m
+RSP2 spa spb 48
+RSP3 spb 0 70
+LSP2 spb 0 30m
+CSP1 spb 0 93.5u
+* Four speakers from their makers' data, in a cabinet of one, 45 litres. LSP3 is the spring of the air in it, CSP2 the mass of the air in the open back, which SCAB closes.
+.only Load "Green Beret"
+GLOAD 0 out out 0 0.0625
+RSP1 out spa 16.1
+LSP1 spa spb 680u
+RSP2 spa spb 27.2
+RSP3 spb 0 114
+LSP2 spb 0 15.1m
+CSP1 spb 0 107u
+LSP3 spb box 36.3m
+RSP4 spb box 511
+CSP2 box 0 37.1u
+RSP5 box 0 157
+SCAB box 0 Cabinet "Closed back"
+.only Load "Veteran 30"
+GLOAD 0 out out 0 0.0625
+RSP1 out spa 16
+LSP1 spa spb 700u
+RSP2 spa spb 28
+RSP3 spb 0 249
+LSP2 spb 0 34.4m
+CSP1 spb 0 81.9u
+LSP3 spb box 46.7m
+RSP4 spb box 550
+CSP2 box 0 28.8u
+RSP5 box 0 201
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen P12R"
+GLOAD 0 out out 0 0.0625
+RSP1 out spa 12.1
+LSP1 spa spb 1m
+RSP2 spa spb 40
+RSP3 spb 0 63.3
+LSP2 spb 0 9.63m
+CSP1 spb 0 411u
+LSP3 spb box 8.13m
+RSP4 spb box 90.6
+CSP2 box 0 166u
+RSP5 box 0 35
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen C12N"
+GLOAD 0 out out 0 0.0625
+RSP1 out spa 12.1
+LSP1 spa spb 1.8m
+RSP2 spa spb 72
+RSP3 spb 0 77.1
+LSP2 spb 0 14.4m
+CSP1 spb 0 137u
+LSP3 spb box 28.9m
+RSP4 spb box 376
+CSP2 box 0 46.7u
+RSP5 box 0 124
+SCAB box 0 Cabinet "Closed back"
+.always

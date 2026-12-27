@@ -1,0 +1,178 @@
+* Power amp of the Marshall JCM800 2203: phase inverter, 4 x EL34 and output transformer, into 4 ohm. It goes after a preamp.
+* Read from Marshall's drawing "2203 STD Output Stage & PSU", issue 6 of 7-12-88, https://www.drtube.com/schematics/marshall/2203pwrm.gif
+* R and C numbers are the drawing's. Its input, point Y, is the wiper of the amp's Master, so the Volume of the JCM800 Preamp is the Master here.
+*
+* Preamp sets how many volts digital full scale means at the input. Each preamp in this box has its own, the second number of its .volts line, and
+*   E1 is that number over 5. "Pedal" is 5 V, for a guitar or a pedal straight in. python check.py tubes compares these with the preamps' files.
+* Volume is not in the amp: a 1M pot in front, which does nothing at full.
+*
+* The drawing leaves these out, so they are estimates:
+* - The output transformer. 1.7k plate to plate, as in marshall-jcm800-2203.cir; 10 H and 30 ohm per half, 20 mH of leakage.
+* - The supply. 468 V at idle, as measured in a JCM800 (mhuss.com), behind 90 ohm: 50 ohm for what 100 uF loses between 50 Hz peaks, the rest the
+*   windings. So it sags, but it has no hum. The choke is 5 H, as Hammond lists for the JCM800, and 100 ohm.
+* - The bias. -44 V, for about 37 mA in each EL34. The amp has a trimmer for it.
+* - RIDLE stands for the 4.6 mA that the amp's own preamp takes from the inverter's supply.
+* - RPRE, 100k, stands for the tone controls and the Master in front, which weaken as soon as the inverter's grid draws current. The preamps' files give
+*   their volts as if nothing were connected. With both on a supply that does not sag and Gain and Master full, 0.7 % of the energy differs
+*   from the whole 2203. Without it 12 %.
+* Known differences from the real amp:
+* - The load is a speaker's impedance, or a resistor with Load. It is not a speaker's sound: it needs a cabinet after it.
+.pedal "100W Power Amp"
+.version 1
+.about "Power amp of the JCM800 2203, 4 x EL34. Put it after a preamp and pick that preamp; needs a cabinet after it"
+.size 119 94
+.led 0 -9
+.foot 0 -36
+.volts 5 850
+.knob Volume       -40 24 1
+.knob Presence      40 24 0.5
+.switch Preamp       0 24 "JCM800" "JCM800" "JCM2000" "Rockerverb" "Bassman" "Figment" "Mofeta" "IVP" "TTTSNB" "Pedal"
+.switch Load 28.5 -10.5 "Speaker" "Speaker" "Resistor" "Green Beret" "Veteran 30" "Jensen P12R" "Jensen C12N"
+.switch Cabinet 47.5 -10.5 "Closed back" "Open back" "Closed back"
+.in in
+.out spk
+
+* 12AX7/ECC83: Dempwolf and Zolzer, "A physically-motivated triode model for circuit simulations", DAFx-11, table 1, RSD-1
+.model ecc83 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
+* EL34: as in marshall-jcm800-2203.cir. Two in parallel, as one tube with KG1, KG2 and RGK halved
+.model el34pair PENTODE(MU=11.55 EX=1.35 KG1=325.1 KG2=710 KP=51.85 KVB=25.4 VS1=8 RGK=500 VG=1 KN=1)
+
+* ---- volts of the preamp in front ----
+RIN in 0 1Meg
+.only Preamp "JCM800"
+E1 m 0 in 0 16
+.only Preamp "JCM2000"
+E1 m 0 in 0 90
+.only Preamp "Rockerverb"
+E1 m 0 in 0 20
+.only Preamp "Bassman"
+E1 m 0 in 0 92
+.only Preamp "Figment"
+E1 m 0 in 0 19.4
+.only Preamp "Mofeta"
+E1 m 0 in 0 3.2
+.only Preamp "IVP"
+E1 m 0 in 0 1.6
+.only Preamp "TTTSNB"
+E1 m 0 in 0 .6
+.only Preamp "Pedal"
+E1 m 0 in 0 1
+.always
+PVOLUME 0 w m 1Meg 15A Volume
+RPRE w y 100k
+
+* ---- phase inverter V3, with Presence in the feedback ----
+C9 y g3a 22n
+R17 g3a tail 1Meg
+R19 g3b tail 1Meg
+C15 g3b fb .1u
+U3A a3a g3a k3 ecc83
+U3B a3b g3b k3 ecc83
+* grid to plate capacitance of a 12AX7 half
+CGP3A g3a a3a 1.7p
+R16 k3 tail 470
+R20 tail fb 10k
+R23 fb 0 4.7k
+C17 fb pr .1u
+PPRESENCE 0 0 pr 22k B Presence
+R22 spk fb 100k
+R18 x a3a 82k
+R21 x a3b 100k
+C18 a3a a3b 47p
+C14 a3a ga 22n
+C16 a3b gb 22n
+
+* ---- output tubes V4 to V7, fixed bias. Each pair with its two 5.6k and its two 1k in parallel ----
+VBIAS bias 0 -44
+R24 ga bias 220k
+R25 gb bias 220k
+R31 ga g45 2.8k
+R32 gb g67 2.8k
+R35 a s45 500
+R36 a s67 500
+U45 pla g45 s45 0 el34pair
+U67 plb g67 s67 0 el34pair
+* Output transformer, ratio per half sqrt(1700/4)/2 = 10.31, leakage on the secondary: 20 mH / 20.62^2
+RWA pla nta 30
+LMA ht nta 10
+VTA nta tta 0
+ETA tta ht nlk 0 10.31
+FTA nlk 0 VTA -10.31
+RWB plb ntb 30
+LMB ntb ht 10
+VTB tbb ntb 0
+ETB ht tbb nlk 0 10.31
+FTB nlk 0 VTB -10.31
+LLK nlk spk 47u
+* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 3.35 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
+* Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
+.only Load "Speaker"
+RSP1 spk spa 3.35
+LSP1 spa spb 300u
+RSP2 spa spb 12
+RSP3 spb 0 17.5
+LSP2 spb 0 7.5m
+CSP1 spb 0 374u
+.only Load "Resistor"
+RLOAD spk 0 4
+* Four speakers from their makers' data, in a cabinet of two, 38 litres each. LSP3 is the spring of the air in it, CSP2 the mass of the air in the open back, which SCAB closes.
+.only Load "Green Beret"
+RSP1 spk spa 4.03
+LSP1 spa spb 170u
+RSP2 spa spb 6.8
+RSP3 spb 0 28.4
+LSP2 spb 0 3.79m
+CSP1 spb 0 463u
+LSP3 spb box 7.67m
+RSP4 spb box 106
+CSP2 box 0 240u
+RSP5 box 0 28.3
+SCAB box 0 Cabinet "Closed back"
+.only Load "Veteran 30"
+RSP1 spk spa 4
+LSP1 spa spb 175u
+RSP2 spa spb 7
+RSP3 spb 0 62.2
+LSP2 spb 0 8.6m
+CSP1 spb 0 357u
+LSP3 spb box 9.87m
+RSP4 spb box 116
+CSP2 box 0 187u
+RSP5 box 0 36.3
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen P12R"
+RSP1 spk spa 3.02
+LSP1 spa spb 250u
+RSP2 spa spb 10
+RSP3 spb 0 15.8
+LSP2 spb 0 2.41m
+CSP1 spb 0 1.81m
+LSP3 spb box 1.72m
+RSP4 spb box 19.1
+CSP2 box 0 1.07m
+RSP5 box 0 6.32
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen C12N"
+RSP1 spk spa 3.02
+LSP1 spa spb 450u
+RSP2 spa spb 18
+RSP3 spb 0 19.3
+LSP2 spb 0 3.61m
+CSP1 spb 0 597u
+LSP3 spb box 6.09m
+RSP4 spb box 78.6
+CSP2 box 0 302u
+RSP5 box 0 22.4
+SCAB box 0 Cabinet "Closed back"
+.always
+
+* ---- supplies: ht feeds the output transformer, a the screens, x the phase inverter ----
+VHT src 0 483
+RHT src ht 90
+C23 ht 0 100u
+LCH ht ch 5
+RCH ch a 100
+C22 a 0 100u
+R29 a x 10k
+C24 x 0 100u
+RIDLE x 0 86k
