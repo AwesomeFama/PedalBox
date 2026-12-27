@@ -1,5 +1,5 @@
-"""Builds the plugin and the test program. Usage: python build.py [plugin] [render] [tester]
-Builds the plugin and packs it with its pedals into a zip to give out: python build.py package
+"""Builds the plugin and the test program. Usage: python build.py [plugin] [vst3] [render] [tester]
+Builds and packs plugins with their pedals into zips to give out: python build.py package [package_vst3]
 Makes a pedal's face picture from its FaceplateMaker spec: python build.py face "Silicon Bender" """
 import os, platform, re, shlex, shutil, subprocess, sys, zipfile
 from pathlib import Path
@@ -113,24 +113,85 @@ def plugin():
     except PermissionError: sys.exit(f'{to} is in use: close the program that has the plugin open, then build again')
     return to
 
+def _copy_plugin(src, dst):
+    dst.parent.mkdir(exist_ok=True)
+    if src.is_dir():
+        if dst.exists():
+            try: shutil.rmtree(dst)
+            except PermissionError: sys.exit(f'{dst} is in use: close the program that has the plugin open, then build again')
+        shutil.copytree(src, dst)
+    else:
+        try: shutil.copyfile(src, dst)
+        except PermissionError: sys.exit(f'{dst} is in use: close the program that has the plugin open, then build again')
+    return dst
+
+def vst3():
+    """Builds both CLAP and VST3 via CMake + clap-wrapper and copies them into plugin/."""
+    build_dir = OUT/'cmake-build'
+    cfg = ['cmake', '-S', str(HERE), '-B', str(build_dir), '-DCMAKE_BUILD_TYPE=Release']
+    if sys.platform == 'darwin':
+        arches = ';'.join(a.strip() for a in os.environ.get('PEDALBOX_ARCH', 'arm64,x86_64').split(','))
+        cfg.append(f'-DCMAKE_OSX_ARCHITECTURES={arches}')
+    if sys.platform == 'win32':
+        cfg.extend(['-G', 'Ninja'])
+        use_vcvars = not (shutil.which('cl') and shutil.which('cmake') and shutil.which('ninja'))
+        if use_vcvars:
+            cmd = f'"{VCVARS}" >nul && ' + subprocess.list2cmdline(cfg) + ' && ' + subprocess.list2cmdline(['cmake', '--build', str(build_dir), '--target', 'pedal-box_all'])
+            r = subprocess.run(cmd, shell=True, cwd=HERE, capture_output=True, text=True, errors='replace')
+            if r.returncode: sys.exit(r.stdout+r.stderr)
+        else:
+            run(cfg, cwd=HERE); run(['cmake', '--build', str(build_dir), '--target', 'pedal-box_all'], cwd=HERE)
+    else:
+        if shutil.which('ninja'): cfg.extend(['-G', 'Ninja'])
+        run(cfg, cwd=HERE); run(['cmake', '--build', str(build_dir), '--target', 'pedal-box_all'], cwd=HERE)
+    art = build_dir/'artifacts'
+    clap_src = art/'CLAP'/'Pedal Box.clap' if sys.platform == 'win32' else art/'Pedal Box.clap'
+    vst3_src = art/'VST3'/'Pedal Box.vst3' if sys.platform == 'win32' else art/'Pedal Box.vst3'
+    _copy_plugin(clap_src, HERE/'plugin/Pedal Box.clap')
+    return _copy_plugin(vst3_src, HERE/'plugin/Pedal Box.vst3')
+
+def _tracked_pedals():
+    known = subprocess.run(['git', 'ls-files', '-z', 'pedals'], cwd=HERE, capture_output=True, check=True).stdout.decode().split('\0')[:-1]
+    return [f for f in known if f.split('/')[1] not in KEEP_BACK and (f.count('/') == 1 or f.count('/') == 3 and (f.endswith(('/pedal.txt', '/face.png', '.cir'))))]
+
+def _write_path(z, src, arc_prefix):
+    if src.is_dir():
+        for f in sorted(src.rglob('*')):
+            if f.is_file():
+                zi = zipfile.ZipInfo.from_file(f, arc_prefix + '/' + f.relative_to(src).as_posix())
+                zi.compress_type = zipfile.ZIP_DEFLATED
+                with open(f, 'rb') as fp: z.writestr(zi, fp.read())
+    else:
+        z.write(src, arc_prefix)
+
 def package():
     """Only files that git knows go in, and of a pedal only what the plugin reads."""
-    clap = plugin(); v = version()
-    known = subprocess.run(['git', 'ls-files', '-z', 'pedals'], cwd=HERE, capture_output=True, check=True).stdout.decode().split('\0')[:-1]
-    pedals = [f for f in known if f.split('/')[1] not in KEEP_BACK and (f.count('/') == 1 or f.count('/') == 3 and (f.endswith(('/pedal.txt', '/face.png', '.cir'))))]
-    licence = HERE/'LICENSE'
+    clap = HERE/'plugin/Pedal Box.clap' if os.environ.get('PEDALBOX_NO_BUILD') and (HERE/'plugin/Pedal Box.clap').exists() else plugin()
+    v = version(); pedals = _tracked_pedals(); licence = HERE/'LICENSE'
     os_name = 'Windows' if sys.platform == 'win32' else 'macOS' if sys.platform == 'darwin' else 'Linux'
     to = OUT/f'Pedal Box {v} {os_name}.zip'
     with zipfile.ZipFile(to, 'w', zipfile.ZIP_DEFLATED) as z:
-        if clap.is_dir():
-            for f in sorted(clap.rglob('*')):
-                if f.is_file(): z.write(f, 'Pedal Box/Pedal Box.clap/' + f.relative_to(clap).as_posix())
-        else:
-            z.write(clap, 'Pedal Box/Pedal Box.clap')
+        _write_path(z, clap, 'Pedal Box/Pedal Box.clap')
         z.write(HERE/'Third-party notices.txt', 'Pedal Box/Third-party notices.txt')
         z.writestr('Pedal Box/README.txt', (HERE/'package/README.txt').read_text(encoding='utf-8').replace('@VERSION@', v))
         if licence.exists(): z.write(licence, 'Pedal Box/Licence.txt')
         for f in pedals: z.write(HERE/f, 'Pedal Box/'+f)
+    print(f'{to}: {sum(f.endswith("/pedal.txt") for f in pedals)} pedals, {to.stat().st_size/1e6:.1f} MB')
+    if not licence.exists(): print('NOT READY TO GIVE OUT: there is no LICENSE file yet')
+    return to
+
+def package_vst3():
+    """Packs the VST3 bundle (self-contained with pedals inside Contents/Resources/pedals) into a zip."""
+    bundle = HERE/'plugin/Pedal Box.vst3' if os.environ.get('PEDALBOX_NO_BUILD') and (HERE/'plugin/Pedal Box.vst3').exists() else vst3()
+    v = version(); pedals = _tracked_pedals(); licence = HERE/'LICENSE'
+    os_name = 'Windows' if sys.platform == 'win32' else 'macOS' if sys.platform == 'darwin' else 'Linux'
+    to = OUT/f'Pedal Box {v} {os_name} VST3.zip'
+    with zipfile.ZipFile(to, 'w', zipfile.ZIP_DEFLATED) as z:
+        _write_path(z, bundle, 'Pedal Box VST3/Pedal Box.vst3')
+        for f in pedals: z.write(HERE/f, 'Pedal Box VST3/Pedal Box.vst3/Contents/Resources/'+f)
+        z.write(HERE/'Third-party notices.txt', 'Pedal Box VST3/Third-party notices.txt')
+        z.writestr('Pedal Box VST3/README.txt', (HERE/'package/README-VST3.txt').read_text(encoding='utf-8').replace('@VERSION@', v))
+        if licence.exists(): z.write(licence, 'Pedal Box VST3/Licence.txt')
     print(f'{to}: {sum(f.endswith("/pedal.txt") for f in pedals)} pedals, {to.stat().st_size/1e6:.1f} MB')
     if not licence.exists(): print('NOT READY TO GIVE OUT: there is no LICENSE file yet')
     return to
