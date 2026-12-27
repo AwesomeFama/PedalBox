@@ -574,5 +574,41 @@
   "stuck": 0,
   "worst_iterations": 10,
   "iterations": 1.056
+ },
+ "Mesa Dual Rectifier Power Amp, start": {
+  "esr": 2.7227987570593557e-08,
+  "band": 0.010431445583090443,
+  "load": 0.08218,
+  "ngspice_load": 42.08143137500002,
+  "stuck": 0,
+  "worst_iterations": 6,
+  "iterations": 1.134
+ },
+ "Mesa Dual Rectifier Power Amp, {'Preamp': 1, 'Mode': 1, 'Presence': 1}": {
+  "esr": 4.2836859505146355e-07,
+  "band": 0.052248022729060234,
+  "load": 0.087,
+  "ngspice_load": 42.228761250000275,
+  "stuck": 0,
+  "worst_iterations": 6,
+  "iterations": 1.183
+ },
+ "Mesa Dual Rectifier Power Amp, {'Rectifier': 1}": {
+  "esr": 2.7065851754239883e-08,
+  "band": 0.0056235084962,
+  "load": 0.08348,
+  "ngspice_load": 42.15582875000024,
+  "stuck": 0,
+  "worst_iterations": 6,
+  "iterations": 1.136
+ },
+ "Mesa Dual Rectifier Power Amp, {'Preamp': 8, 'Mode': 2, 'Presence': 0}": {
+  "esr": 2.7158580053558747e-08,
+  "band": 0.009919367557773737,
+  "load": 0.07565,
+  "ngspice_load": 42.90823462500015,
+  "stuck": 0,
+  "worst_iterations": 1,
+  "iterations": 1.0
  }
 }

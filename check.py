@@ -278,14 +278,15 @@ TUBED = {'Dunlop Cry Baby': [dict(), dict(Filter=0), dict(Filter=1)], 'Fulltone 
          'Marshall 1959 Super Lead': [dict(), {'Volume I': 1, 'Presence': 1, 'Treble': .8}, {'Input': 2, 'Volume I': .7, 'Volume II': .7}, {'Volume I': .2}],
          'Marshall JCM800 2204': [dict(), dict(Gain=1, Master=1, Presence=1), dict(Master=.2), dict(Input=0, Master=1)],
          'Marshall 100W Power Amp': [dict(), dict(Preamp=1, Presence=1), dict(Volume=.3), dict(Preamp=8, Presence=0)],
+         'Mesa Dual Rectifier Power Amp': [dict(), dict(Preamp=1, Mode=1, Presence=1), dict(Rectifier=1), dict(Preamp=8, Mode=2, Presence=0)],
          'Marshall 1962 Bluesbreaker': [dict(), {'Volume I': 1, 'Presence': 1, 'Treble': .8}, {'Input': 1, 'Volume II': .8}, dict(Tremolo=1), {'Input': 2, 'Volume I': .8, 'Tremolo': 1, 'Speed': 1, 'Intensity': 1}],
          'Trainwreck Express': [dict(), dict(Tubes=1), dict(Volume=1, Treble=.8, Presence=1), dict(Tubes=1, Volume=1, Bright=2), dict(Volume=.15)],
          'Sunn Model T': [dict(), dict(Brite=1, Normal=1, Bass=1, Mid=1, Treble=1, Volume=1, Presence=1), dict(Volume=.15, Presence=0)]}
 
 def tube_feed(n):                                                            # whole amps take ngspice over a minute for each second, so they play the chord alone
-    u = feed(SPANS[SPAN]); return u[int(1.1*SR):int(1.9*SR)] if n in ('Fender 5E3', 'Dumble ODS', 'Vox AC30', 'Marshall JCM800', 'Orange Rockerverb 50', 'Sunn Model T', 'Friedman BE-100', 'Trainwreck Express', 'Marshall 1959 Super Lead', 'Marshall JCM800 2204', 'Marshall 1962 Bluesbreaker', 'Marshall 100W Power Amp') else u[SR:2*SR]
+    u = feed(SPANS[SPAN]); return u[int(1.1*SR):int(1.9*SR)] if n in ('Fender 5E3', 'Dumble ODS', 'Vox AC30', 'Marshall JCM800', 'Orange Rockerverb 50', 'Sunn Model T', 'Friedman BE-100', 'Trainwreck Express', 'Marshall 1959 Super Lead', 'Marshall JCM800 2204', 'Marshall 1962 Bluesbreaker', 'Marshall 100W Power Amp', 'Mesa Dual Rectifier Power Amp') else u[SR:2*SR]
 
-SHUNT = [('Marshall JCM800', 0), ('Marshall JCM800', 1), ('Marshall JCM800', 2), ('Fender 5E3', 1), ('Fender 5E3', 2), ('Dumble ODS', 1), ('Dumble ODS', 2), ('Vox AC30', 1), ('Orange Rockerverb 50', 1), ('Orange Rockerverb 50', 2), ('Orange Rockerverb 50', 3), ('Orange Rockerverb 50', 4), ('Friedman BE-100', 1), *((n, i) for n, l in (('Trainwreck Express', 5), ('Marshall 1959 Super Lead', 4), ('Marshall JCM800 2204', 4), ('Marshall 1962 Bluesbreaker', 5), ('Marshall 100W Power Amp', 4)) for i in range(l))]   # here ngspice stops (timestep too small) without 0.1 pF from each node to ground
+SHUNT = [('Marshall JCM800', 0), ('Marshall JCM800', 1), ('Marshall JCM800', 2), ('Fender 5E3', 1), ('Fender 5E3', 2), ('Dumble ODS', 1), ('Dumble ODS', 2), ('Vox AC30', 1), ('Orange Rockerverb 50', 1), ('Orange Rockerverb 50', 2), ('Orange Rockerverb 50', 3), ('Orange Rockerverb 50', 4), ('Friedman BE-100', 1), *((n, i) for n, l in (('Trainwreck Express', 5), ('Marshall 1959 Super Lead', 4), ('Marshall JCM800 2204', 4), ('Marshall 1962 Bluesbreaker', 5), ('Marshall 100W Power Amp', 4), ('Mesa Dual Rectifier Power Amp', 4)) for i in range(l))]   # here ngspice stops (timestep too small) without 0.1 pF from each node to ground
 
 def kept(tag, u, deck, **kw):
     """ngspice's answer, kept on disk until the netlist changes."""
@@ -309,11 +310,11 @@ def tube_truth(a):
     return kept('box_tube_'+(f.stem if f.suffix == '.cir' else n)+'_'+'_'.join(f'{q}{v}' for q, v in k.items()), tube_feed(n), d, step=2e-6, reltol=1e-4)
 
 def preamps():
-    """The power amp has to know the volts of each preamp that its switch names."""
+    """Each power amp has to know the volts of each preamp that its switch names."""
     names = ['JCM800 Preamp', 'JCM2000 Preamp', 'Rockerverb Preamp', 'Bassman Preamp', 'Figment Preamp', 'Mofeta', 'Intersound IVP', 'TTTSNB Preamp']
-    have = [5*float(g) for g in re.findall(r'(?m)^E1 m 0 in 0 (\S+)', (where('Marshall 100W Power Amp')/'pedal.txt').read_text())]
+    have = {n: [5*float(g) for g in re.findall(r'(?m)^E1 m 0 in 0 (\S+)', (where(n)/'pedal.txt').read_text())] for n in ('Marshall 100W Power Amp', 'Mesa Dual Rectifier Power Amp')}
     want = [float(re.search(r'(?m)^\.volts \S+ (\S+)', (where(n)/'pedal.txt').read_text(encoding='utf-8'))[1]) for n in names]+[5.]
-    assert np.allclose(have, want), f'Marshall 100W Power Amp: Preamp has {have} volts, the preamps {want}'
+    for n, h in have.items(): assert np.allclose(h, want), f'{n}: Preamp has {h} volts, the preamps {want}'
 
 def tubes():
     """The pedals and amps with tubes, MOSFETs and coils from robine-spice's files against ngspice reading the same files. About eight minutes the first time."""
