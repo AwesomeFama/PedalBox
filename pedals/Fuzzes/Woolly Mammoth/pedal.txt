@@ -1,0 +1,53 @@
+* The Z.Vex Woolly Mammoth as PCB Guitar Mania draws it for the Hairy Elephant board: https://pcbguitarmania.com/wp-content/uploads/2020/12/Hairy-Elephant-Building-docs.pdf (2021)
+* Part names and values as in its schematic. Aion's Penumbra, https://aionfx.com/app/files/docs/penumbra_documentation.pdf, has the same circuit with slightly different values.
+* Two transistors in a loop. Pinch is the loop's resistor and sets where both of them rest, so it decides how lopsided the square wave is and when it lets go of a note.
+* Pinch turns as in the drawing. Aion wires it the other way round.
+* Not in the drawings: how much the transistors amplify. This is the usual 2N3904 model.
+.pedal "Woolly Mammoth"
+.version 1
+.face face.png 56 111
+.about "Z.Vex's bass fuzz, silicon, with a loop that Pinch opens until it gates"
+.led 0 43
+.foot 0 -45.1
+*      name    x mm   y mm  start
+.knob  Output  -15     31    0.4
+.knob  EQ       15     31    0.5
+.knob  Pinch   -15      3    0.25
+.knob  Wool     15      3    0.85
+.in SRC
+.out OUT
+
+.model 2N3904 NPN IS=6.734f VAF=74.03 BF=416.4 NE=1.259 ISE=6.734f IKF=66.78m BR=.7371 NC=2 RC=1 CJC=3.638p MJC=.3085 VJC=.75 CJE=4.493p MJE=.2593 VJE=.75 TR=239.5n TF=301.2p RB=10
+.model 1N5817 D IS=3.2u N=1.04 RS=.05 CJO=190p
+
+* Supply
+V9 JACK 0 9
+D0 JACK VC 1N5817
+C1 VC 0 100u
+
+RSOURCE SRC IN 1k
+R1 IN 0 1Meg
+C4 IN B1 220n
+C5 B1 0 10n
+Q1 C1 B1 0 2N3904
+R2 VC C1 51k
+
+Q2 C2 C1 E2 2N3904
+R3 VC C2 20k
+R4 E2 0 2.2k
+C3 E2 W 100u
+P_WOOL 0 0 W 2k 15A Wool
+
+* The loop from the second emitter back to the first base
+R7 B1 PIN 100k
+P_PINCH PIN E2 E2 500k 15A Pinch
+
+* EQ blends the full signal, minus its lows, with one that has lost its highs
+C2 C2 X 100u
+R6 X LOWS 5k
+C7 LOWS 0 220n
+R5 X HIGHS 10k
+C6 C2 HIGHS 10n
+P_EQ LOWS MIX HIGHS 10k 15A EQ
+P_OUTPUT 0 OUT MIX 10k 15A Output
+RLOAD OUT 0 1Meg

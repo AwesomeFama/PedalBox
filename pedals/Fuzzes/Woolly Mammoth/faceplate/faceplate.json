@@ -1,0 +1,15 @@
+{
+  "name": "Woolly Mammoth",
+  "enclosure": "125B",
+  "layout": {"pots": [[-15, 31], [15, 31], [-15, 3], [15, 3]], "toggles": [], "led": [0, 43]},
+  "knob_d": 19.0,
+  "notes": "For the plugin. The places and the looks are ours, as in ../pedal.txt.",
+  "labels": {"K1": "OUTPUT", "K2": "EQ", "K3": "PINCH", "K4": "WOOL"},
+  "front": {
+    "background": {"gradient": ["#7d8f99", "#3a2c22"], "direction": "vertical"},
+    "grain": 9,
+    "label_color": "#f5ecdc",
+    "items": [{"text": "WOOLLY", "at": [0, -20], "cap": 5.5, "color": "#f5ecdc"}, {"text": "MAMMOTH", "at": [0, -29], "cap": 5.5, "color": "#f5ecdc"}],
+    "shadow": true
+  }
+}

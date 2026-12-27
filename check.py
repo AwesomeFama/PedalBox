@@ -183,6 +183,7 @@ TESTS = {'jfet': [dict(Gain=1), dict(Gain=.4)], 'tube': [dict(Gain=1), dict(Gain
          'Special Porpoise': [dict(Volume=.8), dict(Volume=1, Space=0), dict(Volume=.9, Space=1)],   # where it is silent; the rest is in porpoise()
          'Pyrocumulus Fuzz': [dict(Sustain=.5), dict(Sustain=1, Volume=1), dict(Sustain=.7, Treble=1, Bass=1), dict(Sustain=.3, Treble=0, Bass=0, Volume=.8), dict(Sustain=0, Treble=.8, Bass=.2, Volume=1)],
          'Scythe': [dict(Fuzz=.7), dict(Fuzz=1, Tone=1, Level=1), dict(Fuzz=.3, Tone=0), dict(Fuzz=0, Tone=.2, Level=.8)],
+         'Woolly Mammoth': [dict(Pinch=.5), dict(Pinch=0, Wool=1, EQ=1, Output=1), dict(Pinch=1, Wool=1, EQ=0), dict(Pinch=.8, Wool=0, EQ=.3)],
          'Ungula': [dict(Fuzz=.7), dict(Fuzz=1, Tone=1, Shift=1, Level=1), dict(Fuzz=.3, Tone=0, Shift=0), dict(Fuzz=0, Tone=.8, Shift=.2, Level=.8)],
          'War Scythe': [{'Scythe Fuzz': .7, 'Scythe': 0, 'Squidward': 0, 'Ungula': 1}, {'Scythe Fuzz': 1, 'Scythe': 0, 'Scythe Level': 1, 'Ungula Tone': 1, 'Ungula Shift': 1}, {'Scythe Fuzz': .5, 'Scythe': 0, 'Squidward': 0, 'Ungula Fuzz': .7},
                         {'Ungula Fuzz': .9, 'Squidward': 0, 'Ungula Tone': .1}, {'Ungula Fuzz': .3, 'Squidward': 0, 'Ungula': 1}, {'Scythe Fuzz': .95, 'Scythe': 0, 'Scythe Level': 1, 'Squidward': 0, 'Ungula Fuzz': 1}]}

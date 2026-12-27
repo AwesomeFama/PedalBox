@@ -709,5 +709,41 @@
   "stuck": 0,
   "worst_iterations": 30,
   "iterations": 2.149
+ },
+ "Woolly Mammoth, 0.5": {
+  "esr": 1.8899688315051765e-05,
+  "band": 0.04015719000700627,
+  "load": 0.10084,
+  "ngspice_load": 5.165447134328241,
+  "stuck": 0,
+  "worst_iterations": 11,
+  "iterations": 1.228
+ },
+ "Woolly Mammoth, 0": {
+  "esr": 3.1919350752920974e-05,
+  "band": 0.05187493141079629,
+  "load": 0.09677,
+  "ngspice_load": 5.767414656716639,
+  "stuck": 0,
+  "worst_iterations": 11,
+  "iterations": 1.2
+ },
+ "Woolly Mammoth, 1": {
+  "esr": 5.040603266995535e-06,
+  "band": 0.11078253540345008,
+  "load": 0.0868,
+  "ngspice_load": 5.1359416417911765,
+  "stuck": 0,
+  "worst_iterations": 11,
+  "iterations": 1.053
+ },
+ "Woolly Mammoth, 0.8": {
+  "esr": 8.522742469825525e-07,
+  "band": 0.0313698761198095,
+  "load": 0.08624,
+  "ngspice_load": 5.186973641791169,
+  "stuck": 0,
+  "worst_iterations": 10,
+  "iterations": 1.116
  }
 }

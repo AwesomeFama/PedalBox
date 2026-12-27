@@ -22,7 +22,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Compressors and filters | 5 | compressors, wahs, EQs and envelope filters |
 | Delays and reverbs | 8 | echoes and reverbs |
 | Distortions | 4 | hard clipping |
-| Fuzzes | 28 | fuzzes, octave fuzzes and the Big Muff family |
+| Fuzzes | 29 | fuzzes, octave fuzzes and the Big Muff family |
 | Modulation | 8 | chorus, phaser, tremolo, ring modulator, octaver, and later flangers and vibratos |
 | Testing circuits | 1 | breadboards and experiments |
 
@@ -1329,6 +1329,31 @@ ngspice read the same `pedal.txt`, so that does not check the typing. The parts 
 - The transformer's core does not saturate in the model.
 - It has not been compared with a built pedal or an original.
 
+## Woolly Mammoth
+
+[Z.Vex's bass fuzz](pedals/Fuzzes/Woolly%20Mammoth/pedal.txt), two silicon transistors in a loop, is read from [PCB Guitar Mania's Hairy Elephant document](https://pcbguitarmania.com/wp-content/uploads/2020/12/Hairy-Elephant-Building-docs.pdf) of 2021 and compared with [Aion FX's Penumbra](https://aionfx.com/app/files/docs/penumbra_documentation.pdf), the same circuit with slightly different values. Both are clones: no drawing by Z.Vex was found.
+
+| | |
+|---|---|
+| Worst error against ngspice, four settings | 0.003 % |
+| Worst 1/3-octave band | 0.11 dB |
+| Load, mono / stereo | about 7 / 7 %, measured in turns with Muff-TS R4 and Percolator R1 and scaled to their figures |
+
+ngspice read the same `pedal.txt`, so that does not check the typing. The parts and connections were compared with the drawing by eye.
+
+| Knob | What it does |
+|---|---|
+| Output | the volume. Where it starts, a bass comes out 4 dB louder than it went in, fully up about 18 dB louder |
+| EQ | from dark to bright: 29 dB at 6 kHz against 2 dB at 100 Hz |
+| Pinch | how narrow the pulses of the square wave are. Up it gets thinner and more nasal, lets go of notes sooner and gates between them |
+| Wool | how much fuzz. Nearly all of it comes in the last third of the turn, as the drawing's log pot is wired |
+
+- **Which way Pinch turns differs between drawings.** Here it is as in the Hairy Elephant, which fits [Z.Vex's manual for the Woolly Mammoth 7](https://www.zikinf.com/manuels/zvex-woolly-mammoth-7-manuel-utilisateur-en-56200.pdf): clockwise is more clipped, more nasal and gates more. Aion has it the other way round.
+- **Against a built one:** [Tagboard Effects gives voltages](https://tagboardeffects.blogspot.com/2011/02/zvex-woolly-mammoth-vero.html) at 9.33 V with every knob up, on a layout whose builders found Pinch reversed. With Pinch down here, the second transistor's collector has 2.4 V (2.3 measured) and its emitter 0.77 V (0.88), the first one's base 0.62 V (0.58) and its collector 1.4 V (1.2).
+- **Put it first after the guitar, and turn on Pickup** under Show the guitar. Its input loads a pickup heavily: with Humbucker chosen it loses 15 dB at 1 kHz and 30 dB from 2.5 to 4 kHz.
+- **When Pinch starts to gate depends on the transistors.** Their gain is that of the usual 2N3904 model, about 400. With 200 the sound changes by 2 dB at most where it starts, but with Pinch at half the notes die away much sooner.
+- It has not been compared with a recording of an original.
+
 ## FZ-2
 
 [The Hyper Fuzz of 1993](pedals/Fuzzes/FZ-2/pedal.txt) as Boss built it, read from [Aion FX's Hypercube document](https://aionfx.com/app/files/docs/hypercube_documentation.pdf), version 1.0.0. People also use this circuit for the Behringer SF300, whose own schematic is not to be found.
@@ -1996,7 +2021,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the FZ-2, the Fuzz Face, the Big Muffs, the Fuzz Factory, the Pyrocumulus Fuzz, the Scythe, the Ungula, the War Scythe and the Special Porpoise where it is silent, the op-amp pedals with the IVP, the Protolith, the B3K, the Bass Driver and the parts of the Flock and the OC-2 without logic, and the tube, MOSFET and coil ones |
+| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the FZ-2, the Fuzz Face, the Big Muffs, the Fuzz Factory, the Pyrocumulus Fuzz, the Scythe, the Ungula, the War Scythe, the Woolly Mammoth and the Special Porpoise where it is silent, the op-amp pedals with the IVP, the Protolith, the B3K, the Bass Driver and the parts of the Flock and the OC-2 without logic, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell, two on one LED, the filament lamp |
 | `check.py flanger` | the BF-2: sound path and sweep against ngspice, how far the delay goes, that Res does not whistle |
 | `check.py vibe` | the Uni-Vibe: the whole pedal against ngspice, and a photocell against resistances measured in an original |
