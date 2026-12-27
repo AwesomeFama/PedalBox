@@ -1871,7 +1871,6 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `src/clap.h` | the parts of the [CLAP](https://github.com/free-audio/clap) plugin interface used here, written out by hand |
 | `designs.py`, `designs_check.py` | our own pedals: written from the designs, versions, comparison with ngspice |
 | `src/render.cpp` | the engine as a command-line program, for the checks |
-| [`tester/`](tester/README.md) | a component tester to build: measures transistors, JFETs and diodes and writes their `.model` lines. Tried on a simulated board only |
 | [`impedance/`](impedance/README.md) | measures a guitar's impedance live through a box with one resistor, and gives its values for the plugin, or tells the plugin while you play. Tried on simulated guitars only |
 | [`cd4046/`](cd4046/README.md) | measures the oscillator of a CD4046 on a breadboard, for the Flock. Tried on simulated chips only |
 | [`recordings/SF300/`](recordings/SF300/README.md) | what to record from a Behringer SF300, the test file for it, and a check of the takes. Nothing is recorded yet |

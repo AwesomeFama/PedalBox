@@ -1,4 +1,4 @@
-"""Builds the plugin and the test program. Usage: python build.py [plugin] [vst3] [render] [tester]
+"""Builds the plugin and the test program. Usage: python build.py [plugin] [vst3] [render]
 Builds and packs plugins with their pedals into zips to give out: python build.py package [package_vst3]
 Makes a pedal's face picture from its FaceplateMaker spec: python build.py face "Silicon Bender" """
 import os, platform, re, shlex, shutil, subprocess, sys, zipfile
@@ -45,14 +45,6 @@ def render():
     simd = X86_SIMD if platform.machine().lower() in ('x86_64', 'amd64') else []
     out = OUT/'render'
     run([cxx, *UNIX_FLAGS, *simd, str(HERE/'src/render.cpp'), '-o', str(out)])
-    return out
-
-def tester():
-    if sys.platform == 'win32':
-        print(cl(f'/I "{HERE/"tester/sim"}" "{HERE/"tester/sim/sim.cpp"}" /Fe:tester-sim.exe').strip()); return OUT/'tester-sim.exe'
-    cxx = os.environ.get('CXX', 'clang++' if sys.platform == 'darwin' else 'c++')
-    out = OUT/'tester-sim'
-    run([cxx, '-O2', '-std=c++20', f'-I{HERE/"tester/sim"}', str(HERE/'tester/sim/sim.cpp'), '-o', str(out)])
     return out
 
 def dll(name, *more):
