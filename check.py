@@ -250,14 +250,15 @@ OPAMPS = {'TS9': [dict(), dict(Drive=1, Tone=.8)], 'SD-1': [dict(), dict(Drive=1
           'TTTSNB': [dict(), {'Volume 1': 1, 'Lead Drive': 1, 'Low boost': .8, 'Low freq': .2, 'Mid cut': .7, 'High boost': .8}, {'T-Shift': 1, 'B-Shift': 1, 'C-Bright': 1, 'L-Bright': 1, 'EQF-1': 1, 'Graphic': 1}],
           'IVP': [dict(), {'Pregain': .8, 'Tube drive': 1}, {'Low': .9, 'Low freq': .2, 'Low-mid': .2, 'High-mid': .8, 'High-mid freq': .7, 'High': .9, 'Bass': .2, 'Treble': .8, 'Tube drive': .8}, dict(Input=0), dict(Channel=0), {'Channel': 0, 'Clean drive': 1, 'Master': 1}],
           'Flock': [dict(Base=1, Oct1=0, Oct2=0, Master=.5), dict(Base=.5, Oct1=0, Oct2=0, Master=1)],   # the part without logic
-          'Protolith': [dict(), dict(Drive=1, Tone=.8), dict(Drive=0, Volume=1), dict(Drive=1, Volume=1, Tone=0)]}
+          'Protolith': [dict(), dict(Drive=1, Tone=.8), dict(Drive=0, Volume=1), dict(Drive=1, Volume=1, Tone=0)],
+          'B3K': [dict(), dict(Drive=1, Blend=1, Level=1, Attack=0, Grunt=0), dict(Drive=.2, Blend=.5, Attack=2, Grunt=2), dict(Drive=1, Blend=1, Attack=2, Grunt=1), dict(Drive=0, Blend=1, Grunt=0)]}
 
 netlist = lambda n: next(where(n).glob('*.cir'), where(n)/'pedal.txt')
 
 def opamp_truth(a):
     n, k = a; u = feed(SPANS[SPAN]); f = netlist(n); d = native(f, **k) if f.suffix == '.cir' else deck(f, **k)
     if n == 'Phase 90': d[1] = '.options method=gear'                # with trap ngspice stops at 0.8 s, when the sweep turns around: timestep too small
-    if n.startswith('TTTSNB'): d[1] += ' rshunt=1e12'                     # a capacitor at an open switch
+    if n.startswith('TTTSNB') or n == 'B3K': d[1] += ' rshunt=1e12'                     # a capacitor at an open switch
     if n == 'Flock': d.append('.nodeset v(square)=1.45 v(minus2)=5.2 v(vcc)=8.8 v(vref)=4.4')   # its Schmitt trigger has two resting points
     tag = '_'.join(f'{q}{v}' for q, v in k.items()); how = dict(step=2e-6, reltol=1e-4)
     return old.cached(f'box_op_{f.stem}_{tag}', u, {}, deck=d, **how) if f.suffix == '.cir' else kept(f'box_op_{n}_{tag}', u, d, **how)   # our own netlists change

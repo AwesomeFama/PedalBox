@@ -1,0 +1,15 @@
+{
+  "name": "B3K",
+  "enclosure": "125B",
+  "layout": {"pots": [[-16.51, 43.43], [16.51, 43.43], [0, 27]], "toggles": [[-16.51, 10.41], [16.51, 10.41]], "led": [-19.69, -45.09]},
+  "knob_d": 17.0,
+  "notes": "For the plugin. The layout is ours, on the hole rows of Aion FX's Maelstrom, positions as in ../pedal.txt.",
+  "labels": {"K1": "LEVEL", "K2": "DRIVE", "K3": "BLEND", "T1": ["BOOST", "CUT"], "T2": ["FAT", "RAW"]},
+  "front": {
+    "background": {"gradient": ["#2a2c2f", "#0e0f11"], "direction": "vertical"},
+    "grain": 6,
+    "label_color": "#e6e6e2",
+    "items": [{"text": "ATTACK", "at": [-16.51, 25], "cap": 2.0, "color": "#e6e6e2"}, {"text": "GRUNT", "at": [16.51, 25], "cap": 2.0, "color": "#e6e6e2"}, {"text": "B3K", "at": [0, -20], "cap": 9, "color": "#e6e6e2"}],
+    "shadow": true
+  }
+}

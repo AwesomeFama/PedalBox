@@ -1,0 +1,145 @@
+* The Darkglass Microtubes B3K as Aion FX draws it for the Maelstrom board, document 1.1.0 of 2024-08-12: https://aionfx.com/app/files/docs/maelstrom_documentation.pdf
+* Part names and values as in its schematic and the B3K column of its parts list.
+* A two-JFET stage and a filter shape the highs, an op-amp drives one CMOS inverter into clipping, a steep low-pass takes the fizz off, and Blend mixes the clean bass back in.
+* Left out: Era, the board's own addition, which is a plain wire when turned down, as in the B3K. R30 is a wire too, which the document says makes the supply that of the B3K.
+* The controls are ours to place: the board's drill template has a fourth knob. The names of the Grunt positions are PedalPCB's, for the Obsidius.
+* Not in the drawing: the models of the parts. The J201s are in the middle of the data sheet's range: cut off at .3 to 1.5 V, .2 to 1 mA.
+.pedal "B3K"
+.version 1
+.face face.png 56 111
+.about "Bass overdrive: a CMOS inverter after JFETs, with a clean blend. Read from Aion FX's Maelstrom"
+.led -19.69 -45.09
+.foot 0 -45.09
+*       name     x mm    y mm  start
+.knob   Level   -16.51  43.43  0.7
+.knob   Drive    16.51  43.43  0.5
+.knob   Blend     0     27     0.7
+.switch Attack  -16.51  10.41  "Flat"  "Boost" "Flat" "Cut"
+.switch Grunt    16.51  10.41  "Thin"  "Fat" "Thin" "Raw"
+.in SRC
+.out OUT
+
+.model J201 NJF VTO=-.67 BETA=1m LAMBDA=5m IS=30f CGS=4p CGD=4p RD=5 RS=5
+.model 1N914 D IS=2.52n N=1.752 RS=.568 CJO=4p TT=20n
+.model 1N5817 D IS=3.2u N=1.04 RS=.05 CJO=190p
+
+* Supply
+V9 V9 0 9
+D1 V9 VA 1N5817
+C26 VA 0 100n
+C25 VA 0 220u
+R28 VA VB 10k
+R29 VB 0 10k
+C23 VB 0 100u
+C24 VA 0 100u
+
+* Input follower. O1 is also the clean side of Blend
+RSOURCE SRC IN 1k
+RPD IN 0 1Meg
+C1 IN IN_C 100n
+R1 IN_C P1A 10k
+R2 P1A VB 1Meg
+XIC1A P1A O1 O1 VA 0 TL072
+
+* Q1 amplifies, Q2 is its load
+C2 O1 G_C 1n
+R3 G_C G1 100k
+R4 G1 0 1Meg
+J1 D G1 S1 J201
+R5 S1 0 3.3k
+C3 S1 0 220n
+J2 VA G2 D J201
+R6 VA G2 1Meg
+R7 G2 0 1Meg
+C4 G2 D 22n
+
+* Filter: a path straight through and one for the highs
+R8 D N 200k
+C5 D HA 22n
+R9 HA 0 6.8k
+C6 HA HB 22n
+R10 HB 0 22k
+C7 HB N 22n
+R11 N M 470k
+C8 M ATT 220p
+S1 ATT N Attack "Boost"
+S2 ATT 0 Attack "Cut"
+R12 M 0 470k
+
+* Drive
+C9 M P2A 100n
+R13 P2A VB 1Meg
+XIC2A P2A M2A O2 VA 0 TL072
+R14 O2 M2A 330k
+C10 O2 M2A 22p
+R15 M2A DR 3.3k
+PDRIVE VB VB DR 100k 15C Drive
+
+* Grunt: how much bass goes into the inverter
+C11 O2 P 4.7n
+C13 G_3 P 220n
+S3 O2 G_3 Grunt "Fat"
+C12 G_1 P 22n
+S4 O2 G_1 Grunt "Raw"
+
+* The inverter that clips
+R16 P X 6.8k
+D2 X VA 1N914
+D3 0 X 1N914
+XIC3A X Y VA 0 cd4049ub
+R17 X Y 470k
+C14 X Y 22p
+C15 Y Y_C 1u
+R18 Y_C P2B 10k
+R19 P2B VB 1Meg
+XIC2B P2B O3 O3 VA 0 TL072
+
+* Tone and two low-passes of the second order
+R20 O3 T 100k
+C17 T 0 22n
+R21 T U 33k
+C16 O3 U 680p
+R22 U V 10k
+C18 V O4 2.2n
+R23 V P4A 22k
+C19 P4A 0 2.2n
+XIC4A P4A O4 O4 VA 0 TL072
+R24 O4 W 22k
+C20 W O5 2.2n
+R25 W P4B 47k
+C21 P4B 0 1n
+XIC4B P4B O5 O5 VA 0 TL072
+
+* Level, Blend and the output
+PLEVEL VB LV O5 100k 15A Level
+PBLEND O1 BL LV 100k B Blend
+XIC1B BL O6 O6 VA 0 TL072
+C22 O6 OUT_C 1u
+R26 OUT_C OUT 1k
+R27 OUT 0 100k
+RLOAD OUT 0 1Meg
+
+* One of the six inverters of a CD4049UB, as in the Insurgent. Two level 1 MOSFETs with a resistor at each source, fitted to the typical curves of TI's data sheet (SCHS046)
+* with 5 and 10 V of supply. At 8.7 V it rests at 3.8 V, draws 6.3 mA and amplifies 60 times
+.subckt cd4049ub in out vdd vss
+MP out in sp sp cmosp
+RP vdd sp 117
+MN out in sn sn cmosn
+RN sn vss 13.1
+.ends
+.model cmosn NMOS(LEVEL=1 VTO=2.373 KP=6.84m LAMBDA=.013)
+.model cmosp PMOS(LEVEL=1 VTO=-2.23 KP=2.95m LAMBDA=.045)
+
+* TL072: 2.5 MHz, output stops 1.5 V above ground and .6 V below the supply
+.subckt TL072 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 6.366e-11
+Vhigh vcc top 1.2
+Dhigh stage top opamp_limit
+Vlow bottom vee 2.1
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+.model opamp_limit D IS=1e-14 N=1

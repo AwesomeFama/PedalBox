@@ -21,7 +21,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 5 | compressors, wahs, EQs and envelope filters |
 | Delays and reverbs | 8 | echoes and reverbs |
-| Distortions | 3 | hard clipping |
+| Distortions | 4 | hard clipping |
 | Fuzzes | 28 | fuzzes, octave fuzzes and the Big Muff family |
 | Modulation | 7 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
 | Testing circuits | 1 | breadboards and experiments |
@@ -1226,6 +1226,31 @@ ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a 
 - **Left out:** the inverters' input capacitance and protection diodes, and how fast the op-amp's output can move. The protection diodes would not conduct with a guitar of 1.5 V peak, the most that was tried for them.
 - It has not been compared with a built pedal.
 
+## B3K
+
+[The Darkglass Microtubes B3K](pedals/Distortions/B3K/pedal.txt), a bass overdrive with a clean blend, is read from [Aion FX's Maelstrom document](https://aionfx.com/app/files/docs/maelstrom_documentation.pdf), version 1.1.0, with the B3K's values from its parts list. The board's extra Era knob is left out: turned down it is a plain wire, as in the B3K.
+
+| | |
+|---|---|
+| Worst error against ngspice, five settings | 0.0005 % |
+| Worst 1/3-octave band | 0.31 dB |
+| Load, mono / stereo | about 16 / 18 %, measured in turns with Muff-TS R4 and Percolator R1 and scaled to their figures |
+
+ngspice read the same `pedal.txt`, so that does not check the typing. The parts and connections were compared with the drawing by eye.
+
+| Control | What it does |
+|---|---|
+| Level | the volume of the overdriven side only. With Blend fully up it is as loud as what goes in at about 0.7 |
+| Drive | how hard the CMOS inverter is driven |
+| Blend | from the clean bass to the overdrive |
+| Attack | treble into the overdrive: at 6.4 kHz Boost has 7 dB more than Flat, Cut 6 dB less |
+| Grunt | bass into the overdrive: at 100 Hz Raw has 15 dB more than Thin, Fat 26 dB more. With much Drive it all clips and the differences shrink |
+
+- **The J201s are in the middle of their data sheet's range**, which is wide. Ones near its ends change the start setting's overdrive by up to 1.7 dB in any 1/3 octave.
+- The inverter is the CD4049UB of the [Insurgent](#insurgent), fitted to the curves in TI's data sheet.
+- **The places of the controls are ours**, on the Maelstrom's rows of holes. The names of Grunt's positions are PedalPCB's, for its copy of the pedal.
+- It has not been compared with a built pedal or an original.
+
 ## Blender
 
 [This octave fuzz of the Fender Blender kind](pedals/Fuzzes/Blender/pedal.txt) is read from [PedalPCB's build document](https://docs.pedalpcb.com/project/Blender.pdf), revision 12.25.17. Knobs, footswitches and the main lamp are where its drill template has them.
@@ -1916,7 +1941,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the FZ-2, the Fuzz Face, the Big Muffs, the Fuzz Factory, the Pyrocumulus Fuzz, the Scythe, the Ungula, the War Scythe and the Special Porpoise where it is silent, the op-amp pedals with the IVP, the Protolith and the part of the Flock without logic, and the tube, MOSFET and coil ones |
+| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the FZ-2, the Fuzz Face, the Big Muffs, the Fuzz Factory, the Pyrocumulus Fuzz, the Scythe, the Ungula, the War Scythe and the Special Porpoise where it is silent, the op-amp pedals with the IVP, the Protolith, the B3K and the part of the Flock without logic, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell, two on one LED, the filament lamp |
 | `check.py flanger` | the BF-2: sound path and sweep against ngspice, how far the delay goes, that Res does not whistle |
 | `check.py vibe` | the Uni-Vibe: the whole pedal against ngspice, and a photocell against resistances measured in an original |
