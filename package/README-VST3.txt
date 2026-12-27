@@ -21,6 +21,12 @@ INSTALL
    (To keep your pedals elsewhere, place a "pedals" folder or a "Pedal Box folder.txt" file next to "Pedal Box.vst3".)
 3. Start the program and scan for new plugins.
 
+macOS blocks the plugin at first, because it is not signed with an Apple developer account. After step 2, run this in Terminal
+(change the path if you copied it elsewhere):
+       xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/VST3/"Pedal Box.vst3"
+
+So far it has been tried in a music program on Windows only. On macOS and Linux it has passed automatic plugin tests.
+
 To remove it, delete "Pedal Box.vst3". One small file with your choices is in %APPDATA%\Pedal Box (Windows),
 ~/Library/Application Support/Pedal Box (macOS), or ~/.config/pedal-box (Linux).
 

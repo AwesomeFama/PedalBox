@@ -19,6 +19,12 @@ INSTALL
    Make the CLAP folder if it is not there. Keep "Pedal Box.clap" and "pedals" beside each other.
 3. Start the program and scan for new plugins.
 
+macOS blocks the plugin at first, because it is not signed with an Apple developer account. After step 2, run this in Terminal
+(change the path if you copied it elsewhere):
+       xattr -dr com.apple.quarantine ~/Library/Audio/Plug-Ins/CLAP/"Pedal Box"
+
+So far it has been tried in a music program on Windows only. On macOS and Linux it has passed automatic plugin tests.
+
 To remove it, delete the folder. One small file with your choices is in %APPDATA%\Pedal Box (Windows),
 ~/Library/Application Support/Pedal Box (macOS), or ~/.config/pedal-box (Linux).
 
