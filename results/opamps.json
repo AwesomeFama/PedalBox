@@ -421,5 +421,23 @@
   "stuck": 0,
   "worst_iterations": 8,
   "iterations": 1.064
+ },
+ "OC-2, {'Oct 1': 0, 'Oct 2': 0}": {
+  "esr": 3.106875991680425e-05,
+  "band": 0.16327612573626468,
+  "load": 0.23855,
+  "ngspice_load": 11.611744985074532,
+  "stuck": 0,
+  "worst_iterations": 9,
+  "iterations": 1.36
+ },
+ "OC-2, {'Oct 1': 0, 'Oct 2': 0, 'Direct': 1}": {
+  "esr": 9.527514387408662e-06,
+  "band": 0.08557816513397819,
+  "load": 0.24212,
+  "ngspice_load": 11.50025892537413,
+  "stuck": 0,
+  "worst_iterations": 9,
+  "iterations": 1.36
  }
 }

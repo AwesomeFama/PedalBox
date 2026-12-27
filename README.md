@@ -23,7 +23,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Delays and reverbs | 8 | echoes and reverbs |
 | Distortions | 4 | hard clipping |
 | Fuzzes | 28 | fuzzes, octave fuzzes and the Big Muff family |
-| Modulation | 7 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
+| Modulation | 8 | chorus, phaser, tremolo, ring modulator, octaver, and later flangers and vibratos |
 | Testing circuits | 1 | breadboards and experiments |
 
 To add, rename or remove a category, do it to the folder. A pedal folder straight in `pedals` also works and is listed below the categories. A project remembers the category and the pedal. If the pedal has moved since, the plugin finds it by the name of its own folder, so keep those names different from each other.
@@ -1585,6 +1585,35 @@ ngspice read `pedal.txt`, so a misread drawing or a slip in typing would not hav
 - **Not modelled:** the chip's noise and clock whine.
 - It has not been compared with a built pedal.
 
+## OC-2
+
+[Boss's OC-2 Octave](pedals/Modulation/OC-2/pedal.txt) adds one and two octaves below the note. It is read from [Stellan Lehrberg's drawing](https://thermionic-studios.com/wiki/index.php?title=OC-2), [PedalPCB's Ocelot Octaver](https://docs.pedalpcb.com/project/Ocelot-PedalPCB.pdf), a clone of it, and a third drawing in [this service document](https://www.manualslib.com/manual/2226045/Boss-Oc-2.html), which also lists the parts Boss used. It follows one note at a time, so it is meant for single notes, not chords.
+
+Two comparators find the top and the bottom of each period, and flip-flops halve that. A JFET then turns the polarity of the note itself over on every second period, so the octaves follow how loud you play.
+
+| | |
+|---|---|
+| Direct alone against ngspice, two settings | 0.001 to 0.003 % error, worst 1/3-octave band 0.16 dB |
+| The octaves against ngspice, switched by a fixed pulse in both | 0.004 % error, worst band 0.1 dB |
+| The comparators against ngspice, 0.6 s of guitar | the same 68 and 72 pulses, at most 0.17 ms apart |
+| Load, mono / stereo | about 24 / 36 %, measured in turns with Muff-TS R4 and Percolator R1 and scaled to their figures |
+
+ngspice cannot run the flip-flops. With Direct alone they stand still there, and what they change in the supply is most of that error. It read the same `pedal.txt`, so none of this checks the typing. The parts and connections were compared with the drawings by eye.
+
+| Knob | What it does |
+|---|---|
+| Oct 2 | two octaves down. Fully up and alone it is about as loud as the guitar |
+| Oct 1 | one octave down. Fully up and alone it is 3 dB louder than the guitar |
+| Direct | the note itself, without distortion at normal level. Fully up it is 3 dB louder than the guitar |
+
+- **It follows a plucked string.** With calculated strings from 32 to 294 Hz, 95 to 100 % of Oct 1's sound was an octave down. It loses the octave on low notes whose overtones are about as strong as the note or stronger, because the detectors forget a peak within about 10 ms. That is in the drawings.
+- **Where the drawings differ:** Lehrberg's has one comparator the wrong way round and a flip-flop held still by its set pin. Both are corrected from the other two and from PedalPCB's note on the CD4027.
+- **When the polarity turns is a choice.** Here it is at the bottom of the note, as in the Ocelot, where the germanium diodes hold the note near zero, so there is no jump. The other two drawings have it at the top. That changes single bands of the octaves by up to 5 dB.
+- **C7 is 220 pF**, as in the two drawings of the original. The Ocelot has 470 pF, which takes up to 10 dB from Oct 1 around 500 Hz.
+- **A trace is left with all knobs at 0**, 26 dB below the guitar. The first diode pulls on the bias, which every knob ends at.
+- **Estimates:** the models of the 2SK30A, the TL022 and the germanium diodes. Other plausible values change the octaves by up to 1 dB. The 1 mV by which the comparators are off is a guess too, and decides how quiet a note can get before the octaves stop.
+- It has not been compared with a built pedal or an original.
+
 ## Uni-Vibe
 
 [The Shin-ei Uni-Vibe of the late sixties](pedals/Modulation/Uni-Vibe/pedal.txt): a lamp that glows brighter and darker, and four photocells round it that move a four-stage phase shifter. The sound path is that of [PedalPCB's ElectroVibe](https://docs.pedalpcb.com/project/ElectroVibe-Schematic.pdf), the lamp's driver follows [R. G. Keen's notes on the original](http://www.geofex.com/Article_Folders/univibe/univtech.htm).
@@ -1967,7 +1996,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the FZ-2, the Fuzz Face, the Big Muffs, the Fuzz Factory, the Pyrocumulus Fuzz, the Scythe, the Ungula, the War Scythe and the Special Porpoise where it is silent, the op-amp pedals with the IVP, the Protolith, the B3K, the Bass Driver and the part of the Flock without logic, and the tube, MOSFET and coil ones |
+| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the FZ-2, the Fuzz Face, the Big Muffs, the Fuzz Factory, the Pyrocumulus Fuzz, the Scythe, the Ungula, the War Scythe and the Special Porpoise where it is silent, the op-amp pedals with the IVP, the Protolith, the B3K, the Bass Driver and the parts of the Flock and the OC-2 without logic, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell, two on one LED, the filament lamp |
 | `check.py flanger` | the BF-2: sound path and sweep against ngspice, how far the delay goes, that Res does not whistle |
 | `check.py vibe` | the Uni-Vibe: the whole pedal against ngspice, and a photocell against resistances measured in an original |

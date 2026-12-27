@@ -1,0 +1,173 @@
+* Boss's OC-2 Octave (1982), which turns a single note into one and two octaves below it. From the drawing by Stellan Lehrberg (thermionic-studios.com)
+* and PedalPCB's Ocelot Octaver, a clone of it. The drawing has no part names, so the names are the Ocelot's; RA1 to RA4, CA1, CA2 and QA are left out there.
+* The parts Boss used are from the service notes: TL022CP, 2SK30ATM-Y, 2SC732TM-GR, 1SS133, 1S188FM, uPD4013C and a BA634, which divides by two.
+*
+* How it works: two peak detectors follow the top and the bottom of the note, and two comparators turn a flip-flop on at its lowest point and off at its highest, once each per
+* period however many overtones it has. Two more flip-flops halve that. Each turns the polarity of the sound over on every second period, by a JFET, and a filter takes the edges off.
+* So the octaves are made of the note itself and follow its loudness.
+*
+* WHERE THE DRAWINGS DIFFER
+*   Lehrberg's comparator G is high below the top of the note instead of at it, so the flip-flop would never be off. Both the Ocelot and a drawing by B. Busser (1999) have it as here.
+*   He has the BA634 as a 4027 whose set pin is at 9 V, which would stop it. PedalPCB tells its builders to tie that pin to ground, and so it is here.
+*   In his drawing and Busser's the top of the note sets the flip-flop and the bottom resets it, in the Ocelot it is the other way round. As here, the polarity turns where the note, which D1 and D2
+*   hold above the bias, is at its lowest, so there is no jump.
+*   C7 is 220p here, as in his drawing and Busser's. The Ocelot has 470p, which gives this filter the same shape as the other two.
+*
+* ESTIMATES
+*   The models of the parts, from typical figures. Not a measured OC-2. The cut-off voltage of the 2SK30A, how near a TL022 gets to its supplies and the germanium diodes change the octaves by up to 1 dB.
+*   VOS1 and VOS2, the 1 mV by which the comparators are off. Without it they would hang between on and off when nothing is played. It decides how quiet a note can get before the octaves stop.
+*   How slowly a TL022 gets from one end to the other (.5 V/us) is left out.
+*
+* Not here: the bypass, which switches by JFETs, and the supply.
+.pedal "OC-2"
+.version 1
+.face face.png 56 111
+.about "Octaves down, for single notes"
+.led 0 41
+.foot 0 -45.1
+*       name     x mm    y mm  start
+.knob   "Oct 2" -15      31    0.6
+.knob   "Oct 1"  15      31    0.8
+.knob   Direct    0       6    0.8
+.in SRC
+.out OUT
+
+.model 1N914 D IS=2.52n N=1.752 RS=.568 CJO=4p TT=20n
+.model 1N34A D IS=.2u N=1.3 RS=7 CJO=.5p VJ=.1 M=.27
+* Toshiba's data sheet for rank Y: 1.2 to 3 mA at zero gate voltage. It is cut off at -.4 to -5 V over all ranks. The -1.5 V is an estimate
+.model 2SK30AY NJF VTO=-1.5 BETA=.9m LAMBDA=5m IS=10f CGS=5p CGD=2.6p
+.model 2SC732GR NPN IS=1e-14 BF=300 VAF=100 CJE=8p CJC=3p TF=.4n RB=50
+
+* Supply and bias
+V1 VC 0 9
+R101 VC VB 4.7k
+R102 VB 0 5.6k
+C101 VB 0 220u
+
+* Input: a follower, then 4.7 times
+RSOURCE SRC IN 1k
+RA1 IN A1 10k
+CA1 A1 G1 22n
+RA2 G1 VB 1Meg
+JA VC G1 S1 2SK30AY
+RA3 S1 0 10k
+C2 S1 A2 1u
+R4 A2 VB 1Meg
+XIC1A A2 A3 DRY VC 0 TL022
+R5 A3 DRY 10k
+R6 A3 A4 2.7k
+C3 A4 0 10u
+
+* Filter before the detectors, which leaves the fundamental
+R29 DRY F1 22k
+C12 F1 0 10n
+R30 F1 F2 330k
+R31 F2 F3 330k
+C13 F2 F4 2.2n
+C14 F3 0 220p
+XIC3B F3 F4 F4 VC 0 TL022
+R32 F4 X 33k
+C15 X 0 330p
+R33 X Y 33k
+C16 Y Y1 10n
+R34 Y1 0 68k
+
+* The top of the note on C17, the bottom on C18
+XIC4B Y H1 H2 VC 0 TL022
+D4 H1 H2 1N914
+D6 H2 H3 1N914
+R35 H1 H3 10k
+R37 H3 TOP 1k
+C17 TOP 0 1u
+XIC4A Y L1 L2 VC 0 TL022
+D3 L2 L1 1N914
+D5 L3 L2 1N914
+R36 L1 L3 10k
+R38 L3 BOTTOM 1k
+C18 BOTTOM 0 1u
+
+* Comparators
+VOS1 X XTOP 1m
+XIC5B XTOP TOP RESET1 VC 0 TL022
+R39 RESET1 RESET 22k
+R39_PIN RESET 0 100Meg
+VOS2 BOTTOM BOTTOM1 1m
+XIC5A BOTTOM1 X SET1 VC 0 TL022
+R40 SET1 SET 22k
+R40_PIN SET 0 100Meg
+
+* IC6 (4013) and IC7 (BA634). FLIP counts one pulse at SET and takes the ones that follow, up to RESET, as the same
+N1 SQUARE SET RESET VC 0 FLIP
+N2 HALF SQUARE 0 VC 0 HALF_INVERTED
+N3 QUARTER HALF 0 VC 0 HALF_PLAIN
+.model FLIP COUNTER OF=1000000000 AT=1 WIDTH=999999999
+.model HALF_INVERTED COUNTER OF=2 AT=0
+.model HALF_PLAIN COUNTER OF=2 AT=1
+
+* One octave down
+C4 DRY B1 1u
+D1 VB B1 1N34A
+R8 B1 B2 47k
+R7 B1 B3 47k
+R12 B2 B4 27k
+R9 B3 VB 100k
+J2 B3 GATE1 VB 2SK30AY
+R11 HALF GATE1 1Meg
+R10 GATE1 0 1Meg
+XIC1B B3 B2 B4 VC 0 TL022
+R13 B4 B5 22k
+C5 B5 0 22n
+R14 B5 B6 330k
+R15 B6 B7 330k
+C6 B6 OCT1 4.7n
+C7 B7 0 220p
+XIC2B B7 OCT1 OCT1 VC 0 TL022
+
+* Two octaves down, made from the first
+C8 OCT1 D11 1u
+D2 VB D11 1N34A
+R17 D11 D12 47k
+R16 D11 D13 47k
+R21 D12 D14 27k
+R18 D13 VB 100k
+J3 D13 GATE2 VB 2SK30AY
+R20 QUARTER GATE2 1Meg
+R19 GATE2 0 1Meg
+XIC2A D13 D12 D14 VC 0 TL022
+R22 D14 D15 22k
+C9 D15 0 47n
+R23 D15 D16 330k
+R24 D16 D17 330k
+C10 D16 OCT2 10n
+C11 D17 0 1n
+XIC3A D17 OCT2 OCT2 VC 0 TL022
+
+* Levels and output
+PDIRECT VB W1 DRY 100k 15A Direct
+R1 W1 MIX 100k
+POCT1 VB W2 OCT1 100k 15A "Oct 1"
+R3 W2 MIX 100k
+POCT2 VB W3 OCT2 100k 15A "Oct 2"
+R25 W3 MIX 100k
+CA2 MIX BASE 1u
+RA4 BASE VB 1Meg
+Q1 VC BASE E1 2SC732GR
+R26 E1 0 10k
+C1 E1 E2 1u
+R27 E2 0 100k
+R28 E2 OUT 1k
+RLOAD OUT 0 1Meg
+
+* TL022: .5 MHz, from TI's data sheet. That its output stops 1 V short of either supply is an estimate
+.subckt TL022 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 3.183e-10
+Vhigh vcc top 1.6
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.6
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+.model opamp_limit D IS=1e-14 N=1
