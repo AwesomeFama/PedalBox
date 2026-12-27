@@ -1,0 +1,136 @@
+* The Tech 21 SansAmp Bass Driver DI as madbeanpedals draws it for the SludgeHammer board, 2024 edition: https://madbeanpedals.com/projects/_folders/BassSeries/pdf/SludgeHammer24.pdf
+* Part names and values as in its schematic. Two op-amps that clip against the supply, between filters that stand in for an amp, a cabinet and a microphone.
+* R41 is 10 ohms, which the document's notes fit in place of the 47 on the drawing.
+* Left out: the balanced output (R33 to R40, IC4), which carries the same signal, the bypass path (C25, R29), the LED, D1, and C33 to C36, 100n beside 267u.
+* The controls sit where the board's drill template has them.
+* Not in the drawing: the model of the TL072 and TL074.
+.pedal "Bass Driver"
+.version 1
+.face face.png 86.3 111.7
+.about "Bass preamp and overdrive with a cabinet filter and a clean blend. Read from madbeanpedals' SludgeHammer"
+.led 6 -42
+.foot 29 -42
+*       name      x mm  y mm  start
+.knob   Blend     -33    44    0.5
+.knob   Presence    0    44    0.5
+.knob   Drive      33    44    0.5
+.knob   Level     -33     8    0.9
+.knob   Bass        0     8    0.5
+.knob   Treble     33     8    0.5
+.in SRC
+.out OUT
+
+* Supply
+V9 V9 0 9
+R41 V9 VC 10
+C31 VC 0 220u
+C32 VC 0 47u
+R43 VC VB 10k
+R44 VB 0 10k
+C37 VB 0 220u
+C39 VB 0 47u
+
+* Input follower. O1 is also the clean side of Blend
+RSOURCE SRC IN 1k
+C1 IN IN_C 22n
+R1 IN_C P1D 10k
+R2 P1D VB 1Meg
+XIC1D P1D O1 O1 VC 0 TL072
+
+* Filter: a path straight through and one for the highs
+R3 O1 N 100k
+C2 O1 HA 22n
+R4 HA VB 2.2k
+C4 HA HB 22n
+R5 HB VB 22k
+C3 HB N 22n
+C5 N P2C 22n
+R6 P2C VB 100k
+
+* Presence
+XIC2C P2C M2C O2 VC 0 TL072
+R7 O2 M2C 330k
+C6 O2 M2C 220p
+C7 M2C PR_C 10n
+R8 PR_C PR 3.3k
+PPRES VB VB PR 100k B Presence
+
+* Drive
+XIC2D O2 M2D O3 VC 0 TL072
+R9 O3 M2D 330k
+C8 O3 M2D 220p
+R10 M2D DR 3.3k
+PDRIVE VB VB DR 100k B Drive
+
+* Cabinet filter: two low-passes of the second order with a peak, then a notch
+R11 O3 E 10k
+R12 E VB 22k
+R13 E F 22k
+R14 F F_C 10k
+C10 F_C VB 47n
+C9 F O4 10n
+R15 F P2A 22k
+C11 P2A VB 470p
+XIC2A P2A O4 O4 VC 0 TL072
+R16 O4 K 33k
+C12 K O5 2.2n
+R17 K P2B 33k
+C13 P2B VB 1.2n
+XIC2B P2B O5 O5 VC 0 TL072
+R18 O5 P1A 22k
+C14 O5 H 22n
+C15 P1A H 47n
+R19 H VB 6.2k
+XIC1A P1A O6 O6 VC 0 TL072
+C16 O6 WET 47n
+
+* Blend and Level
+PBLEND O1 BL WET 100k B Blend
+XIC1C BL O7 O7 VC 0 TL072
+R20 O7 M1B 10k
+R21 M1B O8 22k
+C17 M1B O8 33p
+XIC1B VB M1B O8 VC 0 TL072
+PLEVEL VB LV O8 100k B Level
+C18 LV T 100n
+
+* Bass and Treble
+C19 T TA 10n
+PTREB TC TW TA 100k B Treble
+C20 TC O9 10n
+R23 TW M3A 3.3k
+R25 T BA 10k
+PBASS BC BW BA 100k B Bass
+R26 BC O9 10k
+C22 BA BW 22n
+C23 BW BC 22n
+R24 BW M3A 10k
+R22 M3A O9 1Meg
+C21 M3A O9 33p
+XIC3A VB M3A O9 VC 0 TL072
+
+* Output
+R27 O9 Q1 1.2k
+C24 Q1 Q2 2.2u
+R28 Q2 0 100k
+C26 Q2 P3B 2.2u
+R30 P3B VB 10k
+XIC3B P3B O10 O10 VC 0 TL072
+C27 O10 Q3 10u
+R31 Q3 0 10k
+R32 Q3 OUT 1k
+RLOAD OUT 0 1Meg
+
+* TL072 and TL074: 2.5 MHz, output stops 1.5 V above ground and .6 V below the supply
+.subckt TL072 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 6.366e-11
+Vhigh vcc top 1.2
+Dhigh stage top opamp_limit
+Vlow bottom vee 2.1
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+.model opamp_limit D IS=1e-14 N=1

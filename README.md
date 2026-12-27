@@ -18,7 +18,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 |---|---|---|
 | Amps and preamps | 38 | anything for guitar that needs a cabinet after it |
 | Bass amps | 5 | bass amps, which need a cabinet after them too |
-| Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
+| Boosts and overdrives | 8 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 5 | compressors, wahs, EQs and envelope filters |
 | Delays and reverbs | 8 | echoes and reverbs |
 | Distortions | 4 | hard clipping |
@@ -1226,6 +1226,30 @@ ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a 
 - **Left out:** the inverters' input capacitance and protection diodes, and how fast the op-amp's output can move. The protection diodes would not conduct with a guitar of 1.5 V peak, the most that was tried for them.
 - It has not been compared with a built pedal.
 
+## Bass Driver
+
+[Tech 21's SansAmp Bass Driver DI](pedals/Boosts%20and%20overdrives/Bass%20Driver/pedal.txt), a bass preamp with a built-in cabinet filter, is read from [madbeanpedals' SludgeHammer document](https://madbeanpedals.com/projects/_folders/BassSeries/pdf/SludgeHammer24.pdf), 2024 edition. It needs no cabinet after it.
+
+| | |
+|---|---|
+| Worst error against ngspice, five settings | 0.0005 % |
+| Worst 1/3-octave band | 0.45 dB |
+| Load, mono / stereo | about 8 / 11 %, measured in turns with Muff-TS R4 and Percolator R1 and scaled to their figures |
+
+ngspice read the same `pedal.txt`, so that does not check the typing. The parts and connections were compared with the drawing by eye.
+
+| Control | What it does |
+|---|---|
+| Blend | from the clean bass to the amp sound, which has a deep dip at 800 Hz and little above 6 kHz |
+| Presence | highs into the drive: up to 18 dB more at 3.2 kHz than at the middle |
+| Drive | gain before the op-amps clip. Most of it is in the last fifth of the knob, as the document says of its board too. A 0.4 V bass note stays clean up to about 0.7 |
+| Level | the volume. With the other knobs in the middle it is as loud as what goes in at about 0.9 |
+| Bass, Treble | tone controls after the blend, so they also work on the clean bass |
+
+- **R41 is 10 Ω**, as the document's notes advise, not the 47 Ω of its drawing. In the model that makes no difference, because the op-amps there draw no supply current.
+- **The balanced output is left out.** It carries the same signal.
+- It has not been compared with a built pedal or an original.
+
 ## B3K
 
 [The Darkglass Microtubes B3K](pedals/Distortions/B3K/pedal.txt), a bass overdrive with a clean blend, is read from [Aion FX's Maelstrom document](https://aionfx.com/app/files/docs/maelstrom_documentation.pdf), version 1.1.0, with the B3K's values from its parts list. The board's extra Era knob is left out: turned down it is a plain wire, as in the B3K.
@@ -1941,7 +1965,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 | Command | What it checks |
 |---|---|
-| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the FZ-2, the Fuzz Face, the Big Muffs, the Fuzz Factory, the Pyrocumulus Fuzz, the Scythe, the Ungula, the War Scythe and the Special Porpoise where it is silent, the op-amp pedals with the IVP, the Protolith, the B3K and the part of the Flock without logic, and the tube, MOSFET and coil ones |
+| `check.py grid`, `devices`, `opamps`, `tubes` | against ngspice: the Silicon Bender, one circuit for each kind of part with the Figment Preamp, the Mofeta, the Kewpie Fuzz, the Desolate Fuzz, the Muffin Factory, the Beatle Juice Fuzz, the Nein Fuzz, the Blender, the FZ-2, the Fuzz Face, the Big Muffs, the Fuzz Factory, the Pyrocumulus Fuzz, the Scythe, the Ungula, the War Scythe and the Special Porpoise where it is silent, the op-amp pedals with the IVP, the Protolith, the B3K, the Bass Driver and the part of the Flock without logic, and the tube, MOSFET and coil ones |
 | `check.py delays` | against ngspice: delay lines, a bucket brigade, the photocell, two on one LED, the filament lamp |
 | `check.py flanger` | the BF-2: sound path and sweep against ngspice, how far the delay goes, that Res does not whistle |
 | `check.py vibe` | the Uni-Vibe: the whole pedal against ngspice, and a photocell against resistances measured in an original |

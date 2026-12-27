@@ -1,0 +1,14 @@
+{
+  "name": "Bass-Driver", "enclosure": "1590BB",
+  "layout": {"pots": [[-33, 44], [0, 44], [33, 44], [-33, 8], [0, 8], [33, 8]], "toggles": [], "led": [6, -42], "footswitch": [29, -42]},
+  "knob_d": 17.0,
+  "notes": "For the plugin. Positions from the drill template of madbeanpedals' SludgeHammer, as in ../pedal.txt.",
+  "labels": {"K1": "BLEND", "K2": "PRESENCE", "K3": "DRIVE", "K4": "LEVEL", "K5": "BASS", "K6": "TREBLE"},
+  "front": {
+    "background": {"gradient": ["#1c1c1e", "#0a0a0b"], "direction": "vertical"},
+    "grain": 6,
+    "label_color": "#f0c93a",
+    "items": [{"text": "BASS DRIVER", "at": [0, -23], "cap": 6.5, "color": "#f0c93a"}],
+    "shadow": true
+  }
+}
