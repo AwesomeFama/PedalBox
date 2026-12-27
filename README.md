@@ -538,7 +538,7 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 
 - **It clips later than the Marshall and the Mesa.** It takes about 6 V at the phase inverter to reach full power, where the Marshall takes 3 V and the Mesa in Modern 2 to 3 V. With the JCM800 Preamp, as both start, it is 6 dB louder than the guitar.
 - **Other preamps, as they start:** JCM2000 +12 dB, Rockerverb +5, Bassman +10, Figment +4. The Mofeta (-10 dB), IVP (-15) and TTTSNB (-27) are too weak for it. Turn them up, or set Preamp to JCM800, where they come out about 4 dB louder than the guitar.
-- **Power:** 91 W at 4 % distortion and 103 W at 9 %, at 1 kHz into the resistor. Fender rated the amp at 85 W.
+- **Power:** 106 W at 5 % distortion and 114 W at 8 %, at 1 kHz into the resistor. Fender rated the amp at 85 W.
 - **At idle** the voltages are within 4 % of the ones on the drawing, which allows 20 %.
 
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
@@ -549,7 +549,7 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 | Pedal | under 0.0001 % | 0.01 dB | about 8 / 9 % |
 
 - The test chord went straight in, without a preamp, with Load on Resistor. With two of the speaker loads the worst band is 0.03 dB.
-- **Estimated, because the drawing does not say:** the output transformer (2k, as the Hammond that replaces it), and how much the supply sags.
+- **Not on the drawing:** the output transformer (2k and its leakage as the Hammond that replaces it, the rest estimated), and how much the supply sags, which is calculated from the windings of a Hammond power transformer of the same rating.
 - The Twin is an open-backed amp with two 12 inch speakers, so **Cabinet** starts at Open back. It matters only with one of the measured speakers in **Load**, see [Speaker or resistor](#speaker-or-resistor).
 - It needs a cabinet after it and has not been compared with a real one.
 
@@ -613,7 +613,7 @@ With the knobs as they start it gives 41 W at 1 kHz up to 5 % distortion, and ab
 
 **Input** picks the channel: Normal, Brilliant (with Treble and Bass), or Linked, as with a cable between the two. **Cut takes highs away** as it is turned up.
 
-With the knobs as they start it gives 26 W at 1 kHz up to 5 % distortion, and 49 to 54 W driven hard. The processor load is about 12 / 16 % (mono / stereo), and 13 / 17 % with every knob full.
+With the knobs as they start it gives 25 W at 1 kHz up to 5 % distortion, and 49 to 53 W driven hard. The processor load is about 12 / 16 % (mono / stereo), and 13 / 17 % with every knob full.
 
 | Setting | Error against ngspice | Worst 1/3-octave band |
 |---|---|---|
@@ -626,7 +626,7 @@ With the knobs as they start it gives 26 W at 1 kHz up to 5 % distortion, and 49
 - The processor loads of these four amps were counted in processor cycles, in turns with three of the older amps on a busy computer, and scaled to their figures. They are with the same signal on both sides.
 - The errors and powers of these four amps are with Load on Resistor.
 - **Left out:** the Vib/Trem channel. Its current is kept.
-- **Estimated, because the drawings do not say:** the output transformer (4k, as in replacements), the supply (320 V at idle, as drawn) and how much it sags, and the tapers of the knobs.
+- **Estimated, because the drawings do not say:** the output transformer (4k, with the resistance and leakage of a Hammond replacement), the supply (320 V at idle, as drawn) and how much it sags, and the tapers of the knobs.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
 ## SLO-100
@@ -765,7 +765,7 @@ The power amp gives 130 W at 1 kHz at 8 % distortion, and 165 to 188 W driven ha
 - **Springs** and **Tremolo** are the two footswitches. The tremolo goes from 3.7 to 11 Hz.
 - **Vibrato is much brighter than Normal**, because of a 47 pF capacitor across its volume that no switch takes out. Turning Volume up lessens that.
 
-It gives 27 W at 1 kHz up to 5 % distortion, and 36 to 39 W driven hard. The processor load is about 18 / 25 % (mono / stereo) as it starts, 12 / 13 % on Normal without the springs, and 40 / 52 % with the tremolo on and every knob full.
+It gives 25 W at 1 kHz up to 5 % distortion, and 35 to 38 W driven hard. The processor load is about 18 / 25 % (mono / stereo) as it starts, 12 / 13 % on Normal without the springs, and 40 / 52 % with the tremolo on and every knob full.
 
 | Setting | Error against ngspice | Worst 1/3-octave band |
 |---|---|---|
@@ -776,14 +776,14 @@ It gives 27 W at 1 kHz up to 5 % distortion, and 36 to 39 W driven hard. The pro
 
 - The errors and powers of this amp and the next four are with Load on Resistor. The error is that of the solver. It says nothing about how well the drawing or the tube models match a real amp. The settings with springs are compared with the tank silent, as in the Rockerverb 50.
 - **How deep the tremolo goes is a guess**, about 13 dB when slow and 7 dB when fast: Fender's photocell has no data sheet. It has the curve of a VTL5C3 at half its resistance, and the neon bulb a plain 60 V.
-- **Other estimates, because the drawing does not say:** the output transformer (6.6k, as [the Hammond that replaces it](https://www.hammfg.com/product/1750)), how much the supply sags, and the reverb transformer and tank, which are those of the [Rockerverb 50](#rockerverb-50).
+- **Not on the drawing either:** the output transformer (6.6k, resistance and leakage from the data sheet of [the Hammond that replaces it](https://www.hammfg.com/product/1750)), how much the supply sags, which is calculated from the rectifier's data sheet and the windings of a Hammond power transformer of the same rating, and the reverb transformer and tank, which are those of the [Rockerverb 50](#rockerverb-50).
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
 ## Twin Reverb
 
 [This whole amp](pedals/Amps%20and%20preamps/Twin%20Reverb/pedal.txt) is the blackface one, from [Fender's drawing AB763](https://el34world.com/charts/Schematics/files/Fender/Fender_twin_reverb_ab763.pdf). It is the Deluxe Reverb's circuit with a Middle knob and a Bright switch on each channel, and four 6L6GCs into 4 ohm. The output stage is that of the [Twin Reverb Power Amp](#twin-reverb-power-amp).
 
-It gives 92 W at 1 kHz up to 5 % distortion, and 106 to 135 W driven hard, so it stays clean the longest of the five. The processor load is about 17 / 24 % as it starts, 11 / 12 % on Normal without the springs, and 37 / 49 % with the tremolo on and every knob full.
+It gives 104 W at 1 kHz up to 5 % distortion, where Fender rated the amp at 85 W, and 126 to 157 W driven hard, so it stays clean the longest of the five. The processor load is about 17 / 24 % as it starts, 11 / 12 % on Normal without the springs, and 37 / 49 % with the tremolo on and every knob full.
 
 | Setting | Error against ngspice | Worst 1/3-octave band |
 |---|---|---|
@@ -793,14 +793,14 @@ It gives 92 W at 1 kHz up to 5 % distortion, and 106 to 135 W driven hard, so it
 | No springs, tremolo, Volume 0.7 | 0.006 % | 0.18 dB |
 
 - **The cathode of the tube that lights the tremolo's bulb** idles at 23 V, where the drawing says 5.6 V. The Deluxe Reverb's drawing has the same circuit and says 17 V.
-- **Estimated:** the same things as in the Deluxe Reverb. The output transformer is 2k, as the Hammond that replaces it.
+- **Estimated:** the same things as in the Deluxe Reverb. The output transformer is 2k with the leakage of the Hammond that replaces it; its resistance is a guess.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
 ## Princeton Reverb
 
 [This whole amp](pedals/Amps%20and%20preamps/Princeton%20Reverb/pedal.txt) is the small blackface one, from [Fender's drawing AA1164](https://el34world.com/charts/Schematics/files/Fender/Fender_princeton_reverb_aa1164.pdf): one channel, the spring reverb, and two 6V6GTs into 8 ohm. Its tremolo moves the bias of the output tubes, which sounds different from the Deluxe's: about 20 dB deep when slow and 12 dB when fast, from 3.8 to 10 Hz.
 
-It gives 24 W at 1 kHz up to 5 % distortion, and 27 to 33 W driven hard. **That is about twice the 12 to 15 W usually given for the real one**, so expect it to stay clean longer. The real one's small transformers probably lose more than is estimated here. The processor load is about 20 / 23 % as it starts, 11 / 14 % without the springs, and 26 / 30 % with the tremolo on and every knob full.
+It gives 23 W at 1 kHz up to 5 % distortion, and 28 to 33 W driven hard. **That is about twice the 12 to 15 W usually given for the real one**, so expect it to stay clean longer. Transformer and sag values from data sheets did not change that, so the cause is still open. The processor load is about 20 / 23 % as it starts, 11 / 14 % without the springs, and 26 / 30 % with the tremolo on and every knob full.
 
 | Setting | Error against ngspice | Worst 1/3-octave band |
 |---|---|---|
@@ -808,7 +808,7 @@ It gives 24 W at 1 kHz up to 5 % distortion, and 27 to 33 W driven hard. **That 
 | No springs, Volume full | under 0.0001 % | 0.01 dB |
 | No springs, tremolo with Speed and Intensity full | 0.0004 % | 0.03 dB |
 
-- **Estimated, because the drawing does not say:** the output transformer (8k, as the Hammond that replaces it), how much the supply sags, and the reverb transformer and tank.
+- **Estimated, because the drawing does not say:** the output transformer (8k, with the resistance of the Hammond that replaces it), how much the supply sags (calculated as in the Deluxe Reverb), and the reverb transformer and tank.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
 ## Bassman 5F6-A
@@ -817,7 +817,7 @@ It gives 24 W at 1 kHz up to 5 % distortion, and 27 to 33 W driven hard. **That 
 
 **Input** picks the channel: Bright, Normal, or Linked, as with a cable between the two. Both volumes always load the mixer, as in the amp.
 
-It gives 42 W at 1 kHz up to 5 % distortion, and 57 to 62 W driven hard. The processor load is about 13 / 17 % as it starts, and 17 / 22 % with every knob full.
+It gives 42 W at 1 kHz up to 5 % distortion, and 58 to 62 W driven hard. The processor load is about 13 / 17 % as it starts, and 17 / 22 % with every knob full.
 
 | Setting | Error against ngspice | Worst 1/3-octave band |
 |---|---|---|
@@ -828,14 +828,14 @@ It gives 42 W at 1 kHz up to 5 % distortion, and 57 to 62 W driven hard. The pro
 
 - **The cathodes of the phase inverter** idle at 43 V, where the drawing says 34 V. The drawing's own plate voltages need about 48 V there.
 - **The 5881s are 6L6GCs here.** The speakers under Load are 12 inch types brought to 2 ohm, not the amp's four 10 inch ones.
-- **Estimated, because the drawing does not say:** the output transformer (4k, as the Hammond that replaces it) and how much the supply sags.
+- **Estimated, because the drawing does not say:** the output transformer (4k, with the resistance and leakage of the Hammond that replaces it) and how much the supply sags (calculated as in the Deluxe Reverb).
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
 ## Champ 5F1
 
 [This whole amp](pedals/Amps%20and%20preamps/Champ%205F1/pedal.txt) is the smallest tweed one, from [Fender's drawing 5F1](https://el34world.com/charts/Schematics/files/Fender/Fender_champ_5f1_schem.pdf): one 12AX7, one 6V6GT into 4 ohm, and a single knob.
 
-It gives 3.5 W at 1 kHz at 5 % distortion, and 5.7 W at 25 %. The processor load is about 8 / 8 % as it starts, and 8 / 8 % with Volume full.
+It gives 3.1 W at 1 kHz at 5 % distortion, and 5 W at 28 %. The processor load is about 8 / 8 % as it starts, and 8 / 8 % with Volume full.
 
 | Setting | Error against ngspice | Worst 1/3-octave band |
 |---|---|---|
@@ -845,7 +845,7 @@ It gives 3.5 W at 1 kHz at 5 % distortion, and 5.7 W at 25 %. The processor load
 
 - **The output transformer's iron never saturates here.** In a real Champ it is small and carries the tube's idle current, so low notes probably distort sooner there.
 - The speakers under Load are 12 inch types brought to 4 ohm, not the amp's 8 inch one.
-- **Estimated, because the drawing does not say:** the output transformer (7k; the replacements are 5k to 8k), how much the supply sags, and the log taper of Volume.
+- **Estimated, because the drawing does not say:** the output transformer (7k; the replacements are 5k to 8k), how much the supply sags (calculated as in the Deluxe Reverb), and the log taper of Volume.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
 ## JC-120

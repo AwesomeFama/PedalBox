@@ -4,8 +4,8 @@
 * Input: "High" goes through all of the preamp, "Low" skips the first tube. That tube is then left out, and its supply current kept (RIDLE).
 *
 * The drawings leave these out, so they are estimates:
-* - The output transformer (Marshall's 789-139). 3.4k plate to plate, twice that of the 100 W amp with twice the tubes; 10 H and 50 ohm per half,
-*   20 mH of leakage.
+* - The output transformer (Marshall's 789-139). 3.4k plate to plate, twice that of the 100 W amp with twice the tubes; 10 H and 50 ohm per half.
+*   Its 13.4 mH of leakage are from the data sheet of Hammond's 1750N.
 * - The supply. 468 V at idle, as measured in this amp (mhuss.com/MyJCM), behind 125 ohm: 50 ohm for what 100 uF loses between 50 Hz peaks, the
 *   rest the windings. So it sags, but it has no hum. The choke is 5 H, as Hammond lists for the JCM800, and 100 ohm.
 * - The bias. -44 V, for about 37 mA in each EL34. Marshall leaves it to a trimmer.
@@ -122,7 +122,7 @@ R28 a s4 1k
 R30 a s5 1k
 U4 pla g4 s4 0 el34
 U5 plb g5 s5 0 el34
-* Output transformer, ratio per half sqrt(3400/8)/2 = 10.308, leakage on the secondary: 20 mH / 20.62^2
+* Output transformer, ratio per half sqrt(3400/8)/2 = 10.308, leakage on the secondary: 13.41 mH / 20.62^2
 RWA pla nta 50
 LMA ht nta 10
 VTA nta tta 0
@@ -133,7 +133,7 @@ LMB ntb ht 10
 VTB tbb ntb 0
 ETB ht tbb nlk 0 10.308
 FTB nlk 0 VTB -10.308
-LLK nlk spk 47u
+LLK nlk spk 31.6u
 * The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 6.7 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
 * Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
 .only Load "Speaker"

@@ -8,9 +8,10 @@
 * Volume is not in the amp: a 1M pot in front, which does nothing at full.
 *
 * The drawing leaves these out, so they are estimates:
-* - The output transformer, 125A29A. 2k plate to plate, as Hammond's 1750W that replaces it; 10 H and 30 ohm per half, 20 mH of leakage.
-* - The supply. The 460 V of the drawing at idle, behind 160 ohm: 120 ohm for what 35 uF (two 70 uF in series) loses between 60 Hz peaks, the rest the
-*   windings. So it sags, but it has no hum. The choke is 4 H and 108 ohm, as Hammond's 194B that replaces the 125C1A.
+* - The output transformer, 125A29A. 2k plate to plate, as Hammond's 1750W that replaces it; the 1.3 mH of
+*   leakage are from that one's data sheet. 10 H and 30 ohm per half are estimates: the sheet's resistances do not agree with those of the 1750WR.
+* - The supply. 473 V behind 95 ohm, which leave the drawing's 460 V at idle. The 95 ohm are calculated from the silicon diodes, the reservoir (two 70 uF in
+*   series) and the windings of Hammond's 290FX, between idle and full power. So it sags, but it has no hum. The choke is 4 H and 108 ohm, as Hammond's 194B that replaces the 125C1A.
 * - RIDLE stands for the 8.5 mA of the amp's preamp, from the drop in its 4.7k, and RREV for about 4 mA of the tube that drives its reverb.
 * - RPRE is the two 220k in parallel. The volts are lost in them in the amp, but not here.
 * Known differences from the real amp:
@@ -87,7 +88,7 @@ RSCA b s23 235
 RSCB b s45 235
 U23 pla g23 s23 0 tube6l6pair
 U45 plb g45 s45 0 tube6l6pair
-* Output transformer, ratio per half sqrt(2000/4)/2 = 11.18, leakage on the secondary: 20 mH / 22.36^2
+* Output transformer, ratio per half sqrt(2000/4)/2 = 11.18, leakage on the secondary: 1.31 mH / 22.36^2
 RWA pla nta 30
 LMA a nta 10
 VTA nta tta 0
@@ -98,7 +99,7 @@ LMB ntb a 10
 VTB tbb ntb 0
 ETB a tbb nlk 0 11.18
 FTB nlk 0 VTB -11.18
-LLK nlk spk 40u
+LLK nlk spk 2.6u
 * The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 3.35 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
 * Estimates: no one speaker was measured.
 .only Load "Speaker"
@@ -162,8 +163,8 @@ SCAB box 0 Cabinet "Closed back"
 .always
 
 * ---- supplies: a feeds the output transformer, b the screens, c the phase inverter ----
-VSUP src 0 482.5
-RSUP src a 160
+VSUP src 0 473
+RSUP src a 95
 CRES a 0 35u
 LCH a ch 4
 RCH ch b 108

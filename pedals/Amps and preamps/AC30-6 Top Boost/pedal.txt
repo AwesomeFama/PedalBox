@@ -6,7 +6,8 @@
 *   Both volumes always load the mixer, as in the amp.
 *
 * The drawings leave these out, so they are estimates:
-* - The output transformer: 10 H and 100 ohm per half, 15 mH of leakage. Its 4k plate to plate is that of the maker's replacements.
+* - The output transformer. 4k plate to plate, as Hammond's 1750V that replaces it; 70 ohm per half, 0.36 ohm of secondary and 5.1 mH of leakage are from
+*   that one's data sheet. 10 H per half is an estimate.
 * - The supply: ideal behind 250 ohm, for what 16 uF loses between 100 Hz peaks, the GZ34 and the windings, and set for the 320 V of the drawing. So it
 *   sags, but it has no hum. The choke is 10 H and 100 ohm.
 * - The current of the Vib/Trem channel, 4 mA (RIDLE).
@@ -115,18 +116,19 @@ U4 pla g4 s4 kp el84pair
 U5 plb g5 s5 kp el84pair
 R28 kp 0 50
 C13 kp 0 250u
-* Output transformer, 4k plate to plate, ratio per half sqrt(4000/8)/2 = 11.18, leakage on the secondary: 15 mH / 22.36^2
-RWA pla nta 100
+* Output transformer, 4k plate to plate, ratio per half sqrt(4000/8)/2 = 11.18, leakage on the secondary: 5.14 mH / 22.36^2
+RWA pla nta 70.3
 LMA ht nta 10
 VTA nta tta 0
 ETA tta ht nlk 0 11.18
 FTA nlk 0 VTA -11.18
-RWB plb ntb 100
+RWB plb ntb 70.3
 LMB ntb ht 10
 VTB tbb ntb 0
 ETB ht tbb nlk 0 11.18
 FTB nlk 0 VTB -11.18
-LLK nlk spk 30u
+LLK nlk nsw 10.3u
+RWS nsw spk .36
 * The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 6.7 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
 * Estimates: no one speaker was measured.
 .only Load "Speaker"

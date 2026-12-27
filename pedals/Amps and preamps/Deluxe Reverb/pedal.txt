@@ -5,9 +5,10 @@
 * Reverb and tremolo only work on the Vibrato channel, as in the amp. On Normal, switch them off to save load.
 *
 * The drawing leaves these out, so they are estimates:
-* - The output transformer, 125A1A. 6.6k plate to plate, as Hammond's 1750H that replaces it; 10 H and 100 ohm per half, 20 mH of leakage.
-* - The supply. The peak of the drawing's 330 V windings, 467 V, behind the 480 ohm that leave its 420 V at idle. So it sags, but it has no hum. The choke
-*   is 4 H, its 200 ohm from the drawing's 420 and 415 V.
+* - The output transformer, 125A1A. 6.6k plate to plate, as Hammond's 1750H that replaces it, and from that one's data sheet
+*   214 ohm per half, 0.41 ohm of secondary and 13.5 mH of leakage. 10 H per half is an estimate.
+* - The supply. 443.5 V behind 280 ohm, which leave the drawing's 420 V at idle. The 280 ohm are calculated from the GZ34, the reservoir and the windings of
+*   Hammond's 290CX, between idle and full power. So it sags, but it has no hum. The choke is 4 H, its 200 ohm from the drawing's 420 and 415 V.
 * - The reverb transformer, 23k to 8 ohm, and the tank: as in the Rockerverb 50.
 * - The neon bulb and photocell of the tremolo. The bulb is 60 V, without the higher voltage that a real one needs to light. The photocell has the VTL5C3's
 *   curve with half its resistance, 5 kohm at the brightest and over 1 Mohm in the dark, as people report. That sets how deep the tremolo gets, and is a guess.
@@ -214,18 +215,19 @@ RSCA b s2 470
 RSCB b s3 470
 UA pla g2 s2 0 6v6
 UB plb g3p s3 0 6v6
-* Output transformer, ratio per half sqrt(6600/8)/2 = 14.361, leakage on the secondary: 20 mH / 28.72^2
-RWA pla nta 100
+* Output transformer, ratio per half sqrt(6600/8)/2 = 14.361, leakage on the secondary: 13.54 mH / 28.72^2
+RWA pla nta 214
 LMA a nta 10
 VTA nta tta 0
 ETA tta a nlk 0 14.361
 FTA nlk 0 VTA -14.361
-RWB plb ntb 100
+RWB plb ntb 214
 LMB ntb a 10
 VTB tbb ntb 0
 ETB a tbb nlk 0 14.361
 FTB nlk 0 VTB -14.361
-LLK nlk spk 24.2u
+LLK nlk nsw 16.4u
+RWS nsw spk .41
 * The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 6.7 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
 * Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
 .only Load "Speaker"
@@ -289,8 +291,8 @@ SCAB box 0 Cabinet "Closed back"
 .always
 
 * ---- supplies: a feeds the output transformer, b the screens, the reverb driver and the tremolo, c the phase inverter, d the preamp ----
-VSUP src 0 467
-RSUP src a 480
+VSUP src 0 443.5
+RSUP src a 280
 CRES a 0 32u
 LCH a ch 4
 RCH ch b 200

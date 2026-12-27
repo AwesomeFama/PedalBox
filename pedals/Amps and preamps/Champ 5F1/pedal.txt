@@ -3,9 +3,10 @@
 * The drawing has no part numbers, so the names are ours. The guitar is in jack 1.
 *
 * The drawing leaves these out, so they are estimates:
-* - The output transformer. 7k to 4 ohm (Hammond's replacements are 5k to 8k); 10 H and 350 ohm of primary, 60 mH of leakage. Its iron never saturates here.
-* - The supply. The drawing's 340 V at idle, behind 900 ohm: 260 ohm for what 16 uF loses between 60 Hz peaks, the rest the 5Y3GT and the windings.
-*   So it sags, but it has no hum.
+* - The output transformer. 7k to 4 ohm (Hammond's replacements are 5k to 8k); 60 mH of leakage, 310 ohm of primary and
+*   0.37 ohm of secondary, between and scaled from the figures on the data sheet of its 1750C. 10 H is an estimate. Its iron never saturates here.
+* - The supply. 384.5 V behind 1120 ohm, which leave the drawing's 340 V at idle. The 1120 ohm are calculated from the 5Y3GT, the reservoir and the windings
+*   of Hammond's 290AX, between idle and full power. So it sags, but it has no hum.
 * - The taper of Volume, log.
 * Known differences from the real amp:
 * - The speakers under Load are 12 inch types, brought to 4 ohm, not the 8 inch one of the amp.
@@ -53,12 +54,13 @@ RK3 k3 0 470
 CK3 k3 0 25u
 U3 pl g3 b k3 6v6
 * Output transformer, ratio sqrt(7000/4) = 41.83, leakage on the secondary: 60 mH / 41.83^2
-RW a np 350
+RW a np 310
 LM np pl 10
 VT np npt 0
 ET pl npt nlk 0 41.83
 FT nlk 0 VT 41.83
-LLK nlk spk 34.3u
+LLK nlk nsw 34.3u
+RWS nsw spk .37
 * The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 3.35 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
 * Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
 .only Load "Speaker"
@@ -122,8 +124,8 @@ SCAB box 0 Cabinet "Closed back"
 .always
 
 * ---- supplies: a feeds the output transformer, b the screen, c V1 ----
-VSUP src 0 385
-RSUP src a 900
+VSUP src 0 384.5
+RSUP src a 1120
 CRES a 0 16u
 RAB a b 10k
 CSB b 0 8u

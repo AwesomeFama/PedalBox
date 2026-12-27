@@ -4,8 +4,10 @@
 * The tremolo moves the bias of the output tubes. With it off its tube is left out, and so is the reverb with Springs off; their supply current is kept.
 *
 * The drawing leaves these out, so they are estimates:
-* - The output transformer, 125A10B. 8k plate to plate, as Hammond's 1750E that replaces it; 10 H and 150 ohm per half, 20 mH of leakage.
-* - The supply. The peak of the drawing's 340 V windings, 481 V, behind the 740 ohm that leave its 420 V at idle. So it sags, but it has no hum.
+* - The output transformer, 125A10B. 8k plate to plate, as Hammond's 1750E that replaces it; 150 ohm per half and
+*   0.45 ohm of secondary are from that one's data sheet. 10 H per half and 20 mH of leakage are estimates: the sheet's 469 mH looks like a misprint.
+* - The supply. 462.5 V behind 530 ohm, which leave the drawing's 420 V at idle. The 530 ohm are calculated from the GZ34, the reservoir and the windings of
+*   Hammond's 290AX, between idle and full power. So it sags, but it has no hum.
 * - The reverb transformer, 23k to 8 ohm, and the tank: as in the Rockerverb 50.
 * - The bias supply, which is a fixed voltage here.
 * Known differences from the real amp:
@@ -168,7 +170,8 @@ LMB ntb a 10
 VTB tbb ntb 0
 ETB a tbb nlk 0 15.811
 FTB nlk 0 VTB -15.811
-LLK nlk spk 20u
+LLK nlk nsw 20u
+RWS nsw spk .45
 * The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 6.7 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
 * Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
 .only Load "Speaker"
@@ -232,8 +235,8 @@ SCAB box 0 Cabinet "Closed back"
 .always
 
 * ---- supplies: a feeds the output transformer, b the screens, the reverb driver and the tremolo, d the preamp and the phase inverter ----
-VSUP src 0 481
-RSUP src a 740
+VSUP src 0 462.5
+RSUP src a 530
 CRES a 0 20u
 RAB a b 1k
 CSB b 0 20u

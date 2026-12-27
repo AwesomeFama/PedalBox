@@ -5,9 +5,10 @@
 *   players do to use both. Both volumes always load the mixer, as in the amp.
 *
 * The drawing leaves these out, so they are estimates:
-* - The output transformer, 45249. 4k plate to plate, as Hammond's 1750K for this amp's 2 ohm; 10 H and 50 ohm per half, 20 mH of leakage.
-* - The supply. The peak of the drawing's 325 V windings, 460 V, behind the 330 ohm that leave its 432 V at idle. So it sags, but it has no hum. The choke
-*   is 4 H and 100 ohm.
+* - The output transformer, 45249. 4k plate to plate, as Hammond's 1750K for this amp's 2 ohm; 45 ohm per half,
+*   0.18 ohm of secondary and 3.3 mH of leakage are from that one's data sheet. 10 H per half is an estimate.
+* - The supply. 448.5 V behind 240 ohm, which leave the drawing's 432 V at idle. The 240 ohm are calculated from the GZ34, the reservoir and the windings of
+*   Hammond's 290DX, between idle and full power. So it sags, but it has no hum. The choke is 4 H and 100 ohm.
 * Known differences from the real amp:
 * - The 5881s are 6L6GCs here.
 * - The speakers under Load are 12 inch types, brought to 2 ohm, not the four 10 inch ones of the amp.
@@ -114,18 +115,19 @@ R35 b s5 470
 R36 b s6 470
 U5 pla g5 s5 0 tube5881
 U6 plb g6 s6 0 tube5881
-* Output transformer, ratio per half sqrt(4000/2)/2 = 22.361, leakage on the secondary: 20 mH / 44.72^2
-RWA pla nta 50
+* Output transformer, ratio per half sqrt(4000/2)/2 = 22.361, leakage on the secondary: 3.34 mH / 44.72^2
+RWA pla nta 44.7
 LMA a nta 10
 VTA nta tta 0
 ETA tta a nlk 0 22.361
 FTA nlk 0 VTA -22.361
-RWB plb ntb 50
+RWB plb ntb 44.7
 LMB ntb a 10
 VTB tbb ntb 0
 ETB a tbb nlk 0 22.361
 FTB nlk 0 VTB -22.361
-LLK nlk spk 10u
+LLK nlk nsw 1.67u
+RWS nsw spk .18
 * The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 1.68 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
 * Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
 .only Load "Speaker"
@@ -189,8 +191,8 @@ SCAB box 0 Cabinet "Closed back"
 .always
 
 * ---- supplies: a feeds the output transformer, b the screens, b2 the phase inverter, b1 V1 and V2 ----
-VSUP src 0 460
-RSUP src a 330
+VSUP src 0 448.5
+RSUP src a 240
 CRES a 0 40u
 LCH a ch 4
 RCH ch b 100
