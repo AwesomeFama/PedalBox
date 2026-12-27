@@ -1439,7 +1439,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `R1 a b 10k`, also `C`, `V`, `I` | resistor, capacitor, fixed voltage, fixed current |
 | `V1 a b SIN(middle height Hz)` | oscillator; also `PULSE(low high 0 rise fall width period)`. With `BY=V2` behind either, the current through `V2` sets the speed, and the hertz are those for one ampere |
 | … `MIN=.8 MAX=10 GANG=Speed` | added to an oscillator: the knob sets how many Hz |
-| `P1 low wiper high 100k A Knob` | pot; taper A, B or C, or 15A or 15C. A has 12 % at half a turn and is one smooth curve. 15A is the usual pedal pot as in [a pot maker's chart](https://cdn.sparkfun.com/datasheets/Components/General/TAPER.pdf): nearly straight up to 60 % of the turn, 17.5 % at half, then steep, and nothing changes in the first and last 5 %. C and 15C are the same turned round |
+| `P1 low wiper high 100k A Knob` | pot; taper A, B or C, or 15A or 15C. A has 12 % at half a turn and is one smooth curve. 15A is the 15 % curve in [a pot maker's chart](https://cdn.sparkfun.com/datasheets/Components/General/TAPER.pdf): nearly straight up to 60 % of the turn, 17.5 % at half, then steep, and nothing changes in the first and last 5 %. C and 15C are the same turned round |
 | `S1 a b Switch "pos 1" "pos 2"` | contact, closed in the positions listed |
 | `D1 anode cathode model` | diode |
 | `Q1 c b e model` | transistor |
