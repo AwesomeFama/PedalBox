@@ -30,7 +30,7 @@ jobs:
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Linux build dependencies
         if: runner.os == 'Linux'
@@ -45,13 +45,13 @@ jobs:
           arch: x64
 
       - name: Set up Python
-        uses: actions/setup-python@v5
+        uses: actions/setup-python@v7
         with:
           python-version: '3.12'
 
       - name: Cache CLAP and VST3 SDKs
         id: cache-sdks
-        uses: actions/cache@v4
+        uses: actions/cache@v6
         with:
           path: out/deps
           key: sdks-cw-v0.18.0-clap-1.2.10-vst3-v3.8.0_build_66
@@ -143,7 +143,7 @@ jobs:
           "
 
       - name: Upload packaged zips
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: Pedal-Box-${{ matrix.name }}
           path: out/Pedal Box *.zip
@@ -158,13 +158,13 @@ jobs:
       contents: write
     steps:
       - name: Download all platform artifacts
-        uses: actions/download-artifact@v4
+        uses: actions/download-artifact@v8
         with:
           path: dist
           merge-multiple: true
 
       - name: Publish Release
-        uses: softprops/action-gh-release@v2
+        uses: softprops/action-gh-release@v3
         with:
           files: dist/Pedal Box *.zip
           prerelease: ${{ contains(github.ref_name, '-') }}
