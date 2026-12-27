@@ -36,8 +36,9 @@ inline double number(const string& s) {
     size_t n = 0; double v; try { v = std::stod(s, &n); } catch (...) { throw Error("not a number: "+s); }
     const string u = low(s.substr(n)); if (u.empty()) return v;
     if (u.rfind("meg", 0) == 0) return v*1e6;
+    if (u.rfind("\xc2\xb5", 0) == 0 || u.rfind("\xce\xbc", 0) == 0) return v*1e-6;   // Unicode micro / Greek mu (LTspice)
     switch (u[0]) { case 'f': return v*1e-15; case 'p': return v*1e-12; case 'n': return v*1e-9; case 'u': return v*1e-6; case 'm': return v*1e-3; case 'k': return v*1e3; case 'g': return v*1e9; case 't': return v*1e12; }
-    if (u[0] == 'v' || u[0] == 'a' || u[0] == 'h') return v;
+    if (u[0] == 'v' || u[0] == 'a' || u[0] == 'h' || u == "ohm" || u == "ohms" || u == "\xce\xa9") return v;
     throw Error("unknown unit: "+s);
 }
 
@@ -104,7 +105,7 @@ inline Pedal parse(const string& text) {
     while (at < text.size()) {
         auto next = [&] { size_t e = text.find('\n', at); if (e == string::npos) e = text.size(); string l = text.substr(at, e-at); at = e+1; if (!l.empty() && l.back() == '\r') l.pop_back(); return l; };
         string line = next(); const int here = ++row;
-        while (spice && here > 1 && at < text.size() && text[at] == '+') { line += ' '+next().substr(1); row++; }
+        while ((!spice || here > 1) && !line.empty() && line[0] != '*' && at < text.size() && text[at] == '+') { line += ' '+next().substr(1); row++; }
         try {
             if (spice && here == 1 && line.rfind(".endspice", 0) != 0) { title = line; continue; }
             const vector<string> w = (line.empty() || line[0] == '*') ? vector<string>() : words(line);
@@ -151,10 +152,10 @@ inline Pedal parse(const string& text) {
             }
             Part q; q.kind = (char)toupper(w[0][0]); q.name = w[0]; q.onlyControl = onlyC; q.only = only;
             auto options = [&](size_t from, auto&& each) { for (size_t i = from; i < w.size(); i++) { const size_t e = w[i].find('='); if (e == string::npos) throw Error("write NAME=value: "+w[i]); if (const string key = low(w[i].substr(0, e)); !each(key, w[i].substr(e+1))) throw Error("unknown "+key); } };
-            if (const size_t f = w.size() > 4 && low(w[3]) == "dc" ? 5 : 3; q.kind == 'V' && w.size() > f && (low(w[f]) == "sin" || low(w[f]) == "pulse")) {   // V1 a b SIN(offset peak hertz 0 0 degrees), V1 a b PULSE(low high 0 rise fall width period), both with min=hertz max=hertz pos=.5 gang=Speed, or by=V2: an oscillator that follows a current, with the hertz for one ampere
+            if (const size_t f = w.size() > 4 && low(w[3]) == "dc" ? 5 : 3; q.kind == 'V' && w.size() > f && (low(w[f]) == "sin" || low(w[f]) == "sine" || low(w[f]) == "pulse")) {   // V1 a b SIN(offset peak hertz 0 0 degrees), V1 a b PULSE(low high 0 rise fall width period), both with min=hertz max=hertz pos=.5 gang=Speed, or by=V2: an oscillator that follows a current, with the hertz for one ampere
                 vector<double> x; size_t i = f+1; while (i < w.size() && w[i].find('=') == string::npos) x.push_back(number(w[i++])); double hertz, pos = NAN; string gang;
                 q.nodes = {w[1], w[2]}; auto bad = [&](bool b, const char* why) { if (b) throw Error(why); };
-                if (low(w[f]) == "sin") { bad(x.size() < 3 || x.size() > 6, "write SIN(offset peak hertz)"); x.resize(6); bad(x[3] != 0 || x[4] != 0, "a sine that starts late or dies away is not possible"); q.wave = {0, x[0], x[1], x[5]/360}; hertz = x[2]; }
+                if (low(w[f]) == "sin" || low(w[f]) == "sine") { bad(x.size() < 3 || x.size() > 6, "write SIN(offset peak hertz)"); x.resize(6); bad(x[3] != 0 || x[4] != 0, "a sine that starts late or dies away is not possible"); q.wave = {0, x[0], x[1], x[5]/360}; hertz = x[2]; }
                 else { bad(x.size() != 7, "write PULSE(low high 0 rise fall width period)"); bad(x[2] != 0, "a pulse that starts late is not possible"); bad(x[6] <= 0 || x[3] < 0 || x[4] < 0 || x[5] < 0 || x[3]+x[4]+x[5] > x[6]*(1+1e-9), "rise, width and fall must fit into the period"); q.wave = {1, x[0], x[1], x[3]/x[6], x[5]/x[6], x[4]/x[6]}; hertz = 1/x[6]; }
                 bad(!(hertz > 0), "the frequency must be above zero"); q.range = {hertz, hertz};
                 options(i, [&](const string& key, const string& v) { if (key == "min") q.range[0] = number(v); else if (key == "max") q.range[1] = number(v); else if (key == "gang") gang = v; else if (key == "pos") pos = std::clamp(number(v), 0., 1.); else if (key == "by") q.by = low(v); else return false; return true; });
