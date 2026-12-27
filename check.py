@@ -1,4 +1,4 @@
-"""Checks the engine against ngspice and against itself. Usage: python check.py idle|grid|devices|opamps|tubes|delays|coils|chips|jazz|vibe|mutron|porpoise|insurgent|dream|logic|knobs|rates|pickup|live|loud"""
+"""Checks the engine against ngspice and against itself. Usage: python check.py devices|opamps|tubes|delays|coils|chips|jazz|vibe|mutron|porpoise|insurgent|dream|logic|knobs|rates|pickup|live|loud"""
 import hashlib, json, re, subprocess, sys, time
 from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 from pathlib import Path
@@ -8,10 +8,8 @@ from build import HERE, OUT, PCBSTUFF, where
 EXE = OUT/'render.exe'
 sys.path.insert(0, str(PCBSTUFF/'Realtime-Model-v1'))
 import pedal as old
-from pedal import esr, thirds, mt, SR
+from pedal import esr, SR
 from measure import feed, SPANS, worst
-
-BENDER, BOARD = where('Silicon Bender')/'pedal.txt', where('Silicon Bender breadboard')/'pedal.txt'
 
 def play(file, u, name='x', rate=SR, extra=(), **knobs):
     """Output volts and the program's numbers; the delay of the oversampling is taken out."""
@@ -23,37 +21,12 @@ def play(file, u, name='x', rate=SR, extra=(), **knobs):
 
 def rest(file, **knobs): return play(file, np.zeros(64), 'rest', extra=['rest'], **knobs)[1]['rest']
 
-def idle():
-    """Supply current of the parts that each mode leaves out, worked out with every part connected."""
-    text = BENDER.read_text(); sections = re.split(r'(?m)^\.only.*$', text)
-    everything = '\n'.join(l for l in text.splitlines() if not l.startswith(('.only', 'IDLE')))+'\nR43 VF BUF_M 100k\nR44 BUF_M 0 100k\nR45 BUF_B BUF_M 1Meg\nQ7 VF BUF_B BUF_E np\nR46 BUF_E 0 22k\n'
-    f = OUT/'everything.txt'; OUT.mkdir(parents=True, exist_ok=True); f.write_text(everything); v = {'0': 0, **rest(f, Mode=2)}
-    draw = lambda names: sum((v['VF']-v[b])/old.dk.num(q) for a, b, q in re.findall(r'(?m)^R\w+ (VF) (\w+) (\S+)$', '\n'.join(names)))
-    mk1, boost, core = draw([sections[1]]), draw([sections[2]]), draw([sections[3]]); buf = v['BUF_M']/100e3+v['BUF_E']/22e3
-    for mode, i in (('Mk I', boost+core+buf), ('Mk 1.5', mk1+boost+buf), ('Mk II', mk1+buf)): print(f'{mode}: {1e3*i:.4f} mA left out')
-    print('supply', v['VF'])
+def every(): return sorted(f for f in (HERE/'pedals').glob('*/*/pedal.txt') if f.parts[-3] != 'Personal')   # one's own designs are not part of the checks
 
-MODES = ['I', '1.5', 'II']; SETTINGS = {'noon': dict(attack=.5, bias=.5), 'low': dict(attack=0, bias=0), 'full': dict(attack=1, bias=1), 'mixed': dict(attack=.3, bias=.7, inp=.5, tone=.4, level=.6)}
 SPAN = 'second chord'
 
 def taper(x): a = (.88/.12)**2; return (a**x-1)/(a-1)                     # the engine's A taper
 def maker(x): return np.interp(x, [.05, .178, .22, .6, .644, .681, .71, .9, .92, .95], [0, .022, .035, .225, .271, .323, .38, .95, .98, 1])   # and its 15A
-
-def truth(a):
-    """ngspice's answer for one mode and setting, or for the breadboard. Kept on disk."""
-    kind, name, k = a; real = {**k, **{q: maker(k[q]) for q in ('tone', 'level') if q in k}}; u = feed(SPANS[SPAN])
-    deck = mt.deck(('neon', kind, real))[0] if kind != 'board' else old.lines(real, 'link')
-    return old.cached(f'box_{kind}_{name}_15', u, real, deck=deck, step=2e-6, reltol=1e-4)
-
-def grid():
-    jobs = [(m, n, k) for m in MODES for n, k in SETTINGS.items()]+[('board', n, SETTINGS[n]) for n in ('noon', 'low', 'full')]; u = feed(SPANS[SPAN]); out = {}
-    with ProcessPoolExecutor(10) as ex: refs = list(ex.map(truth, jobs))
-    for (m, n, k), (y0, took) in zip(jobs, refs):
-        kn = dict(Attack=k['attack'], Bias=k['bias'], Level=k.get('level', 1))
-        if m != 'board': kn |= dict(Mode=MODES.index(m), Input=k.get('inp', 1), Tone=k.get('tone', 1))
-        y, s = play(BOARD if m == 'board' else BENDER, u, 'grid', **kn); r = dict(esr=esr(y0, y), band=worst(y0, y), load=s['load'], ngspice_load=took/(len(u)/SR), stuck=s['stuck'], worst_iterations=s['worst'])
-        out[f'{m}, {n}'] = r; print(f"{m:6s} {n:6s} ESR {r['esr']:.1e}  worst band {r['band']:.3f} dB  peak {abs(y).max():.2f} V  load {100*s['load']:.1f} %  (ngspice {100*r['ngspice_load']:.0f} %)  stuck {s['stuck']}, {s['junctions']} junctions")
-    save('grid', out)
 
 def line(w, seconds):
     """An ideal delay line for ngspice: a transmission line between matched ends."""
@@ -667,10 +640,11 @@ def coils():
 def knobs():
     """A knob turned from 0 to 1 over 3 s. Around three moments the sound must be that of the same knob standing still there."""
     u = feed(SPANS[SPAN]); n = len(u); out = {}; w = int(.02*SR)
-    for knob in ('Attack', 'Bias', 'Tone', 'Level', 'Input'):
-        y, s = play(BENDER, u, 'move', extra=[f'move={knob}:0:1']); r = []
+    f = where('FZ-2')/'pedal.txt'
+    for knob in ('Gain', 'Bass', 'Treble', 'Balance', 'Level'):
+        y, s = play(f, u, 'move', extra=[f'move={knob}:0:1']); r = []
         for at in (.3, .55, .8):
-            c = int(at*n); still, _ = play(BENDER, u, 'move', **{knob: at}); a, b = still[c-w:c+w], y[c-w:c+w]; r.append(float(((a-b)**2).sum()/(a**2).sum()))
+            c = int(at*n); still, _ = play(f, u, 'move', **{knob: at}); a, b = still[c-w:c+w], y[c-w:c+w]; r.append(float(((a-b)**2).sum()/(a**2).sum()))
         out[knob] = dict(esr=r, stuck=s['stuck'], knob_us=s['knob_us'], load=s['load'])
         print(f"{knob:7s} moving against still, ESR {' '.join(f'{x:.1e}' for x in r)}  stuck {s['stuck']}  one move {s['knob_us']:.1f} us")
     save('knobs', out)
@@ -678,9 +652,9 @@ def knobs():
 def rates():
     """The same three seconds at other sample rates, brought back to 48 kHz and compared below 16 kHz."""
     from scipy.signal import resample, firwin, fftconvolve
-    u = feed(SPANS[SPAN]); u = u[:len(u)//480*480]*np.minimum(1, np.minimum(np.arange(len(u)//480*480), np.arange(len(u)//480*480)[::-1])/480); f = firwin(801, 16000, fs=SR); low = lambda q: fftconvolve(q, f, 'same')[4800:-4800]; y0, s0 = play(BENDER, u, 'rate'); out = {}
+    u = feed(SPANS[SPAN]); u = u[:len(u)//480*480]*np.minimum(1, np.minimum(np.arange(len(u)//480*480), np.arange(len(u)//480*480)[::-1])/480); f = firwin(801, 16000, fs=SR); low = lambda q: fftconvolve(q, f, 'same')[4800:-4800]; pedal = where('FZ-2')/'pedal.txt'; y0, s0 = play(pedal, u, 'rate'); out = {}
     for rate in (44100, 88200, 96000, 192000):
-        y, s = play(BENDER, resample(u, len(u)*rate//SR), 'rate', rate); r = esr(low(y0), low(resample(y, len(u)))); out[rate] = dict(esr=r, load=s['load'], over=s['over'], latency=s['latency'], stuck=s['stuck'])
+        y, s = play(pedal, resample(u, len(u)*rate//SR), 'rate', rate); r = esr(low(y0), low(resample(y, len(u)))); out[rate] = dict(esr=r, load=s['load'], over=s['over'], latency=s['latency'], stuck=s['stuck'])
         print(f"{rate:6d} Hz  oversampling {s['over']}  ESR against 48 kHz {r:.1e}  load {100*s['load']:.1f} %  delay {s['latency']} samples  stuck {s['stuck']}")
     save('rates', out)
 
@@ -709,15 +683,15 @@ def heard(u, guitar, rate):
 def pickup_truth(a):
     n, k, g, at = a; f = OUT/f'wired {n} {g} {at}.txt'; t = wired(where(n)/'pedal.txt', GUITARS.get(g, MEASURED), *at); u = feed(SPANS[SPAN])[int(1.1*SR):int(2.3*SR)]
     f.write_text(t if re.search(r'(?m)^\.out OUT\b', t) else re.sub(r'\bOUT\b', 'OUT_', t), encoding='utf-8')   # deck() calls the output OUT, so no other node may have that name
-    d = deck(f, **k); d[1] += ' rshunt=1e12' if n == 'Argus R1' else ''      # a capacitor at an open switch
+    d = deck(f, **k)
     return kept(f'box_guitar_{n}_{g}_'+'_'.join(map(str, [*at, *k.values()])), u, d, step=2e-6, reltol=1e-4)
 
 def pickup():
     """Pickup loading: what an interface heard from a guitar with both pots full up, played with the setting on, against the guitar wired straight into the pedal, its pots where they are said to be. In ngspice for the pedals that load it most, in the engine for all."""
     from scipy.signal import resample_poly
     OUT.mkdir(parents=True, exist_ok=True); u = feed(SPANS[SPAN])[int(1.1*SR):int(2.3*SR)]; arg = lambda g, at: 'pickup='+':'.join(map(repr, [*GUITARS[g], *at])); out = {}; full = (1, 1)
-    jobs = [('Kewpie Fuzz', {'1979': 0}, g, full) for g in GUITARS]+[(n, {}, 'Humbucker', full) for n in ('Silicon Bender', 'Percolator R1', 'Arkaim R1', 'Argus R1', 'Fuzz Face', 'Fuzz Factory')]
-    jobs += [(n, k, 'Humbucker', at) for n, k in (('Kewpie Fuzz', {'1979': 0}), ('Silicon Bender', {})) for at in ((.8, 1), (.5, 1), (1, 0), DOWN)]
+    jobs = [('Kewpie Fuzz', {'1979': 0}, g, full) for g in GUITARS]+[(n, {}, 'Humbucker', full) for n in ('Fuzz Face', 'Fuzz Factory', 'Woolly Mammoth')]
+    jobs += [(n, k, 'Humbucker', at) for n, k in (('Kewpie Fuzz', {'1979': 0}), ('Fuzz Face', {})) for at in ((.8, 1), (.5, 1), (1, 0), DOWN)]
     with ProcessPoolExecutor(7) as ex: refs = list(ex.map(pickup_truth, jobs))
     for (n, k, g, at), (y0, _) in zip(jobs, refs):
         f = where(n)/'pedal.txt'; x = heard(u, GUITARS[g], SR); y, s = play(f, x, 'pickup', extra=[arg(g, at)], **k); off, _ = play(f, x, 'pickup', **k); r = dict(esr=esr(y0, y), band=worst(y0, y), without=esr(y0, off), band_without=worst(y0, off), stuck=s['stuck']); where_ = '' if at == full else f', volume {at[0]}, tone {at[1]}'; out[f'{n}, {g}{where_}'] = r
@@ -727,7 +701,7 @@ def pickup():
         f, g, at = job; n = f.parent.name; tag = f'{n} {g} {at[0]}'; w = OUT/f'wired all {tag}.txt'; w.write_text(wired(f, GUITARS[g], *at), encoding='utf-8'); guitar = OUT/f'guitar {tag}.txt'
         guitar.write_text(wired_alone(GUITARS[g])); x, _ = play(guitar, q, f'heard {tag}', 4*SR); a, _ = play(w, q, f'wired {tag}', 4*SR); b, s = play(f, x, f'loaded {tag}', 4*SR, extra=[arg(g, at)]); w.unlink(); guitar.unlink()
         return n, g+('' if at == full else f', volume {at[0]}, tone {at[1]}'), float(((a-b)**2).sum()/(a**2).sum()), s['stuck']
-    files = sorted((HERE/'pedals').glob('*/*/pedal.txt'))
+    files = every()
     with ThreadPoolExecutor(6) as pool: rows = list(pool.map(one, [(f, g, at) for f in files for g in GUITARS for at in (full, DOWN)]))
     for n, g, e, stuck in sorted(rows, key=lambda r: -r[2])[:8]: print(f'{n:22s} {g:35s} against the same engine with the guitar wired in: ESR {e:.1e}, stuck {stuck}')
     out['every pedal, worst'] = max(r[2] for r in rows); print(f'{len(files)} pedals, {len(GUITARS)} guitars'); save('pickup', out)
@@ -742,7 +716,7 @@ def live():
     """The guitar measured live: what an interface heard with the guitar's knobs where they are, played as that guitar, against the guitar wired straight into the pedal: in ngspice for four fuzzes, in the engine for every pedal."""
     from scipy.signal import resample_poly
     OUT.mkdir(parents=True, exist_ok=True); u = feed(SPANS[SPAN])[int(1.1*SR):int(2.3*SR)]; q = resample_poly(u, 4, 1); out = {}
-    jobs = [(n, k, 'Measured', at) for n, k in (('Kewpie Fuzz', {'1979': 0}), ('Silicon Bender', {}), ('Percolator R1', {}), ('Arkaim R1', {})) for at in ((1, 1), (.5, 1), DOWN)]
+    jobs = [(n, k, 'Measured', at) for n, k in (('Kewpie Fuzz', {'1979': 0}), ('Fuzz Face', {}), ('Fuzz Factory', {}), ('Woolly Mammoth', {})) for at in ((1, 1), (.5, 1), DOWN)]
     with ProcessPoolExecutor(6) as ex: refs = list(ex.map(pickup_truth, jobs))
     for (n, k, g, at), (y0, _) in zip(jobs, refs):
         guitar = OUT/'guitar live.txt'; guitar.write_text(wired_alone(MEASURED, *at, LOAD)); x = resample_poly(play(guitar, q, 'heard live', 4*SR)[0], 1, 4); guitar.unlink(); f = where(n)/'pedal.txt'; off, _ = play(f, x, 'live', **k)
@@ -754,7 +728,7 @@ def live():
         extra = ['pickup='+':'.join(map(repr, [*g[:4], *at])), 'live='+':'.join(map(repr, [*rich, *LOAD]))]
         x, _ = play(guitar, q, f'heard live {tag}', 4*SR); a, _ = play(w, q, f'wired live {tag}', 4*SR); b, s = play(f, x, f'live {tag}', 4*SR, extra=extra); c, _ = play(f, x, f'plain {tag}', 4*SR); w.unlink(); guitar.unlink()
         return n, f'{name}, volume {at[0]}, tone {at[1]}', esr(a, b), s['stuck'], esr(a, c), bool(np.isfinite(b).all())
-    files = sorted((HERE/'pedals').glob('*/*/pedal.txt'))
+    files = every()
     with ThreadPoolExecutor(6) as pool: rows = list(pool.map(one, [(f, name, g, at) for f in files for name, g in (('Humbucker', GUITARS['Humbucker']), ('Measured', MEASURED)) for at in ((1, 1), DOWN, (.1, 1), (0, 1))]))
     heard_ = [r for r in rows if 'volume 0,' not in r[1]]; rows.sort(key=lambda r: -r[2]); heard_.sort(key=lambda r: -r[2])
     for n, g, e, stuck, plain, fine in heard_[:8]: print(f'{n:22s} {g:35s} against the same engine with the guitar wired in: ESR {e:.1e}, without the guitar {plain:.1e}, stuck {stuck}')
@@ -763,7 +737,7 @@ def live():
 
 def loud():
     """Every pedal with a guitar at its normal level, three times that and a fifth: no sample may be left without a solution."""
-    u = np.concatenate([np.zeros(SR//5), feed(SPANS['second chord'])[:2*SR]]); files = sorted((HERE/'pedals').glob('*/*/pedal.txt')); left = 0
+    u = np.concatenate([np.zeros(SR//5), feed(SPANS['second chord'])[:2*SR]]); files = every(); left = 0
     def one(job): f, g = job; y, s = play(f, g*u, f'loud {f.parent.name} {g}'); return f.parent.name, g, s['stuck'], s['worst'], np.isfinite(y).all(), abs(y).max()
     with ThreadPoolExecutor(6) as pool:
         for n, g, stuck, worst, fine, top in pool.map(one, [(f, g) for f in files for g in (.2, 1, 3)]):

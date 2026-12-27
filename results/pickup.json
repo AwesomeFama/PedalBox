@@ -1,57 +1,29 @@
 {
  "Kewpie Fuzz, Single coil": {
-  "esr": 5.512257044612216e-07,
-  "band": 0.05427752919954093,
-  "without": 0.0872192717352628,
-  "band_without": 1.6123608866895056,
+  "esr": 5.512738784384116e-07,
+  "band": 0.054277595450789945,
+  "without": 0.08721926137929373,
+  "band_without": 1.6123609305525175,
   "stuck": 0
  },
  "Kewpie Fuzz, Humbucker": {
-  "esr": 5.642800245247137e-07,
-  "band": 0.053308913625411646,
-  "without": 0.17389960044265407,
-  "band_without": 3.9980658452910607,
+  "esr": 5.643043818929142e-07,
+  "band": 0.05330913087483,
+  "without": 0.17389958700595737,
+  "band_without": 3.9980657364598193,
   "stuck": 0
  },
  "Kewpie Fuzz, Hot humbucker": {
-  "esr": 3.44384345761729e-07,
-  "band": 0.051014788536775935,
-  "without": 0.2482865885896109,
-  "band_without": 3.793287488339283,
-  "stuck": 0
- },
- "Silicon Bender, Humbucker": {
-  "esr": 6.8708044118997315e-06,
-  "band": 0.03909603059328555,
-  "without": 0.9859570282674309,
-  "band_without": 5.9021376322996,
-  "stuck": 0
- },
- "Percolator R1, Humbucker": {
-  "esr": 5.644142408851043e-07,
-  "band": 0.010356361149789682,
-  "without": 1.435346977537718,
-  "band_without": 11.497396758717354,
-  "stuck": 0
- },
- "Arkaim R1, Humbucker": {
-  "esr": 9.712670648740542e-05,
-  "band": 0.11327024656150693,
-  "without": 0.42147588208401926,
-  "band_without": 4.392726630318467,
-  "stuck": 0
- },
- "Argus R1, Humbucker": {
-  "esr": 1.460004880082192e-05,
-  "band": 0.026946915714535023,
-  "without": 0.2934825457352876,
-  "band_without": 4.127091297352222,
+  "esr": 3.443917617830006e-07,
+  "band": 0.05101599907559928,
+  "without": 0.24828657928929518,
+  "band_without": 3.7932873305924533,
   "stuck": 0
  },
  "Fuzz Face, Humbucker": {
-  "esr": 1.3841782433443676e-06,
+  "esr": 1.384178243344368e-06,
   "band": 0.006185406365506974,
-  "without": 0.9054029353607121,
+  "without": 0.9054029353607124,
   "band_without": 8.38771734613989,
   "stuck": 0
  },
@@ -62,60 +34,67 @@
   "band_without": 6.7840447558651915,
   "stuck": 0
  },
+ "Woolly Mammoth, Humbucker": {
+  "esr": 8.47161610731751e-07,
+  "band": 0.04232922424887154,
+  "without": 0.6793156048842958,
+  "band_without": 12.121616509842424,
+  "stuck": 0
+ },
  "Kewpie Fuzz, Humbucker, volume 0.8, tone 1": {
-  "esr": 2.0883869834176262e-07,
-  "band": 0.051977389700594734,
-  "without": 1.423559646774442,
-  "band_without": 12.341793852400043,
+  "esr": 2.089471639655092e-07,
+  "band": 0.05197878055828656,
+  "without": 1.4235596434307207,
+  "band_without": 12.34179376343818,
   "stuck": 0
  },
  "Kewpie Fuzz, Humbucker, volume 0.5, tone 1": {
-  "esr": 1.1717491404528518e-07,
-  "band": 0.053492950980171365,
-  "without": 2.3564916983174613,
-  "band_without": 14.031130047114747,
+  "esr": 1.1729116026570231e-07,
+  "band": 0.053493872258565806,
+  "without": 2.356491697303752,
+  "band_without": 14.031129958152883,
   "stuck": 0
  },
  "Kewpie Fuzz, Humbucker, volume 1, tone 0": {
-  "esr": 2.981023508903411e-07,
-  "band": 0.05375732916079809,
-  "without": 0.4770541074060296,
-  "band_without": 7.67634619188239,
+  "esr": 2.981168580124134e-07,
+  "band": 0.05375850662729948,
+  "without": 0.47705409583103714,
+  "band_without": 7.676346093121601,
   "stuck": 0
  },
  "Kewpie Fuzz, Humbucker, volume 0.6, tone 0.3": {
-  "esr": 4.821372924443808e-08,
-  "band": 0.05168687473252155,
-  "without": 2.00245209791909,
-  "band_without": 17.549568025998834,
+  "esr": 4.834520351974173e-08,
+  "band": 0.051682280076101705,
+  "without": 2.0024520891741786,
+  "band_without": 17.549567927238048,
   "stuck": 0
  },
- "Silicon Bender, Humbucker, volume 0.8, tone 1": {
-  "esr": 2.802646600138289e-07,
-  "band": 0.043402932619147794,
-  "without": 0.9891973914975697,
-  "band_without": 6.808735458369362,
+ "Fuzz Face, Humbucker, volume 0.8, tone 1": {
+  "esr": 3.605700560535146e-06,
+  "band": 0.03141634660394478,
+  "without": 1.0847574729118838,
+  "band_without": 13.390095371498571,
   "stuck": 0
  },
- "Silicon Bender, Humbucker, volume 0.5, tone 1": {
-  "esr": 1.5541294937256801e-07,
-  "band": 0.04769218023602743,
-  "without": 0.8737121083786872,
-  "band_without": 11.982769818605917,
+ "Fuzz Face, Humbucker, volume 0.5, tone 1": {
+  "esr": 3.5358775000035224e-06,
+  "band": 0.040769831980823214,
+  "without": 1.1321885033602688,
+  "band_without": 20.608633372197342,
   "stuck": 0
  },
- "Silicon Bender, Humbucker, volume 1, tone 0": {
-  "esr": 1.7091283253628175e-06,
-  "band": 0.035983763111804026,
-  "without": 1.2556533641448624,
-  "band_without": 7.646253250557176,
+ "Fuzz Face, Humbucker, volume 1, tone 0": {
+  "esr": 1.6700941817409595e-06,
+  "band": 0.005990327172899169,
+  "without": 1.1397930625940047,
+  "band_without": 9.894813774515587,
   "stuck": 0
  },
- "Silicon Bender, Humbucker, volume 0.6, tone 0.3": {
-  "esr": 3.6268039396181655e-08,
-  "band": 0.04191011127028468,
-  "without": 1.1541046974303577,
-  "band_without": 17.22355190893297,
+ "Fuzz Face, Humbucker, volume 0.6, tone 0.3": {
+  "esr": 3.2032891286851174e-06,
+  "band": 0.06483717010060694,
+  "without": 1.215878490144554,
+  "band_without": 28.27965737605309,
   "stuck": 0
  },
  "every pedal, worst": 0.039370289490031574
