@@ -237,8 +237,10 @@ CW2 g5b 0 10p
 CW3 k5 0 10p
 CW4 a5a 0 20p
 CW5 a5b 0 20p
+.only Power "Simul-Class"
 CW6 g6 0 30p
 CW7 g7 0 30p
+.always
 C39 a5a ga .1u
 C40 a5b gb .1u
 
