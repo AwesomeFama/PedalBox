@@ -287,11 +287,14 @@ TUBED = {'Dunlop Cry Baby': [dict(), dict(Filter=0), dict(Filter=1)], 'Fulltone 
          'Soldano SLO-100': [dict(), {'OD gain': 1, 'OD master': 1, 'Presence': 1}, {'Channel': 0, 'Normal gain': .6, 'Normal master': .8}, {'Channel': 0, 'Crunch': 1, 'Bright': 1, 'Normal gain': 1}],
          'Mesa Dual Rectifier': [dict(), {'Mode': 0, 'Orange gain': .8, 'Orange master': .8}, {'Mode': 1}, {'Mode': 2, 'Orange gain': 1, 'Orange master': .8}, {'Mode': 3, 'Rectifier': 1, 'Red gain': 1, 'Red master': .8}],
          'Mesa Mark IIC+': [dict(), {'Volume': 1, 'Lead drive': 1, 'Lead master': 1, 'Master': 1}, {'Channel': 0, 'Volume': .7, 'Master': .8}, {'Power': 0, 'EQ': 0}, {'Bright': 1, 'Treble shift': 0, 'Bass shift': 1, 'Deep': 1, 'Lead bright': 1, '60 Hz': 1, '750 Hz': 0}],
+         'Hiwatt DR103': [dict(), {'Input': 2, 'Normal volume': .8, 'Brilliant volume': .8, 'Master volume': 1, 'Presence': 1}, {'Input': 0, 'Normal volume': 1, 'Bass': 1, 'Middle': 0}],
+         'Orange OR120': [dict(), {'Volume': 1, 'Boost': 1, 'Treble': .8}, {'FAC': 3, 'Volume': .8}, {'Input': 0, 'Volume': .7, 'Bass': .9}],
+         'Peavey 5150': [dict(), {'Lead pre': 1, 'Lead post': .8, 'Presence': 1, 'Resonance': 1}, {'Channel': 0, 'Rhythm pre': .6, 'Rhythm post': .8}, {'Channel': 0, 'Crunch': 1, 'Rhythm pre': 1, 'Rhythm post': .8}],
          'Trainwreck Express': [dict(), dict(Tubes=1), dict(Volume=1, Treble=.8, Presence=1), dict(Tubes=1, Volume=1, Bright=2), dict(Volume=.15)],
          'Sunn Model T': [dict(), dict(Brite=1, Normal=1, Bass=1, Mid=1, Treble=1, Volume=1, Presence=1), dict(Volume=.15, Presence=0)]}
 
 def tube_feed(n):                                                            # whole amps take ngspice over a minute for each second, so they play the chord alone
-    u = feed(SPANS[SPAN]); return u[int(1.1*SR):int(1.9*SR)] if n in ('Fender 5E3', 'Dumble ODS', 'Vox AC30', 'Marshall JCM800', 'Orange Rockerverb 50', 'Sunn Model T', 'Friedman BE-100', 'Trainwreck Express', 'Marshall 1959 Super Lead', 'Marshall JCM800 2204', 'Marshall 1962 Bluesbreaker', 'Marshall 100W Power Amp', 'Mesa Dual Rectifier Power Amp', 'Fender Twin Reverb Power Amp', 'Diezel VH4 Power Amp', 'Vox AC30-6 Top Boost', 'Soldano SLO-100', 'Mesa Dual Rectifier', 'Mesa Mark IIC+') else u[SR:2*SR]
+    u = feed(SPANS[SPAN]); return u[int(1.1*SR):int(1.9*SR)] if n in ('Fender 5E3', 'Dumble ODS', 'Vox AC30', 'Marshall JCM800', 'Orange Rockerverb 50', 'Sunn Model T', 'Friedman BE-100', 'Trainwreck Express', 'Marshall 1959 Super Lead', 'Marshall JCM800 2204', 'Marshall 1962 Bluesbreaker', 'Marshall 100W Power Amp', 'Mesa Dual Rectifier Power Amp', 'Fender Twin Reverb Power Amp', 'Diezel VH4 Power Amp', 'Vox AC30-6 Top Boost', 'Soldano SLO-100', 'Mesa Dual Rectifier', 'Mesa Mark IIC+', 'Hiwatt DR103', 'Orange OR120', 'Peavey 5150') else u[SR:2*SR]
 
 SHUNT = [('Marshall JCM800', 0), ('Marshall JCM800', 1), ('Marshall JCM800', 2), ('Fender 5E3', 1), ('Fender 5E3', 2), ('Dumble ODS', 1), ('Dumble ODS', 2), ('Vox AC30', 1), ('Orange Rockerverb 50', 1), ('Orange Rockerverb 50', 2), ('Orange Rockerverb 50', 3), ('Orange Rockerverb 50', 4), ('Friedman BE-100', 1), *((n, i) for n, l in (('Trainwreck Express', 5), ('Marshall 1959 Super Lead', 4), ('Marshall JCM800 2204', 4), ('Marshall 1962 Bluesbreaker', 5), ('Marshall 100W Power Amp', 4), ('Mesa Dual Rectifier Power Amp', 4), ('Fender Twin Reverb Power Amp', 4), ('Diezel VH4 Power Amp', 6)) for i in range(l))]   # here ngspice stops (timestep too small) without 0.1 pF from each node to ground
 
@@ -309,7 +312,7 @@ def still(n):
     if t == s: return f
     OUT.mkdir(parents=True, exist_ok=True); g = OUT/f'still {n}.txt'; g.write_text(t, encoding='utf-8'); return g
 
-GEAR = 'Vox AC30-6 Top Boost', 'Soldano SLO-100', 'Mesa Dual Rectifier', 'Mesa Mark IIC+'   # with trap ngspice stops at the AC30 with everything full, and takes over 40 minutes for some settings that take 3 so
+GEAR = 'Vox AC30-6 Top Boost', 'Soldano SLO-100', 'Mesa Dual Rectifier', 'Mesa Mark IIC+', 'Hiwatt DR103', 'Orange OR120', 'Peavey 5150'   # with trap ngspice stops at the AC30 with everything full, and takes over 40 minutes for some settings that take 3 so
 
 def tube_truth(a):
     n, k = a; f = netlist(n); d = native(f, **k) if f.suffix == '.cir' else deck(f, **k, **load(n))
@@ -317,6 +320,7 @@ def tube_truth(a):
     if n == 'Orange Rockerverb 50' and k == {'Channel': 0}: d[1] = d[1].replace('reltol=1e-4', 'reltol=2e-4')   # and here with 1e-4
     if (n, TUBED[n].index(k)) in [('Marshall 100W Power Amp', 1), ('Trainwreck Express', 0), ('Marshall JCM800 2204', 1), ('Diezel VH4 Power Amp', 5)]: d[1] = '.options reltol=1e-4 abstol=1e-9 vntol=1e-6 itl4=200 method=gear cshunt=1e-13'   # trap crawls here
     if n in GEAR: d[1] = '.options reltol=1e-4 abstol=1e-9 vntol=1e-6 itl4=200 method=gear cshunt=1e-13'
+    if 'FAC' in k: d[1] += ' rshunt=1e12'                              # the OR120's bass cut: nodes with capacitors only
     return kept('box_tube_'+(f.stem if f.suffix == '.cir' else n)+'_'+'_'.join(f'{q}{v}' for q, v in k.items()), tube_feed(n), d, step=2e-6, reltol=1e-4)
 
 def preamps():

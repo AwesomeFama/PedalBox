@@ -16,7 +16,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 
 | Category | Pedals | What goes in |
 |---|---|---|
-| Amps and preamps | 30 | anything that needs a cabinet after it |
+| Amps and preamps | 33 | anything that needs a cabinet after it |
 | Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 5 | compressors, wahs, EQs and envelope filters |
 | Delays and reverbs | 8 | echoes and reverbs |
@@ -33,7 +33,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 - The sides never mix. Each one is what the pedal gives in mono with that side's signal.
 - Chorus, phaser and tremolo swing in step on both sides, so they do not widen a mono signal.
-- It takes about 1.4 times the processor load of mono, 1.9 times at most. The heaviest in stereo, in % of one core as they start and with every knob full: the Mesa Mark IIC+ (42 and 58), the Friedman BE-100 (15 and 64), the Orange Rockerverb 50 (32 and 49, and 19 as it starts without its springs), the Roland JC-120 (34 and 40), the Soldano SLO-100 (32 and 38), the JCM800 (17 and 39), the Dumble ODS (17 and 38), the Trainwreck Express (25 and 31), the Uni-Vibe (30 and 30), the Mesa Dual Rectifier (24 and 26), the AC30 (20 and 27), the Sunn Model T (15 and 26), Muff-TS R4 (17 and 21) and the Desolate Fuzz (17 and 20). The Marshall 1959, 2204 and 1962 take 14 to 20 as they start, and up to 34 with every knob full and different playing on each side.
+- It takes about 1.4 times the processor load of mono, 1.9 times at most. The heaviest in stereo, in % of one core as they start and with every knob full: the Mesa Mark IIC+ (42 and 58), the Peavey 5150 (42 and 47), the Friedman BE-100 (15 and 64), the Orange Rockerverb 50 (32 and 49, and 19 as it starts without its springs), the Roland JC-120 (34 and 40), the Hiwatt DR103 (20 and 40), the Soldano SLO-100 (32 and 38), the JCM800 (17 and 39), the Dumble ODS (17 and 38), the Trainwreck Express (25 and 31), the Uni-Vibe (30 and 30), the Mesa Dual Rectifier (24 and 26), the AC30 (20 and 27), the Sunn Model T (15 and 26), Muff-TS R4 (17 and 21) and the Desolate Fuzz (17 and 20). The Marshall 1959, 2204 and 1962 take 14 to 20 as they start, and up to 34 with every knob full and different playing on each side.
 - **Muff-TS R4 and a whole amp fit on one track in stereo**, though REAPER runs a track's effects on one core. At 48 kHz with blocks of 128 samples, one after the other:
 
   | Muff-TS R4 into | Average, one core | Slowest block |
@@ -50,7 +50,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 **Click 2x at the bottom right for cleaner highs.** A pedal then works at twice its internal rate: 384 kHz instead of 192 in a 48 kHz project. Hard distortion makes overtones too high for any rate, and what does not fit folds back as harsh tones that are not in tune with the note. It is off at first, and works with every pedal.
 
 - With 2x the folded tones are 3 to 7 dB lower in the Trainwreck Express played hard, 5 to 7 dB in the JCM800, and 7 to 21 dB in the Silicon Bender (notes of 662 and 1249 Hz). On a clean sound there is next to nothing to hear.
-- It takes about twice the processor load; the Trainwreck Express only about 1.3 times. In stereo the Roland JC-120 takes about 61 % of a core with it and the Orange Rockerverb 50 about 57 %. With every knob full they have single blocks that take longer than they last, so they may crackle with small blocks. The Mesa Mark IIC+ takes about 73 % and the Soldano SLO-100 about 54 %. The Uni-Vibe takes about 54 % and the Sunn Model T about 29 %.
+- It takes about twice the processor load; the Trainwreck Express only about 1.3 times. In stereo the Roland JC-120 takes about 61 % of a core with it and the Orange Rockerverb 50 about 57 %. With every knob full they have single blocks that take longer than they last, so they may crackle with small blocks. The Peavey 5150 takes about 76 %, the Mesa Mark IIC+ about 73 % and the Soldano SLO-100 about 54 %. The Uni-Vibe takes about 54 % and the Sunn Model T about 29 %.
 - Switching starts the pedal afresh with a 20 ms fade. It cannot be automated.
 - The project remembers it, and it stays when you change pedal. Projects from before it open with it off.
 - The delay stays 31 samples. Only at 176.4 kHz and above it goes from none to 31, and the plugin asks the host to restart it for that.
@@ -207,8 +207,8 @@ A speaker's impedance rises at its resonance and in the treble, and a tube amp g
 | | 80–125 Hz | 250–1000 Hz | 2–4 kHz | 4–10 kHz |
 |---|---|---|---|---|
 | Without feedback: 5E3, 5E3 Iron, both AC30s, Dual Rectifier | +5 to +7 dB | -1 dB | +2 to +3 dB | +6 to +7 dB |
-| Rockerverb, BE-100, Super Lead, JCM800s, Trainwreck, Dumble, SLO-100, Mark IIC+ | +3 to +6 dB | -0.5 dB | +1 to +3 dB | +1.5 to +5 dB |
-| Bluesbreaker, Sunn | +1.5 dB | 0 dB | +1 dB | +2 dB |
+| Rockerverb, BE-100, Super Lead, JCM800s, Trainwreck, Dumble, SLO-100, Mark IIC+, OR120, 5150 | +2.5 to +7 dB | -0.5 dB | +1 to +3 dB | +1.5 to +5 dB |
+| Bluesbreaker, Sunn, DR103 | +1 to +1.5 dB | 0 dB | +0.5 to +1 dB | +0.5 to +2 dB |
 
 - **Pick Resistor if the impulse response was recorded through a tube amp.** Such a recording holds the same lift already, and it would count twice. One made with a solid-state amp does not. Neither holds what the amp's clipping does with it.
 - **Estimated:** the impedance itself: 6.7 ohm of voice coil, 0.6 mH with losses, and a resonance at 95 Hz that reaches five times the nominal value. The coil's resistance is that of an [8 ohm Celestion G12M](https://celestion.com/), the height of the peak that of [Aiken's reactive load](https://aikenamps.com/index.php/designing-a-reactive-speaker-load-emulator). No speaker was measured.
@@ -674,6 +674,67 @@ Rhythm with Master full gives 71 W at 1 kHz up to 5 % distortion, where Mesa rat
 - **The EQ bands are not where their names say.** The parts as drawn put them at 77, 372, 980, 1576 and 4823 Hz.
 - **Left out:** the reverb. The effects loop has nothing in it.
 - **Estimated, because the drawing does not say:** the output transformer (4k), how much the supply sags, two resistors that feed the bias (220k, chosen for the voltages on the drawing), the coupling out of the EQ, the wiring's capacitance and the tapers of the knobs.
+- It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
+
+## Hiwatt DR103
+
+[This whole amp](pedals/Amps%20and%20preamps/Hiwatt%20DR103/pedal.txt) is the Custom 100, from [Hiwatt's own drawings](https://el34world.com/charts/Schematics/files/Hiwatt/Hiwatt_100w_dr103.pdf): the preamp of July 1979, the output stage and supply of 1994 and 1995. ECC83s and four EL34s into 8 ohm.
+
+**Input** picks the channel: Normal, Brilliant, or Linked, as with a cable between the two. Both volumes always work, as in the amp. **Master volume** comes after the tone controls.
+
+It gives 119 W at 1 kHz up to 5 % distortion, and 161 to 187 W driven hard. The processor load is about 15 / 20 % (mono / stereo) as it starts, and 30 / 40 % with every knob full.
+
+| Setting | Error against ngspice | Worst 1/3-octave band |
+|---|---|---|
+| Brilliant (as it starts) | under 0.0001 % | 0.06 dB |
+| Linked, both volumes 0.8, Master and Presence full | 0.03 % | 0.05 dB |
+| Normal, volume and Bass full, Middle at 0 | 0.0003 % | 0.02 dB |
+
+- The errors and powers of this amp and the next two are with Load on Resistor. The error is that of the solver. It says nothing about how well the drawing or the tube models match a real amp.
+- **It hardly minds the speaker**, because of its strong feedback: with the knobs as they start, Speaker changes no band by more than 1 dB.
+- **V1 and V2 idle at about 230 and 170 V, where the drawing says 160 and 140.** Its own resistors do not allow that, so it is taken as read with a meter that loads the circuit.
+- **Estimated, because the drawings do not say:** the output transformer (1.75k, as [hiwatt.org](https://www.hiwatt.org/tech.html) has it) and how much the supply sags. The bias is -43.4 V, for 35 mA in each EL34. At the -38 V drawn, this model of an EL34 idles above what the tube may take.
+- It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
+
+## Orange OR120
+
+[This whole amp](pedals/Amps%20and%20preamps/Orange%20OR120/pedal.txt) is the Graphic MkII, from [the American importer's drawing](https://el34world.com/charts/Schematics/files/Orange/Orange_mkii1974.pdf) of January 1974, compared with [Orange's own of 1973](https://el34world.com/charts/Schematics/files/Orange/Orange_mkii1973.pdf). ECC83s and four EL34s into 8 ohm.
+
+- **FAC** cuts the bass in six steps: 1 is full, 6 is thin.
+- **Boost** lifts the treble after Volume. Some panels call it HF Drive.
+- **Input** Low is the jack that takes half of the guitar's voltage.
+
+With Volume full it gives 108 W at 1 kHz up to 5 % distortion, and about 150 W driven hard. The processor load is about 9 / 11 % as it starts, and 14 / 20 % with every knob full.
+
+| Setting | Error against ngspice | Worst 1/3-octave band |
+|---|---|---|
+| High input, FAC 1 (as it starts) | under 0.0001 % | 0.01 dB |
+| Volume and Boost full, Treble 0.8 | 0.001 % | 0.10 dB |
+| FAC 4, Volume 0.8 | 0.0001 % | 0.04 dB |
+| Low input, Volume 0.7, Bass 0.9 | 0.0002 % | 0.01 dB |
+
+- **Estimated, because the drawings do not say:** the output transformer and how much the supply sags. No figure for the transformer turned up, so 2k was chosen, which gives the most power before it clips. The bias is -45.5 V, for 37 mA in each EL34. At the -37 V drawn, this model idles above what the tube may take.
+- It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
+
+## Peavey 5150
+
+[This whole amp](pedals/Amps%20and%20preamps/Peavey%205150/pedal.txt) is the 120 W head of 1992, from [Peavey's own drawing](https://el34world.com/charts/Schematics/files/Peavey/Peavey_van_halen_120_preamp.pdf) of the preamp and [that of the output stage](https://el34world.com/charts/Schematics/files/Peavey/Peavey_evh5150.pdf). 12AX7s and four 6L6GCs into 8 ohm.
+
+- **Channel** picks Lead or Rhythm. Each has its own pre and post, and they share the rest.
+- **Crunch** acts on Rhythm only. At 1 kHz Rhythm has 45 dB of gain, 68 with Crunch, and Lead 90.
+- **Resonance** lifts the bass in the power amp, as Presence does the treble.
+
+The power amp gives 130 W at 1 kHz at 8 % distortion, and 165 to 188 W driven hard. **It passes 5 % at only 13 W**, because its tubes idle so cold that they distort where one pair hands over to the other. The real amp is known for idling cold. The processor load is about 33 / 42 % as it starts, 27 / 36 % in Rhythm and 35 / 47 % with every knob full.
+
+| Setting | Error against ngspice | Worst 1/3-octave band |
+|---|---|---|
+| Lead (as it starts) | 0.002 % | 0.03 dB |
+| Lead, pre, Presence and Resonance full, post 0.8 | 0.009 % | 0.53 dB |
+| Rhythm, pre 0.6, post 0.8 | 0.001 % | 0.12 dB |
+| Rhythm, Crunch, pre full, post 0.8 | 0.004 % | 0.52 dB |
+
+- **Estimated, because the drawings do not say:** the output transformer (2.1k, as in [Tube Amp Doctor's replacement](https://www.tubeampdoctor.com/en/output-transformer-for-peavey-5150-5150-ii-6505-6505-6534)), the supply (480 V at idle, from repairers' reports) and how much it sags, the bias (-62 V, for 16 mA in each 6L6GC) and the wiring's capacitance, 10 to 60 pF at twelve points.
+- Later 5150s have other values here and there, and a Bright switch. The effects loop has nothing in it.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
 ## Roland JC-120

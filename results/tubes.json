@@ -665,6 +665,105 @@
   "worst_iterations": 11,
   "iterations": 2.223
  },
+ "Hiwatt DR103, start": {
+  "esr": 4.620494279096156e-07,
+  "band": 0.06380845609792336,
+  "load": 0.28686,
+  "ngspice_load": 180.3356867499997,
+  "stuck": 0,
+  "worst_iterations": 9,
+  "iterations": 1.181
+ },
+ "Hiwatt DR103, {'Input': 2, 'Normal volume': 0.8, 'Brilliant volume': 0.8, 'Master volume': 1, 'Presence': 1}": {
+  "esr": 0.00034332803602023156,
+  "band": 0.05244978821983271,
+  "load": 0.60001,
+  "ngspice_load": 363.1981302500003,
+  "stuck": 0,
+  "worst_iterations": 17,
+  "iterations": 2.276
+ },
+ "Hiwatt DR103, {'Input': 0, 'Normal volume': 1, 'Bass': 1, 'Middle': 0}": {
+  "esr": 3.1946137084836304e-06,
+  "band": 0.019458573610661528,
+  "load": 0.32918,
+  "ngspice_load": 191.44407937499977,
+  "stuck": 0,
+  "worst_iterations": 14,
+  "iterations": 1.253
+ },
+ "Orange OR120, start": {
+  "esr": 5.563667657719428e-07,
+  "band": 0.010501578162493752,
+  "load": 0.11879,
+  "ngspice_load": 110.28587075000019,
+  "stuck": 0,
+  "worst_iterations": 9,
+  "iterations": 1.293
+ },
+ "Orange OR120, {'Volume': 1, 'Boost': 1, 'Treble': 0.8}": {
+  "esr": 1.2850321520181514e-05,
+  "band": 0.10052961677067275,
+  "load": 0.15501,
+  "ngspice_load": 119.78977362500018,
+  "stuck": 0,
+  "worst_iterations": 12,
+  "iterations": 1.446
+ },
+ "Orange OR120, {'FAC': 3, 'Volume': 0.8}": {
+  "esr": 1.2417585188231278e-06,
+  "band": 0.03557603508432566,
+  "load": 0.14867,
+  "ngspice_load": 60.14529824999954,
+  "stuck": 0,
+  "worst_iterations": 10,
+  "iterations": 1.335
+ },
+ "Orange OR120, {'Input': 0, 'Volume': 0.7, 'Bass': 0.9}": {
+  "esr": 2.0776964975822885e-06,
+  "band": 0.012148326111063833,
+  "load": 0.13434,
+  "ngspice_load": 121.66050449999943,
+  "stuck": 0,
+  "worst_iterations": 9,
+  "iterations": 1.196
+ },
+ "Peavey 5150, start": {
+  "esr": 1.6065427204842207e-05,
+  "band": 0.02688570614308672,
+  "load": 0.47949,
+  "ngspice_load": 241.75829512499945,
+  "stuck": 0,
+  "worst_iterations": 13,
+  "iterations": 1.514
+ },
+ "Peavey 5150, {'Lead pre': 1, 'Lead post': 0.8, 'Presence': 1, 'Resonance': 1}": {
+  "esr": 8.54746745090352e-05,
+  "band": 0.5255299301732952,
+  "load": 0.48159,
+  "ngspice_load": 277.5491294999995,
+  "stuck": 0,
+  "worst_iterations": 15,
+  "iterations": 1.64
+ },
+ "Peavey 5150, {'Channel': 0, 'Rhythm pre': 0.6, 'Rhythm post': 0.8}": {
+  "esr": 9.59309285179001e-06,
+  "band": 0.12101559093127812,
+  "load": 0.42956,
+  "ngspice_load": 220.89868062499932,
+  "stuck": 0,
+  "worst_iterations": 13,
+  "iterations": 1.302
+ },
+ "Peavey 5150, {'Channel': 0, 'Crunch': 1, 'Rhythm pre': 1, 'Rhythm post': 0.8}": {
+  "esr": 4.350919486613833e-05,
+  "band": 0.5176921520769374,
+  "load": 0.54431,
+  "ngspice_load": 236.3942193750006,
+  "stuck": 0,
+  "worst_iterations": 13,
+  "iterations": 1.537
+ },
  "Trainwreck Express, start": {
   "esr": 0.00022748037238654766,
   "band": 0.04491915325037944,
