@@ -8,9 +8,9 @@ Practical reference for humans and AI agents optimizing Pedal Box circuits or th
 
 - **Method**: Nodal DK method with trapezoidal integration at ~192 kHz internal rate (`over * sampleRate`, or 2× with `twice`).
 - **Outer oversampling**: Polyphase Kaiser FIR (`hist`/`lowbuf`/`Filter`) runs once on `Circuit`, stepping one or more `Stage` solvers inside the 192 kHz loop.
-- **4-wide SIMD**: `V` ([src/vec.h](src/vec.h)) holds 4 doubles (AVX2 on x86-64, 2× `float64x2_t` on ARM64 NEON) — 4 devices in mono (`sides = 1`), or 2 devices × 2 channels in stereo (`sides = 2`).
-- **Sparse matrices**: `A`, `B`, `K`, and the cached inverse `S = (I - K*G)^-1` are packed into row strips (`Packed`: `a4`, `b4`, `k4`, `s4`) keeping only active columns.
-- **Cached inverse reuse**: When `n >= 8` active Newton unknowns, `Stage` caches `S` and solves subsequent steps via 1–3 matrix-vector rounds (`reuse<C>`) instead of dense Gaussian elimination.
+- **4-wide SIMD & stereo matvecs**: `V` ([src/vec.h](src/vec.h)) holds 4 doubles (AVX2 on x86-64, 2× `float64x2_t` on ARM64 NEON) — 4 devices in mono (`sides = 1`), or 2 devices × 2 channels in stereo (`sides = 2`). `A`, `B`, and `K` are read once per row for both stereo channels (`TWICE = true`, `weave`/`weaveAdd`), halving stereo matrix memory and bandwidth.
+- **Sparse matrices**: `A`, `B`, `K`, and the cached inverse `S = (I - K*G)^-1` are packed into row strips (`Packed`: `a4`, `b4`, `k4`, `s4`) keeping only active columns; `strideA` avoids 512-byte L1D set aliasing, and dense matrices exceeding 32 KB (`groups * cols > 1024`) stay strip-packed for L1D-contiguous streaming.
+- **Cached inverse reuse & fast elimination**: When `n >= 8` active Newton unknowns, `Stage` caches `S` and solves subsequent steps via 1–3 matrix-vector rounds (`reuse<C>`) instead of dense Gaussian elimination (backing off when `uses < 24` so `NP^2 * nv` inversions amortize). `Stage::quick()` validates pivot growth against the row infinity norm `max(1, max_c |J[r, c]|)` so high-gain pentode cascades don't fall back unnecessarily to scalar `careful()`.
 
 ---
 
@@ -38,6 +38,9 @@ Do not duplicate these in netlists — they apply automatically to every existin
   - On heavy circuits (`totNP >= 18`) that don't already split cleanly, identifies a minimal set of grounded `>= 20 µF` power-supply filter rails (strictly excluding signal, grid/gate, cathode/emitter, pot-wiper, and internal `.subckt` nodes) whose cut splits the circuit into `>= 2` heavy nonlinear stages.
   - Keeps filter caps and shunt loads (e.g. `CC`, `RREV`) on the supply-feeding stage, passes live rail voltage downstream, and feeds exact drawn branch current back into the rail node (1-sample = 5.2 µs lag at 192 kHz, preserving live sag).
   - Converges cyclic DC equilibrium via damped fixed-point iteration in `Circuit::rest()` (zero startup transient).
+- **Automatic impedance-verified coupling-capacitor partitioning**:
+  - On heavy monolithic circuits (`totNP >= 24`, single-output) without an ideal `E`/`G` split, checks coupling capacitors (`C`) separating `>= 4`-port subcircuits where the downstream node has no non-follower nonlinear load and small-signal `|Z_up(jw) / Z_dn(jw)| <= 0.08` across 20 Hz–20 kHz (both active and worst-case clipping).
+  - Splits unidirectionally across the coupling capacitor and stamps an exact AC-coupled passive shunt termination (`C_ser` + `G_sh || C_sh`) on the upstream node (zero DC bias shift, unconditionally stable) while keeping exact live current-load feedback on decoupled `>= 20 µF` B+ supply rails (e.g. `SVT`, `5150`, `Rockerverb 50`).
 
 ---
 

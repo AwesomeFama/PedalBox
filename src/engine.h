@@ -9,6 +9,7 @@
 #include <bit>
 #include <cctype>
 #include <cmath>
+#include <complex>
 #include <cstring>
 #include <deque>
 #include <filesystem>
@@ -944,6 +945,7 @@ public:
         Pickup guitar;
         vector<std::pair<string, double>> dcRails;
         vector<string> extNodes, extCurr, railLoads;
+        vector<std::tuple<string, double, double, double>> shuntLoads;     // AC-coupled passive shunt termination (node, C_ser, G_sh, C_sh)
         std::map<string, int> extTapNode, extTapBy;
         std::map<const Part*, vector<size_t>> optKeepCells;
         vector<SplitCell> splitCells;
@@ -976,6 +978,18 @@ public:
         };
         // Cloned ideal grounded DC rails
         for (const auto& [rn, rv_] : sp.dcRails) { const int k = node(rn); if (k >= 0) sources.push_back({k, -1, rv_, false}); }
+        // Passive AC-coupled shunt terminations for verified low-Z -> high-Z coupling-capacitor cuts (zero DC shift)
+        for (size_t si = 0; si < sp.shuntLoads.size(); si++) {
+            const auto& [sn, cSer, gSh, cSh] = sp.shuntLoads[si];
+            const int k = node(sn); if (k < 0) continue;
+            if (gSh > 1e-12 && cSer > 0) {
+                const int m = inner("$shunt." + std::to_string(si));
+                cap(k, m, cSer); fixed.push_back({m, -1, gSh}); if (cSh > 1e-15) cap(m, -1, cSh);
+            } else if (cSh > 1e-15) {
+                const double cEff = cSer > 0 ? (cSer * cSh) / (cSer + cSh) : cSh;
+                cap(k, -1, cEff);
+            }
+        }
         // External voltage bridges (same-step known sources from upstream stages)
         for (const string& en : sp.extNodes) { const int k = node(en); extSrc.push_back((int)sources.size()); sources.push_back({k, -1, 0, false}); }
         // External current bridges (same-step known V(proxy, 0) = I_up(t) for F parts)
@@ -1207,9 +1221,9 @@ public:
             if (isLamp) optExports.push_back({true, optDrvBulb.at(q), -1, -1});
             else { const int di = optDrvLedDev.at(q); optExports.push_back({false, -1, di, slot[devices[di].port]}); }
         }
-        rowsA = nv*W+NX+1+NT+two; strideA = (rowsA+3)&~3; colsA = NX+2+NF; strideB = ((NX+1+NT+two)*C+3)&~3;
+        rowsA = nv*W+NX+1+NT+two; strideA = (rowsA+3)&~3; if ((strideA&63) == 0) strideA += 4; colsA = NX+2+NF; strideB = (NX+1+NT+two+3)&~3; kGroups = C == 2 ? (2*nv+3)/4 : nv;
         for (int k = 0; k < nv*W; k++) portOff[k] = portAt[k]*4*nv;
-        A.size(strideA*colsA); B.size(strideB*NP); K.size(4*nv*NP); a4.size(strideA/4, colsA); b4.size(strideB/4, NP); k4.size(nv, NP); s4.size(nv, NP); state.size((NX+2+NF)*C);
+        A.size(strideA*colsA); B.size(strideB*NP); K.size(4*nv*NP); a4.size(strideA/4, colsA); b4.size(strideB/4, NP); k4.size(kGroups, NP); s4.size(nv, NP); state.size((NX+2+NF)*C);
         run = C == 1 ? &Stage::step<1> : &Stage::step<2>;
         auto set = [&](V* x, int r, double a) { for (int s = 0; s < C; s++) ((double*)x)[slot[r]*C+s] = a; };
         for (const Device& d : devices) for (int r = d.port; r < d.port+d.size(); r++) {
@@ -1322,12 +1336,16 @@ private:
                 Strip& p = strips[k]; std::array<uint64_t, 4> all = {}; for (int g = 0; g < p.rows; g++) for (int w = 0; w < 4; w++) all[w] |= used[p.from+g][w]; p.at = at; p.to = to; p.count = 0;
                 for (int c = 0; c < cols; c++) if (all[c>>6]>>(c&63)&1) { xcol[to] = column[to] = c; to++; p.count++; at += p.rows; }
             }
-            full = !once && at > .85*groups*cols;
+            full = !once && (size_t)groups*cols <= 1024 && at > .85*groups*cols;
         }
         void remap(const int* to) { for (int k = 0; k < count; k++) for (int j = 0; j < strips[k].count; j++) xcol[strips[k].to+j] = to[column[strips[k].to+j]]; }
         void fill(const double* m) {
             if (full) return; const int stride = 4*groups; V* to = x.data();
             for (int k = 0; k < count; k++) { const Strip& p = strips[k]; const int* c = column.data()+p.to; for (int j = 0; j < p.count; j++) { const double* from = m+c[j]*stride+4*p.from; for (int g = 0; g < p.rows; g++) *to++ = V::any(from+4*g); } }
+        }
+        void fillHalf(const double* m, int srcStride) {
+            V* to = x.data();
+            for (int k = 0; k < count; k++) { const Strip& p = strips[k]; const int* c = column.data()+p.to; for (int j = 0; j < p.count; j++) { const double* col = m+c[j]*srcStride; for (int g = 0; g < p.rows; g++) { const int r = 8*(p.from+g); alignas(32) double t[4] = {r < srcStride ? col[r] : 0., r+2 < srcStride ? col[r+2] : 0., r+4 < srcStride ? col[r+4] : 0., r+6 < srcStride ? col[r+6] : 0.}; *to++ = V::load(t); } } }
         }
         void shape(const Packed& o) { count = o.count; full = o.full; std::copy(o.strips.begin(), o.strips.begin()+count, strips.begin()); std::copy(o.column.begin(), o.column.end(), column.begin()); std::copy(o.xcol.begin(), o.xcol.end(), xcol.begin()); }   // the same cut, for other numbers
     };
@@ -1336,7 +1354,7 @@ private:
     // Branches at rest are worked into a second set (1), so a move costs no more than the branches that move. In the middle no branch is far from any of its values in the direction that would cost digits.
     struct Ease { Matrix A, B, K, P, A1, B1, K1, P1; vector<double> Q, Q1, off; vector<int> moving, still, every; vector<char> moves; Packed a, b, k; bool fresh = true; } ease;   // off: conductances, less those in the middle; a, b, k: how to cut the matrices so that it holds wherever the knobs stand
     bool calmed = false; vector<Link> halves; vector<int> halfOf; vector<V> share;              // the branches, with their conductance in the middle; twice their pot, plus one for its lower half
-    Matrix A, B, K, state; Packed a4, b4, k4; int nodes = 0, outs[2] = {}, rowsA, strideA, colsA, strideB; bool two = false;   // outs: the nodes heard, the second only if there are two
+    Matrix A, B, K, state; Packed a4, b4, k4; int nodes = 0, outs[2] = {}, rowsA, strideA, colsA, strideB, kGroups = 0; bool two = false;   // outs: the nodes heard, the second only if there are two
     // What moves by itself on every side: photocells, the filaments that light them, and the friction in cores
     struct Bulb { Filament wire; Device* device; int lane; }; vector<Bulb> bulbs; struct Glow { Cell cell; Device* device; int lane, bulb, extOpt = -1; bool extLamp = false; int side = 0; }; struct Drag { int port, lane; std::unique_ptr<Friction> friction; }; vector<Glow> glows; vector<Drag> drags;
     vector<Bipolars> bipolars; vector<Jfets> jfets; vector<Mosfets> mosfets; vector<Twins> twins; vector<Diodes> diodes; vector<Triodes> triodes; vector<Korens> korens; vector<Pentodes> pentodes; vector<Amplifiers> amplifiers; vector<Others> lone, pairs; std::deque<PowTab> powTabs;
@@ -1352,7 +1370,7 @@ private:
     V reach[MAXP], sharp[MAXP], lead[MAXP], steady[MAXP], idle[MAXP], both[MAXP], sink[MAXP], top[MAXP], tight[MAXP], far[MAXP], mirror[MAXP], offCut[MAXP];
     struct Row { const V* w; int16_t from, count, on; };
     alignas(32) double KU[MAXP*(4*MAXP)], J[(MAXP+1)*(2*MAXP+4)+4], S[MAXP*(4*MAXP)]; Packed s4; int sSlot[MAXP] = {}, nS = 0; bool ready = false; int uses = 0, lull = 0, pause = 0;   // the kept inverse minus identity; its nonzero columns; how often it served
-    alignas(32) double room[4*MAXP+2*(MAXX+2*MAXF+8)], nextBuf[2*(MAXX+2*MAXF+12)], deltaBuf[4*MAXP], leapBuf[4*MAXP], goneBuf[4*MAXP], fBuf[4*MAXP+4], baseBuf[4*MAXP], rBuf[4*MAXP];
+    alignas(32) double room[4*MAXP+2*(MAXX+2*MAXF+8)], nextBuf[2*(MAXX+2*MAXF+12)], deltaBuf[4*MAXP+8], leapBuf[4*MAXP], goneBuf[4*MAXP], fBuf[4*MAXP+8], baseBuf[4*MAXP+8], rBuf[4*MAXP+8];
     alignas(32) V nowBuf[MAXP]; Row rowsBuf[3][MAXP];
     void (Stage::*run)(const double*, double*) = nullptr;
 
@@ -1618,7 +1636,7 @@ private:
             a[NX] = outs[0] >= 0 ? rhs[outs[0]*all+c] : 0.; for (int r = 0; r < NT; r++) a[NX+1+r] = pick(taps[r], c); if (two) a[NX+1+NT] = outs[1] >= 0 ? rhs[outs[1]*all+c] : 0.;
         };
         auto put = [&](double* m, int r, double x) { for (int s = 0; s < C; s++) m[r*C+s] = x; };
-        auto inB = [&](double* b, int c) { for (int r = 0; r < NX; r++) put(b, r, sign(r)*2*gc[r]*volt(r, c)); put(b, NX, outs[0] >= 0 ? rhs[outs[0]*all+c] : 0.); for (int r = 0; r < NT; r++) put(b, NX+1+r, pick(taps[r], c)); if (two) put(b, NX+1+NT, outs[1] >= 0 ? rhs[outs[1]*all+c] : 0.); };
+        auto inB = [&](double* b, int c) { for (int r = 0; r < NX; r++) b[r] = sign(r)*2*gc[r]*volt(r, c); b[NX] = outs[0] >= 0 ? rhs[outs[0]*all+c] : 0.; for (int r = 0; r < NT; r++) b[NX+1+r] = pick(taps[r], c); if (two) b[NX+1+NT] = outs[1] >= 0 ? rhs[outs[1]*all+c] : 0.; };
         auto inK = [&](double* k, int c) { for (int r = 0; r < NP; r++) put(k, slot[r], pick(ports[r], c)); };
         for (auto [x, n] : {std::pair(&e.A, strideA*colsA), {&e.B, strideB*NP}, {&e.K, 4*nv*NP}, {&e.P, tall*R}}) x->size(n);
         e.A1 = e.A; e.B1 = e.B; e.K1 = e.K; e.P1 = e.P; e.Q.assign(R*wide, 0); e.Q1 = e.Q; e.off.assign(R, 0); e.moves.assign(R, 0); e.moving.clear(); e.moving.reserve(R); e.still.clear(); e.still.reserve(R); e.every.resize(R); for (int j = 0; j < R; j++) e.every[j] = j; e.fresh = true;
@@ -1630,15 +1648,21 @@ private:
             for (int c = 0; c < cols; c++) for (int r = 0; r < rows; r++) { double& y = x[c*rows+r]; y = std::abs(y); for (int j = 0; j < R; j++) { const double* q = &e.Q[j*wide]; y += std::abs(e.P[j*tall+at+r]*q[col+c])/std::max(std::abs(q[colsA+NP+j]), 1e-3); } }
         };
         most(a, colsA, strideA, 0, 0); most(b, NP, strideB, strideA, colsA); most(k, NP, 4*nv, strideA+strideB, colsA);
-        e.a.size(strideA/4, colsA); e.b.size(strideB/4, NP); e.k.size(nv, NP); pack(e.a, e.b, e.k, a.data(), b.data(), k.data(), .01, false); for (Packed* p : {&e.a, &e.b, &e.k}) p->x = {};
+        e.a.size(strideA/4, colsA); e.b.size(strideB/4, NP); e.k.size(kGroups, NP); pack(e.a, e.b, e.k, a.data(), b.data(), k.data(), .01, false); for (Packed* p : {&e.a, &e.b, &e.k}) p->x = {};
     }
     // Worked out afresh from the middle, with every branch at once, so that the sound depends on where the knobs stand and not on how they came there.
     void tighten() { divide(ease.every, ease.Q); take(A, B, K, ease.A, ease.B, ease.K, ease.every, ease.P); bounds(); pack(a4, b4, k4, A.data(), B.data(), K.data(), 1); for (int j : ease.moving) ease.moves[j] = 0; ease.moving.clear(); }
     void pack(Packed& a, Packed& b, Packed& k, const double* A, const double* B, const double* K, double part, bool fill = true) {
         const int C = sides, first = nv*4/C; auto one = [](int) { return 1.; }; auto size = [&](int r) { return r >= 0 && r < NX ? gc[r] : 1.; };   // the state of a capacitor is a current: what it takes to move it by a volt
-        a.plan(A, C == 2, part*1e-12, [&](int r) { return size(r-first); }, [&](int c) { return size(c-2); }); b.plan(B, false, part*1e-10, [&](int r) { return size(r/C); }, one); k.plan(K, false, part*1e-10, one, one);
+        a.plan(A, C == 2, part*1e-12, [&](int r) { return size(r-first); }, [&](int c) { return size(c-2); });
+        b.plan(B, C == 2, part*1e-10, [&](int r) { return size(r); }, one);
+        if (C == 2) {
+            const int st = 4*kGroups; vector<double> Kh((size_t)st*NP, 0.);
+            for (int c = 0; c < NP; c++) for (int r = 0; r < 2*nv; r++) Kh[c*st+r] = K[c*4*nv+2*r];
+            k.plan(Kh.data(), true, part*1e-10, one, one);
+        } else k.plan(K, false, part*1e-10, one, one);
         b.remap(slot); k.remap(slot);
-        if (fill) { a.fill(A); b.fill(B); k.fill(K); }
+        if (fill) { a.fill(A); b.fill(B); if (C == 2) k.fillHalf(K, 4*nv); else k.fill(K); }
     }
     // Leaves in rhs, for every branch of the set, how much of its P each column takes away.
     void divide(const vector<int>& set, const vector<double>& Q) {
@@ -1673,7 +1697,7 @@ private:
             }
             a4.shape(e.a); b4.shape(e.b); k4.shape(e.k);
         }
-        divide(e.moving, e.Q1); take(A, B, K, e.A1, e.B1, e.K1, e.moving, e.P1); a4.fill(A.data()); b4.fill(B.data()); k4.fill(K.data()); bounds(); return true;
+        divide(e.moving, e.Q1); take(A, B, K, e.A1, e.B1, e.K1, e.moving, e.P1); a4.fill(A.data()); b4.fill(B.data()); if (sides == 2) k4.fillHalf(K.data(), 4*nv); else k4.fill(K.data()); bounds(); return true;
     }
     void bounds() {
         const int C = sides, first = nv*4/C; for (int k = 0; k < NF; k++) for (int s = 0; s < sides; s++) for (Logic& l : logic[s]) if (l.self >= 0 && l.source == known[k]) l.slope = A.data()[(2+NX+k)*strideA+first+NX+1+l.self];
@@ -1751,13 +1775,17 @@ private:
                     if constexpr (R > 1) { c = fma(m[1], u, c); d = fma(m[1], v, d); }
                     if constexpr (R > 2) { e = fma(m[2], u, e); f = fma(m[2], v, f); }
                 }
-                y += 8*p.from; weave(a+g, b+h, y); if constexpr (R > 1) weave(c+i, d+j, y+8); if constexpr (R > 2) weave(e+k, f+l, y+16);
+                y += 8*p.from;
+                if constexpr (ADD) { base += 8*p.from; weaveAdd(a+g, b+h, base, y); if constexpr (R > 1) weaveAdd(c+i, d+j, base+8, y+8); if constexpr (R > 2) weaveAdd(e+k, f+l, base+16, y+16); }
+                else { weave(a+g, b+h, y); if constexpr (R > 1) weave(c+i, d+j, y+8); if constexpr (R > 2) weave(e+k, f+l, y+16); }
             } else {
                 for (; column < to; column++, m += R) {
                     const V u = x[2**column], v = x[2**column+1]; a = fma(m[0], u, a); b = fma(m[0], v, b); c = fma(m[1], u, c); d = fma(m[1], v, d); e = fma(m[2], u, e); f = fma(m[2], v, f);
                     g = fma(m[3], u, g); h = fma(m[3], v, h); if constexpr (R > 4) { i = fma(m[4], u, i); j = fma(m[4], v, j); } if constexpr (R > 5) { k = fma(m[5], u, k); l = fma(m[5], v, l); }
                 }
-                y += 8*p.from; weave(a, b, y); weave(c, d, y+8); weave(e, f, y+16); weave(g, h, y+24); if constexpr (R > 4) weave(i, j, y+32); if constexpr (R > 5) weave(k, l, y+40);
+                y += 8*p.from;
+                if constexpr (ADD) { base += 8*p.from; weaveAdd(a, b, base, y); weaveAdd(c, d, base+8, y+8); weaveAdd(e, f, base+16, y+16); weaveAdd(g, h, base+24, y+24); if constexpr (R > 4) weaveAdd(i, j, base+32, y+32); if constexpr (R > 5) weaveAdd(k, l, base+40, y+40); }
+                else { weave(a, b, y); weave(c, d, y+8); weave(e, f, y+16); weave(g, h, y+24); if constexpr (R > 4) weave(i, j, y+32); if constexpr (R > 5) weave(k, l, y+40); }
             }
         } else {
             for (; column+1 < to; column += 2, m += 2*R) {
@@ -1810,7 +1838,7 @@ private:
         double was = most(big);
         for (int n = 0; n < ROUNDS; n++) {
             each([&](auto& p) { p.slope(dv, now); }); const double* xk = (const double*)now; if (k4.full) { gather<C>(xk, c); xk = c; }
-            for (int g = 0; g < nv; g++) (V::load(f+4*g)-dv[g]).store(r+4*g); mul<C>(k4, K.data(), xk, r, r);
+            for (int g = 0; g < nv; g++) (V::load(f+4*g)-dv[g]).store(r+4*g); mul<C, C == 2>(k4, K.data(), xk, r, r);
             applyS<C>(r, r); big = 0.; for (int g = 0; g < nv; g++) { const V e = V::load(r+4*g); big = vmax(big, vabs(e)*sharp[g]); dv[g] = dv[g]+e; }
             const double m = most(big); if (m < 1e-6) return true; if (!(m < .3*was)) return false; if (m*m < REST*was) return true; was = m;   // each round shrinks it by as much as the last one did
         }
@@ -1872,8 +1900,8 @@ private:
         alignas(32) double c[MAXP*C+4]; double *f = fBuf, *base = baseBuf; const double* now = (const double*)i;
         if (k4.full) { gather<C>(now, c); now = c; }
         for (int g = 0; g < nv; g++) (p[g]-v[g]).store(base+4*g);
-        mul<C>(k4, k0, now, base, f);
-        if (ready && !slow && !floating) { if (reuse<C>(f, dv)) { uses++; return; } ready = false; pause = uses < 8 ? std::min(2*pause+8, 1024) : 0; lull = pause; }
+        mul<C, C == 2>(k4, k0, now, base, f);
+        if (ready && !slow && !floating) { if (reuse<C>(f, dv)) { uses++; return; } ready = false; pause = uses < 24 ? std::min(2*pause+16, 1024) : 0; lull = pause; }
         double *KUd = KU, *Jd = J, *Sd = S;
         Take<C> take{reach, portOff, k0, KUd, rows, have, ku, n, wide4, small};
         eachOnes(take); eachTwos(take); for (const Pentodes& o : pentodes) o.threes(take);
@@ -1969,7 +1997,7 @@ private:
     template<int... N> static void sizes(std::integer_sequence<int, N...>) { ((quick1[N+1] = &Stage::quick<1, N+1>, quick2[N+1] = &Stage::quick<2, N+1>), ...); }
     template<int C, int N> static bool quick(double* J, double* x) {
         constexpr int st = (N*C+3)&~3; alignas(32) double l[2][st+4]; V turn[MAXP/2+1][4]; V size[st/4]; const V half = mask(12);
-        alignas(32) double own[st+4]; for (int r = 0; r < st; r++) own[r] = 1; for (int c = 0; c < N; c++) for (int k = 0; k < C; k++) own[c*C+k] += std::abs(J[c*st+c*C+k]);
+        V own[st/4]; for (int r = 0; r < st/4; r++) own[r] = 1.; for (int c = 0; c < N; c++) { const double* q = J+c*st; for (int r = 0; r < st/4; r++) own[r] = vmax(own[r], vabs(V::load(q+4*r))); }
         for (int c = 0; c+1 < N; c += 2) {
             const double *s = J+c*st, *t = s+st; const V a = wide<C>(s+c*C), b = wide<C>(t+c*C), d = wide<C>(s+(c+1)*C), e = wide<C>(t+(c+1)*C);
             V m;
@@ -1991,7 +2019,7 @@ private:
             for (; k <= N; k++) { double* q = J+k*st; const V g = wide<C>(q+c*C), h = wide<C>(q+(c+1)*C); if (k < N) { most = vmax(most, vabs(g)); more = vmax(more, vabs(h)); } for (int r = from; r < st; r += 4) fnma(h, V::load(l[1]+r), fnma(g, V::load(l[0]+r), V::load(q+r))).store(q+r); }
             for (int r = from; r < st; r += 4) size[r/4] = fma(vabs(V::load(l[0]+r)), most, fma(vabs(V::load(l[1]+r)), more, size[r/4]));
         }
-        V fine = less(0., 1.); for (int r = 0; r < st; r += 4) fine = fine&less(size[r/4], V(1e6)*V::load(own+r));
+        V fine = less(0., 1.); for (int r = 0; r < st/4; r++) fine = fine&less(size[r], V(1e6)*own[r]);
         if (bits(fine) != 15) return false;                     // also when it is no number at all
         double* b = J+N*st; int c = N;
         auto put = [&](int k, V t) { storeLow<C>(x+k*C, t); };
@@ -2020,10 +2048,10 @@ private:
     // An output tube whose plate is pulled down to its cathode by the transformer, with feedback around it: now and then Newton's method goes round in circles there and never settles.
     // Then the sample starts again from the last one, where all is solved, and goes to the new one in steps small enough for the method. p: what the circuit gives without the junctions. Returns the iterations.
     template<int C> int creep(const V* p, V* dv, bool& done) {
-        alignas(32) V away[MAXP], to[MAXP], from[MAXP]; int all = 0; const double small = floating ? 0 : 1e-6;
+        alignas(32) V away[MAXP+2], to[MAXP+2], from[MAXP+2]; int all = 0; const double small = floating ? 0 : 1e-6;
         auto residual = [&](const V* t, V* r) {
             alignas(32) double c[MAXP*C+4]; const double* now = (const double*)i; if (k4.full) { gather<C>(now, c); now = c; }
-            alignas(32) V base[MAXP]; for (int g = 0; g < nv; g++) base[g] = t[g]-v[g]; mul<C>(k4, K.data(), now, (double*)base, (double*)r);
+            alignas(32) V base[MAXP+2]; for (int g = 0; g < nv; g++) base[g] = t[g]-v[g]; mul<C, C == 2>(k4, K.data(), now, (double*)base, (double*)r);
         };
         for (int g = 0; g < nv; g++) from[g] = v[g] = vold[g]; junctions(); residual(p, away);      // so much is missing at the start
         double at = 0, stride = .25;
@@ -2108,7 +2136,7 @@ private:
         lastIter = n; lastStuck = !done; lastFlipped = 0; steps++; iterations += n; worst = std::max(worst, n); stuck += !done;
         each([&](auto& p) { p.carry(dv, i, q); });                         // the last step was tiny: carry currents and charges along their slopes
         const double* now = (const double*)i; alignas(32) double c[MAXP*C+4]; const double* xb = now; if (b4.full) { gather<C>(now, c); xb = c; }
-        mul<C>(b4, B.data(), xb, room+4*nv, next); lastNext = next;
+        mul<C, C == 2>(b4, B.data(), xb, room+4*nv, next); lastNext = next;
         if (slow) for (int k = 0; k < NX*C; k++) { last[k] = (next[k]-x[2*C+k])/2; x[2*C+k] = (next[k]+x[2*C+k])/2; }   // backward Euler, with matrices for twice the time
         else { if (flips) memcpy(last, x+2*C, NX*C*sizeof(double)); memcpy(x+2*C, next, NX*C*sizeof(double)); }
         if (outs[0] >= 0) for (int s = 0; s < C; s++) out[s] = next[NX*C+s]; if (two && outs[1] >= 0) out[1] = next[(NX+1+NT)*C+C-1];
@@ -2278,7 +2306,7 @@ public:
         if (nOut == "0" || (two && nRight == "0")) throw Error("the output is grounded");
 
         bool partitioned = false;
-        try { partitioned = buildPartitioned(p, parts, alias, knobs, guitar, nIn, nOut, nRight, {}); } catch (...) { partitioned = false; }
+        try { partitioned = buildPartitioned(p, parts, alias, knobs, guitar, nIn, nOut, nRight, {}, {}); } catch (...) { partitioned = false; }
         if (!partitioned || singleStage) {
             try {
                 if (trySupplyRailPartition(p, parts, alias, knobs, guitar, nIn, nOut, nRight)) partitioned = true;
@@ -2416,6 +2444,93 @@ private:
         NP = stages[0]->NP; NX = stages[0]->NX; N = stages[0]->N; nodeNames = stages[0]->nodeNames;
     }
 
+    struct CutEdge { size_t partIdx; string upNode; double cSer = 0., gSh = 0., cSh = 0.; };
+
+    // Complex small-signal Thevenin impedance Z(jw) at `probeNode` for a subset of parts (with `acGnd` nodes shorted to ground,
+    // tubes linearized as active small-signal gm/gds, and non-follower downstream nonlinear terminals optionally shorted to test clipping worst-case).
+    static std::complex<double> linearImpedanceC(const Pedal& p, const vector<const Part*>& parts, const vector<char>& inSub,
+                                                 const std::set<string>& acGnd, const std::map<string, string>& alias,
+                                                 const vector<double>& knobs, const string& probeNode, double omega,
+                                                 double tubeGm, bool shortHardNL, const std::set<const Part*>& followers) {
+        auto ground = [](const string& n) { return n == "gnd" ? string("0") : n; };
+        auto real = [&](string n) { n = ground(low(n)); for (auto i = alias.find(n); i != alias.end(); i = alias.find(n)) n = i->second; return n; };
+        std::map<string, int> idx;
+        auto node = [&](const string& s) -> int {
+            const string rn = real(s);
+            if (rn == "0" || acGnd.count(rn)) return -1;
+            auto it = idx.find(rn); if (it != idx.end()) return it->second;
+            int k = (int)idx.size(); idx[rn] = k; return k;
+        };
+        const int pIdx = node(probeNode);
+        if (pIdx < 0) return {0., 0.};
+        for (size_t i = 0; i < parts.size(); i++) if (inSub[i]) {
+            const Part* q = parts[i];
+            if (q->kind == 'S' || q->kind == 'K' || q->kind == 'V') continue;
+            for (const string& s : q->nodes) node(s);
+        }
+        const int N = (int)idx.size();
+        if (N == 0 || N > 180) return {1e30, 0.};
+        using C = std::complex<double>;
+        vector<C> Y((size_t)N * N, C(0., 0.));
+        auto stamp = [&](int a, int b, C y) {
+            if (a == b) return;
+            if (a >= 0) Y[a*N+a] += y;
+            if (b >= 0) Y[b*N+b] += y;
+            if (a >= 0 && b >= 0) { Y[a*N+b] -= y; Y[b*N+a] -= y; }
+        };
+        auto stampVccs = [&](int pOut, int nOut, int pIn, int nIn, C gm) {
+            auto add = [&](int r, int c, C v) { if (r >= 0 && c >= 0) Y[r*N+c] += v; };
+            add(pOut, pIn, gm); add(pOut, nIn, -gm); add(nOut, pIn, -gm); add(nOut, nIn, gm);
+        };
+        for (int k = 0; k < N; k++) Y[k*N+k] += C(1e-12, 0.);
+        for (size_t i = 0; i < parts.size(); i++) if (inSub[i]) {
+            const Part* q = parts[i];
+            if (q->kind == 'R') stamp(node(q->nodes[0]), node(q->nodes[1]), C(1./std::max(q->value, 1e-3), 0.));
+            else if (q->kind == 'C') stamp(node(q->nodes[0]), node(q->nodes[1]), C(0., omega * q->value));
+            else if (q->kind == 'L') { const double x = omega * q->value; stamp(node(q->nodes[0]), node(q->nodes[1]), x > 1e-12 ? C(0., -1./x) : C(1e6, 0.)); }
+            else if (q->kind == 'P') {
+                const int c = p.control(q->control);
+                const double sc = p.controls[c].isSwitch() ? 1./std::max(p.controls[c].positions.size()-1., 1.) : 1.;
+                const double t = pedal::taper(q->taper, knobs[c]*sc);
+                const int a = node(q->nodes[0]), w = node(q->nodes[1]), b = node(q->nodes[2]);
+                stamp(a, w, C(1./std::max(q->value*t, 1.), 0.));
+                stamp(w, b, C(1./std::max(q->value*(1.-t), 1.), 0.));
+            } else if (q->kind == 'G') {
+                stampVccs(node(q->nodes[0]), node(q->nodes[1]), node(q->nodes[2]), node(q->nodes[3]), C(q->value, 0.));
+            } else if (q->kind == 'U' || q->kind == 'T') {
+                const bool pent = p.models.at(q->model).type == "pentode" || q->nodes.size() == 4;
+                const int pl = node(q->nodes[0]), gr = node(q->nodes[1]), ka = node(q->nodes[pent ? 3 : 2]);
+                const bool isFol = followers.count(q) > 0;
+                const double gds = pent ? 5e-5 : 3e-5;
+                stamp(pl, ka, C(gds, 0.));
+                stampVccs(pl, ka, gr, ka, C(tubeGm, 0.));
+                if (shortHardNL && !isFol) stamp(gr, ka, C(1e-3, 0.));
+            } else if (q->kind == 'D' && shortHardNL) {
+                stamp(node(q->nodes[0]), node(q->nodes[1]), C(0.1, 0.));
+            } else if ((q->kind == 'Q' || q->kind == 'J' || q->kind == 'M') && shortHardNL) {
+                stamp(node(q->nodes[1]), node(q->nodes[2]), C(1e-2, 0.));
+            }
+        }
+        vector<C> rhs(N, C(0., 0.)); rhs[pIdx] = C(1., 0.);
+        for (int c = 0; c < N; c++) {
+            int best = c; double bestA = std::abs(Y[c*N+c]);
+            for (int r = c+1; r < N; r++) if (double a = std::abs(Y[r*N+c]); a > bestA) { bestA = a; best = r; }
+            if (bestA < 1e-24) return {1e30, 0.};
+            if (best != c) { for (int k = c; k < N; k++) std::swap(Y[c*N+k], Y[best*N+k]); std::swap(rhs[c], rhs[best]); }
+            const C inv = C(1., 0.) / Y[c*N+c];
+            for (int r = c+1; r < N; r++) {
+                const C f = Y[r*N+c] * inv; if (f == C(0., 0.)) continue;
+                for (int k = c+1; k < N; k++) Y[r*N+k] -= f * Y[c*N+k];
+                rhs[r] -= f * rhs[c];
+            }
+        }
+        for (int r = N-1; r >= 0; r--) {
+            C s = rhs[r]; for (int k = r+1; k < N; k++) s -= Y[r*N+k] * rhs[k];
+            rhs[r] = s / Y[r*N+r];
+        }
+        return rhs[pIdx];
+    }
+
     bool trySupplyRailPartition(const Pedal& p, const vector<const Part*>& parts, const std::map<string, string>& alias, const vector<double>& knobs, const Pickup& guitar, const string& nIn, const string& nOut, const string& nRight) {
         auto ground = [](const string& n) { return n == "gnd" ? string("0") : n; };
         auto real = [&](string n) { n = ground(low(n)); for (auto i = alias.find(n); i != alias.end(); i = alias.find(n)) n = i->second; return n; };
@@ -2447,17 +2562,135 @@ private:
         for (const auto& [rn, c] : capGnd) if (c >= 20e-6 && !dcRails.count(rn) && !forbidden.count(rn) && rn.find('.') == string::npos) cand.insert(rn);
         if (cand.empty()) return false;
         int bestMaxNP = 0;
-        if (!buildPartitioned(p, parts, alias, knobs, guitar, nIn, nOut, nRight, cand, &bestMaxNP)) return false;
+        if (buildPartitioned(p, parts, alias, knobs, guitar, nIn, nOut, nRight, cand, {}, &bestMaxNP)) {
+            vector<string> list(cand.begin(), cand.end());
+            for (const string& r : list) {
+                cand.erase(r); int mNP = 0;
+                if (!buildPartitioned(p, parts, alias, knobs, guitar, nIn, nOut, nRight, cand, {}, &mNP) || mNP > bestMaxNP) cand.insert(r);
+            }
+            if (!cand.empty() && buildPartitioned(p, parts, alias, knobs, guitar, nIn, nOut, nRight, cand, {}, nullptr)) return true;
+        }
+
+        // For heavy monolithic circuits (totNP >= 24) without an ideal E/G inter-stage buffer, check if a coupling capacitor
+        // (e.g. into a bootstrapped cathode follower or cathode-follower FX send) has provably small impedance ratio |Z_up/Z_dn| <= 0.08
+        // across the audio band; split unidirectionally with exact AC-coupled passive shunt termination (zero DC shift, unconditionally stable).
+        if (two) return false;
+        int totNP = 0;
+        for (const Part* q : parts) {
+            if (q->kind == 'U' || q->kind == 'T') totNP += (p.models.at(q->model).type == "pentode" || q->nodes.size() == 4) ? 3 : 2;
+            else if (q->kind == 'Q' || q->kind == 'J' || q->kind == 'M') totNP += 2;
+            else if (q->kind == 'D') totNP += 1;
+        }
+        if (totNP < 24) return false;
+
+        std::set<const Part*> followers;
+        for (const Part* q : parts) if ((q->kind == 'U' || q->kind == 'T') && q->nodes.size() == 3) {
+            const string pl = real(q->nodes[0]), ka = real(q->nodes[2]);
+            if ((dcRails.count(pl) || cand.count(pl)) && ka != "0" && !(capGnd.count(ka) && capGnd[ka] >= 10e-9)) followers.insert(q);
+        }
+
+        std::set<string> acGnd = cand; for (const auto& [rn, _] : dcRails) acGnd.insert(rn);
+        auto splitBy = [&](const vector<CutEdge>& cuts, vector<int>& partComp, std::map<string, int>& nodeComp, vector<int>& compNP) {
+            std::set<size_t> skip; for (const auto& ce : cuts) skip.insert(ce.partIdx);
+            std::map<string, vector<size_t>> inc;
+            for (size_t i = 0; i < parts.size(); i++) {
+                const Part* q = parts[i];
+                if (skip.count(i) || q->kind == 'S' || q->kind == 'V') continue;
+                for (const string& s : q->nodes) { const string rn = real(s); if (rn != "0" && !acGnd.count(rn)) inc[rn].push_back(i); }
+            }
+            partComp.assign(parts.size(), -1); nodeComp.clear(); compNP.clear();
+            int nc = 0;
+            for (size_t i = 0; i < parts.size(); i++) {
+                if (partComp[i] >= 0 || skip.count(i) || parts[i]->kind == 'S' || parts[i]->kind == 'V') continue;
+                int np = 0; vector<size_t> q = {i}; partComp[i] = nc;
+                for (size_t qi = 0; qi < q.size(); qi++) {
+                    const Part* pt = parts[q[qi]];
+                    if (pt->kind == 'U' || pt->kind == 'T') np += (p.models.at(pt->model).type == "pentode" || pt->nodes.size() == 4) ? 3 : 2;
+                    else if (pt->kind == 'Q' || pt->kind == 'J' || pt->kind == 'M') np += 2;
+                    else if (pt->kind == 'D') np += 1;
+                    for (const string& s : pt->nodes) {
+                        const string rn = real(s); if (rn == "0" || acGnd.count(rn)) continue;
+                        nodeComp[rn] = nc;
+                        for (size_t nb : inc[rn]) if (partComp[nb] < 0) { partComp[nb] = nc; q.push_back(nb); }
+                    }
+                }
+                compNP.push_back(np); nc++;
+            }
+        };
+
+        struct Scored { CutEdge ce; int maxNP; double maxRatio; };
+        vector<Scored> good;
+        const double omegas[3] = { 6.283185307179586 * 20.0, 6.283185307179586 * 1e3, 6.283185307179586 * 2e4 };
+        for (size_t i = 0; i < parts.size(); i++) {
+            const Part* q = parts[i];
+            if (q->kind != 'C') continue;
+            const string na = real(q->nodes[0]), nb = real(q->nodes[1]);
+            if (na == "0" || nb == "0" || acGnd.count(na) || acGnd.count(nb) || na == nb) continue;
+            if (na.find('.') != string::npos || nb.find('.') != string::npos) continue;
+            vector<int> pComp, cNP; std::map<string, int> nComp;
+            splitBy({{i, na}}, pComp, nComp, cNP);
+            if (!nComp.count(na) || !nComp.count(nb) || !nComp.count(nIn) || !nComp.count(nOut)) continue;
+            const int ca = nComp[na], cb = nComp[nb], cIn = nComp[nIn], cOut = nComp[nOut];
+            if (ca == cb || !((ca == cIn && cb == cOut) || (cb == cIn && ca == cOut))) continue;
+            const string upN = (ca == cIn) ? na : nb, dnN = (ca == cIn) ? nb : na;
+            const int cUp = (ca == cIn) ? ca : cb, cDn = (ca == cIn) ? cb : ca;
+            if (cNP[cUp] < 4 || cNP[cDn] < 4) continue;
+            const int mNP = std::max(cNP[cUp], cNP[cDn]);
+            if (mNP * 100 > totNP * 75) continue;
+
+            bool safeDn = true;
+            for (size_t j = 0; j < parts.size(); j++) if (j != i && pComp[j] == cDn) {
+                const Part* d = parts[j];
+                if (!strchr("UTQJMD", d->kind)) continue;
+                bool touches = false; for (const string& s : d->nodes) if (real(s) == dnN) touches = true;
+                if (!touches) continue;
+                if (followers.count(d) && real(d->nodes[1]) == dnN) continue;
+                safeDn = false; break;
+            }
+            if (!safeDn) continue;
+
+            vector<char> inUp(parts.size(), 0), inDn(parts.size(), 0);
+            for (size_t j = 0; j < parts.size(); j++) {
+                if (pComp[j] == cUp) inUp[j] = 1;
+                if (pComp[j] == cDn || j == i) inDn[j] = 1;
+            }
+            double worstRatio = 0.;
+            for (double w : omegas) {
+                for (int mode = 0; mode < 2; mode++) {
+                    const double zUp = std::abs(linearImpedanceC(p, parts, inUp, acGnd, alias, knobs, upN, w, mode == 0 ? 2.5e-3 : 0.0, false, followers));
+                    const double zDn = std::abs(linearImpedanceC(p, parts, inDn, acGnd, alias, knobs, upN, w, mode == 0 ? 2.5e-3 : 1.0e-3, mode == 1, followers));
+                    if (zDn <= 1e-6) { worstRatio = 1e9; break; }
+                    worstRatio = std::max(worstRatio, zUp / zDn);
+                }
+                if (worstRatio > 0.08) break;
+            }
+            if (worstRatio <= 0.08) {
+                const double w1 = 6.283185307179586 * 1e3, w2 = 6.283185307179586 * 2e4;
+                const auto z1 = linearImpedanceC(p, parts, inDn, acGnd, alias, knobs, upN, w1, 2.5e-3, false, followers) - std::complex<double>(0., -1./(w1*q->value));
+                const auto z2 = linearImpedanceC(p, parts, inDn, acGnd, alias, knobs, upN, w2, 2.5e-3, false, followers) - std::complex<double>(0., -1./(w2*q->value));
+                const double gSh = std::abs(z1) > 1e-6 ? std::max(0., (std::complex<double>(1., 0.) / z1).real()) : 0.;
+                const double cSh = std::abs(z2) > 1e-6 ? std::max(0., (std::complex<double>(1., 0.) / z2).imag() / w2) : 0.;
+                good.push_back({{i, upN, q->value, gSh, cSh}, mNP, worstRatio});
+            }
+        }
+        if (good.empty()) return false;
+        std::sort(good.begin(), good.end(), [](const Scored& a, const Scored& b) {
+            if (a.maxNP != b.maxNP) return a.maxNP < b.maxNP;
+            return a.maxRatio < b.maxRatio;
+        });
+
+        vector<CutEdge> chosen = {good[0].ce};
+        bestMaxNP = 0;
+        if (!buildPartitioned(p, parts, alias, knobs, guitar, nIn, nOut, nRight, cand, chosen, &bestMaxNP)) return false;
         vector<string> list(cand.begin(), cand.end());
         for (const string& r : list) {
             cand.erase(r); int mNP = 0;
-            if (!buildPartitioned(p, parts, alias, knobs, guitar, nIn, nOut, nRight, cand, &mNP) || mNP > bestMaxNP) cand.insert(r);
+            if (!buildPartitioned(p, parts, alias, knobs, guitar, nIn, nOut, nRight, cand, chosen, &mNP) || mNP > bestMaxNP) cand.insert(r);
         }
-        if (cand.empty()) return false;
-        return buildPartitioned(p, parts, alias, knobs, guitar, nIn, nOut, nRight, cand, nullptr);
+        return buildPartitioned(p, parts, alias, knobs, guitar, nIn, nOut, nRight, cand, chosen, nullptr);
     }
 
-    bool buildPartitioned(const Pedal& p, const vector<const Part*>& parts, const std::map<string, string>& alias, const vector<double>& knobs, const Pickup& guitar, const string& nIn, const string& nOut, const string& nRight, const std::set<string>& cutRails, int* probeMaxNP = nullptr) {
+    bool buildPartitioned(const Pedal& p, const vector<const Part*>& parts, const std::map<string, string>& alias, const vector<double>& knobs, const Pickup& guitar, const string& nIn, const string& nOut, const string& nRight, const std::set<string>& cutRails, const vector<CutEdge>& cutEdges, int* probeMaxNP = nullptr) {
         auto ground = [](const string& n) { return n == "gnd" ? string("0") : n; };
         auto real = [&](string n) { n = ground(low(n)); for (auto i = alias.find(n); i != alias.end(); i = alias.find(n)) n = i->second; return n; };
 
@@ -2530,7 +2763,13 @@ private:
             auto addUndir = [&](const string& s) { const string rn = real(s); touchIn(rn, v); if (isOpen(rn)) undir(v, getNodeV(rn)); };
             auto addDir = [&](const string& s) { const string rn = real(s); touchIn(rn, v); if (isOpen(rn)) addEdge(getNodeV(rn), v); };
             if (q->kind == 'R' || q->kind == 'C' || q->kind == 'L' || q->kind == 'I') {
-                addUndir(q->nodes[0]); addUndir(q->nodes[1]);
+                const string* cutUp = nullptr;
+                for (const auto& ce : cutEdges) if (ce.partIdx == i) { cutUp = &ce.upNode; break; }
+                if (cutUp) {
+                    const string n0 = real(q->nodes[0]), n1 = real(q->nodes[1]);
+                    if (n0 == *cutUp) { addDir(q->nodes[0]); addUndir(q->nodes[1]); }
+                    else { addUndir(q->nodes[0]); addDir(q->nodes[1]); }
+                } else { addUndir(q->nodes[0]); addUndir(q->nodes[1]); }
                 if (q->kind == 'C' || q->kind == 'L') vNX[v] += 1;
             } else if (q->kind == 'P') {
                 for (int k = 0; k < 3; k++) addUndir(q->nodes[k]);
@@ -2688,8 +2927,8 @@ private:
             const char k = parts[i]->kind;
             if (k == 'M' || k == 'N' || k == 'U' || k == 'T') anyHard = true;
         }
-        if (!cutRails.empty()) {
-            const bool goodRailSplit = liveCount >= 2 && heavyLive >= 2 && anyHard && totNP >= 18 && maxLiveNP * 100 <= totNP * 72;
+        if (!cutRails.empty() || !cutEdges.empty()) {
+            const bool goodRailSplit = liveCount >= 2 && heavyLive >= 2 && anyHard && totNP >= 18 && maxLiveNP * 100 <= totNP * 75;
             if (!goodRailSplit) return false;
             if (probeMaxNP) { *probeMaxNP = maxLiveNP; return true; }
         }
@@ -2842,6 +3081,18 @@ private:
                 else if (q->kind == 'A' && real(q->nodes[3]) != "0") { needExtNode(s, real(q->nodes[2])); needExtNode(s, real(q->nodes[3])); }
             }
         }
+        for (const auto& ce : cutEdges) {
+            const int dst = stageOf(compOf[partV[ce.partIdx]]);
+            auto it = nodeOwner.find(ce.upNode);
+            if (it == nodeOwner.end() || it->second == dst) continue;
+            const int own = it->second;
+            if (railConsLinked.count({dst, ce.upNode})) continue;
+            railConsLinked.insert({dst, ce.upNode});
+            const int di = (int)specs[dst].extNodes.size();
+            dstExtNodeIdx[dst][ce.upNode] = di; specs[dst].extNodes.push_back(ce.upNode);
+            pendBridges.push_back({own, addExpNode(own, ce.upNode), dst, di, false, 0});
+            if (ce.gSh > 0 || ce.cSh > 0) specs[own].shuntLoads.push_back({ce.upNode, ce.cSer, ce.gSh, ce.cSh});
+        }
         // Pass 2: external taps (single-ended A, N, BY=) and split optical cells
         for (int s = 0; s < M0; s++) {
             for (const Part* q : specs[s].parts) {
@@ -2931,7 +3182,7 @@ private:
             const Stage& st = *stages[si];
             for (size_t k = 0; k < st.nodeNames.size(); k++) {
                 const string rn = real(st.nodeNames[k]);
-                if (rn.rfind("$extI.", 0) == 0 || rn.rfind("$railI.", 0) == 0 || seenNames.count(rn)) continue;
+                if (rn.rfind("$extI.", 0) == 0 || rn.rfind("$railI.", 0) == 0 || rn.rfind("$shunt.", 0) == 0 || seenNames.count(rn)) continue;
                 seenNames.insert(rn); nodeNames.push_back(st.nodeNames[k]); nodeMap.push_back({(int)si, (int)k, 0.});
             }
         }

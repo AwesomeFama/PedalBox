@@ -62,6 +62,7 @@ PEDAL_INLINE V compress(V t, Front sh) { return _mm256_castsi256_pd(_mm256_permu
 // One number of each of C sides, filled into a vector; and the left and the right sides' numbers laid out in turn.
 template<int C> PEDAL_INLINE V wide(const double* p) { if constexpr (C == 1) return _mm256_broadcast_sd(p); else return _mm256_broadcast_pd((const __m128d*)p); }
 PEDAL_INLINE void weave(V a, V b, double* y) { const __m256d l = _mm256_unpacklo_pd(a.x, b.x), h = _mm256_unpackhi_pd(a.x, b.x); _mm256_storeu_pd(y, _mm256_permute2f128_pd(l, h, 0x20)); _mm256_storeu_pd(y+4, _mm256_permute2f128_pd(l, h, 0x31)); }
+PEDAL_INLINE void weaveAdd(V a, V b, const double* base, double* y) { const __m256d l = _mm256_unpacklo_pd(a.x, b.x), h = _mm256_unpackhi_pd(a.x, b.x); _mm256_storeu_pd(y, _mm256_add_pd(_mm256_permute2f128_pd(l, h, 0x20), _mm256_loadu_pd(base))); _mm256_storeu_pd(y+4, _mm256_add_pd(_mm256_permute2f128_pd(l, h, 0x31), _mm256_loadu_pd(base+4))); }
 template<int C> PEDAL_INLINE void storeLow(double* p, V t) { if constexpr (C == 1) _mm_store_sd(p, _mm256_castpd256_pd128(t.x)); else _mm_store_pd(p, _mm256_castpd256_pd128(t.x)); }
 PEDAL_INLINE void store1(double* p, V t) { _mm_store_sd(p, _mm256_castpd256_pd128(t.x)); }
 PEDAL_INLINE void storeLo2(double* p, V t) { _mm_storeu_pd(p, _mm256_castpd256_pd128(t.x)); }
@@ -160,6 +161,7 @@ PEDAL_INLINE V compress(V t, Front sh) {
 
 template<int C> PEDAL_INLINE V wide(const double* p) { if constexpr (C == 1) return V(*p); else { const float64x2_t q = vld1q_f64(p); return {q, q}; } }
 PEDAL_INLINE void weave(V a, V b, double* y) { vst1q_f64(y, vzip1q_f64(a.lo, b.lo)); vst1q_f64(y+2, vzip2q_f64(a.lo, b.lo)); vst1q_f64(y+4, vzip1q_f64(a.hi, b.hi)); vst1q_f64(y+6, vzip2q_f64(a.hi, b.hi)); }
+PEDAL_INLINE void weaveAdd(V a, V b, const double* base, double* y) { vst1q_f64(y, vaddq_f64(vzip1q_f64(a.lo, b.lo), vld1q_f64(base))); vst1q_f64(y+2, vaddq_f64(vzip2q_f64(a.lo, b.lo), vld1q_f64(base+2))); vst1q_f64(y+4, vaddq_f64(vzip1q_f64(a.hi, b.hi), vld1q_f64(base+4))); vst1q_f64(y+6, vaddq_f64(vzip2q_f64(a.hi, b.hi), vld1q_f64(base+6))); }
 template<int C> PEDAL_INLINE void storeLow(double* p, V t) { if constexpr (C == 1) *p = vgetq_lane_f64(t.lo, 0); else vst1q_f64(p, t.lo); }
 PEDAL_INLINE void store1(double* p, V t) { *p = vgetq_lane_f64(t.lo, 0); }
 PEDAL_INLINE void storeLo2(double* p, V t) { vst1q_f64(p, t.lo); }
