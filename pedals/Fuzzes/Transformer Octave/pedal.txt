@@ -7,7 +7,7 @@
 .led 0 12.7
 .foot 0 -45.1
 .knob Boost   -20.32  38.1  0.7
-.knob Volume   20.32  38.1  0.7
+.knob Volume   20.32  38.1  0.657
 .switch Octave      0  25.4  "On"  "Off" "On"
 .in SRC
 .out OUT
@@ -53,7 +53,7 @@ D1 TA Y 1N34A
 .only Octave "On"
 D2 TB Y 1N34A
 .always
-P2 0 VOL Y 500k A Volume
+P2 0 VOL Y 500k 15A Volume
 * The capacitor and resistance of the next input: the drawing ends at the pot, with some direct voltage on it
 C8 VOL OUT 1u
 RLOAD OUT 0 1Meg

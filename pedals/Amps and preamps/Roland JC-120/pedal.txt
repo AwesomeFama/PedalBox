@@ -35,10 +35,10 @@
 .knob   Volume       -57.15   36     0.3
 .knob   Treble       -34.29   36     0.5
 .knob   Middle       -11.43   36     0.5
-.knob   Bass          11.43   36     0.5
-.knob   Distortion    34.29   36     0.5
+.knob   Bass          11.43   36     0.39
+.knob   Distortion    34.29   36     0.61
 .knob   Reverb        57.15   36     0.2
-.knob   Speed        -11.43   2      0.5
+.knob   Speed        -11.43   2      0.39
 .knob   Depth         11.43   2      0.5
 .switch Input        -57.15   2      "High"    "High" "Low"
 .switch Bright       -34.29   2      "Off"     "On" "Off"
@@ -105,7 +105,7 @@ C22 d1 tt 150p
 P2 tb tw tt 250k B Treble
 R36 d1 tn 100k
 C23 tn tb .082u
-P4 bb tb tb 250k A Bass
+P4 bb tb tb 250k 15A Bass
 R158 bb mt 1k
 C27 tn mt .047u
 P3 0 mt mt 10k B Middle
@@ -137,7 +137,7 @@ J3 d3 g3 s3 2SK117GR
 R24 s3 0 4.7k
 C43 s3 c43 1u
 R29 c43 vr5 330
-P5 0 0 vr5 10k C Distortion
+P5 0 0 vr5 10k 15C Distortion
 C12 d3 c12 .082u
 R28 c12 n28 10k
 R27 n28 vb1 10k
@@ -287,7 +287,7 @@ R150 lfo l3 27k
 R153 l3 l1 39k
 C87 l3 vb5 1u
 X5A l3 vb5 l1 v15 0 njm4558
-P7 l7b l7w l1 100k A Speed
+P7 l7b l7w l1 100k 15A Speed
 R140 l7b l7 10k
 R148 l7 vb5 3.9k
 P8 0 l8w lfo 100k B Depth

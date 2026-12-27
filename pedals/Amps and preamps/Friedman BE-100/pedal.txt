@@ -22,15 +22,15 @@
 .led 0 -9
 .foot 0 -39
 .volts 5 480
-.knob Gain            -47.5  35.5  0.5
+.knob Gain            -47.5  35.5  0.39
 .knob Treble          -28.5  35.5  0.5
 .knob Middle           -9.5  35.5  0.5
-.knob Bass              9.5  35.5  0.5
-.knob Master           28.5  35.5  0.4
+.knob Bass              9.5  35.5  0.39
+.knob Master           28.5  35.5  0.299
 .knob Presence         47.5  35.5  0.5
-.knob "Clean volume"  -24    11.5  0.5
-.knob "Clean treble"    0    11.5  0.5
-.knob "Clean bass"     24    11.5  0.5
+.knob "Clean volume"  -24    11.5  0.39
+.knob "Clean treble"    0    11.5  0.39
+.knob "Clean bass"     24    11.5  0.39
 .switch Channel       -47.5 -10.5  "BE"   "Clean" "BE" "HBE"
 .switch Fat           -28.5 -10.5  "Off"  "Off" "On"
 .switch C45            -9.5 -10.5  "Off"  "Off" "On"
@@ -69,10 +69,10 @@ C10 m1 ct 50p
 R25 m1 cs 100k
 C7 cs cb 22n
 C2 cs cm 22n
-PVR2 cb cw ct 1Meg A "Clean treble"
-PVR1 cb cm 0 250k A "Clean bass"
+PVR2 cb cw ct 1Meg 15A "Clean treble"
+PVR1 cb cm 0 250k 15A "Clean bass"
 R42 cm 0 10k
-PVR3 0 cv cw 1Meg A "Clean volume"
+PVR3 0 cv cw 1Meg 15A "Clean volume"
 
 * ---- V1B, clean ----
 .only Channel "Clean"
@@ -136,7 +136,7 @@ C17 k2b 0 .68u
 CGP2B g2b a2b 1.7p
 CGK2B g2b k2b 1.6p
 C19 a2b gt 2.2n
-PVR4 0 gw gt 1Meg A Gain
+PVR4 0 gw gt 1Meg 15A Gain
 R30 gw g3a 470k
 C26 gw g3a 500p
 R28 g3a 0 470k
@@ -175,11 +175,11 @@ R8 cf ts 33k
 C1 ts tb 22n
 C6 ts tm 22n
 PVR6 tb tw tt 250k B Treble
-PVR8 tn tb tb 1Meg A Bass
+PVR8 tn tb tb 1Meg 15A Bass
 PVR7 0 tm tn 25k B Middle
 R59 tw mt 220k
 R32 mt 0 1Meg
-PVR5 0 mix mt 1Meg A Master
+PVR5 0 mix mt 1Meg 15A Master
 .always
 
 * ---- phase inverter V4, with Presence in the feedback ----

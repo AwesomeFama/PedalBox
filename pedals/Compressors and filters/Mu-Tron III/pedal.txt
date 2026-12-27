@@ -12,8 +12,8 @@
 .led 0 -30.5
 .foot 0 -45.1
 *       name     x mm   y mm  start
-.knob   Gain     -21     38.1  0.5
-.knob   Peak      21     38.1  0.5
+.knob   Gain     -21     38.1  0.61
+.knob   Peak      21     38.1  0.39
 .knob   LED        0     38.1  0.586
 .switch Mode     -20.32  10    "Band"  "Low" "Band" "High"
 .switch Range      0     10    "Low"   "High" "Low"
@@ -31,7 +31,7 @@ VN VN 0 -9
 RLOAD OUT 0 1Meg
 
 * Input amplifier: 1/8 to 28 times
-P_GAIN A A IN 1Meg C Gain
+P_GAIN A A IN 1Meg 15C Gain
 R1 A B 3.3k
 C1 B M1 4.7u
 C2 P1 0 100n
@@ -43,7 +43,7 @@ X1B P1 M1 PRE VP VN tl072
 * State variable filter: high pass, band pass, low pass
 R4 PRE P2 4.7k
 R5 P2 PK 12k
-P_PEAK PK BP BP 150k A Peak
+P_PEAK PK BP BP 150k 15A Peak
 R6 M2 LP 22k
 R7 M2 HP 22k
 X1A P2 M2 HP VP VN tl072

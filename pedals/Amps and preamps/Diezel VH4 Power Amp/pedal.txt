@@ -73,7 +73,7 @@ E1 m 0 in 0 1
 
 * ---- Master, phase inverter, and feedback from the 8 ohm tap with Depth and Presence ----
 R1 m y 220k
-PMASTER 0 y y 1Meg A Master
+PMASTER 0 y y 1Meg 15A Master
 C1 y g1a 22n
 R2 g1a tail 1Meg
 R4 g1b tail 1Meg

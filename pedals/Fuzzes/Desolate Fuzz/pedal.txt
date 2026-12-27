@@ -10,8 +10,8 @@
 .led 0 38.1
 .foot 0 -45.1
 *       name     x mm    y mm  start
-.knob   Volume  -16.51   38.1  0.5
-.knob   Onset    16.51   38.1  0.7
+.knob   Volume  -16.51   38.1  0.39
+.knob   Onset    16.51   38.1  0.657
 .switch Crush   -16.51   12.7  "Off"  "On" "Off"
 .switch Gain      0      12.7  "Saturated"  "Open" "Saturated"
 .switch Treble   16.51   12.7  "Full"  "Full" "Cut"
@@ -44,7 +44,7 @@ J1 DR1 G1 S1 J201
 
 * Second JFET stage. Onset sets how hard it is driven
 C3 DR1 ONSET_H 47n
-PONSET 0 G2 ONSET_H 100k A Onset
+PONSET 0 G2 ONSET_H 100k 15A Onset
 R6 VCC DR2 33k
 R7 S2 0 680
 J2 DR2 G2 S2 J201
@@ -82,7 +82,7 @@ R17 C5_R T 150k
 STREBLE T C6_T Treble "Cut"
 C6 C6_T 0 2.2n
 R18 T VOL_H 68k
-PVOLUME 0 VOL_W VOL_H 100k A Volume
+PVOLUME 0 VOL_W VOL_H 100k 15A Volume
 C7 VOL_W B3 47n
 R19 VCC B3 1Meg
 R20 B3 0 1Meg

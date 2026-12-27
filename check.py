@@ -41,9 +41,9 @@ def maker(x): return np.interp(x, [.05, .178, .22, .6, .644, .681, .71, .9, .92,
 
 def truth(a):
     """ngspice's answer for one mode and setting, or for the breadboard. Kept on disk."""
-    kind, name, k = a; real = {**k, **{q: taper(k[q]) for q in ('tone', 'level') if q in k}}; u = feed(SPANS[SPAN])
+    kind, name, k = a; real = {**k, **{q: maker(k[q]) for q in ('tone', 'level') if q in k}}; u = feed(SPANS[SPAN])
     deck = mt.deck(('neon', kind, real))[0] if kind != 'board' else old.lines(real, 'link')
-    return old.cached(f'box_{kind}_{name}', u, real, deck=deck, step=2e-6, reltol=1e-4)
+    return old.cached(f'box_{kind}_{name}_15', u, real, deck=deck, step=2e-6, reltol=1e-4)
 
 def grid():
     jobs = [(m, n, k) for m in MODES for n, k in SETTINGS.items()]+[('board', n, SETTINGS[n]) for n in ('noon', 'low', 'full')]; u = feed(SPANS[SPAN]); out = {}
@@ -158,7 +158,7 @@ def deck(file, **knobs):
         elif k == 'A': m, q = models[w[5]][1], old.dk.num(w[6].split('=')[1]); out += buckets(w, int(m[0].split('=')[1]), q, 1/(4*SR))
         elif k == 'O': out += lamp(w, models) if models[w[-1]][0] == 'LAMP' else cell(w, models)
         elif k == 'Y': out += ota(w, models)
-        elif k == 'N' and models[w[-1]][0] == 'NAND': out += nand(w, models)
+        elif k == 'N' and models.get(w[-1], [0])[0] == 'NAND': out += nand(w, models)
         elif k == 'N': out.append(f'V{n} {w[1]} 0 0')                       # logic stands still: check.py logic has its own reference
         elif k == 'K': out += core(w, coils, models) if w[-1] in models else [f'{n}{a}{b} {w[a]} {w[b]} {w[-1]}' for a in range(1, len(w)-1) for b in range(1, a)]
         elif n in cored: pass
@@ -368,12 +368,12 @@ def flanged(part):
     f.write_text(s, encoding='utf-8'); return f
 
 def flanger_truth(a):
-    part, k, u = a; return old.cached(f'box_flanger_{part}_'+'_'.join(f'{q}{v}' for q, v in k.items()), u, {}, deck=deck(OUT/f'flanger {part}.txt', **k)+['.options minbreak=1e-8' if part == 'sound' else '.nodeset v(sqr)=5 v(tri)=2.6'], step=2e-6 if part == 'sound' else 1e-5, reltol=1e-4)
+    part, k, u = a; return kept(f'box_flanger_{part}_'+'_'.join(f'{q}{v}' for q, v in k.items()), u, deck(OUT/f'flanger {part}.txt', **k)+['.options minbreak=1e-8' if part == 'sound' else '.nodeset v(sqr)=5 v(tri)=2.6'], step=2e-6 if part == 'sound' else 1e-5, reltol=1e-4)
 
 def flanger():
     """The Boss BF-2 against ngspice, sound path and sweep apart, then whole: how far its delay goes and that Res at full does not whistle."""
     OUT.mkdir(parents=True, exist_ok=True); u = feed(SPANS[SPAN]); z = np.zeros(4*SR); out = {}; files = {p: flanged(p) for p in ('sound', 'sweep')}
-    jobs = [('sound', k, u) for k in (dict(Res=0), dict(Res=.6), dict(Res=1))]+[('sweep', k, z) for k in (dict(Manual=.5, Depth=.7, Rate=.6), dict(Manual=.2, Depth=1, Rate=.8), dict(Manual=.8, Depth=.5, Rate=.9))]
+    jobs = [('sound', k, u) for k in (dict(Res=0), dict(Res=.701), dict(Res=1))]+[('sweep', k, z) for k in (dict(Manual=.5, Depth=.7, Rate=.701), dict(Manual=.2, Depth=1, Rate=.818), dict(Manual=.8, Depth=.5, Rate=.896))]
     with ProcessPoolExecutor(6) as ex: refs = list(ex.map(flanger_truth, jobs))
     for (part, k, x), (y0, _) in zip(jobs, refs):
         y, s = play(files[part], x, 'flanger', **k); r = dict(stuck=s['stuck'])
@@ -457,8 +457,8 @@ def chips():
 JAZZ = [('SPK1', dict(Effect=1)), ('SPK2', dict(Effect=1)), ('SPK2', dict()), ('SPK2', {'Effect': 1, 'Dist switch': 0, 'Distortion': 1, 'Volume': .5}), ('SPK1', dict(Effect=1, Volume=1, Bright=0)), ('SPK2', dict(Reverb=1, Volume=.6, Treble=.8)), ('SPK2', dict(Reverb=0, Volume=1, Input=1))]
 
 def jazz_file(k):
-    """The JC-120 with one speaker as its output and 4 ms in place of its bucket brigade, which check.py chips checks. 'lfo' is its slow oscillator alone."""
-    s = re.sub(r'(?m)^\.face .*$', '.size 180.3 112.2', (where('Roland JC-120')/'pedal.txt').read_text(encoding='utf-8')); a = s.index('* ---- slow oscillator'); b, e = s.index('.always', a), s.index('ESW sq', a); f = OUT/f'jazz {k}.txt'
+    """The JC-120 with one speaker as its output, silent springs as in still(), and 4 ms in place of its bucket brigade, which check.py chips checks. 'lfo' is its slow oscillator alone."""
+    s = re.sub(r'(?m)^\.face .*$', '.size 180.3 112.2', (where('Roland JC-120')/'pedal.txt').read_text(encoding='utf-8')); s = re.sub(r'(?m)^(\.model \S+ SPRING .*\bGAIN=)\S+', r'\g<1>0', s); a = s.index('* ---- slow oscillator'); b, e = s.index('.always', a), s.index('ESW sq', a); f = OUT/f'jazz {k}.txt'
     if k == 'lfo': s = re.sub(r'(?m)^\.model (?!clamp).*$', '', s[:s.index('* ---- supplies')])+'RSRC SRC 0 1Meg\nV15 v15 0 15\n'+s[a:e]; out = 'lfo'
     else: s = (s[:a]+s[b:]).replace('MN3007 BY=VCLOCK', 'DELAY=4m'); out = JAZZ[k][0]
     OUT.mkdir(parents=True, exist_ok=True); f.write_text(re.sub(r'(?m)^\.out .*$', f'.out {out}', s), encoding='utf-8'); return f
@@ -530,7 +530,7 @@ def mutron():
             out[f'rest, {name}, {("High", "Low")[wide]}'] = [hz, want]; print(f'filter at rest, Drive {name}, Range {("High", "Low")[wide]}: {hz:.0f} Hz, by formula {want:.0f}')
     save('mutron', out)
 
-PORPOISE = [(0, .5, .5), (0, 1, .5), (.05, .35, 1), (.15, .5, .5), (.5, 0, .5), (1, 0, 0), (.75, .5, .5), (1, 1, .5)]   # Gravity, Time, Space: tremolo, slow pulses of a whistle, whistles, growls
+PORPOISE = [(0, .61, .5), (0, 1, .5), (.05, .392, 1), (.15, .61, .5), (.5, 0, .5), (1, 0, 0), (.75, .61, .5), (1, 1, .5)]   # Gravity, Time, Space: tremolo, slow pulses of a whistle, whistles, growls
 def porpoise_truth(a): k, u = a; return kept('box_porpoise_'+'_'.join(f'{q}{v}' for q, v in k.items()), u, deck(where('Special Porpoise')/'pedal.txt', **k), step=1e-6, reltol=1e-5)   # at 4e-6 its own whistles are .8 % sharp
 
 def porpoise():

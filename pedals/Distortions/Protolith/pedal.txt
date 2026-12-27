@@ -11,9 +11,9 @@
 .led -19.69 -30.48
 .foot 0 -30.48
 *       name     x mm    y mm  start
-.knob   Volume  -16.51  43.43  0.43
-.knob   Drive    16.51  43.43  0.5
-.knob   Tone      0     16.76  0.5
+.knob   Volume  -16.51  43.43  0.322
+.knob   Drive    16.51  43.43  0.39
+.knob   Tone      0     16.76  0.39
 .in SRC
 .out OUT
 
@@ -41,7 +41,7 @@ XIC1 PLUS MINUS CLIP VA 0 tl051
 D2 MINUS CLIP 1N914
 D3 CLIP MINUS 1N914
 C2 MINUS CLIP 100p
-PDRIVE CLIP MINUS MINUS 1Meg A Drive
+PDRIVE CLIP MINUS MINUS 1Meg 15A Drive
 C3 MINUS GAIN 47n
 R3 GAIN 0 4.7k
 
@@ -63,8 +63,8 @@ C9 C_OUT C9_R 4.7u
 R7 C9_R MIX 10k
 C4 MINUS MIX 15p
 C10 MIX TONE_1 22n
-PTONE TONE_1 0 0 50k A Tone
-PVOLUME 0 OUT MIX 50k A Volume
+PTONE TONE_1 0 0 50k 15A Tone
+PVOLUME 0 OUT MIX 50k 15A Volume
 RLOAD OUT 0 1Meg
 
 * One of the six inverters of a CD4069UB. Two level 1 MOSFETs with a resistor at each source, fitted to the typical curves of TI's data sheet

@@ -10,8 +10,8 @@
 .led -16.6 -21.3
 .foot -16.6 -44.5
 *       name     x mm    y mm  start
-.knob   Level   -16.5   38.6   0.5
-.knob   Sustain  16.5   38.6   0.7
+.knob   Level   -16.5   38.6   0.39
+.knob   Sustain  16.5   38.6   0.657
 .knob   Tone    -16.5   13.2   0.5
 .knob   Blend    16.5   13.2   1
 .switch Boost    16.6  -44.5   "Off"  "On" "Off"
@@ -45,7 +45,7 @@ R7 E2 0 10k
 
 * Sustain. Its low end is also the clean signal for Blend
 C3 E2 SUS_H 10u
-PSUSTAIN CLEAN SUS_W SUS_H 10k A Sustain
+PSUSTAIN CLEAN SUS_W SUS_H 10k 15A Sustain
 R8 CLEAN 0 680
 
 * Octave: the two outputs of Q3, one upside down, through a diode each to one point
@@ -87,7 +87,7 @@ R21 TT BOOST1 47k
 SBOOSTb BOOST1 LEV_H Boost "On"
 
 * Level and the output amplifier
-PLEVEL 0 LEV_W LEV_H 50k A Level
+PLEVEL 0 LEV_W LEV_H 50k 15A Level
 C12 LEV_W M5 10u
 R22 M5 B5 10k
 R24 VCC B5 150k

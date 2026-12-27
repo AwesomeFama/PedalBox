@@ -5,7 +5,7 @@
 .led 0 12.7
 .foot 0 -45.1
 .knob Squeeze   -15  38.1  0.5
-.knob Level      15  38.1  0.8
+.knob Level      15  38.1  0.73
 .in SRC
 .out OUT
 
@@ -36,7 +36,7 @@ D1 REF LA D4148
 .model D4148 D IS=2.52n N=1.752 RS=.568 CJO=4p
 
 C2 O VT 1u
-P2 0 OUT VT 100k A Level
+P2 0 OUT VT 100k 15A Level
 R9 OUT 0 1Meg
 
 * Op-amp: 3 MHz, output stops 1.2 V from either supply

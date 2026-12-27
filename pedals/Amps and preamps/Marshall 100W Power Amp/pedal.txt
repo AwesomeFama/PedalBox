@@ -58,7 +58,7 @@ E1 m 0 in 0 .6
 .only Preamp "Pedal"
 E1 m 0 in 0 1
 .always
-PVOLUME 0 w m 1Meg A Volume
+PVOLUME 0 w m 1Meg 15A Volume
 RPRE w y 100k
 
 * ---- phase inverter V3, with Presence in the feedback ----

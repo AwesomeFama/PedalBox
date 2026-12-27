@@ -12,8 +12,8 @@
 .led 0 50.8
 .foot 0 -45.1
 *       name      x mm    y mm  start
-.knob   Level    -20.32   38.1   0.5
-.knob   Gain       0      38.1   0.5
+.knob   Level    -20.32   38.1   0.39
+.knob   Gain       0      38.1   0.39
 .knob   Bass     -20.32   12.7   0.5
 .knob   Treble     0      12.7   0.5
 .knob   Balance   20.32   12.7   0.5
@@ -55,7 +55,7 @@ R7 G3 N3 1.5k
 C3 N3 0 2.2u
 C4 G3 BOOST 47p
 R8 G3 G_R 2.2k
-PGAIN G_R BOOST BOOST 50k A Gain
+PGAIN G_R BOOST BOOST 50k 15A Gain
 R10 BOOST N5 10k
 C5 N5 0 33n
 
@@ -141,7 +141,7 @@ R36 GYO GY 3.3k
 
 * Level and the output follower
 C23 EQ_O LV_H 1u
-PLEVEL 0 LV_W LV_H 50k A Level
+PLEVEL 0 LV_W LV_H 50k 15A Level
 .only Mode "Fuzz I" "Fuzz II"
 C24 LV_W B8 1u
 .only Mode "Boost"

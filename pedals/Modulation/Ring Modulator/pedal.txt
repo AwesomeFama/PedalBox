@@ -6,7 +6,7 @@
 .foot 0 -45.1
 .knob Frequency -20.32  38.1  0.6
 .knob Mix            0  38.1  0.7
-.knob Volume     20.32  38.1  0.75
+.knob Volume     20.32  38.1  0.698
 .in SRC
 .out OUT
 
@@ -53,7 +53,7 @@ R7 N M 10k
 P1 B MX N 50k B Mix
 XU3 MX O O V 0 opamp
 C3 O VT 1u
-P2 0 OUT VT 100k A Volume
+P2 0 OUT VT 100k 15A Volume
 R8 OUT 0 1Meg
 
 * Op-amp: 3 MHz, output stops 1.2 V from either supply

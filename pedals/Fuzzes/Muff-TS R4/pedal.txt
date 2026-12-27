@@ -2,7 +2,7 @@
 * design muff-ts-r1/circuit.py
 * revision R4
 * commit 1dbc58c 2026-12-21
-* circuit ce6bde74
+* circuit 7d34bf17
 .pedal "Muff-TS R4"
 .version "R4 1dbc58c"
 .about "R4, 2026-12-21, 1dbc58c. Green Russian Big Muff with a blendable Tube Screamer in front and the gate mod"
@@ -13,9 +13,9 @@
 .out OUT
 
 *       name        x mm   y mm   start
-.knob   Volume      -20.32   38.1   0.7
+.knob   Volume      -20.32   38.1   0.657
 .knob   Tone             0   38.1   0.5
-.knob   Sustain      20.32   38.1   0.5
+.knob   Sustain      20.32   38.1   0.39
 .knob   "TS tone"   -20.32   12.7   0.5
 .knob   Blend        20.32   12.7   0.5
 .knob   "TS drive"  -20.32 -10.16   0.3
@@ -86,7 +86,7 @@ R4 E1 0 390
 R5 VM K1 12k
 Q1 K1 B1 E1 BC847C
 C3 K1 S1 100n
-P_RV1 S2 SW S1 100k A Sustain
+P_RV1 S2 SW S1 100k 15A Sustain
 R7 S2 0 1k
 C4 SW S3 100n
 R8 S3 B2 10k
@@ -124,7 +124,7 @@ R23 E4 0 2k
 R24 VM K4 10k
 Q4 K4 B4 E4 BC847C
 C13 K4 VO 100n
-P_RV3 0 OUT VO 100k A Volume
+P_RV3 0 OUT VO 100k 15A Volume
 S1 B3 G1 "Gate mod" "On"
 
 .model BC847C NPN IS=1.822E-14 BF=600 NF=.9932 ISE=2.894E-16 NE=1.4 IKF=.1357 VAF=82 NR=.9931 ISC=1.784E-14 NC=1.4 BR=10.04 IKR=.105 VAR=17 RB=10 RE=.649 RC=.7014 CJE=1.244E-11 VJE=.7579 MJE=.3656 TF=4.908E-10 CJC=3.347E-12 VJC=.5463 MJC=.391

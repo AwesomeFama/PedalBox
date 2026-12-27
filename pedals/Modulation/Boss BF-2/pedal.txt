@@ -8,8 +8,8 @@
 *      name      x mm   y mm  start
 .knob  Manual   -22.86  31.75 0.5
 .knob  Depth     -7.62  31.75 0.7
-.knob  Rate       7.62  31.75 0.4
-.knob  Res       22.86  31.75 0.6
+.knob  Rate       7.62  31.75 0.474
+.knob  Res       22.86  31.75 0.701
 .in SRC
 .out OUT
 
@@ -100,7 +100,7 @@ R32 WET M2 27k
 
 * Resonance: back into the limiter
 C22 WET RES_H 47n
-PRES 0 RES_W RES_H 50k C Res
+PRES 0 RES_W RES_H 50k 15C Res
 C23 RES_W RES_T 47n
 RT1 RES_T RES_R 9k   ; trim, 22k: with less than this, Res fully up whistles by itself
 R33 RES_R M3 39k
@@ -114,7 +114,7 @@ C25 MS SQR 10n
 R38 PS SQR 220k
 R37 PS TRI 180k
 XIC5B PS MS SQR VD 0 TL022
-PRATE RATE RATE SQR 250k C Rate
+PRATE RATE RATE SQR 250k 15C Rate
 R39 RATE MT 1.5k
 C26 MT TRI 16.5u   ; two of 33u back to back
 XIC5A VREF MT TRI VD 0 TL022

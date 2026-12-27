@@ -2,7 +2,7 @@
 * design Argus-v1/build-r1/netlist.csv
 * revision R1
 * commit 37efe28 2026-12-23
-* circuit 5260beda
+* circuit bbd6120b
 .pedal "Argus R1"
 .version "R1 37efe28"
 .about "R1, 2026-12-23, 37efe28. Two-transistor fuzz with a gate and three tones"
@@ -14,9 +14,9 @@
 
 *       name        x mm   y mm   start
 .knob   Gate        -20.32   38.1   0
-.knob   Sustain          0   38.1   0.7
-.knob   Body         20.32   38.1   0.5
-.knob   Output      -20.32   12.7   0.5
+.knob   Sustain          0   38.1   0.763
+.knob   Body         20.32   38.1   0.61
+.knob   Output      -20.32   12.7   0.39
 .knob   Input        20.32   12.7   1
 .switch Tone             0   12.7   "Scoop"  "Sine" "Square" "Scoop"
 * The guitar side as a buffered pedal or an interface, a 9 V supply, and the next input
@@ -30,9 +30,9 @@ C14 VA 0 100n
 C13 VA 0 22u
 R24 VA VB 2.2k
 C16 VB 0 22u
-P_INPUT IN_LO IN_W IN 500k A Input
+P_INPUT IN_LO IN_W IN 500k 15A Input
 R1 IN_LO 0 10k
-P_BODY IN_W IN_W BODY_C 500k C Body
+P_BODY IN_W IN_W BODY_C 500k 15C Body
 C2 BODY_C Q1_B 1u
 C1 IN_W Q1_B 4.7n
 Q1 Q1_C Q1_B Q1_E BC847C
@@ -49,7 +49,7 @@ R6 VB Q2_C 120k
 R8 Q2_E 0 22k
 C5 Q2_E SUS_R 2.2u
 R21 SUS_R SUS_3 330
-P_SUSTAIN 0 0 SUS_3 10k C Sustain
+P_SUSTAIN 0 0 SUS_3 10k 15C Sustain
 C6 Q2_C Q3_B 100n
 Q3 Q3_C Q3_B Q3_E BC847C
 R9 Q3_C Q3_B 1Meg
@@ -70,7 +70,7 @@ R18 TONE_IN SW_B1 330k
 R19 TONE_IN SN 91k
 C11 SN 0 4.7n
 C12 SN SW_B3 10n
-P_OUTPUT 0 OUT VOL_IN 50k A Output
+P_OUTPUT 0 OUT VOL_IN 50k 15A Output
 S1 VOL_IN SW_A3 Tone "Sine" "Square"
 S2 SW_A3 SW_B3 Tone "Sine"
 S3 SW_B1 SW_A3 Tone "Square" "Scoop"

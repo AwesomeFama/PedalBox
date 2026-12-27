@@ -2,7 +2,7 @@
 * design Hyper-Fuzz-v1/build-r1/netlist.csv
 * revision R1
 * commit e235f41 2026-12-24
-* circuit 2323adf9
+* circuit 5367e820
 .pedal "Hyper Fuzz R1"
 .version "R1 e235f41"
 .about "R1, 2026-12-24, e235f41. Boss FZ-2 with a blend knob"
@@ -13,9 +13,9 @@
 .out OUT
 
 *       name        x mm   y mm   start
-.knob   Gain         20.32   12.7   0.5
+.knob   Gain         20.32   12.7   0.39
 .knob   Blend        20.32   38.1   0.5
-.knob   Level       -20.32   12.7   0.7
+.knob   Level       -20.32   12.7   0.657
 .knob   Treble           0   38.1   0.5
 .knob   Bass        -20.32   38.1   0.5
 .switch Octave           0   12.7   "On"  "On" "Off"
@@ -47,7 +47,7 @@ R6 G_P VREF 1Meg
 R7 G_N G_C 1.5k
 C5 G_C 0 2.2u
 R8 G_N G_R 2.2k
-P_GAIN G_R G_O G_O 50k A Gain
+P_GAIN G_R G_O G_O 50k 15A Gain
 C6 G_N G_O 47p
 R9 G_O LP 10k
 C7 LP 0 33n
@@ -103,7 +103,7 @@ C22 GY GY_P 47n
 R35 GY_P VREF 100k
 R36 GY GY_O 3.3k
 C23 EQ LEV 1u
-P_LEVEL 0 OUT LEV 50k A Level
+P_LEVEL 0 OUT LEV 50k 15A Level
 S1 Q1_E OCT Octave "On"
 
 .model BC847C NPN IS=1e-14 BF=500 VAF=100 CJE=8p CJC=3p TF=.4n RB=100

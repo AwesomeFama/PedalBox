@@ -11,7 +11,7 @@
 *       name     x mm    y mm  start
 .knob   Gravity  -16.5   38.1  0
 .knob   Time      16.5   38.1  0
-.knob   Volume   -16.5   12.7  0.8
+.knob   Volume   -16.5   12.7  0.73
 .knob   Space     16.5   12.7  0.5
 .in SRC
 .out OUT
@@ -33,7 +33,7 @@ C101 VCC 0 100n
 RSOURCE SRC IN 1k
 R1 IN 0 1Meg
 C1 IN 0 220p
-PTIME IN IN TIME_W 500k C Time
+PTIME IN IN TIME_W 500k 15C Time
 C2 TIME_W B1 220n
 C3 IN B1 4.7n
 
@@ -57,5 +57,5 @@ C9 C2 CX 47n
 R2 CX CLIP 4.7k
 D1 CLIP 0 1N914
 D2 0 CLIP 1N34A
-PVOLUME 0 OUT CLIP 100k A Volume
+PVOLUME 0 OUT CLIP 100k 15A Volume
 RLOAD OUT 0 1Meg

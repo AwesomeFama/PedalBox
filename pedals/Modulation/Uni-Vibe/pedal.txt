@@ -8,7 +8,7 @@
 *       name       x mm   y mm  start
 .knob   Volume     -22.86  31.75 1
 .knob   Intensity  0       31.75 0.7
-.knob   Speed      22.86   31.75 0.5
+.knob   Speed      22.86   31.75 0.61
 .switch Mode       0       8     Chorus Chorus Vibrato
 .in SRC
 .out OUT
@@ -104,7 +104,7 @@ R20 WET VIB 47k
 R18 VIB 0 220k
 SMODE1 MIX VOL_H Mode Chorus
 SMODE2 VIB VOL_H Mode Vibrato
-PVOLUME 0 OUT VOL_H 100k A Volume
+PVOLUME 0 OUT VOL_H 100k 15A Volume
 RLOAD OUT 0 1Meg
 
 * Sweep
@@ -121,10 +121,10 @@ VKICK KICK 0 PULSE(3 0 0 1m 1m 1e8 1e9)   ; in the pedal the supply gives the pu
 D1 X Y 1N4148
 D2 Y X 1N4148
 R14 X XP 4.7k
-PSPEED1 XP XP LFO 100k C Speed
+PSPEED1 XP XP LFO 100k 15C Speed
 R34 X LFO 220k
 R15 Y YP 4.7k
-PSPEED2 YP YP LFO 100k C Speed
+PSPEED2 YP YP LFO 100k 15C Speed
 R35 Y LFO 220k
 
 * The lamp, its driver and the photocells

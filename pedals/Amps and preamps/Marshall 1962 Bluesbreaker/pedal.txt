@@ -23,12 +23,12 @@
 .foot 0 -39
 .volts 5 290
 .knob Presence     -47.5  35.5  0.5
-.knob Bass         -28.5  35.5  0.5
+.knob Bass         -28.5  35.5  0.39
 .knob Middle        -9.5  35.5  0.5
 .knob Treble         9.5  35.5  0.5
-.knob "Volume I"    28.5  35.5  0.5
-.knob "Volume II"   47.5  35.5  0.5
-.knob Speed        -14    11.5  0.5
+.knob "Volume I"    28.5  35.5  0.39
+.knob "Volume II"   47.5  35.5  0.39
+.knob Speed        -14    11.5  0.61
 .knob Intensity     14    11.5  0.7
 .switch Input -47.5 -10.5 "I" "I" "II" "Linked"
 .switch Tremolo -28.5 -10.5 "Off" "Off" "On"
@@ -69,9 +69,9 @@ CGK1A g1a k1 1.6p
 CGP1B g1b a1b 1.7p
 CGK1B g1b k1 1.6p
 C2 a1a v1 20n
-PVOL1 0 w1 v1 1Meg A "Volume I"
+PVOL1 0 w1 v1 1Meg 15A "Volume I"
 C3 a1b v2 20n
-PVOL2 0 w2 v2 1Meg A "Volume II"
+PVOL2 0 w2 v2 1Meg 15A "Volume II"
 C4 v2 w2 100p
 R9 w1 g3 270k
 R10 w2 g3 270k
@@ -91,7 +91,7 @@ R14 ao 0 150k
 R15 ko 0 2.7k
 C7 ko 0 50u
 C8 ao p1 22n
-PSPEED p2 p2 p1 2Meg C Speed
+PSPEED p2 p2 p1 2Meg 15C Speed
 R16 p2 0 100k
 C9 p1 p3 10n
 R17 p3 ko 1Meg
@@ -119,7 +119,7 @@ R24 cf ts 56k
 C13 ts tb 20n
 C14 ts mw 20n
 PTREBLE tb tw tt 250k B Treble
-PBASS tm tb tb 1Meg A Bass
+PBASS tm tb tb 1Meg 15A Bass
 PMIDDLE 0 mw tm 25k B Middle
 
 * ---- phase inverter V4, with Presence in the feedback ----

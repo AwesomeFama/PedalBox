@@ -9,10 +9,10 @@
 .led 0 25.4
 .foot 0 -45.1
 *       name     x mm    y mm  start
-.knob   Volume  -16.5    38.1  0.38
-.knob   Fuzz     16.5    38.1  0.7
+.knob   Volume  -16.5    38.1  0.284
+.knob   Fuzz     16.5    38.1  0.657
 .knob   Bias    -16.5    12.7  0.3
-.knob   Input    16.5    12.7  0.7
+.knob   Input    16.5    12.7  0.657
 .in SRC
 .out OUT
 
@@ -36,7 +36,7 @@ R1 IN 0 1Meg
 C1 IN 0 220p
 C2 IN C2_R 10n
 R2 C2_R INPUT_H 47k
-PINPUT INPUT_L G1 INPUT_H 1Meg A Input
+PINPUT INPUT_L G1 INPUT_H 1Meg 15A Input
 R6 INPUT_L 0 10k
 
 * First stage: Q1, with Q2 above it as its load. C4 makes Q2's gate follow Q1's drain
@@ -53,7 +53,7 @@ C4 D1 G2 100n
 * Second stage. Bias up is more resistance above Q3: a lower voltage at its drain. R10 keeps Fuzz from turning down to silence
 C5 S2 C5_R 100n
 R9 C5_R FUZZ_H 270k
-PFUZZ FUZZ_L G3 FUZZ_H 100k A Fuzz
+PFUZZ FUZZ_L G3 FUZZ_H 100k 15A Fuzz
 R10 FUZZ_L 0 10k
 R11 VCC BIAS_H 2.2k
 PBIAS BIAS_H D3 D3 50k B Bias
@@ -69,5 +69,5 @@ R14 B4 0 470k
 Q4 VCC B4 E4 2N3904
 R15 E4 0 1k
 C9 E4 VOL_H 1u
-PVOLUME 0 OUT VOL_H 10k A Volume
+PVOLUME 0 OUT VOL_H 10k 15A Volume
 RLOAD OUT 0 1Meg

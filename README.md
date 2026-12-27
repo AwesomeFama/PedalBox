@@ -105,6 +105,19 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 A project saves the pedal's name, the knobs, mono or stereo, 2x, the guitar's pickup, volume and tone, the gate, and a copy of `pedal.txt`. If you later edit the file, old projects keep the old sound until you click the notice at the bottom of the window. A window that is already open shows no notice and plays on with its copy: click the name at the top, then **Read this pedal's file again**. Both ways keep the knobs. Choosing the pedal from the list again also loads the new file, but puts the knobs back to their starting positions.
 
+## The curve of the log pots
+
+**Since 2026-12-27 the A and C pots of every `pedal.txt` follow the 15 % curve**, 15A and 15C. The source for it speaks of C pots. For A pots it is our choice, because schematics rarely give more than the letter. The starting positions were moved, so each pedal starts with the same sound as before.
+
+A project saved earlier plays on with its own copy of the file. If you let it read the new one, the knobs stay where they are and the sound changes. For the old sound, turn them like this:
+
+| | 0.1 | 0.2 | 0.3 | 0.4 | 0.5 | 0.6 | 0.7 | 0.8 | 0.9 |
+|---|---|---|---|---|---|---|---|---|---|
+| A pot, such as most volumes | 0.10 | 0.18 | 0.24 | 0.30 | 0.39 | 0.53 | 0.66 | 0.73 | 0.81 |
+| C pot | 0.20 | 0.27 | 0.34 | 0.47 | 0.61 | 0.70 | 0.76 | 0.82 | 0.90 |
+
+Pedals that play a robine-spice file keep that file's own curve.
+
 ## Our own pedals and their versions
 
 `designs.py` writes these from the part lists of the designs in the PCBstuff repository, so a changed board can be carried over with one command.
@@ -117,6 +130,8 @@ A project saves the pedal's name, the knobs, mono or stereo, 2x, the guitar's pi
 | Hyper Fuzz R1 (FZ-2) | `Hyper-Fuzz-v1` | 0.006 % | 0.12 dB | 11 / 15 % |
 | Muff-TS R4 | `muff-ts-r1` | 0.001 % | 0.04 dB | 16 / 22 % |
 | Clean Boost R2 | `clean-boost-r2` | 0.008 % | 4.2 dB | 3 / 3 % |
+
+The figures of Argus, Arkaim, Percolator and Muff-TS are from before their log pots changed curve. Their boards have changed since in PCBstuff, so `designs.py check` now compares them with a newer circuit.
 
 The version is in the pedal's name and at the bottom of its window: revision, date and PCBstuff commit of the design file. `pedal.txt` also has a check sum of the circuit.
 
@@ -286,7 +301,7 @@ So the details matter about as much as which speaker it is, and mostly less. Tha
 
 | | |
 |---|---|
-| Worst error against ngspice, six settings of both channels | 0.0002 % |
+| Worst error against ngspice, six settings of both channels | 0.0003 % |
 | Worst 1/3-octave band | 0.03 dB |
 | Load, mono / stereo | Tube about 16 / 25 %, Clean about 9 / 15 %, measured in turns with three of the pedals above on a busy computer and scaled to their figures |
 
@@ -336,7 +351,7 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 | Dirty, springs on (as it starts) | 0.0005 % | 0.05 dB | about 21 / 32 % |
 | Clean, springs on | 0.0001 % | 0.05 dB | about 18 / 29 % |
 | Dirty, springs off | 0.0005 % | 0.08 dB | about 16 / 19 % |
-| Clean, springs off (compared with Clean volume at 0.9 and less feedback) | 0.0003 % | 0.02 dB | about 13 / 16 % |
+| Clean, springs off (compared with Clean volume at 0.9 and less feedback) | 0.0004 % | 0.05 dB | about 13 / 16 % |
 | Dirty, springs off, Gain and Volume full (compared with Treble at 0.8) | 0.02 % | 0.08 dB | about 26 / 38 % |
 
 - **In stereo with the springs on, single blocks take about 50 % of a core, and up to 64 % with every knob full.** Turn the springs off, or use a larger block, if it crackles.
@@ -355,14 +370,14 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|
-| BE (as it starts) | 0.0001 % | 0.08 dB | about 14 / 17 % |
-| HBE | 0.0004 % | 0.11 dB | about 16 / 23 % |
+| BE (as it starts) | 0.0002 % | 0.10 dB | about 14 / 17 % |
+| HBE | 0.0003 % | 0.09 dB | about 16 / 23 % |
 | Clean | under 0.0001 % | 0.02 dB | about 10 / 13 % |
-| Clean, Clean volume and Presence full, Clean treble 0.9, Bright 220p | 0.001 % | 0.11 dB | not measured |
+| Clean, Clean volume and Presence full, Clean treble 0.9, Bright 220p | 0.001 % | 0.10 dB | not measured |
 | HBE, Gain full, Sat on, Voice 470u, Treble 0.8 | 0.02 % | 0.05 dB | about 27 / 45 % |
-| BE, Gain full, Fat and C45 on, Master 0.8 | 0.01 % | 0.53 dB | about 29 / 37 % |
+| BE, Gain full, Fat and C45 on, Master 0.8 | 0.01 % | 0.42 dB | about 29 / 37 % |
 
-- **The 0.53 dB is not explained.** It is the band at 16 kHz; up to 8 kHz no band is off by more than 0.1 dB. It sits in the steep edges of the squared wave. Finer time steps do not change it, and it builds up from stage to stage as a delay of under 1 µs.
+- **The 0.42 dB is not explained.** It is the band at 16 kHz; up to 8 kHz no band is off by more than 0.1 dB. It sits in the steep edges of the squared wave. Finer time steps do not change it, and it builds up from stage to stage as a delay of under 1 µs.
 - **In stereo with every knob full it takes about 73 %, and single blocks of 128 samples can take longer than they last.** Use a larger block if it crackles.
 - **Estimated, because the drawing does not say:** the output transformer (1.7k, as for four EL34s in a Marshall), the supply (468 V at idle, as measured in a JCM800), the bias (37 mA in each EL34), the clean volume pot (1M log), the taper of Gain, the voltage at which Sat clips (8 V), and which way Presence and C45 turn. There are no test voltages to check against.
 - With these estimates Clean gives 117 W at 1 kHz up to 5 % distortion. A fully squared tone gives 165 W, and 210 W in the JCM800 here.
@@ -377,7 +392,7 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 
 **Tubes** picks EL34 or 6V6. The bias stays the same, because the amp is made to take either without adjusting.
 
-**There is one channel.** Turn Volume down for clean, or leave it up and turn the guitar's volume down. With a 20 mV tone, Volume at 0.5 and a humbucker chosen under Pickup, going from full to 0.3 on the guitar's Volume takes the distortion from 50 to 0.6 % (EL34) and from 49 to 0.6 % (6V6).
+**There is one channel.** Turn Volume down for clean, or leave it up and turn the guitar's volume down. With a 20 mV tone, Volume at 0.39 and a humbucker chosen under Pickup, going from full to 0.3 on the guitar's Volume takes the distortion from 50 to 0.6 % (EL34) and from 49 to 0.6 % (6V6).
 
 | | EL34 | 6V6 |
 |---|---|---|
@@ -389,7 +404,7 @@ The drawing lists the voltages it should have at idle and at 150 W, and the mode
 |---|---|---|---|
 | EL34 (as it starts) | 0.02 % | 0.05 dB | about 21 / 24 % |
 | 6V6 | 0.01 % | 0.05 dB | about 22 / 25 % |
-| EL34, Volume 0.15 | 0.001 % | 0.05 dB | about 15 / 17 % |
+| EL34, Volume 0.15 | 0.002 % | 0.08 dB | about 15 / 17 % |
 | EL34, Volume and Presence full, Treble 0.8 | 0.05 % | 0.18 dB | about 26 / 31 % |
 | 6V6, Volume full, Bright 500p | 0.03 % | 0.07 dB | about 25 / 29 % |
 
@@ -413,8 +428,8 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 |---|---|---|---|
 | I (as it starts) | 0.04 % | 0.78 dB | about 19 / 25 % |
 | I, Volume and Presence full, Treble 0.8 | 0.04 % | 0.87 dB | about 24 / 31 % |
-| Linked, both volumes 0.7 | 0.04 % | 0.78 dB | about 19 / 24 % |
-| I, Volume 0.2 | 0.02 % | 0.48 dB | about 17 / 22 % |
+| Linked, both volumes 0.7 | 0.04 % | 0.87 dB | about 19 / 24 % |
+| I, Volume 0.2 | 0.03 % | 0.51 dB | about 17 / 22 % |
 
 - The error is that of the solver. It says nothing about how well the drawing or the tube models match a real amp. That goes for the next two amps as well.
 - The largest band differences, here and in the JCM800 2204 with its knobs full, are at 16 kHz; up to 8 kHz none is over 0.2 dB. It is the same small delay as in the Friedman BE-100, and not explained either.
@@ -578,9 +593,9 @@ With the knobs as they start it gives 41 W at 1 kHz up to 5 % distortion, and ab
 |---|---|---|---|
 | I (as it starts) | under 0.0001 % | 0.04 dB | about 13 / 18 % |
 | I, Volume and Presence full, Treble 0.8 | 0.002 % | 0.13 dB | about 18 / 29 % |
-| II, Volume 0.8 | under 0.0001 % | 0.01 dB | about 15 / 23 % |
+| II, Volume 0.8 | 0.0002 % | 0.01 dB | about 15 / 23 % |
 | I with Tremolo | 0.009 % | 0.13 dB | about 18 / 26 % |
-| Linked, Volume I 0.8, Tremolo with Speed and Intensity full | 0.003 % | 0.04 dB | about 21 / 28 % |
+| Linked, Volume I 0.8, Tremolo with Speed and Intensity full | 0.003 % | 0.03 dB | about 21 / 28 % |
 
 - **The voltages fit the chart on Marshall's drawing.** All the plates and supplies compared are within 5 % of it.
 - The KT66 is fitted to GEC's data sheet of April 1977, its screen current included.
@@ -598,8 +613,8 @@ With the knobs as they start it gives 26 W at 1 kHz up to 5 % distortion, and 49
 | Setting | Error against ngspice | Worst 1/3-octave band |
 |---|---|---|
 | Brilliant (as it starts) | under 0.0001 % | 0.03 dB |
-| Brilliant, Volume full, Treble 0.8, Cut 0 | 0.006 % | 0.20 dB |
-| Linked, both volumes 0.8 | 0.0002 % | 0.02 dB |
+| Brilliant, Volume full, Treble 0.8, Cut 0 | 0.007 % | 0.10 dB |
+| Linked, both volumes 0.8 | 0.0002 % | 0.01 dB |
 | Normal, Volume full, Cut full | under 0.0001 % | 0.01 dB |
 
 - The error is that of the solver. It says nothing about how well the drawing or the tube models match a real amp. That goes for the next three amps as well.
@@ -621,8 +636,8 @@ Normal with its master full gives 144 W at 1 kHz up to 5 % distortion, and about
 |---|---|---|
 | Overdrive (as it starts) | 0.0006 % | 0.07 dB |
 | Overdrive, gain, master and Presence full | 0.01 % | 0.13 dB |
-| Normal, gain 0.6, master 0.8 | 0.0004 % | 0.01 dB |
-| Normal, Crunch and Bright, gain full | 0.0006 % | 0.04 dB |
+| Normal, gain 0.6, master 0.8 | 0.0005 % | 0.05 dB |
+| Normal, Crunch and Bright, gain full | 0.0006 % | 0.05 dB |
 
 - The voltages at idle are within 4 % of those on the drawing.
 - **The wiring's capacitance is in it, 10 to 60 pF at eleven points, estimated.** Without it the stages from V3 on rang for a few samples when every knob was full, with spikes of over 500 V at the output. With it the peaks stay near 150 V.
@@ -642,10 +657,10 @@ Orange Clean gives 29 W at 1 kHz up to 5 % distortion with its master as it star
 | Setting | Error against ngspice | Worst 1/3-octave band |
 |---|---|---|
 | Red Normal (as it starts) | 0.0005 % | 0.10 dB |
-| Orange Clean, gain and master 0.8 | 0.0008 % | 0.16 dB |
+| Orange Clean, gain and master 0.8 | 0.001 % | 0.20 dB |
 | Orange Normal | 0.0004 % | 0.03 dB |
-| Orange Modern, gain full, master 0.8 | 0.002 % | 0.24 dB |
-| Red Vintage, tube rectifier, gain full, master 0.8 | 0.001 % | 0.22 dB |
+| Orange Modern, gain full, master 0.8 | 0.003 % | 0.33 dB |
+| Red Vintage, tube rectifier, gain full, master 0.8 | 0.002 % | 0.35 dB |
 
 - The voltages at idle are within 6 % of those on the drawing, except at the cathode of the third stage: 4 V here, 6 V there.
 - **Left out:** the effects loop, which is bypassed, and the 1M resistor between the channels that keeps the switch from popping.
@@ -665,8 +680,8 @@ Rhythm with Master full gives 71 W at 1 kHz up to 5 % distortion, where Mesa rat
 | Setting | Error against ngspice | Worst 1/3-octave band |
 |---|---|---|
 | Lead (as it starts) | 0.003 % | 0.07 dB |
-| Lead, Volume, Lead drive and both masters full | 0.05 % | 0.08 dB |
-| Rhythm, Volume 0.7, Master 0.8 | 0.008 % | 0.05 dB |
+| Lead, Volume, Lead drive and both masters full | 0.05 % | 0.09 dB |
+| Rhythm, Volume 0.7, Master 0.8 | 0.01 % | 0.06 dB |
 | Lead, Class A, EQ out | 0.002 % | 0.10 dB |
 | Lead, all pull switches changed, 60 Hz full, 750 Hz at 0 | 0.007 % | 0.07 dB |
 
@@ -747,12 +762,12 @@ The power amp gives 130 W at 1 kHz at 8 % distortion, and 165 to 188 W driven ha
 
 | Setting | Error against ngspice | Worst 1/3-octave band |
 |---|---|---|
-| Effect off, speaker 1 / speaker 2 | 0.0002 / 0.0002 % | 0.02 / 0.01 dB |
+| Effect off, speaker 1 / speaker 2 | 0.0001 / 0.0001 % | 0.02 / 0.02 dB |
 | Chorus (as it starts), speaker 2 | 0.0002 % | 0.01 dB |
 | Distortion full, Volume 0.5 | 0.0003 % | 0.02 dB |
-| Volume full, Bright on | 0.0002 % | 0.01 dB |
-| Reverb full, Volume 0.6, Treble 0.8 | 0.0006 % | 0.03 dB |
-| Reverb off, Volume full, Low input | 0.0001 % | 0.03 dB |
+| Volume full, Bright on | 0.0001 % | 0.01 dB |
+| Reverb full, Volume 0.6, Treble 0.8 | 0.0005 % | 0.01 dB |
+| Reverb off, Volume full, Low input | under 0.0001 % | 0.02 dB |
 
 | Setting | Load, mono / stereo |
 |---|---|
@@ -787,7 +802,7 @@ N.E. Williams's TTTSNB (2021) is a Mesa Mark IIC+ lead channel with op-amps in p
 - **The preamp starts hot since 2026-12-27:** T-Shift, B-Shift and C-Bright on, Volume 1 and Lead Drive at 0.7. A 30 mV note then comes out with 35 % distortion, before with 0.1 %. For the old sound turn those switches off, both knobs to 0.53 and Lead Volume to 0.24.
 - **Lead Volume starts low**, 3 to 7 dB louder than the dry guitar. At full it gives over 4 V. Into one of the power amps here, turn it up; its Preamp switch at TTTSNB fits the whole pedal too.
 - **The graphic bands are not where their names say.** The guide's part values put them near 100, 370, 700, 1500 and 4400 Hz, not 80, 240, 750, 2200 and 6600. Every resistor and capacitor was checked against the guide's parts list.
-- **The A and C pots follow the 15 % curve since 2026-12-27.** The guides give only the letter. A project saved before that keeps its knob positions, so it sounds different: Volume 1 and Lead Drive at 0.75 are now 0.7, Bass at 0.2 is 0.18, Lead Volume at 0.22 is 0.19.
+- **The A and C pots follow the 15 % curve**, as in [all pedals since 2026-12-27](#the-curve-of-the-log-pots). The guides give only the letter.
 - **Estimated, because the guide does not say:** the colour of the preamp's clipping LEDs (red), and the voltage lost in the chip that makes the negative supply (0.4 V).
 - The preamp's 0.33 dB and TTTSNB's 0.41 dB are at 16 kHz. Below 8 kHz both are under 0.1 dB.
 - The loads were measured on a busy computer, in turns with some of the pedals above, and scaled to their figures.
@@ -822,21 +837,21 @@ ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a 
 | | |
 |---|---|
 | Worst error against ngspice, all eight toggle positions and three knob settings | 0.12 % |
-| Worst 1/3-octave band | 0.27 dB |
+| Worst 1/3-octave band | 0.30 dB |
 | Load, mono / stereo | about 13 / 19 % as it starts, 16 / 21 % with Crush on, Gain open and Onset full |
 
 ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a slip in typing would have shown. A misread drawing would not. The error is larger than the other fuzzes' because the second op-amp switches between its limits, and those edges fall between the engine's steps: at one setting with 0.07 %, half the step gave 0.01 %.
 
 | Control | What it does, with the others at their starting positions |
 |---|---|
-| Onset | how far a note fades before it is cut off. A 200 Hz tone stops at 13 mV with it at 0.2, at 1 mV where it starts and at 0.3 mV fully up |
-| Volume | as loud as the guitar at about 0.3 to 0.45 |
+| Onset | how far a note fades before it is cut off. A 200 Hz tone stops at 13 mV with it at 0.18, at 1 mV where it starts and at 0.3 mV fully up |
+| Volume | as loud as the guitar at about 0.24 to 0.34 |
 | Crush | On cuts notes off far sooner, at 28 mV instead of 1 mV. A chord is 2 dB quieter, and one a tenth as strong 15 dB quieter |
 | Gain | Open is 5 dB quieter on a chord and cuts notes off at 4 mV instead of 1 mV |
 | Treble | Cut takes off 4 dB at 1 kHz, 8 dB at 2 kHz and 19 dB at 8 kHz |
 
 - **The names of the toggle positions are ours.** The drawing only numbers them: Off, Saturated and Cut are position 1, as drawn, and On, Open and Full are position 3. That Crush is the left toggle and Gain the middle one is read from the picture of the board.
-- **The J201s decide where notes are cut off.** These are in the middle of the data sheet's range, -0.67 V and 0.45 mA. With one of -0.8 V and 0.77 mA instead, a riff with Crush on and Onset halfway up comes out 42 dB quieter, and a strong chord 12 dB, so built pedals will differ a lot.
+- **The J201s decide where notes are cut off.** These are in the middle of the data sheet's range, -0.67 V and 0.45 mA. With one of -0.8 V and 0.77 mA instead, a riff with Crush on and Onset at 0.39 comes out 42 dB quieter, and a strong chord 12 dB, so built pedals will differ a lot.
 - **Not modelled:** the current limit of the TL072's outputs, and what a real one does when its inputs come close to ground, as they do with Crush on. The zener is a fixed 5.1 V. With a zener model in ngspice instead, the difference was 0.2 % at most in the two settings tried.
 - It has not been compared with a built pedal.
 
@@ -965,7 +980,7 @@ ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a 
 | Input | how much of the guitar reaches the first stage. Fully down the pedal is nearly clean |
 | Fuzz | how hard the last JFET is driven. It does not go down to silence |
 | Bias | the voltage at the last JFET's drain, 7.7 V fully down and 0.2 V fully up. A chord is loudest from about 0.15 to 0.3. Fully down it is 10 dB quieter, and fully up 29 dB |
-| Volume | as loud as the guitar at about 0.3, 4 dB louder where it starts, 0.38, and 9 dB louder at 0.5 |
+| Volume | as loud as the guitar at about 0.24, 4 dB louder where it starts, 0.28, and 9 dB louder at 0.39 |
 
 - **The J201s are fitted to the readings printed on the schematic**, a model for each: the gate voltage at 5 µA and at 1.2 mA, and the current with gate and source joined. The models agree with them to 0.01 V and 0.01 mA. Their capacitances are estimates.
 - **Another J201 in the last stage needs another Bias.** At the strong end of the data sheet, -1.5 V and 1 mA, a chord is 21 dB quieter where Bias starts, and 4 dB quieter with Bias at 0.15.
@@ -985,7 +1000,7 @@ ngspice read a netlist typed separately from the drawing, not `pedal.txt`, so a 
 
 | Knob | What it does |
 |---|---|
-| Volume | as loud as the guitar at about 0.45, a little lower with Drive up |
+| Volume | as loud as the guitar at about 0.34, a little lower with Drive up |
 | Drive | how much it distorts. At 0 a quiet note stays clean, and a loud one gets 12 % of harmonics. Fully up they get 17 and 26 % |
 | Tone | the highs. Fully down takes off 6 dB at 4 kHz and 11 dB at 8 kHz, fully up adds 5 dB at 2 kHz and 6 dB from 4 kHz |
 
@@ -1061,7 +1076,7 @@ ngspice read the same `pedal.txt`, so that does not check the typing. In both fu
 | Control | What it does |
 |---|---|
 | Mode | Fuzz I is flat, Fuzz II has scooped mids, Boost leaves the octave and the clipping out |
-| Gain | how hard the fuzz is driven. In Boost it is the only volume: 8 dB at the bottom, 16 at half, 30 at the top |
+| Gain | how hard the fuzz is driven. In Boost it is the only volume: 8 dB at the bottom, 16 where it starts, 30 at the top |
 | Bass, Treble | up to 10 dB either way at 100 Hz, and 11 dB from 6 kHz up |
 | Level | the volume in the fuzz modes. It does nothing in Boost, as on the original |
 | Balance | not on the pedal. It moves one resistor by 10 % either way, for the tolerance of the parts around the octave. It is heard on quiet notes and as notes die away: how much of the played note is left beside the octave |
@@ -1070,7 +1085,7 @@ ngspice read the same `pedal.txt`, so that does not check the typing. In both fu
 
 | | Difference |
 |---|---|
-| Boost, three Gain positions and four levels | 1.4 dB at most, distortion 32 % where 31 was measured, and 45 % for 44 |
+| Boost, Gain at 0, 0.39 and 1, four levels | 1.4 dB at most, distortion 32 % where 31 was measured, and 45 % for 44 |
 | Fuzz I / II, played note, Balance in the middle | 5.1 / 5.3 dB on average |
 | the same, Balance at 0.55, which is 1 % more on that resistor | 2.0 / 2.8 dB on average |
 | Fuzz I / II, tone at small signals | 1.2 dB on average |
@@ -1093,7 +1108,7 @@ ngspice read the same `pedal.txt`, so that does not check the typing. In both fu
 
 | Knob | What it does |
 |---|---|
-| Volume | as loud as the guitar at about 0.75, and 9 dB louder fully up |
+| Volume | as loud as the guitar at about 0.7, and 9 dB louder fully up |
 | Fuzz | made to be played fully up. Fully down a chord is 7 dB quieter and still distorted |
 
 - **Choose your pickup under Pickup, or play it through a buffer on purpose.** The pedal loads the guitar so much that without the setting a third of an octave can be 8 dB off.
@@ -1172,21 +1187,21 @@ ngspice read a netlist typed separately from the drawing at the silent settings,
 | Gravity | from pulses to a whistle, and lower in pitch the further it is up |
 | Time | lets lows through to the loop. Up, it pulses faster, and with Gravity up the whistle breaks into a growl |
 | Space | the silicon transistor's bias. Up, the pulses are slower |
-| Volume | as loud as the guitar at about 0.7, 3 dB louder where it starts, 0.8, and 11 dB louder fully up |
+| Volume | as loud as the guitar at about 0.66, 3 dB louder where it starts, 0.73, and 11 dB louder fully up |
 
 With nothing played and Space at 0.5 it does this:
 
-| Gravity | Time 0 | Time 0.35 | Time 0.5 | Time 1 |
+| Gravity | Time 0 | Time 0.39 | Time 0.61 | Time 1 |
 |---|---|---|---|---|
 | 0 | silent | 8 pulses a second | 10 pulses a second | 19 pulses a second |
 | 0.15 | a 6.2 kHz whistle, 2.5 pulses a second | 6 kHz, 3 pulses | 6 kHz, 3.7 pulses | growl, 23 Hz |
 | 0.5 | whistle, 4.9 kHz | 4.4 kHz, 2.6 pulses | 3.9 kHz, 13 pulses | growl, 123 Hz |
 | 1 | whistle, 3.2 kHz | growl, 25 Hz | growl, 148 Hz | growl, 90 Hz |
 
-- **For tremolo play softly, with Gravity at 0 and Time from 0.35 to 0.5.** A held note of 10 mV is chopped by 14 dB. One of 30 mV nearly or fully stops the pulses, and they come back as it dies away. With Gravity at 0.15 it takes about 100 mV to stop them. The guitar's volume knob therefore works as a tremolo control.
-- **A real one does the same things at other settings and pitches.** The document does not say how much the germanium transistor amplifies and leaks, its capacitances, or which germanium diode is used. Here it amplifies 50 times. Between 25 and 120 times the slow pulses at Gravity 0 and Time 0.5 go from 11 to 9.7 a second, the growl with both fully up from 79 to 97 Hz, and the whistle with Gravity alone up from 2.5 to 3.8 kHz.
+- **For tremolo play softly, with Gravity at 0 and Time from 0.39 to 0.61.** A held note of 10 mV is chopped by 14 dB. One of 30 mV nearly or fully stops the pulses, and they come back as it dies away. With Gravity at 0.15 it takes about 100 mV to stop them. The guitar's volume knob therefore works as a tremolo control.
+- **A real one does the same things at other settings and pitches.** The document does not say how much the germanium transistor amplifies and leaks, its capacitances, or which germanium diode is used. Here it amplifies 50 times. Between 25 and 120 times the slow pulses at Gravity 0 and Time 0.61 go from 11 to 9.7 a second, the growl with both fully up from 79 to 97 Hz, and the whistle with Gravity alone up from 2.5 to 3.8 kHz.
 - **Choose your pickup under Pickup.** With one the whistles drop to about 1 to 1.4 kHz.
-- **Some growls are irregular**, as at Gravity 0.75 and Time 0.5. There it growls at 73 Hz against ngspice's 79, and each gives between 73 and 85 Hz as its time step changes.
+- **Some growls are irregular**, as at Gravity 0.75 and Time 0.61. There it growls at 73 Hz against ngspice's 79, and each gives between 73 and 85 Hz as its time step changes.
 - **On the edge of whistling the error is larger**: 3 % at Gravity 0.05 with Time and Space down. It is silent there by itself, but the attack of a note sets off a short whistle, and that is where the two differ.
 - **Two runs drift apart**, as with the Fuzz Factory, so the oscillation was not compared sample by sample.
 - **Not modelled:** noise, drift with temperature, and a weak battery.
@@ -1292,7 +1307,7 @@ ngspice read `pedal.txt`, so a misread drawing or a slip in typing would not hav
 |---|---|
 | Manual | the delay when Depth is down: 10.2 ms at 0, 2.1 ms in the middle, 1 ms fully up |
 | Depth | how far the sweep moves it. Fully up Manual does nothing, and a slow sweep goes from 0.9 to 10.3 ms |
-| Rate | one sweep in about 13 s fully down, 1.6 s in the middle, 0.09 s fully up. Fast sweeps move the delay less |
+| Rate | one sweep in about 13 s fully down, 1.6 s at 0.61, 0.09 s fully up. Fast sweeps move the delay less |
 | Res | feedback. Fully up it rings but does not whistle by itself |
 
 - **The clock is simplified.** The chip's delay follows the current that drives its MN3102 clock, without the oscillator itself. The longest delay is set as madbean's instructions set the trimmer, a 50 kHz clock with all knobs down.
@@ -1314,9 +1329,9 @@ ngspice read `pedal.txt`, so a misread drawing or a slip in typing would not hav
 
 | Knob | What it does |
 |---|---|
-| Volume | 1 dB louder than the guitar fully up, where it starts, and 8 dB quieter at 0.7 |
+| Volume | 1 dB louder than the guitar fully up, where it starts, and 8 dB quieter at 0.66 |
 | Intensity | how far the lamp swings. Fully down it glows steadily |
-| Speed | one sweep in 1.2 s fully down, 0.5 s in the middle, 0.21 s fully up. Slow sweeps also swing the lamp less |
+| Speed | one sweep in 1.2 s fully down, 0.5 s at 0.61, 0.21 s fully up. Slow sweeps also swing the lamp less |
 | Mode | Chorus mixes the shifted sound with the dry one. Vibrato is the shifted sound alone, 4 dB louder |
 
 The lamp and its cells are fitted to [resistances measured in an original](https://ccrma.stanford.edu/~champ/files/DAFx2019_paper_31.pdf), read off a graph. The first photocell over one sweep at 4 Hz with Intensity fully up, in kilohms:
@@ -1339,8 +1354,8 @@ The lamp and its cells are fitted to [resistances measured in an original](https
 
 | | |
 |---|---|
-| Worst error against ngspice, four settings, sweep and photocells included | 0.03 % |
-| Worst 1/3-octave band | 0.34 dB with the LED trimmer fully up, 0.04 dB in the other three |
+| Worst error against ngspice, four settings, sweep and photocells included | 0.1 % |
+| Worst 1/3-octave band | 0.65 dB with the LED trimmer fully up, 0.04 dB in the other three |
 | Load, mono / stereo | about 8 / 14 %, and 11 / 21 % with every knob full, measured in turns with Muff-TS R4 and Percolator R1 and scaled to their figures |
 
 | Control | What it does |
@@ -1466,7 +1481,7 @@ robine-spice has no coupled coils and no core that saturates or has hysteresis: 
 
 | Pedal | Circuit | Transformer | Worst error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|---|---|
-| Transformer Octave | the [Octavia schematic at Fuzz Central](http://fuzzcentral.ssguitar.com/octavia.php) | coupled coils with a centre tap | 0.01 % | 0.06 dB | 6 / 9 % |
+| Transformer Octave | the [Octavia schematic at Fuzz Central](http://fuzzcentral.ssguitar.com/octavia.php) | coupled coils with a centre tap | 0.01 % | 0.07 dB | 6 / 9 % |
 | [Maestro Brassmaster](#maestro-brassmaster) | Madbean's BoomBoom24 | coupled coils with a centre tap | 0.0001 % | 0.26 dB | 20 / 26 % |
 | Ring Modulator | our own, never built | two, with a ring of four diodes between them | 0.0006 % | 0.04 dB | 5 / 5 % |
 | Fender 5E3 Iron | robine-spice's 5E3 with our 6V6 | output transformer that saturates and has hysteresis | 0.0002 % | 0.04 dB | 10 / 13 % |

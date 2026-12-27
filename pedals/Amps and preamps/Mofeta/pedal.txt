@@ -19,10 +19,10 @@
 .volts 5 16
 
 *       name        x mm   y mm   start
-.knob   Brite       -20.32   38.1   0.5
-.knob   Normal        0      38.1   0.5
-.knob   Master       20.32   38.1   0.5
-.knob   Bass        -20.32   12.7   0.5
+.knob   Brite       -20.32   38.1   0.39
+.knob   Normal        0      38.1   0.39
+.knob   Master       20.32   38.1   0.39
+.knob   Bass        -20.32   12.7   0.39
 .knob   Mid           0      12.7   0.5
 .knob   Treble       20.32   12.7   0.5
 .knob   "Bias 1"    -20.32  -10.16  0.23
@@ -45,7 +45,7 @@ R4 S1 0 680
 C4 S1 0 47u
 P_BIAS1 D1 D1 V18 20k B "Bias 1"
 C3 D1 BR 22n
-P_BRITE 0 BW BR 1Meg A Brite
+P_BRITE 0 BW BR 1Meg 15A Brite
 R7 BW MIX 470k
 C7 BW MIX 470p
 
@@ -57,7 +57,7 @@ R5 S2 0 680
 C6 S2 0 47u
 P_BIAS2 D2 D2 V18 20k B "Bias 2"
 C5 D2 NR 22n
-P_NORMAL 0 NW NR 1Meg A Normal
+P_NORMAL 0 NW NR 1Meg 15A Normal
 R6 NW MIX 470k
 
 * Third stage and the follower in front of the tone controls
@@ -78,7 +78,7 @@ R11 TS SL 56k
 C13 SL TB 22n
 C14 SL MW 22n
 P_TREBLE TB TW TT 250k B Treble
-P_BASS MT TB TB 1Meg A Bass
+P_BASS MT TB TB 1Meg 15A Bass
 P_MID 0 MW MT 25k B Mid
 C15 TW PI 100n
 R12 PI B5 100k
@@ -112,7 +112,7 @@ X1B AP AN AO VP VN tl072
 * Master and the output amplifier, IC1.1
 R27 AO MH 22k
 C21 MH 0 1n
-P_MASTER 0 MO MH 50k A Master
+P_MASTER 0 MO MH 50k 15A Master
 X1A MO ON OO VP VN tl072
 R28 ON 0 10k
 R29 ON OO 10k

@@ -7,7 +7,7 @@
 .foot 0 -45.1
 .knob Attack -20.32 38.1 0.5
 .knob Bias     0    38.1 1
-.knob Level   20.32 38.1 0.7
+.knob Level   20.32 38.1 0.657
 .in SRC
 .out OUT
 
@@ -53,5 +53,5 @@ R21 MK2_OUT 0 15k
 C19 MK2_OUT TONE_W 10n
 RTONE TONE_W 0 100k
 C15 MK2_OUT LVL_IN 47n
-PV4 0 OUT LVL_IN 100k A Level
+PV4 0 OUT LVL_IN 100k 15A Level
 RLOAD OUT 0 1Meg

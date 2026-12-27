@@ -11,7 +11,7 @@
 .knob  Attack   0     38.1  0.5
 .knob  Bias    20.32  38.1  0.5
 .knob  Tone   -20.32  12.7  1
-.knob  Level   20.32  12.7  0.7
+.knob  Level   20.32  12.7  0.657
 .switch Mode    0     12.7  "Mk II"  "Mk I" "Mk 1.5" "Mk II"
 .in SRC
 .out OUT
@@ -42,9 +42,9 @@ S1h SW_OUT MK1_OUT Mode "Mk I"
 
 * Output: Tone and Level
 C19 SW_OUT TONE_W 10n
-PV5 0 TONE_W TONE_W 100k A Tone
+PV5 0 TONE_W TONE_W 100k 15A Tone
 C15 SW_OUT LVL_IN 47n
-PV4 0 OUT LVL_IN 100k A Level
+PV4 0 OUT LVL_IN 100k 15A Level
 RLOAD OUT 0 1Meg
 
 .only Mode "Mk I"

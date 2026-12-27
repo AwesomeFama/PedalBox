@@ -5,8 +5,8 @@
 .led 0 12.7
 .foot 0 -45.1
 .knob Speed     -20.32  38.1  0.7
-.knob Depth          0  38.1  0.7
-.knob Volume     20.32  38.1  0.75
+.knob Depth          0  38.1  0.763
+.knob Volume     20.32  38.1  0.698
 .in SRC
 .out OUT
 
@@ -24,7 +24,7 @@ XU1 A B B V 0 opamp
 R3 B X 47k
 VLFO LFO 0 SIN(4.5 3 4.7) MIN=.8 MAX=10 GANG=Speed
 R4 LFO LA 2.2k
-P1 LB LB LA 100k C Depth
+P1 LB LB LA 100k 15C Depth
 O1 LB 0 X REF VTL5C3
 
 * Makes up for the loss
@@ -32,7 +32,7 @@ XU2 X M O V 0 opamp
 R5 M REF 10k
 R6 O M 22k
 C2 O VT 1u
-P2 0 OUT VT 100k A Volume
+P2 0 OUT VT 100k 15A Volume
 R7 OUT 0 1Meg
 
 * Op-amp: 3 MHz, output stops 1.2 V from either supply

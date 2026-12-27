@@ -23,7 +23,7 @@
 .led 0 -9
 .foot 0 -36
 .volts 5 980
-.knob Volume   -44 26 0.5
+.knob Volume   -44 26 0.39
 .knob Treble   -22 26 0.5
 .knob Middle     0 26 0.5
 .knob Bass      22 26 0.5
@@ -59,7 +59,7 @@ C4 ts tm 22n
 PTREBLE tb tw tt 1Meg B Treble
 PBASS tm tb tb 250k B Bass
 PMIDDLE 0 tm tm 25k B Middle
-PVOLUME 0 g2 tw 1Meg A Volume
+PVOLUME 0 g2 tw 1Meg 15A Volume
 C5 tw b100 100p
 S1A b100 g2 Bright "100p"
 S1B b100 tw Bright "Off" "500p"

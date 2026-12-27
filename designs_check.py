@@ -6,7 +6,7 @@ from math import log
 from pathlib import Path
 import numpy as np
 import check
-from check import old, esr, worst, feed, SPANS, SR, taper
+from check import old, esr, worst, feed, SPANS, SR, maker
 from designs import DESIGNS, HERE, PCBSTUFF, folder, marks
 
 if os.environ.get('PEDAL_RENDER'): check.EXE = Path(os.environ['PEDAL_RENDER'])                 # another build of the engine
@@ -26,8 +26,8 @@ def settings(name, k):
     assert set(k) <= set(s), k; return s | k
 
 # The engine and each design draw their own audio curve. The reference is turned to where its pot has the same resistance.
-def slope(x): f = taper(x); return f/.3 if f < .15 else .5+(f-.15)/1.7        # Argus, Arkaim, Percolator: 15 % at noon
-def exponent(x): return log(80*taper(x)+1)/log(81)                            # Muff-TS, Clean Boost
+def slope(x): f = maker(x); return f/.3 if f < .15 else .5+(f-.15)/1.7        # Argus, Arkaim, Percolator: 15 % at noon
+def exponent(x): return log(80*maker(x)+1)/log(81)                            # Muff-TS, Clean Boost
 def back(g): return lambda x: 1-g(1-x)                                        # reverse audio
 
 def deck(name, k):
@@ -48,7 +48,7 @@ def deck(name, k):
         d = [' '.join({'OUT': 'VOL_W', 'TOUT': 'OUT'}.get(w, w) for w in l.split()).replace('V(OUT)', 'V(VOL_W)').replace('V(TOUT)', 'V(OUT)').replace('TNOM=25', 'TNOM=27') for l in d]+[f'Vs src 0 {src}', 'Rsrc src IN 1k', 'Rload OUT 0 1Meg']
     elif name == 'Hyper Fuzz':
         import simulate
-        d = simulate.new('0', GAIN=taper(s['Gain'])**.5, LEVEL=taper(s['Level'])**.5, BLEND=s['Blend'], TREBLE=s['Treble'], BASS=s['Bass'], OCTAVE=int(s['Octave'] == 'On'))
+        d = simulate.new('0', GAIN=maker(s['Gain'])**.5, LEVEL=maker(s['Level'])**.5, BLEND=s['Blend'], TREBLE=s['Treble'], BASS=s['Bass'], OCTAVE=int(s['Octave'] == 'On'))
         d = ['* '+name]+[{'Bin': f'Vs src 0 {src}', 'Rs': 'Rs src IN 1k'}.get(l.split()[0], l) for l in d if not l.startswith('Cload')]
         d.append('.nodeset '+' '.join(f'V(xu{n}.x)=0' for n in (11, 17, 21, 27)))      # else ngspice starts with the op-amps stuck at a rail, and takes a second to come back
     elif name == 'Muff-TS':

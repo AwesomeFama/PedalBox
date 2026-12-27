@@ -22,18 +22,18 @@
 .led 0 -9
 .foot 0 -39
 .volts 5 1500
-.knob "Orange gain"     -55  35.5  0.5
-.knob "Orange bass"     -33  35.5  0.5
+.knob "Orange gain"     -55  35.5  0.39
+.knob "Orange bass"     -33  35.5  0.39
 .knob "Orange middle"   -11  35.5  0.5
 .knob "Orange treble"    11  35.5  0.5
 .knob "Orange presence"  33  35.5  0.5
-.knob "Orange master"    55  35.5  0.4
-.knob "Red gain"        -55  11.5  0.5
-.knob "Red bass"        -33  11.5  0.5
+.knob "Orange master"    55  35.5  0.299
+.knob "Red gain"        -55  11.5  0.39
+.knob "Red bass"        -33  11.5  0.39
 .knob "Red middle"      -11  11.5  0.5
 .knob "Red treble"       11  11.5  0.5
 .knob "Red presence"     33  11.5  0.5
-.knob "Red master"       55  11.5  0.4
+.knob "Red master"       55  11.5  0.299
 .switch Mode -55 -10.5 "Red Normal" "Orange Clean" "Orange Normal" "Orange Modern" "Red Vintage" "Red Normal"
 .switch Rectifier -28 -10.5 "Silicon" "Silicon" "Tubes"
 .switch Load 33 -10.5 "Speaker" "Speaker" "Resistor" "Green Beret" "Veteran 30" "Jensen P12R" "Jensen C12N"
@@ -67,9 +67,9 @@ R322 n1 j 2.2Meg
 
 * ---- the Gain knobs ----
 .only Mode "Orange Clean" "Orange Normal" "Orange Modern"
-POGAIN 0 gw j 1Meg A "Orange gain"
+POGAIN 0 gw j 1Meg 15A "Orange gain"
 .only Mode "Red Vintage" "Red Normal"
-PRGAIN 0 gw j 1Meg A "Red gain"
+PRGAIN 0 gw j 1Meg 15A "Red gain"
 .always
 CGAIN j gw 1n
 
@@ -117,13 +117,13 @@ R274 cf ts 47k
 C25 ts tb 20n
 C26 ts mw 20n
 POTREBLE tb tw tt 250k B "Orange treble"
-POBASS tm tb tb 1Meg A "Orange bass"
+POBASS tm tb tb 1Meg 15A "Orange bass"
 POMIDDLE 0 mw tm 25k B "Orange middle"
 R2E3 tw t1 22k
 C7 t1 t2 3n
 R354 t2 0 10k
 S7 t2 0 Mode "Orange Clean" "Orange Normal"
-POMASTER 0 mv tw 1Meg A "Orange master"
+POMASTER 0 mv tw 1Meg 15A "Orange master"
 .only Mode "Orange Clean"
 R263 tw mv 82k
 C10B tw mv 82p
@@ -135,12 +135,12 @@ R273 cf ts 47k
 C23 ts tb 20n
 C24 ts mw 20n
 PRTREBLE tb tw tt 250k B "Red treble"
-PRBASS tm tb tb 1Meg A "Red bass"
+PRBASS tm tb tb 1Meg 15A "Red bass"
 PRMIDDLE 0 mw tm 25k B "Red middle"
 R254 tw t1 22k
 C8 t1 t2 3n
 PRPRESENCE 0 t2 t2 25k B "Red presence"
-PRMASTER 0 mv tw 1Meg A "Red master"
+PRMASTER 0 mv tw 1Meg 15A "Red master"
 .always
 
 * ---- phase inverter, Orange presence, and feedback from the 8 ohm tap ----

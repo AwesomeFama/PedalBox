@@ -2,7 +2,7 @@
 * design Percolator-v1/build-r1/netlist.csv
 * revision R1
 * commit 9c72a1a 2026-12-23
-* circuit d44a0641
+* circuit 9f064ae9
 .pedal "Percolator R1"
 .version "R1 9c72a1a"
 .about "R1, 2026-12-23, 9c72a1a. Harmonic Percolator with a riff and a chord sound"
@@ -13,7 +13,7 @@
 .out TOUT
 
 *       name        x mm   y mm   start
-.knob   Volume      -20.32   38.1   0.9
+.knob   Volume      -20.32   38.1   0.805
 .knob   Gain         20.32   38.1   1
 .knob   Tilt        -20.32   12.7   0.5
 .knob   Mid          20.32   12.7   0.5
@@ -54,7 +54,7 @@ C4 MD BST 100n
 R6 BST 0 1Meg
 P_BOOST BOO BOO BST 100k B Boost
 R7 GAIN_3 0 56k
-P_GAIN GAIN_W GAIN_W GAIN_3 500k C Gain
+P_GAIN GAIN_W GAIN_W GAIN_3 500k 15C Gain
 C5 GAIN_W Q1_B 1u
 Q1 Q1_C Q1_B EE germanium
 R8 Q1_B Q1_C 220k
@@ -75,7 +75,7 @@ C10 Q2_C CLIP 100n
 R15 CLIP GE_X 4.7k
 D2 GE_X DG 1N34A
 D3 DG CLIP 1N34A
-P_VOLUME 0 OUT CLIP 100k A Volume
+P_VOLUME 0 OUT CLIP 100k 15A Volume
 R27 OUT PX 220k
 P_LEVEL PD PX PX 500k B Level
 C11 PX BUFIN 10n

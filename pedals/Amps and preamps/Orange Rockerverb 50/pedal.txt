@@ -20,15 +20,15 @@
 .led 0 -9
 .foot 0 -39
 .volts 5 340
-.knob Volume          -44    35.5  0.5
+.knob Volume          -44    35.5  0.39
 .knob Treble          -22    35.5  0.5
 .knob Middle            0    35.5  0.5
-.knob Bass             22    35.5  0.5
-.knob Gain             44    35.5  0.6
-.knob Reverb          -33    11.5  0.3
+.knob Bass             22    35.5  0.39
+.knob Gain             44    35.5  0.526
+.knob Reverb          -33    11.5  0.237
 .knob "Clean treble"  -11    11.5  0.5
-.knob "Clean bass"     11    11.5  0.5
-.knob "Clean volume"   33    11.5  0.6
+.knob "Clean bass"     11    11.5  0.39
+.knob "Clean volume"   33    11.5  0.526
 .switch Channel       -44   -10.5  "Dirty"  "Clean" "Dirty"
 .switch Springs       -22   -10.5  "On"     "Off" "On"
 .switch Feedback 33 -10.5 "More"   "Less" "More"
@@ -62,7 +62,7 @@ C31 a3 c31 1n
 R53 c31 n1 220k
 R60 n1 0 220k
 C42 n1 0 470p
-P4B 0 g9b n1 1Meg A Gain
+P4B 0 g9b n1 1Meg 15A Gain
 C36 n1 g9b 100p
 U9B a4 g9b k9b ecc83
 R38 f a4 100k
@@ -72,7 +72,7 @@ C28 k9b 0 10u
 C23 a4 c23 2.2n
 R54 c23 n2 220k
 R61 n2 0 470k
-P4A 0 g8a n2 1Meg A Gain
+P4A 0 g8a n2 1Meg 15A Gain
 U8A a5 g8a k8a ecc83
 R39 e a5 100k
 C19 e a5 100p
@@ -90,9 +90,9 @@ R62 a6 ts 39k
 C40 ts tb 22n
 C41 ts tm 22n
 P7 tb tw tt 250k B Treble
-P5 tn tb tb 500k A Bass
+P5 tn tb tb 500k 15A Bass
 P6 0 tm tn 25k B Middle
-P8 0 vw tw 500k A Volume
+P8 0 vw tw 500k 15A Volume
 R5 vw mix 470k
 R4 mix 0 220047
 * interelectrode capacitances of an ECC83 half: 1.7, 1.6 and 0.46 pF
@@ -120,7 +120,7 @@ C25 k10a 0 22u
 C30 a1 c30 1n
 R56 c30 nk 220k
 R55 nk 0 220k
-P1 0 g10b nk 500k A "Clean volume"
+P1 0 g10b nk 500k 15A "Clean volume"
 C34 nk g10b 150p
 U10B a2 g10b k10b ecc83
 R36 f a2 100k
@@ -131,7 +131,7 @@ R58 a2 cs 100k
 C38 cs cb 22n
 C39 cs cm 22n
 P3 cb cw ct 250k B "Clean treble"
-P2 cb cm 0 250k A "Clean bass"
+P2 cb cm 0 250k 15A "Clean bass"
 R57 cm 0 6.8k
 R4 cw mix 220k
 R5 mix 0 470047
@@ -170,7 +170,7 @@ R21 lo 0 220k
 R9 lo p 1Meg
 R63 p 0 1Meg
 R64 p rh 220k
-P9 0 rw rh 250k A Reverb
+P9 0 rw rh 250k 15A Reverb
 C14 a9 rw 22n
 R25 c a9 56k
 

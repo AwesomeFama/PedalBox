@@ -2,7 +2,7 @@
 * design Arkaim-Megalith-v1/build-r1/netlist.csv
 * revision R1
 * commit 7b6c642 2026-12-23
-* circuit 96f3c629
+* circuit 1e4c4a38
 .pedal "Arkaim R1"
 .version "R1 7b6c642"
 .about "R1, 2026-12-23, 7b6c642. Mountainking Megalith circuit, own board"
@@ -14,9 +14,9 @@
 
 *       name        x mm   y mm   start
 .knob   Output      -20.32   38.1   0.05
-.knob   Slope            0   38.1   0.5
+.knob   Slope            0   38.1   0.39
 .knob   Input        20.32   38.1   1
-.knob   Notch       -20.32   12.7   0.5
+.knob   Notch       -20.32   12.7   0.39
 .knob   "Low cut"    20.32   12.7   0
 .knob   More        -20.32 -10.16   0.5
 .switch Shift            0   12.7   "1060 Hz"  "600 Hz" "1060 Hz" "710 Hz"
@@ -29,8 +29,8 @@ D100 V9 V9_D B5819W
 R18 V9_D VCC 1k
 C100 VCC 0 22u
 C101 VCC 0 22u
-P_INPUT IN IN IN_C 1Meg C Input
-P_CUT IN_C CUT CUT 1Meg A "Low cut"
+P_INPUT IN IN IN_C 1Meg 15C Input
+P_CUT IN_C CUT CUT 1Meg 15A "Low cut"
 C1 Q1_B CUT 10u
 C14 IN_C Q1_B 2.2n
 C2 Q1_B 0 4.7n
@@ -49,9 +49,9 @@ R6 C5_R6 CLIP 51k
 C6 Q2_C CLIP 4.7n
 D1 0 CLIP red
 R7 CLIP TONE 33k
-P_SLOPE FUZZ_O TONE TONE 100k A Slope
+P_SLOPE FUZZ_O TONE TONE 100k 15A Slope
 C10 CLIP FUZZ_O 1n
-P_NOTCH Q2_E NOTCH_C NOTCH_C 50k A Notch
+P_NOTCH Q2_E NOTCH_C NOTCH_C 50k 15A Notch
 C8 TONE NOTCH_C 4.7n
 C9 SHIFT_1 NOTCH_C 22n
 C17 SHIFT_1 NOTCH_C 4.7n

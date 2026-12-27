@@ -20,11 +20,11 @@
 .foot 0 -36
 .volts 5 1500
 .knob Presence     -47.5 26 0.5
-.knob Bass         -28.5 26 0.5
+.knob Bass         -28.5 26 0.39
 .knob Middle        -9.5 26 0.5
 .knob Treble         9.5 26 0.5
-.knob "Volume I"    28.5 26 0.5
-.knob "Volume II"   47.5 26 0.5
+.knob "Volume I"    28.5 26 0.39
+.knob "Volume II"   47.5 26 0.39
 .switch Input      -28.5 -10.5 "I" "I" "II" "Linked"
 .switch Load 28.5 -10.5 "Speaker" "Speaker" "Resistor" "Green Beret" "Veteran 30" "Jensen P12R" "Jensen C12N"
 .switch Cabinet 47.5 -10.5 "Closed back" "Open back" "Closed back"
@@ -64,10 +64,10 @@ CGK1A g1a k1a 1.6p
 CGP1B g1b a1b 1.7p
 CGK1B g1b k1b 1.6p
 C3 a1a v1 2.2n
-PVOL1 0 w1 v1 1Meg A "Volume I"
+PVOL1 0 w1 v1 1Meg 15A "Volume I"
 C4 v1 w1 5n
 C5 a1b v2 22n
-PVOL2 0 w2 v2 1Meg A "Volume II"
+PVOL2 0 w2 v2 1Meg 15A "Volume II"
 R10 w1 g2 470k
 C6 w1 g2 500p
 R11 w2 g2 470k
@@ -88,7 +88,7 @@ R15 cf ts 33k
 C9 ts tb 22n
 C10 ts mw 22n
 PTREBLE tb tw tt 250k B Treble
-PBASS tm tb tb 1Meg A Bass
+PBASS tm tb tb 1Meg 15A Bass
 PMIDDLE 0 mw tm 25k B Middle
 
 * ---- phase inverter V3, with Presence in the feedback ----

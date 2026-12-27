@@ -118,36 +118,36 @@
  "Hyper Fuzz R1": {
   "starting positions": {
    "commit": "e235f41 2026-12-24",
-   "esr": 1.2353118631628853e-05,
-   "band": 0.11550377712520139,
-   "level": 2.944943571620609,
-   "load": 0.33625,
+   "esr": 1.2366519050997017e-05,
+   "band": 0.11564626132746546,
+   "level": 2.9425418394749556,
+   "load": 0.12789,
    "stuck": 0,
-   "iterations": 1.133,
-   "junctions": 17,
-   "ngspice_load": 21.17465645000084
+   "iterations": 1.129,
+   "junctions": 16,
+   "ngspice_load": 21.859043300000394
   },
   "Octave Off, Gain 1, Blend 1": {
    "commit": "e235f41 2026-12-24",
-   "esr": 5.603857954169225e-05,
-   "band": 0.08937271344395369,
-   "level": 8.057335550796768,
-   "load": 0.34537,
+   "esr": 5.6083147013499015e-05,
+   "band": 0.08906944506493257,
+   "level": 8.054933373660841,
+   "load": 0.13444,
    "stuck": 0,
-   "iterations": 1.097,
-   "junctions": 17,
-   "ngspice_load": 21.663503699999637
+   "iterations": 1.093,
+   "junctions": 16,
+   "ngspice_load": 18.8555209000001
   },
   "Gain 0.1, Blend 0, Treble 0.9, Bass 0.8": {
    "commit": "e235f41 2026-12-24",
-   "esr": 1.976482493125907e-05,
-   "band": 0.10510662233705403,
-   "level": 3.6356097305189863,
-   "load": 0.32291,
+   "esr": 1.7276677472627827e-05,
+   "band": 0.1032793078845326,
+   "level": 3.619214062108327,
+   "load": 0.19313,
    "stuck": 0,
-   "iterations": 1.078,
-   "junctions": 17,
-   "ngspice_load": 21.76010375000078
+   "iterations": 1.064,
+   "junctions": 16,
+   "ngspice_load": 17.852795199999946
   }
  },
  "Muff-TS R4": {
@@ -232,25 +232,25 @@
  "Clean Boost R2": {
   "starting positions": {
    "commit": "6f9b8d4 2026-12-22",
-   "esr": 8.374471360093459e-06,
-   "band": 0.013943170078610527,
-   "level": 6.627323583876876,
-   "load": 0.04275,
+   "esr": 8.37447132456634e-06,
+   "band": 0.013943170078430775,
+   "level": 6.627323583880983,
+   "load": 0.05107,
    "stuck": 0,
-   "iterations": 1.002,
+   "iterations": 1.0,
    "junctions": 3,
-   "ngspice_load": 7.703159100000448
+   "ngspice_load": 6.733844600000339
   },
   "Level 1": {
    "commit": "6f9b8d4 2026-12-22",
-   "esr": 7.976425115450899e-05,
-   "band": 4.145165440144691,
-   "level": 19.823214068520237,
-   "load": 0.04379,
+   "esr": 7.976423389061092e-05,
+   "band": 4.145162263540349,
+   "level": 19.82321407470806,
+   "load": 0.05369,
    "stuck": 0,
-   "iterations": 1.015,
+   "iterations": 1.01,
    "junctions": 3,
-   "ngspice_load": 7.983731400000579
+   "ngspice_load": 6.176545949999763
   }
  }
 }

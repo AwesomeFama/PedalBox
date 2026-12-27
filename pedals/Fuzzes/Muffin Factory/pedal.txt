@@ -12,7 +12,7 @@
 .foot 0 -48.1
 * The toggles start as drawn: germanium, LEDs and the tone section on. With a silicon transistor and Comp off, its stage gets hardly any current, see the README
 *       name                    x mm    y mm   start
-.knob   Volume                  -30.5   36.5   0.5
+.knob   Volume                  -30.5   36.5   0.39
 .knob   Tone                      0     36.5   0.5
 .knob   Sustain                  30.5   36.5   0.7
 .switch "Stage 1 Transistor"     30.5   11.15  "Germanium" "Silicon" "Germanium"
@@ -179,5 +179,5 @@ R32 VCC C6 12k
 R33 E6 0 2.7k
 Q6 C6 B6 E6 2N5088
 C23 C6 VOL_H 100n
-PVOLUME 0 OUT VOL_H 100k A Volume
+PVOLUME 0 OUT VOL_H 100k 15A Volume
 RLOAD OUT 0 1Meg

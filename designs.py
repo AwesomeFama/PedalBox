@@ -16,41 +16,42 @@ BC847C = 'NPN IS=1.822E-14 BF=600 NF=.9932 ISE=2.894E-16 NE=1.4 IKF=.1357 VAF=82
 B5819W = 'D IS=31.7u N=1.373 RS=.051 CJO=110p M=.35'
 L, M_, R_ = -20.32, 0, 20.32; TOP, LOW, IN_, LAMP = 38.1, 12.7, -10.16, -7.62   # columns and rows of the PedalPCB drilling, mm; IN_ = trimmers inside the box, drawn below the others
 
+# A and C pots get the 15 % curve, 15A and 15C.
 # knobs: name, part in the design, x, y, start.   switch: name, x, y, start, {position: contacts that are closed, as part:pin pin}
 DESIGNS = {
  'Argus': dict(rev='R1', source='Argus-v1/build-r1/netlist.csv', about='Two-transistor fuzz with a gate and three tones',
-    knobs=[('Gate', 'GATE', L, TOP, 0), ('Sustain', 'SUSTAIN', M_, TOP, .7), ('Body', 'BODY', R_, TOP, .5), ('Output', 'OUTPUT', L, LOW, .5), ('Input', 'INPUT', R_, LOW, 1)],
+    knobs=[('Gate', 'GATE', L, TOP, 0), ('Sustain', 'SUSTAIN', M_, TOP, 0.763), ('Body', 'BODY', R_, TOP, 0.61), ('Output', 'OUTPUT', L, LOW, 0.39), ('Input', 'INPUT', R_, LOW, 1)],
     switch=('Tone', M_, LOW, 'Scoop', {'Sine': ('TONE.1:23', 'TONE.2:56'), 'Square': ('TONE.1:23', 'TONE.2:45'), 'Scoop': ('TONE.1:12', 'TONE.2:45')}),
     models={'BC847C': BC847C, 'B5819W': 'D IS=3.2u N=1.04 RS=.05 CJO=190p'},
     face=dict(title='ARGUS', subtitle='SINE  /  SQUARE  /  SCOOP', background=['#2f5d7c', '#0d1d2b'], ink='#e9f1f4', lever=['SINE', 'SCOOP'])),
  'Arkaim': dict(rev='R1', source='Arkaim-Megalith-v1/build-r1/netlist.csv', about='Mountainking Megalith circuit, own board',
-    knobs=[('Output', 'OUTPUT', L, TOP, .05), ('Slope', 'SLOPE', M_, TOP, .5), ('Input', 'INPUT', R_, TOP, 1), ('Notch', 'NOTCH', L, LOW, .5), ('"Low cut"', 'CUT', R_, LOW, 0), ('More', 'MORE', L, IN_, .5)],
+    knobs=[('Output', 'OUTPUT', L, TOP, .05), ('Slope', 'SLOPE', M_, TOP, 0.39), ('Input', 'INPUT', R_, TOP, 1), ('Notch', 'NOTCH', L, LOW, 0.39), ('"Low cut"', 'CUT', R_, LOW, 0), ('More', 'MORE', L, IN_, .5)],
     switch=('Shift', M_, LOW, '1060 Hz', {'600 Hz': ('SHIFT.1:12', 'SHIFT.2:45'), '1060 Hz': (), '710 Hz': ('SHIFT.1:23', 'SHIFT.2:56')}),
     models={'BC847C': BC847C, 'B5819W': B5819W, 'red': 'D IS=1.5e-19 N=1.84 RS=3 CJO=30p',
             'S8050': 'NPN IS=7.55e-14 BF=274 ISE=1.66e-13 NE=1.5 VAF=110 IKF=.438 RB=60 RC=.25 RE=.11 CJE=45p VJE=.75 MJE=.374 CJC=13.1p VJC=.49 MJC=.36 TF=.46n TR=50n'},
     face=dict(title='ARKAIM', subtitle='MEGALITH FUZZ', background=['#8a8577', '#33302a'], ink='#f4efe2', lever=['600', '710'])),
  'Percolator': dict(rev='R1', source='Percolator-v1/build-r1/netlist.csv', about='Harmonic Percolator with a riff and a chord sound', out='TOUT',
-    knobs=[('Volume', 'VOLUME', L, TOP, .9), ('Gain', 'GAIN', R_, TOP, 1), ('Tilt', 'TILT', L, LOW, .5), ('Mid', 'MID', R_, LOW, .5), ('Boost', 'BOOST', L, IN_, .75), ('Sub', 'SUB', M_, IN_, 1), ('Level', 'LEVEL', R_, IN_, 1)],
+    knobs=[('Volume', 'VOLUME', L, TOP, 0.805), ('Gain', 'GAIN', R_, TOP, 1), ('Tilt', 'TILT', L, LOW, .5), ('Mid', 'MID', R_, LOW, .5), ('Boost', 'BOOST', L, IN_, .75), ('Sub', 'SUB', M_, IN_, 1), ('Level', 'LEVEL', R_, IN_, 1)],
     switch=('Sound', M_, 25.4, 'Riff', {'Riff': ('S1.1:23', 'S1.2:56', 'S1.3:89', 'S1.4:12 11'), 'Chord': ('S1.1:21', 'S1.2:54', 'S1.3:87', 'S1.4:10 11')}),
     models={'B5819W': 'D IS=3u N=1.05 RS=.1 CJO=110p M=.4', 'BC847C': 'NPN IS=18.2f BF=525 NF=.9932 VAF=82 IKF=.109 ISE=.29f NE=1.4 BR=8.3 RB=10 RC=1 CJE=12.4p CJC=3.35p TF=.49n TR=90n',
             'zener': 'D IS=1f N=1 RS=10 CJO=40p', '1N34A': 'D IS=.2u N=1.3 RS=7 CJO=.5p VJ=.1 M=.27', '2N7002': 'NJF BETA=.075 VTO=-2.9 LAMBDA=.01 IS=1e-18', 'germanium': None},
     opamp=dict(gbw=2.2e6, low=.05, high=.05, ro=10, sections={'A': (3, 2, 1), 'B': (5, 6, 7), 'C': (10, 9, 8)}, supply=(4, 11), iq='4.4m'),
     led=(0, 7.62), face=dict(title='PERCOLATOR', subtitle='RIFF  /  CHORD', background=['#b98a4e', '#3a2110'], ink='#fbf0d9', lever=['RIFF', 'CHORD'])),
  'Hyper Fuzz': dict(rev='R1', source='Hyper-Fuzz-v1/build-r1/netlist.csv', about='Boss FZ-2 with a blend knob',
-    knobs=[('Gain', 'GAIN', R_, LOW, .5), ('Blend', 'BLEND', R_, TOP, .5), ('Level', 'LEVEL', L, LOW, .7), ('Treble', 'TREBLE', M_, TOP, .5), ('Bass', 'BASS', L, TOP, .5)],      # places as on the board
+    knobs=[('Gain', 'GAIN', R_, LOW, 0.39), ('Blend', 'BLEND', R_, TOP, .5), ('Level', 'LEVEL', L, LOW, 0.657), ('Treble', 'TREBLE', M_, TOP, .5), ('Bass', 'BASS', L, TOP, .5)],      # places as on the board
     switch=('Octave', M_, LOW, 'On', {'On': ('OCTAVE:12',), 'Off': ()}),
     models={'BC847C': 'NPN IS=1e-14 BF=500 VAF=100 CJE=8p CJC=3p TF=.4n RB=100', '1N4148W': 'D IS=2.52n RS=.568 N=1.752 CJO=4p TT=20n', 'B5819W': 'D IS=390n RS=.115 N=1 CJO=200p'},
     opamp={u: dict(gbw=2.5e6, low=1.5, high=1.5, ro=100, sections={'A': (3, 2, 1), 'B': (5, 6, 7)}, supply=(8, 4), iq=iq) for u, iq in (('TL072', '2.8m'), ('NE5532', '8m'))},
     values={'C1': '12u', 'C25': '12u', 'C26': '12u', 'C3': '18u', 'C11': '44u'},      # what is left of the big ceramics at their DC voltage, as in the design's own simulation
     face=dict(title='HYPER FUZZ', subtitle='OCTAVE ON  /  OFF', background=['#7a3b8f', '#1f0d2b'], ink='#f3e6f7', lever=['OCT', 'OFF'])),
  'Muff-TS': dict(rev='R4', source='muff-ts-r1/circuit.py', about='Green Russian Big Muff with a blendable Tube Screamer in front and the gate mod',
-    knobs=[('Volume', 'RV3', L, TOP, .7), ('Tone', 'RV2', M_, TOP, .5), ('Sustain', 'RV1', R_, TOP, .5), ('"TS tone"', 'RV4', L, LOW, .5), ('Blend', 'RV5', R_, LOW, .5), ('"TS drive"', 'RV6', L, IN_, .3), ('"TS level"', 'RV7', R_, IN_, .5), ('Gate', 'RV8', M_, IN_, 0)],      # Gate last: automation goes by place in this list
+    knobs=[('Volume', 'RV3', L, TOP, 0.657), ('Tone', 'RV2', M_, TOP, .5), ('Sustain', 'RV1', R_, TOP, 0.39), ('"TS tone"', 'RV4', L, LOW, .5), ('Blend', 'RV5', R_, LOW, .5), ('"TS drive"', 'RV6', L, IN_, .3), ('"TS level"', 'RV7', R_, IN_, .5), ('Gate', 'RV8', M_, IN_, 0)],      # Gate last: automation goes by place in this list
     switch=('"Gate mod"', M_, 10.16, 'On', {'On': ('JP2:12',), 'Off': ()}),      # a solder jumper on the board
     models={'BC847C': BC847C, '1N4148W': 'D IS=4.352n N=1.906 RS=.6458 CJO=7.048p VJ=.869 M=.03 TT=3.48n', 'B5819W': B5819W},
     opamp=dict(gbw=10e6, low=1.3, high=1.6, ro=75, rin='1Meg', sections={'A': (3, 2, 1), 'B': (5, 6, 7)}, supply=(8, 4), iq='8m'), closed=('JP1',),
     led=(0, 22.1), face=dict(title='MUFF-TS', subtitle='FUZZ  +  OVERDRIVE', background=['#2f6a45', '#0c1f13'], ink='#f3d27a', lever=['GATE MOD', 'OFF'])),
  'Clean Boost': dict(rev='R2', category='Boosts and overdrives', source='clean-boost-r2/circuit.py', about='Op-amp boost, 0 to +20.6 dB',
-    knobs=[('Level', 'RV1', M_, 25.4, .5)], models={'B5819W': B5819W},
+    knobs=[('Level', 'RV1', M_, 25.4, 0.39)], models={'B5819W': B5819W},
     opamp=dict(gbw=3e6, low=1.2, high=1.2, ro=300, sections={'A': (3, 2, 1)}, supply=(8, 4), iq='2.8m'), open=('JP1',),
     face=dict(title='CLEAN\nBOOST', subtitle='0  TO  +20 dB', background=['#e8e2d2', '#a79f8a'], ink='#2a2620')),
 }
@@ -113,7 +114,7 @@ def circuit(d, text):
         name = ref if ref[0] == kind else kind+'_'+ref
         if kind in 'RC':
             a, b = n.values(); v = value(d.get('values', {}).get(ref, v)); c.append(f'{ref} {a} {b} {".001" if v == "0" else v}')
-        elif kind == 'P': c.append(f"{'P_'+ref} {n['1']} {n['2']} {n['3']} {value(v[1:])} {v[0]} {knob[ref]}"); seen.add(ref)
+        elif kind == 'P': c.append(f"{'P_'+ref} {n['1']} {n['2']} {n['3']} {value(v[1:])} {'B' if v[0] == 'B' else '15'+v[0]} {knob[ref]}"); seen.add(ref)
         elif kind == 'S':
             if ref in d.get('closed', ()): c.append(f"{ref.replace('JP', 'R_JP')} {n['1']} {n['2']} .001")
         elif kind == 'D': c.append(f'{name} {n[0]} {n[1]} {model(v)}'); used.add(v)

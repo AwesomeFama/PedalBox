@@ -22,14 +22,14 @@
 .led 0 -9
 .foot 0 -39
 .volts 5 1200
-.knob Bass            -33     35.5  0.5
+.knob Bass            -33     35.5  0.39
 .knob Middle          -11     35.5  0.5
 .knob Treble           11     35.5  0.5
 .knob Presence         33     35.5  0.5
 .knob "Normal gain"   -33     11.5  0.5
-.knob "Normal master" -11     11.5  0.4
+.knob "Normal master" -11     11.5  0.299
 .knob "OD gain"        11     11.5  0.5
-.knob "OD master"      33     11.5  0.4
+.knob "OD master"      33     11.5  0.299
 .switch Channel       -44    -10.5  "Overdrive" "Normal" "Overdrive"
 .switch Crunch        -22    -10.5  "Clean" "Clean" "Crunch"
 .switch Bright 33 -10.5 "Off" "Off" "On"
@@ -131,12 +131,12 @@ R33 cf ts 47k
 C14 ts tb 20n
 C15 ts mw 20n
 PTREBLE tb tw tt 250k B Treble
-PBASS tm tb tb 1Meg A Bass
+PBASS tm tb tb 1Meg 15A Bass
 PMIDDLE 0 mw tm 25k B Middle
 
 * ---- masters. Both load the tone controls, one is heard ----
-PODM 0 odm tw 1Meg A "OD master"
-PNM 0 nm tw 1Meg A "Normal master"
+PODM 0 odm tw 1Meg 15A "OD master"
+PNM 0 nm tw 1Meg 15A "Normal master"
 S3 odm mv Channel "Overdrive"
 S4 nm mv Channel "Normal"
 

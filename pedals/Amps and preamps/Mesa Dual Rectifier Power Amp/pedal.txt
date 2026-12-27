@@ -60,7 +60,7 @@ E1 m 0 in 0 .6
 .only Preamp "Pedal"
 E1 m 0 in 0 1
 .always
-PVOLUME 0 w m 1Meg A Volume
+PVOLUME 0 w m 1Meg 15A Volume
 RPRE w mv 100k
 
 * ---- phase inverter, Presence, and feedback from the 8 ohm tap ----

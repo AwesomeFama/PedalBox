@@ -8,7 +8,7 @@
 .led 0 -27.3
 .foot 0 -45.1
 *      name     x mm   y mm  start
-.knob  Volume  -15.24  38.1  0.7
+.knob  Volume  -15.24  38.1  0.657
 .knob  Fuzz     15.24  38.1  1
 .in SRC
 .out OUT
@@ -32,5 +32,5 @@ PFUZZ 0 FUZZ_W E2 1k B Fuzz
 C2 FUZZ_W 0 20u
 
 C3 TAP VOL_H .01u
-PVOLUME 0 OUT VOL_H 500k A Volume
+PVOLUME 0 OUT VOL_H 500k 15A Volume
 RLOAD OUT 0 1Meg
