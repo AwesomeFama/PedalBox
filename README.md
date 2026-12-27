@@ -460,10 +460,10 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|
-| High (as it starts) | 0.0008 % | 0.08 dB | about 16 / 21 % |
-| High, Gain, Master and Presence full | 0.03 % | 0.61 dB | about 27 / 34 % |
+| High (as it starts) | 0.0005 % | 0.05 dB | about 16 / 21 % |
+| High, Gain, Master and Presence full | 0.03 % | 0.53 dB | about 27 / 34 % |
 | High, Master 0.2 | 0.0002 % | 0.01 dB | about 16 / 21 % |
-| Low, Master full | 0.0001 % | 0.02 dB | about 14 / 19 % |
+| Low, Master full | 0.0001 % | 0.03 dB | about 14 / 19 % |
 
 - **Estimated, because the drawings do not say:** the output transformer (3.4k), the supply (468 V at idle, as measured in an amp of May 1983) and how much it sags, the bias (-44 V, about 37 mA in each EL34) and the tapers of the knobs.
 - That amp has one resistor more in the supply than the drawings. Its first tubes run on about 40 V less than here.
@@ -544,7 +544,7 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 | Setting | Error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|
 | As it starts | under 0.0001 % | 0.01 dB | about 8 / 9 % |
-| JCM2000 | under 0.0001 % | 0.01 dB | about 8 / 9 % |
+| JCM2000 | under 0.0001 % | 0.03 dB | about 8 / 9 % |
 | Volume 30 % | under 0.0001 % | 0.01 dB | about 8 / 9 % |
 | Pedal | under 0.0001 % | 0.01 dB | about 8 / 9 % |
 
@@ -617,9 +617,9 @@ With the knobs as they start it gives 25 W at 1 kHz up to 5 % distortion, and 49
 
 | Setting | Error against ngspice | Worst 1/3-octave band |
 |---|---|---|
-| Brilliant (as it starts) | under 0.0001 % | 0.03 dB |
-| Brilliant, Volume full, Treble 0.8, Cut 0 | 0.007 % | 0.10 dB |
-| Linked, both volumes 0.8 | 0.0002 % | 0.01 dB |
+| Brilliant (as it starts) | under 0.0001 % | 0.04 dB |
+| Brilliant, Volume full, Treble 0.8, Cut 0 | 0.002 % | 0.02 dB |
+| Linked, both volumes 0.8 | 0.0002 % | 0.02 dB |
 | Normal, Volume full, Cut full | under 0.0001 % | 0.01 dB |
 
 - The error is that of the solver. It says nothing about how well the drawing or the tube models match a real amp. That goes for the next three amps as well.
@@ -770,9 +770,9 @@ It gives 25 W at 1 kHz up to 5 % distortion, and 35 to 38 W driven hard. The pro
 | Setting | Error against ngspice | Worst 1/3-octave band |
 |---|---|---|
 | Vibrato, with springs (as it starts) | under 0.0001 % | 0.03 dB |
-| No springs, Volume and Treble 0.8 | 0.004 % | 0.16 dB |
+| No springs, Volume and Treble 0.8 | 0.003 % | 0.10 dB |
 | Normal, no springs, volume 0.8 | under 0.0001 % | 0.03 dB |
-| No springs, tremolo with Speed and Intensity full | 0.01 % | 0.30 dB |
+| No springs, tremolo with Speed and Intensity full | 0.007 % | 0.07 dB |
 
 - The errors and powers of this amp and the next four are with Load on Resistor. The error is that of the solver. It says nothing about how well the drawing or the tube models match a real amp. The settings with springs are compared with the tank silent, as in the Rockerverb 50.
 - **How deep the tremolo goes is a guess**, about 13 dB when slow and 7 dB when fast: Fender's photocell has no data sheet. It has the curve of a VTL5C3 at half its resistance, and the neon bulb a plain 60 V.
@@ -787,10 +787,10 @@ It gives 104 W at 1 kHz up to 5 % distortion, where Fender rated the amp at 85 W
 
 | Setting | Error against ngspice | Worst 1/3-octave band |
 |---|---|---|
-| Vibrato, with springs (as it starts) | under 0.0001 % | 0.03 dB |
-| No springs, Volume full, Bright, Treble 0.8 | 0.03 % | 0.51 dB |
-| Normal, no springs, volume 0.7, Bright, Middle at 0 | under 0.0001 % | 0.03 dB |
-| No springs, tremolo, Volume 0.7 | 0.006 % | 0.18 dB |
+| Vibrato, with springs (as it starts) | under 0.0001 % | 0.04 dB |
+| No springs, Volume full, Bright, Treble 0.8 | 0.002 % | 0.07 dB |
+| Normal, no springs, volume 0.7, Bright, Middle at 0 | under 0.0001 % | 0.05 dB |
+| No springs, tremolo, Volume 0.7 | 0.008 % | 0.16 dB |
 
 - **The cathode of the tube that lights the tremolo's bulb** idles at 23 V, where the drawing says 5.6 V. The Deluxe Reverb's drawing has the same circuit and says 17 V.
 - **Estimated:** the same things as in the Deluxe Reverb. The output transformer is 2k with the leakage of the Hammond that replaces it; its resistance is a guess.
@@ -806,7 +806,7 @@ It gives 23 W at 1 kHz up to 5 % distortion, and 28 to 33 W driven hard. **That 
 |---|---|---|
 | With springs (as it starts) | under 0.0001 % | 0.03 dB |
 | No springs, Volume full | under 0.0001 % | 0.01 dB |
-| No springs, tremolo with Speed and Intensity full | 0.0004 % | 0.03 dB |
+| No springs, tremolo with Speed and Intensity full | 0.0004 % | 0.04 dB |
 
 - **Estimated, because the drawing does not say:** the output transformer (8k, with the resistance of the Hammond that replaces it), how much the supply sags (calculated as in the Deluxe Reverb), and the reverb transformer and tank.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
@@ -822,9 +822,9 @@ It gives 42 W at 1 kHz up to 5 % distortion, and 58 to 62 W driven hard. The pro
 | Setting | Error against ngspice | Worst 1/3-octave band |
 |---|---|---|
 | Bright (as it starts) | under 0.0001 % | 0.04 dB |
-| Bright, volume and Treble 0.8, Presence full | 0.0006 % | 0.07 dB |
-| Normal, volume full, Middle at 0 | 0.0003 % | 0.10 dB |
-| Linked, both volumes 0.7 | 0.0002 % | 0.02 dB |
+| Bright, volume and Treble 0.8, Presence full | 0.0001 % | 0.01 dB |
+| Normal, volume full, Middle at 0 | under 0.0001 % | 0.01 dB |
+| Linked, both volumes 0.7 | 0.0001 % | 0.02 dB |
 
 - **The cathodes of the phase inverter** idle at 43 V, where the drawing says 34 V. The drawing's own plate voltages need about 48 V there.
 - **The 5881s are 6L6GCs here.** The speakers under Load are 12 inch types brought to 2 ohm, not the amp's four 10 inch ones.
@@ -839,7 +839,7 @@ It gives 3.1 W at 1 kHz at 5 % distortion, and 5 W at 28 %. The processor load i
 
 | Setting | Error against ngspice | Worst 1/3-octave band |
 |---|---|---|
-| Volume 0.5 (as it starts) | under 0.0001 % | 0.02 dB |
+| Volume 0.5 (as it starts) | under 0.0001 % | 0.03 dB |
 | Volume full | under 0.0001 % | 0.03 dB |
 | Volume 0.2 | under 0.0001 % | 0.01 dB |
 
