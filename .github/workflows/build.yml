@@ -74,13 +74,16 @@ jobs:
         shell: bash
         run: |
           python -c "
-          import io, os, stat, subprocess, sys, urllib.request, zipfile
+          import io, stat, subprocess, sys, tarfile, urllib.request, zipfile
           from pathlib import Path
           url = 'https://github.com/free-audio/clap-validator/releases/download/0.4.1/${{ matrix.clap_validator_asset }}'
           dest = Path('out/clap-validator')
           dest.mkdir(parents=True, exist_ok=True)
           with urllib.request.urlopen(url) as r:
               zipfile.ZipFile(io.BytesIO(r.read())).extractall(dest)
+          for packed in list(dest.rglob('*.tar.gz')):                     # the macOS and Linux zips hold a tarball
+              with tarfile.open(packed) as t:
+                  t.extractall(dest, filter='data')
           exe_name = 'clap-validator.exe' if sys.platform == 'win32' else 'clap-validator'
           exe = next(p for p in dest.rglob(exe_name) if p.is_file())
           if sys.platform != 'win32':
