@@ -201,8 +201,10 @@ static box::fs::path here;                                                 // wh
 #endif
 #include "ui.h"
 
+#if !defined(_WIN32) && !defined(__APPLE__)
 static const clap_plugin_posix_fd_support POSIX_FD = {[](const clap_plugin* p, int fd, uint32_t flags) { if (self(p).view) self(p).view->onFd(fd, flags); }};
 static const clap_plugin_timer_support TIMER = {[](const clap_plugin* p, uint32_t id) { if (self(p).view) self(p).view->onHostTimer(id); }};
+#endif
 
 // --- Sound ----------------------------------------------------------------------------------------
 static bool activate(const clap_plugin* p, double rate, uint32_t, uint32_t) {
@@ -216,14 +218,14 @@ static bool activate(const clap_plugin* p, double rate, uint32_t, uint32_t) {
 static int32_t process(const clap_plugin* p, const clap_process* c) {
     Box& b = self(p); const uint64_t mode = pedal::flushZero();            // very small numbers count as zero
     const clap_input_events* ev = c->in_events; const uint32_t events = ev ? ev->size(ev) : 0, frames = c->frames_count; uint32_t e = 0; b.listen((int)frames);
-    const uint32_t channels = c->audio_inputs_count ? c->audio_inputs[0].channel_count : 0; const float* x[2] = {channels ? c->audio_inputs[0].data32[0] : nullptr, channels ? c->audio_inputs[0].data32[channels > 1] : nullptr};
+    const uint32_t channels = c->audio_inputs_count && c->audio_inputs[0].data32 ? c->audio_inputs[0].channel_count : 0; const float* x[2] = {channels ? c->audio_inputs[0].data32[0] : nullptr, channels ? c->audio_inputs[0].data32[channels > 1] : nullptr};
     for (uint32_t at = 0; at < frames;) {
         uint32_t end = std::min(at+box::STEP, frames);
         for (; e < events; e++) { const auto* h = ev->get(ev, e); if (h->time > at) { end = std::min(end, h->time); break; } b.hear(h); }
         if (const int k = b.early()) end = std::min(end, at+k);
         double u[2][box::STEP], y[2][box::STEP]; const int n = int(end-at); for (int s = 0; s < 2; s++) for (int k = 0; k < n; k++) { u[s][k] = x[s] ? x[s][at+k] : 0; if (!std::isfinite(u[s][k])) u[s][k] = 0; }
         b.play(u, y, n);
-        for (uint32_t o = 0; o < c->audio_outputs_count; o++) for (uint32_t q = 0; q < c->audio_outputs[o].channel_count; q++) for (int k = 0; k < n; k++) c->audio_outputs[o].data32[q][at+k] = (float)y[q&1][k];
+        for (uint32_t o = 0; o < c->audio_outputs_count; o++) if (c->audio_outputs[o].data32) for (uint32_t q = 0; q < c->audio_outputs[o].channel_count; q++) if (c->audio_outputs[o].data32[q]) for (int k = 0; k < n; k++) { const double v = y[q&1][k]; c->audio_outputs[o].data32[q][at+k] = std::isfinite(v) ? (float)std::clamp(v, -100., 100.) : 0.f; }
         at = end;
     }
     for (; e < events; e++) b.hear(ev->get(ev, e));
@@ -314,16 +316,35 @@ static const clap_plugin TABLE = {&ABOUT, nullptr,
     [](const clap_plugin* p) { Box* b = &self(p); delete b->view; delete b; }, activate, [](const clap_plugin* p) { self(p).active = false; },
     [](const clap_plugin*) { return true; }, [](const clap_plugin*) {}, [](const clap_plugin* p) { self(p).settle(); }, process,
     [](const clap_plugin*, const char* id) -> const void* {
-        const string s = id; return s == "clap.audio-ports" ? (const void*)&PORTS : s == "clap.params" ? (const void*)&PARAMS : s == "clap.state" ? (const void*)&STATE : s == "clap.latency" ? (const void*)&LATENCY : s == "clap.render" ? (const void*)&RENDER : s == "clap.gui" ? (const void*)&GUI : s == "clap.posix-fd-support" ? (const void*)&POSIX_FD : s == "clap.timer-support" ? (const void*)&TIMER : nullptr;
+        if (!id) return nullptr;
+        const string s = id;
+        if (s == "clap.audio-ports") return &PORTS;
+        if (s == "clap.params") return &PARAMS;
+        if (s == "clap.state") return &STATE;
+        if (s == "clap.latency") return &LATENCY;
+        if (s == "clap.render") return &RENDER;
+        if (s == "clap.gui") return &GUI;
+#if !defined(_WIN32) && !defined(__APPLE__)
+        if (s == "clap.posix-fd-support") return &POSIX_FD;
+        if (s == "clap.timer-support") return &TIMER;
+#endif
+        return nullptr;
     },
     [](const clap_plugin* p) { self(p).empty(); self(p).reform(); }};
 
 static const clap_plugin_factory FACTORY = {[](const clap_plugin_factory*) -> uint32_t { return 1; }, [](const clap_plugin_factory*, uint32_t i) -> const clap_plugin_descriptor* { return i ? nullptr : &ABOUT; },
-    [](const clap_plugin_factory*, const clap_host* h, const char* id) -> const clap_plugin* { if (string(id) != ABOUT.id) return nullptr; Box* b = new Box; b->host = h; b->plugin = TABLE; b->plugin.plugin_data = b; return &b->plugin; }};
+    [](const clap_plugin_factory*, const clap_host* h, const char* id) -> const clap_plugin* { if (!id || string(id) != ABOUT.id) return nullptr; Box* b = new Box; b->host = h; b->plugin = TABLE; b->plugin.plugin_data = b; return &b->plugin; }};
 
-extern "C" CLAP_EXPORT const clap_plugin_entry clap_entry = {{1, 2, 0}, [](const char* path) {
+extern "C" bool pedal_clap_init(const char* path) {
 #ifndef _WIN32
     if (!pedal_cpu_able()) return false;
 #endif
-    here = box::fs::path(std::u8string(path, path+strlen(path))); return true;
-}, [] {}, [](const char* id) -> const void* { return string(id) == "clap.plugin-factory" ? &FACTORY : nullptr; }};
+    here = path ? box::fs::path(std::u8string(path, path+strlen(path))) : box::fs::path();
+    return true;
+}
+extern "C" void pedal_clap_deinit() {}
+extern "C" const void* pedal_clap_get_factory(const char* id) { return id && string(id) == "clap.plugin-factory" ? &FACTORY : nullptr; }
+
+#ifndef PEDALBOX_SPLIT_ENTRY
+extern "C" CLAP_EXPORT const clap_plugin_entry clap_entry = {{1, 2, 0}, pedal_clap_init, pedal_clap_deinit, pedal_clap_get_factory};
+#endif

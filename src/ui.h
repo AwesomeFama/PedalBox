@@ -246,7 +246,13 @@ static const clap_plugin_gui GUI = {
     [](const clap_plugin*, const char** api, bool* floating) { *api = ui::guiApi(); *floating = false; return true; },
     [](const clap_plugin* p, const char* api, bool floating) { if (string(api) != ui::guiApi() || floating) return false; Box& b = self(p); delete b.view; b.view = new View(b, hostCallbacks(b)); return true; },
     [](const clap_plugin* p) { delete self(p).view; self(p).view = nullptr; },
-    [](const clap_plugin* p, double s) { if (!self(p).view || s <= 0) return false; self(p).view->zoom = s; return true; },
+    [](const clap_plugin* p, double s) {
+#ifdef __APPLE__
+        (void)p; (void)s; return false;                                    // Cocoa uses logical points; returning true would double-scale on Retina
+#else
+        if (!self(p).view || s <= 0) return false; self(p).view->zoom = s; return true;
+#endif
+    },
     [](const clap_plugin* p, uint32_t* w, uint32_t* h) { if (!self(p).view) return false; self(p).view->size(*w, *h); return true; },
     [](const clap_plugin*) { return true; },
     [](const clap_plugin* p, clap_gui_resize_hints* o) { if (!self(p).view) return false; uint32_t w, h; self(p).view->size(w, h); *o = {true, true, true, w, h}; return true; },

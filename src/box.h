@@ -139,11 +139,19 @@ struct Found { string name; fs::path file; string problem, group; };       // pr
 
 inline string utf8(const fs::path& p) { const auto s = p.u8string(); return string(s.begin(), s.end()); }
 
-// "pedals" beside the plugin or one level up (or inside a macOS .clap bundle); or the folder written in "Pedal Box folder.txt" beside the plugin.
+// "pedals" beside the plugin (or its .clap/.vst3 bundle), inside Contents/Resources, or one level up; or the folder written in "Pedal Box folder.txt" beside it.
 inline fs::path folder(const fs::path& plugin) {
-    std::error_code e; const fs::path here = plugin.parent_path();
-    if (std::ifstream f(here/"Pedal Box folder.txt"); f) { string l; std::getline(f, l); while (!l.empty() && isspace((unsigned char)l.back())) l.pop_back(); const fs::path p(std::u8string(l.begin(), l.end())); if (fs::is_directory(p, e)) return p; }
-    for (const fs::path& p : {here/"pedals", here.parent_path()/"pedals", plugin/"Contents"/"Resources"/"pedals"}) if (fs::is_directory(p, e)) return p;
+    std::error_code e;
+    const fs::path dir = plugin.parent_path();
+    const fs::path bundle = dir.parent_path().filename() == "Contents" ? dir.parent_path().parent_path() : plugin;
+    const fs::path here = bundle.parent_path();
+    for (const fs::path& base : {here, dir}) {
+        if (std::ifstream f(base/"Pedal Box folder.txt"); f) {
+            string l; std::getline(f, l); while (!l.empty() && isspace((unsigned char)l.back())) l.pop_back();
+            const fs::path p(std::u8string(l.begin(), l.end())); if (fs::is_directory(p, e)) return p;
+        }
+    }
+    for (const fs::path& p : {here/"pedals", bundle/"Contents"/"Resources"/"pedals", here.parent_path()/"pedals"}) if (fs::is_directory(p, e)) return p;
     return here/"pedals";
 }
 // The file that makes a folder a pedal: pedal.txt, or else its only netlist.
