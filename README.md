@@ -16,7 +16,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 
 | Category | Pedals | What goes in |
 |---|---|---|
-| Amps and preamps | 33 | anything for guitar that needs a cabinet after it |
+| Amps and preamps | 38 | anything for guitar that needs a cabinet after it |
 | Bass amps | 5 | bass amps, which need a cabinet after them too |
 | Boosts and overdrives | 7 | boosts, and overdrives that keep some of the clean sound |
 | Compressors and filters | 5 | compressors, wahs, EQs and envelope filters |
@@ -34,7 +34,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 
 - The sides never mix. Each one is what the pedal gives in mono with that side's signal.
 - Chorus, phaser and tremolo swing in step on both sides, so they do not widen a mono signal.
-- It takes about 1.4 times the processor load of mono, 1.9 times at most. The heaviest in stereo, in % of one core as they start and with every knob full: the Mark IIC+ (42 and 58), the 5150 (42 and 47), the BE-100 (15 and 64), the Rockerverb 50 (32 and 49, and 19 as it starts without its springs), the JC-120 (34 and 40), the DR103 (20 and 40), the SLO-100 (32 and 38), the JCM800 (17 and 39), the ODS (17 and 38), the Express (25 and 31), the Uni-Vibe (30 and 30), the Dual Rectifier (24 and 26), the AC30 (20 and 27), the Model T (15 and 26), Muff-TS R4 (17 and 21) and the Desolate Fuzz (17 and 20). The Marshall 1959, 2204 and 1962 take 14 to 20 as they start, and up to 34 with every knob full and different playing on each side.
+- It takes about 1.4 times the processor load of mono, 1.9 times at most. The heaviest in stereo, in % of one core as they start and with every knob full: the Mark IIC+ (42 and 58), the 5150 (42 and 47), the BE-100 (15 and 64), the Deluxe Reverb (25 and 52), the Twin Reverb (24 and 49), the Rockerverb 50 (32 and 49, and 19 as it starts without its springs), the JC-120 (34 and 40), the DR103 (20 and 40), the SLO-100 (32 and 38), the JCM800 (17 and 39), the ODS (17 and 38), the Express (25 and 31), the Princeton Reverb (23 and 30), the Uni-Vibe (30 and 30), the Dual Rectifier (24 and 26), the AC30 (20 and 27), the Model T (15 and 26), Muff-TS R4 (17 and 21) and the Desolate Fuzz (17 and 20). The Marshall 1959, 2204 and 1962 take 14 to 20 as they start, and up to 34 with every knob full and different playing on each side.
 - **Muff-TS R4 and a whole amp fit on one track in stereo**, though REAPER runs a track's effects on one core. At 48 kHz with blocks of 128 samples, one after the other:
 
   | Muff-TS R4 into | Average, one core | Slowest block |
@@ -51,7 +51,7 @@ Drag a knob up or down. Shift moves it finely, double click resets it, the wheel
 **Click 2x at the bottom right for cleaner highs.** A pedal then works at twice its internal rate: 384 kHz instead of 192 in a 48 kHz project. Hard distortion makes overtones too high for any rate, and what does not fit folds back as harsh tones that are not in tune with the note. It is off at first, and works with every pedal.
 
 - With 2x the folded tones are 3 to 7 dB lower in the Express played hard, 5 to 7 dB in the JCM800, and 7 to 21 dB in the Silicon Bender (notes of 662 and 1249 Hz). On a clean sound there is next to nothing to hear.
-- It takes about twice the processor load; the Express only about 1.3 times. In stereo the JC-120 takes about 61 % of a core with it and the Rockerverb 50 about 57 %. With every knob full they have single blocks that take longer than they last, so they may crackle with small blocks. The 5150 takes about 76 %, the Mark IIC+ about 73 % and the SLO-100 about 54 %. The Uni-Vibe takes about 54 % and the Model T about 29 %.
+- It takes about twice the processor load; the Express only about 1.3 times. In stereo the JC-120 takes about 61 % of a core with it and the Rockerverb 50 about 57 %. With every knob full they have single blocks that take longer than they last, so they may crackle with small blocks. The 5150 takes about 76 %, the Mark IIC+ about 73 % and the SLO-100 about 54 %. The Deluxe, Twin and Princeton Reverb take 43 to 47 %. The Uni-Vibe takes about 54 % and the Model T about 29 %.
 - Switching starts the pedal afresh with a 20 ms fade. It cannot be automated.
 - The project remembers it, and it stays when you change pedal. Projects from before it open with it off.
 - The delay stays 31 samples. Only at 176.4 kHz and above it goes from none to 31, and the plugin asks the host to restart it for that.
@@ -225,7 +225,7 @@ A speaker's impedance rises at its resonance and in the treble, and a tube amp g
 | | 80–125 Hz | 250–1000 Hz | 2–4 kHz | 4–10 kHz |
 |---|---|---|---|---|
 | Without feedback: 5E3, 5E3 Iron, both AC30s, Dual Rectifier | +5 to +7 dB | -1 dB | +2 to +3 dB | +6 to +7 dB |
-| Rockerverb, BE-100, Super Lead, JCM800s, Trainwreck, Dumble, SLO-100, Mark IIC+, OR120, 5150 | +2.5 to +7 dB | -0.5 dB | +1 to +3 dB | +1.5 to +5 dB |
+| Rockerverb, BE-100, Super Lead, JCM800s, Trainwreck, Dumble, SLO-100, Mark IIC+, OR120, 5150, the five Fenders from Deluxe Reverb to Champ 5F1 | +2.5 to +7 dB | -0.5 dB | +1 to +3 dB | +1.5 to +5 dB |
 | Bluesbreaker, Sunn, DR103 | +1 to +1.5 dB | 0 dB | +0.5 to +1 dB | +0.5 to +2 dB |
 
 - **Pick Resistor if the impulse response was recorded through a tube amp.** Such a recording holds the same lift already, and it would count twice. One made with a solid-state amp does not. Neither holds what the amp's clipping does with it.
@@ -532,7 +532,7 @@ With the knobs as they start it gives 115 W at 1 kHz up to 5 % distortion, and 1
 
 ## Twin Reverb Power Amp
 
-[This power amp](pedals/Amps%20and%20preamps/Twin%20Reverb%20Power%20Amp/pedal.txt) is the back half of the Twin Reverb, from [Fender's drawing AB763](https://el34world.com/charts/Schematics/files/Fender/Fender_twin_reverb_ab763.pdf): a 12AT7, four 6L6GCs and the output transformer, into 4 ohm. It goes between a preamp and a cabinet, and **Preamp** and **Volume** work as in the [100W Power Amp](#100w-power-amp). The amp has no Presence and no Master.
+[This power amp](pedals/Amps%20and%20preamps/Twin%20Reverb%20Power%20Amp/pedal.txt) is the back half of the [Twin Reverb](#twin-reverb), from [Fender's drawing AB763](https://el34world.com/charts/Schematics/files/Fender/Fender_twin_reverb_ab763.pdf): a 12AT7, four 6L6GCs and the output transformer, into 4 ohm. It goes between a preamp and a cabinet, and **Preamp** and **Volume** work as in the [100W Power Amp](#100w-power-amp). The amp has no Presence and no Master.
 
 - **It clips later than the Marshall and the Mesa.** It takes about 6 V at the phase inverter to reach full power, where the Marshall takes 3 V and the Mesa in Modern 2 to 3 V. With the JCM800 Preamp, as both start, it is 6 dB louder than the guitar.
 - **Other preamps, as they start:** JCM2000 +12 dB, Rockerverb +5, Bassman +10, Figment +4. The Mofeta (-10 dB), IVP (-15) and TTTSNB (-27) are too weak for it. Turn them up, or set Preamp to JCM800, where they come out about 4 dB louder than the guitar.
@@ -753,6 +753,97 @@ The power amp gives 130 W at 1 kHz at 8 % distortion, and 165 to 188 W driven ha
 
 - **Estimated, because the drawings do not say:** the output transformer (2.1k, as in [Tube Amp Doctor's replacement](https://www.tubeampdoctor.com/en/output-transformer-for-peavey-5150-5150-ii-6505-6505-6534)), the supply (480 V at idle, from repairers' reports) and how much it sags, the bias (-62 V, for 16 mA in each 6L6GC) and the wiring's capacitance, 10 to 60 pF at twelve points.
 - Later 5150s have other values here and there, and a Bright switch. The effects loop has nothing in it.
+- It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
+
+## Deluxe Reverb
+
+[This whole amp](pedals/Amps%20and%20preamps/Deluxe%20Reverb/pedal.txt) is the blackface one, from [Fender's drawing AB763](https://el34world.com/charts/Schematics/files/Fender/Fender_deluxe_reverb_ab763.pdf): both channels, the spring reverb, the tremolo and two 6V6GTs into 8 ohm.
+
+- **Channel** picks Vibrato or Normal. Reverb and tremolo only work on Vibrato, as in the amp. On Normal, switch both off to save load.
+- **Springs** and **Tremolo** are the two footswitches. The tremolo goes from 3.7 to 11 Hz.
+- **Vibrato is much brighter than Normal**, because of a 47 pF capacitor across its volume that no switch takes out. Turning Volume up lessens that.
+
+It gives 27 W at 1 kHz up to 5 % distortion, and 36 to 39 W driven hard. The processor load is about 18 / 25 % (mono / stereo) as it starts, 12 / 13 % on Normal without the springs, and 40 / 52 % with the tremolo on and every knob full.
+
+| Setting | Error against ngspice | Worst 1/3-octave band |
+|---|---|---|
+| Vibrato, with springs (as it starts) | under 0.0001 % | 0.03 dB |
+| No springs, Volume and Treble 0.8 | 0.004 % | 0.16 dB |
+| Normal, no springs, volume 0.8 | under 0.0001 % | 0.03 dB |
+| No springs, tremolo with Speed and Intensity full | 0.01 % | 0.30 dB |
+
+- The errors and powers of this amp and the next four are with Load on Resistor. The error is that of the solver. It says nothing about how well the drawing or the tube models match a real amp. The settings with springs are compared with the tank silent, as in the Rockerverb 50.
+- **How deep the tremolo goes is a guess**, about 13 dB when slow and 7 dB when fast: Fender's photocell has no data sheet. It has the curve of a VTL5C3 at half its resistance, and the neon bulb a plain 60 V.
+- **Other estimates, because the drawing does not say:** the output transformer (6.6k, as [the Hammond that replaces it](https://www.hammfg.com/product/1750)), how much the supply sags, and the reverb transformer and tank, which are those of the [Rockerverb 50](#rockerverb-50).
+- It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
+
+## Twin Reverb
+
+[This whole amp](pedals/Amps%20and%20preamps/Twin%20Reverb/pedal.txt) is the blackface one, from [Fender's drawing AB763](https://el34world.com/charts/Schematics/files/Fender/Fender_twin_reverb_ab763.pdf). It is the Deluxe Reverb's circuit with a Middle knob and a Bright switch on each channel, and four 6L6GCs into 4 ohm. The output stage is that of the [Twin Reverb Power Amp](#twin-reverb-power-amp).
+
+It gives 92 W at 1 kHz up to 5 % distortion, and 106 to 135 W driven hard, so it stays clean the longest of the five. The processor load is about 17 / 24 % as it starts, 11 / 12 % on Normal without the springs, and 37 / 49 % with the tremolo on and every knob full.
+
+| Setting | Error against ngspice | Worst 1/3-octave band |
+|---|---|---|
+| Vibrato, with springs (as it starts) | under 0.0001 % | 0.03 dB |
+| No springs, Volume full, Bright, Treble 0.8 | 0.03 % | 0.51 dB |
+| Normal, no springs, volume 0.7, Bright, Middle at 0 | under 0.0001 % | 0.03 dB |
+| No springs, tremolo, Volume 0.7 | 0.006 % | 0.18 dB |
+
+- **The cathode of the tube that lights the tremolo's bulb** idles at 23 V, where the drawing says 5.6 V. The Deluxe Reverb's drawing has the same circuit and says 17 V.
+- **Estimated:** the same things as in the Deluxe Reverb. The output transformer is 2k, as the Hammond that replaces it.
+- It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
+
+## Princeton Reverb
+
+[This whole amp](pedals/Amps%20and%20preamps/Princeton%20Reverb/pedal.txt) is the small blackface one, from [Fender's drawing AA1164](https://el34world.com/charts/Schematics/files/Fender/Fender_princeton_reverb_aa1164.pdf): one channel, the spring reverb, and two 6V6GTs into 8 ohm. Its tremolo moves the bias of the output tubes, which sounds different from the Deluxe's: about 20 dB deep when slow and 12 dB when fast, from 3.8 to 10 Hz.
+
+It gives 24 W at 1 kHz up to 5 % distortion, and 27 to 33 W driven hard. **That is about twice the 12 to 15 W usually given for the real one**, so expect it to stay clean longer. The real one's small transformers probably lose more than is estimated here. The processor load is about 20 / 23 % as it starts, 11 / 14 % without the springs, and 26 / 30 % with the tremolo on and every knob full.
+
+| Setting | Error against ngspice | Worst 1/3-octave band |
+|---|---|---|
+| With springs (as it starts) | under 0.0001 % | 0.03 dB |
+| No springs, Volume full | under 0.0001 % | 0.01 dB |
+| No springs, tremolo with Speed and Intensity full | 0.0004 % | 0.03 dB |
+
+- **Estimated, because the drawing does not say:** the output transformer (8k, as the Hammond that replaces it), how much the supply sags, and the reverb transformer and tank.
+- It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
+
+## Bassman 5F6-A
+
+[This whole amp](pedals/Amps%20and%20preamps/Bassman%205F6-A/pedal.txt) is the tweed 4 x 10 of the late fifties that Marshall's first amps copied, from [Fender's drawing 5F6-A](https://el34world.com/charts/Schematics/files/Fender/Fender_bassman_5f6a.pdf). A 12AY7, two 12AX7s and two 5881s into 2 ohm.
+
+**Input** picks the channel: Bright, Normal, or Linked, as with a cable between the two. Both volumes always load the mixer, as in the amp.
+
+It gives 42 W at 1 kHz up to 5 % distortion, and 57 to 62 W driven hard. The processor load is about 13 / 17 % as it starts, and 17 / 22 % with every knob full.
+
+| Setting | Error against ngspice | Worst 1/3-octave band |
+|---|---|---|
+| Bright (as it starts) | under 0.0001 % | 0.04 dB |
+| Bright, volume and Treble 0.8, Presence full | 0.0006 % | 0.07 dB |
+| Normal, volume full, Middle at 0 | 0.0003 % | 0.10 dB |
+| Linked, both volumes 0.7 | 0.0002 % | 0.02 dB |
+
+- **The cathodes of the phase inverter** idle at 43 V, where the drawing says 34 V. The drawing's own plate voltages need about 48 V there.
+- **The 5881s are 6L6GCs here.** The speakers under Load are 12 inch types brought to 2 ohm, not the amp's four 10 inch ones.
+- **Estimated, because the drawing does not say:** the output transformer (4k, as the Hammond that replaces it) and how much the supply sags.
+- It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
+
+## Champ 5F1
+
+[This whole amp](pedals/Amps%20and%20preamps/Champ%205F1/pedal.txt) is the smallest tweed one, from [Fender's drawing 5F1](https://el34world.com/charts/Schematics/files/Fender/Fender_champ_5f1_schem.pdf): one 12AX7, one 6V6GT into 4 ohm, and a single knob.
+
+It gives 3.5 W at 1 kHz at 5 % distortion, and 5.7 W at 25 %. The processor load is about 8 / 8 % as it starts, and 8 / 8 % with Volume full.
+
+| Setting | Error against ngspice | Worst 1/3-octave band |
+|---|---|---|
+| Volume 0.5 (as it starts) | under 0.0001 % | 0.02 dB |
+| Volume full | under 0.0001 % | 0.03 dB |
+| Volume 0.2 | under 0.0001 % | 0.01 dB |
+
+- **The output transformer's iron never saturates here.** In a real Champ it is small and carries the tube's idle current, so low notes probably distort sooner there.
+- The speakers under Load are 12 inch types brought to 4 ohm, not the amp's 8 inch one.
+- **Estimated, because the drawing does not say:** the output transformer (7k; the replacements are 5k to 8k), how much the supply sags, and the log taper of Volume.
 - It needs a cabinet after it and has not been compared with a real one. **Load** is under [Speaker or resistor](#speaker-or-resistor).
 
 ## JC-120

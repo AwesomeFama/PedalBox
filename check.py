@@ -71,7 +71,7 @@ def cell(w, models):
     out = [f'V{n} {n}a {n}k 0', f'D{n} {w[1]} {n}a {n}d', f'R{n}s {n}k {w[2]} 1e-3', f'.model {n}d D(IS=1.5e-28 N=1)']; m = {a.lower(): float(b) for a, b in (q.split('=') for q in models[w[-1]][1])}
     for k in range(1, len(w)//2-1):
         a, b, q, s = w[2*k+1], w[2*k+2], n if k == 1 else f'{n}{k}', m.get(f's{k}', 1)
-        out += [f'B{q}s {q}s 0 V=.1+{s*1e6:.12g}/(17740*pwr({I}*1e3,-1.673)+12540*pwr({I}*1e3,-.723))'.replace('+1000000/', '+1e6/'),
+        out += [f'B{q}s {q}s 0 V=.1+{s*1e6:.12g}/({m.get("ra", 17740):g}*pwr({I}*1e3,-1.673)+{m.get("rb", 12540):g}*pwr({I}*1e3,-.723))'.replace('+1000000/', '+1e6/'),
                 f'C{q}l {q}l 0 1u', f'B{q}l 0 {q}l I=1e-6/.00165*({loss(f"V({q}s)")}-V({q}l))', f'C{q}g {q}g 0 1u', f'R{q}g {q}g 0 1e10', f'B{q}g 0 {q}g I=1e-3*(V({q}l)-{loss(f"V({q}g)")})', f'B{q}c {a} {b} I=V({a},{b})*V({q}g)*1e-6']
     return out
 
@@ -290,6 +290,11 @@ TUBED = {'Cry Baby': [dict(), dict(Filter=0), dict(Filter=1)], 'OCD': [dict(), d
          'DR103': [dict(), {'Input': 2, 'Normal volume': .8, 'Brilliant volume': .8, 'Master volume': 1, 'Presence': 1}, {'Input': 0, 'Normal volume': 1, 'Bass': 1, 'Middle': 0}],
          'OR120': [dict(), {'Volume': 1, 'Boost': 1, 'Treble': .8}, {'FAC': 3, 'Volume': .8}, {'Input': 0, 'Volume': .7, 'Bass': .9}],
          '5150': [dict(), {'Lead pre': 1, 'Lead post': .8, 'Presence': 1, 'Resonance': 1}, {'Channel': 0, 'Rhythm pre': .6, 'Rhythm post': .8}, {'Channel': 0, 'Crunch': 1, 'Rhythm pre': 1, 'Rhythm post': .8}],
+         'Deluxe Reverb': [dict(), dict(Springs=0, Volume=.8, Treble=.8), {'Channel': 0, 'Springs': 0, 'Normal volume': .8}, dict(Springs=0, Tremolo=1, Speed=1, Intensity=1)],
+         'Twin Reverb': [dict(), dict(Springs=0, Volume=1, Bright=1, Treble=.8), {'Channel': 0, 'Springs': 0, 'Normal volume': .7, 'Normal bright': 1, 'Normal middle': 0}, dict(Springs=0, Tremolo=1, Volume=.7)],
+         'Princeton Reverb': [dict(), dict(Springs=0, Volume=1), dict(Springs=0, Tremolo=1, Speed=1, Intensity=1)],
+         'Bassman 5F6-A': [dict(), {'Volume bright': .8, 'Presence': 1, 'Treble': .8}, {'Input': 1, 'Volume normal': 1, 'Middle': 0}, {'Input': 2, 'Volume bright': .7, 'Volume normal': .7}],
+         'Champ 5F1': [dict(), dict(Volume=1), dict(Volume=.2)],
          'Express': [dict(), dict(Tubes=1), dict(Volume=1, Treble=.8, Presence=1), dict(Tubes=1, Volume=1, Bright=2), dict(Volume=.15)],
          'B-15N': [dict(), {'Volume': 1, 'Ultra high': 1, 'Treble': .8}, {'Input': 1, 'Ultra low': 1, 'Volume': .7, 'Bass': .9}, {'Volume': .15}],
          'SVT': [dict(), {'Bass select': 2, 'Volume I': .6, 'Range': 0, 'Midrange': 0}, {'Input': 1, 'Jack': 1, 'Ultra low II': 1, 'Volume II': .7}, {'Input': 2, 'Bass select': 0, 'Ultra high II': 1},
@@ -300,7 +305,7 @@ TUBED = {'Cry Baby': [dict(), dict(Filter=0), dict(Filter=1)], 'OCD': [dict(), d
          'Model T': [dict(), dict(Brite=1, Normal=1, Bass=1, Mid=1, Treble=1, Volume=1, Presence=1), dict(Volume=.15, Presence=0)]}
 
 def tube_feed(n):                                                            # whole amps take ngspice over a minute for each second, so they play the chord alone
-    u = feed(SPANS[SPAN]); return u[int(1.1*SR):int(1.9*SR)] if n in ('5E3', 'ODS', 'AC30', 'JCM800', 'Rockerverb 50', 'Model T', 'BE-100', 'Express', '1959 Super Lead', 'JCM800 2204', '1962 Bluesbreaker', '100W Power Amp', 'Dual Rectifier Power Amp', 'Twin Reverb Power Amp', 'VH4 Power Amp', 'AC30-6 Top Boost', 'SLO-100', 'Dual Rectifier', 'Mark IIC+', 'DR103', 'OR120', '5150', 'B-15N', 'SVT', '1992 Super Bass', 'DR201', '360-361') else u[SR:2*SR]
+    u = feed(SPANS[SPAN]); return u[int(1.1*SR):int(1.9*SR)] if n in ('5E3', 'ODS', 'AC30', 'JCM800', 'Rockerverb 50', 'Model T', 'BE-100', 'Express', '1959 Super Lead', 'JCM800 2204', '1962 Bluesbreaker', '100W Power Amp', 'Dual Rectifier Power Amp', 'Twin Reverb Power Amp', 'VH4 Power Amp', 'AC30-6 Top Boost', 'SLO-100', 'Dual Rectifier', 'Mark IIC+', 'DR103', 'OR120', '5150', 'B-15N', 'SVT', '1992 Super Bass', 'DR201', '360-361', 'Deluxe Reverb', 'Twin Reverb', 'Princeton Reverb', 'Bassman 5F6-A', 'Champ 5F1') else u[SR:2*SR]
 
 SHUNT = [('JCM800', 0), ('JCM800', 1), ('JCM800', 2), ('5E3', 1), ('5E3', 2), ('ODS', 1), ('ODS', 2), ('AC30', 1), ('Rockerverb 50', 1), ('Rockerverb 50', 2), ('Rockerverb 50', 3), ('Rockerverb 50', 4), ('BE-100', 1), *((n, i) for n, l in (('Express', 5), ('1959 Super Lead', 4), ('JCM800 2204', 4), ('1962 Bluesbreaker', 5), ('100W Power Amp', 4), ('Dual Rectifier Power Amp', 4), ('Twin Reverb Power Amp', 4), ('VH4 Power Amp', 6)) for i in range(l))]   # here ngspice stops (timestep too small) without 0.1 pF from each node to ground
 
@@ -318,7 +323,7 @@ def still(n):
     if t == s: return f
     OUT.mkdir(parents=True, exist_ok=True); g = OUT/f'still {n}.txt'; g.write_text(t, encoding='utf-8'); return g
 
-GEAR = 'AC30-6 Top Boost', 'SLO-100', 'Dual Rectifier', 'Mark IIC+', 'DR103', 'OR120', '5150', 'B-15N', 'SVT', '1992 Super Bass', 'DR201', '360-361'   # with trap ngspice stops at the AC30 with everything full, and takes over 40 minutes for some settings that take 3 so
+GEAR = 'AC30-6 Top Boost', 'SLO-100', 'Dual Rectifier', 'Mark IIC+', 'Deluxe Reverb', 'Twin Reverb', 'Princeton Reverb', 'Bassman 5F6-A', 'Champ 5F1', 'DR103', 'OR120', '5150', 'B-15N', 'SVT', '1992 Super Bass', 'DR201', '360-361'   # with trap ngspice stops at the AC30 with everything full, and takes over 40 minutes for some settings that take 3 so
 
 def tube_truth(a):
     n, k = a; f = netlist(n); d = native(f, **k) if f.suffix == '.cir' else deck(f, **k, **load(n))
