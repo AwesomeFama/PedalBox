@@ -21,7 +21,7 @@ The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside
 | Compressors and filters | 5 | compressors, wahs, EQs and envelope filters |
 | Delays and reverbs | 8 | echoes and reverbs |
 | Distortions | 3 | hard clipping |
-| Fuzzes | 27 | fuzzes, octave fuzzes and the Big Muff family |
+| Fuzzes | 28 | fuzzes, octave fuzzes and the Big Muff family |
 | Modulation | 7 | chorus, phaser, tremolo, ring modulator, and later flangers and vibratos |
 | Testing circuits | 1 | breadboards and experiments |
 
@@ -809,6 +809,34 @@ ngspice read the same `pedal.txt`, so that does not check the typing. The part v
 - **The transistors and diodes are typical models**, not measured parts. The 2N5088 is the one in Argus R1, and the germanium 1N34A the one in Percolator R1. Real 1N34As vary a lot, and both the octave and the clipping depend on them.
 - It has not been compared with a built pedal.
 
+## Maestro Brassmaster
+
+[The Bass Brassmaster](pedals/Fuzzes/Maestro%20Brassmaster/pedal.txt), a fuzz for bass with an octave and a clean blend, is read from [Madbean's BoomBoom24 document](https://madbeanpedals.com/projects/_folders/BassSeries/pdf/BoomBoom24.pdf) of November 20, 2024. Knobs, toggles and lamp are where its drill template has them.
+
+| | |
+|---|---|
+| Worst error against ngspice, four settings | 0.0001 % |
+| Worst 1/3-octave band | 0.26 dB |
+| Resting voltages against those in the document, at 9.42 V | within 7 % |
+| Load, mono / stereo | about 20 / 26 %, measured in turns with Muff-TS R4 and Percolator R1 on a busy computer and scaled to their figures |
+
+ngspice read the same `pedal.txt`, so that does not check the typing. The parts and connections were compared with the drawing one by one.
+
+| Control | What it does |
+|---|---|
+| Volume | as loud as what goes in at about 0.6 |
+| Brass | how much of the fuzz is mixed in |
+| Bass | how much of the clean bass is mixed in |
+| Sense | how hard the fuzz is driven |
+| Harmonic | 1 lets the fuzz past the notch filter too, so more of the played note is left. 2 sends it through the filter alone |
+| Brass EQ | 1 brings out the mids around 500 to 700 Hz, 2 scoops them. With Harmonic at 2 the scoop is also 9 dB quieter |
+
+- **The transformer's inductance is an estimate**, and it decides how much low end the fuzz has. The [data sheet of the 42TM018](https://static.chipdip.ru/lib/561/DOC012561984.pdf) gives turns, winding resistances and 3 dB of loss at 300 Hz, so the model has the least inductance that keeps that promise. With twice as much, the start setting has up to 5 dB more at 50 Hz. With half, it has up to 5 dB less around 300 Hz.
+- **The transistor gains are fitted** to the voltages in the document. No model of the 2N3392 or the 2N5308 was found. A gain of 100 instead of 150 takes up to 6 dB off at 50 Hz; the 2N5308's gain hardly matters.
+- The document does not say where its toggles stood when the voltages were measured. They fit Harmonic 1 and Brass EQ 2.
+- The transformer's core does not saturate in the model.
+- It has not been compared with a built pedal or an original.
+
 ## Boss FZ-2
 
 [The Hyper Fuzz of 1993](pedals/Fuzzes/Boss%20FZ-2/pedal.txt) as Boss built it, read from [Aion FX's Hypercube document](https://aionfx.com/app/files/docs/hypercube_documentation.pdf), version 1.0.0. People also use this circuit for the Behringer SF300, whose own schematic is not to be found.
@@ -1230,6 +1258,7 @@ robine-spice has no coupled coils and no core that saturates or has hysteresis: 
 | Pedal | Circuit | Transformer | Worst error against ngspice | Worst 1/3-octave band | Load, mono / stereo |
 |---|---|---|---|---|---|
 | Transformer Octave | the [Octavia schematic at Fuzz Central](http://fuzzcentral.ssguitar.com/octavia.php) | coupled coils with a centre tap | 0.01 % | 0.06 dB | 6 / 9 % |
+| [Maestro Brassmaster](#maestro-brassmaster) | Madbean's BoomBoom24 | coupled coils with a centre tap | 0.0001 % | 0.26 dB | 20 / 26 % |
 | Ring Modulator | our own, never built | two, with a ring of four diodes between them | 0.0006 % | 0.04 dB | 5 / 5 % |
 | Fender 5E3 Iron | robine-spice's 5E3 with our 6V6 | output transformer that saturates and has hysteresis | 0.0002 % | 0.04 dB | 10 / 13 % |
 
@@ -1456,7 +1485,7 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 | `check.py jazz` | the Roland JC-120: both speakers and the slow oscillator against ngspice |
 | `check.py chips` | the delay chips, the photocell and the LM13700 against their data sheets |
 | `check.py logic` | the logic against its formulas, the CD4046's oscillator against its data sheet, a phase-locked loop against one solved from edge to edge, an oscillator made of a Schmitt gate against its formula, a Schmitt trigger against its own thresholds |
-| `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the three transformer pedals |
+| `check.py coils` | against ngspice: coupled coils, cores, hysteresis and the four transformer pedals |
 | `check.py knobs`, `rates` | moving knobs, other sample rates |
 | `check.py pickup` | the pickup setting against the guitar wired into the pedal, fully up and turned down: in ngspice for seven fuzzes, in the engine for every pedal |
 | `check.py live` | the same for a guitar that is measured while its own knobs turn: in ngspice for four fuzzes, in the engine for every pedal |

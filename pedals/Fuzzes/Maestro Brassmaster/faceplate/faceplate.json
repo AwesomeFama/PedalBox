@@ -1,0 +1,15 @@
+{
+  "name": "Maestro Brassmaster",
+  "enclosure": "125B",
+  "layout": {"pots": [[-19, 45], [19, 45], [-19, 18], [19, 18]], "toggles": [[0, 29], [0, 0]], "led": [-16, -48]},
+  "knob_d": 19.0,
+  "notes": "For the plugin. Controls as on Madbean's BoomBoom24 drill template, positions as in ../pedal.txt.",
+  "labels": {"K1": "VOLUME", "K2": "BRASS", "K3": "BASS", "K4": "SENSE", "T1": ["1", "2"], "T2": ["1", "2"]},
+  "front": {
+    "background": {"gradient": ["#8a6a2c", "#3b2a10"], "direction": "vertical"},
+    "grain": 6,
+    "label_color": "#f6ecd2",
+    "items": [{"text": "HARMONIC", "at": [0, 45], "cap": 2.0, "color": "#f6ecd2"}, {"text": "BRASS EQ", "at": [0, 14], "cap": 2.0, "color": "#f6ecd2"}, {"text": "BRASSMASTER", "at": [0, -20], "cap": 5.5, "color": "#f6ecd2"}],
+    "shadow": true
+  }
+}

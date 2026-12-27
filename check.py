@@ -602,7 +602,7 @@ def logic():
         out[f'loop {many} {mod} {track}'] = [float(np.median(late)), float(late.max())]
     save('logic', out)
 
-COILS = {'tests/coils.txt': [dict(Drive=1), dict(Drive=.3)], 'tests/core.txt': [dict(Drive=1), dict(Drive=.3)], 'tests/hysteresis.txt': [dict(Drive=1), dict(Drive=.3), dict(Drive=.05)], 'pedals/Fuzzes/Transformer Octave/pedal.txt': [dict(), dict(Boost=1), dict(Octave=0)], 'pedals/Modulation/Ring Modulator/pedal.txt': [dict(), dict(Mix=1, Frequency=.9)], 'tests/iron.txt': [dict(Volume=1)]}
+COILS = {'tests/coils.txt': [dict(Drive=1), dict(Drive=.3)], 'tests/core.txt': [dict(Drive=1), dict(Drive=.3)], 'tests/hysteresis.txt': [dict(Drive=1), dict(Drive=.3), dict(Drive=.05)], 'pedals/Fuzzes/Transformer Octave/pedal.txt': [dict(), dict(Boost=1), dict(Octave=0)], 'pedals/Fuzzes/Maestro Brassmaster/pedal.txt': [dict(), {'Brass EQ': 1}, {'Harmonic': 1, 'Sense': 1}, {'Harmonic': 1, 'Brass EQ': 1, 'Sense': .3, 'Bass': 1, 'Brass': 1}], 'pedals/Modulation/Ring Modulator/pedal.txt': [dict(), dict(Mix=1, Frequency=.9)], 'tests/iron.txt': [dict(Volume=1)]}
 
 AMP = where('Fender 5E3 Iron')/'fender-5e3-iron.cir'
 def iron():

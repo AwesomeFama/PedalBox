@@ -89,6 +89,42 @@
   "worst_iterations": 13,
   "iterations": 1.3
  },
+ "Maestro Brassmaster, start": {
+  "esr": 8.982994393705812e-07,
+  "band": 0.25901288603152894,
+  "load": 0.25899,
+  "ngspice_load": 15.555836125000155,
+  "stuck": 0,
+  "worst_iterations": 9,
+  "iterations": 1.221
+ },
+ "Maestro Brassmaster, {'Brass EQ': 1}": {
+  "esr": 1.0403073422112741e-06,
+  "band": 0.24623971293811292,
+  "load": 0.27566,
+  "ngspice_load": 14.745999749999896,
+  "stuck": 0,
+  "worst_iterations": 9,
+  "iterations": 1.222
+ },
+ "Maestro Brassmaster, {'Harmonic': 1, 'Sense': 1}": {
+  "esr": 2.776049125022274e-07,
+  "band": 0.11602773851974346,
+  "load": 0.30158,
+  "ngspice_load": 15.52724000000012,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 1.224
+ },
+ "Maestro Brassmaster, {'Harmonic': 1, 'Brass EQ': 1, 'Sense': 0.3, 'Bass': 1, 'Brass': 1}": {
+  "esr": 2.787812843118836e-07,
+  "band": 0.15999728727267068,
+  "load": 0.2796,
+  "ngspice_load": 15.247749874999954,
+  "stuck": 0,
+  "worst_iterations": 6,
+  "iterations": 1.205
+ },
  "Ring Modulator, start": {
   "esr": 8.779576979794879e-07,
   "band": 0.014828990731320378,
