@@ -1343,8 +1343,8 @@ ngspice read the same `pedal.txt`, so that does not check the typing. The parts 
 
 | Knob | What it does |
 |---|---|
-| Output | the volume. Where it starts, a bass comes out 4 dB louder than it went in, fully up about 18 dB louder |
-| EQ | from dark to bright: 29 dB at 6 kHz against 2 dB at 100 Hz |
+| Output | the volume. Where it starts, a bass comes out 4 dB louder than it went in, fully up about 22 dB louder |
+| EQ | from dark to bright: 26 dB at 6 kHz against 2 dB at 100 Hz |
 | Pinch | how narrow the pulses of the square wave are. Up it gets thinner and more nasal, lets go of notes sooner and gates between them |
 | Wool | how much fuzz. Nearly all of it comes in the last third of the turn, as the drawing's log pot is wired |
 
