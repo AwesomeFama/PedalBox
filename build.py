@@ -6,7 +6,30 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent; OUT = HERE/'out'
 PCBSTUFF = Path(os.environ.get('PCBSTUFF', HERE.parent/'PCBstuff'))          # the repository with the pedal designs, the ngspice references and Python's packages
-VCVARS = r'E:\Ohjelmat\Microsoft Visual Studio\18\Community\VC\Auxiliary\Build\vcvars64.bat'
+def _find_vcvars():
+    if env := os.environ.get('VCVARS'): return env
+    vswhere = Path(os.environ.get('ProgramFiles(x86)', r'C:\Program Files (x86)'))/'Microsoft Visual Studio/Installer/vswhere.exe'
+    if vswhere.is_file():
+        r = subprocess.run([str(vswhere), '-latest', '-prerelease', '-products', '*', '-requires', 'Microsoft.VisualStudio.Component.VC.Tools.x86.x64', '-property', 'installationPath'], capture_output=True, text=True)
+        for line in r.stdout.splitlines():
+            p = Path(line.strip())/'VC/Auxiliary/Build/vcvars64.bat'
+            if p.is_file(): return str(p)
+    roots = [Path(os.environ.get(k, '')) for k in ('ProgramFiles', 'ProgramFiles(x86)') if os.environ.get(k)]
+    for drive in 'CDEF':
+        try:
+            for p in Path(f'{drive}:/').iterdir():
+                try:
+                    if (p/'Microsoft Visual Studio').is_dir(): roots.append(p)
+                except OSError: pass
+        except OSError: pass
+    for root in roots:
+        try:
+            for p in sorted((root/'Microsoft Visual Studio').glob('*/*/VC/Auxiliary/Build/vcvars64.bat'), reverse=True):
+                if p.is_file(): return str(p)
+        except OSError: pass
+    return ''
+
+VCVARS = _find_vcvars() if sys.platform == 'win32' else ''
 FACEPLATES = HERE.parent/'FaceplateMaker/packages/cli/src/main.ts'
 FLAGS = '/nologo /O2 /Oi /fp:fast /arch:AVX2 /std:c++20 /EHsc /MT /W3 /utf-8'
 UNIX_FLAGS = ['-O3', '-std=c++20', '-ffast-math', '-fno-finite-math-only', '-Wall', '-fPIC', '-fvisibility=hidden']

@@ -2,15 +2,15 @@
 
 One plugin that plays any pedal described in a text file. Each pedal is a folder with its circuit and its face; adding one needs no programming and no rebuild.
 
-It is a 64-bit Windows CLAP plugin, tested in REAPER 7.39. It needs a processor with AVX2 (Intel Core since 2013, AMD Ryzen); on an older one it does not load. It plays in mono (the left channel in, both out) or in stereo. A pedal with two outputs plays them left and right.
+It builds as a 64-bit CLAP and VST3 plugin for Windows, macOS (Universal: Apple Silicon + Intel) and Linux (x86-64 / ARM64), tested on Windows in REAPER 7.39 and validated with `clap-validator` and Steinberg's VST3 `validator`. On x86-64 it needs a processor with AVX2 (Intel Core since 2013, AMD Ryzen); on an older one it does not load. It plays in mono (the left channel in, both out) or in stereo. A pedal with two outputs plays them left and right.
 
 ## Install
 
-1. Build it if `plugin/Pedal Box.clap` is missing: `python build.py plugin` (needs the Visual Studio C++ compiler).
-2. In REAPER: Options, Preferences, Plug-ins, CLAP. Add `F:\Claude Code\PedalBox\plugin` to the path and re-scan.
+1. Build CLAP (`python build.py plugin`) or both CLAP and VST3 via CMake + `clap-wrapper` (`python build.py vst3`). Needs Visual Studio C++ on Windows, Xcode command-line tools on macOS, or `g++` + X11/Cairo/Pango dev libraries on Linux.
+2. Point your DAW to the `plugin` folder in this repository (or copy the built `Pedal Box.clap` / `Pedal Box.vst3` into your system CLAP/VST3 folder) and re-scan.
 3. Add **Pedal Box** to a track. Click the name at the top to change pedal, read the file again or open the folder.
 
-The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside it, else in `pedals` beside it, else in `pedals` one level up, which is where they are here.
+The plugin looks for pedals in the folder named in `Pedal Box folder.txt` beside it, else in `pedals` beside the plugin/bundle, else inside `Contents/Resources/pedals` of a `.vst3`/`.clap` bundle, else in `pedals` one level up, which is where they are here.
 
 **The menu follows the folders.** Each folder in `pedals` that holds pedal folders is a category with a sub-menu of its own:
 
@@ -1852,29 +1852,35 @@ The checks need the PCBstuff repository beside this one, or its path in the envi
 
 ## Make a package to give out
 
-`python build.py package` builds the plugin and writes `out/Pedal Box <version> Windows.zip`: the plugin, the pedals, [the user's readme](package/README.txt) and [the notices for other people's work](Third-party%20notices.txt). The version is the one in `src/plugin.cpp`.
-
+- `python build.py package` builds the CLAP plugin and writes `out/Pedal Box <version> <OS>.zip`: the plugin, the pedals, [the user's readme](package/README.txt) and [the notices for other people's work](Third-party%20notices.txt).
+- `python build.py package_vst3` builds CLAP + VST3 via CMake + `clap-wrapper` and writes `out/Pedal Box <version> <OS> VST3.zip`, with the pedals embedded inside `Pedal Box.vst3/Contents/Resources/pedals` and [the VST3 readme](package/README-VST3.txt).
+- [`.github/workflows/build.yml`](.github/workflows/build.yml) builds, validates (`clap-validator` + Steinberg VST3 `validator`), and packages both CLAP and VST3 for Windows, macOS (Universal), and Linux on every push/PR, and publishes a GitHub Release on `v*` tags.
+- The version is the one in `src/plugin.cpp`.
 - Only files that git knows go in, and of each pedal only `pedal.txt`, its `.cir` files and `face.png`.
 - `KEEP_BACK` in `build.py` lists the categories that stay out, now Testing circuits.
 - [The licence](LICENSE) goes in as `Licence.txt`.
-- To check an unpacked package, put the path of its `Pedal Box.clap` in the environment variable `PEDALBOX_CLAP` and run `host.py`.
+- To check an unpacked CLAP package, put the path of its `Pedal Box.clap` in the environment variable `PEDALBOX_CLAP` and run `host.py`.
 
 ## Files
 
 | File | What it is |
 |---|---|
-| `src/engine.h`, `src/vec.h` | reads a pedal file and solves the circuit |
+| `src/engine.h`, `src/vec.h` | reads a pedal file and solves the circuit (AVX2 on x86-64, NEON on ARM64) |
 | `src/box.h` | knob smoothing, switch fades, mono and stereo, the pickups with the guitar's volume and tone, the pedal folder |
-| `src/plugin.cpp`, `src/window.h` | the plugin and its window |
-| `src/guard.cpp` | runs first and refuses a processor without AVX2 |
+| `src/plugin.cpp`, `src/clap_entry.cpp` | the CLAP plugin and split entry point for `clap-wrapper` |
+| `src/ui.h`, `src/ui_backend.h`, `src/ui_win.h`, `src/ui_mac.mm`, `src/ui_linux.cpp` | shared plugin UI and native Win32, Cocoa and X11 backends |
+| `src/guard.cpp` | runs first and refuses a processor without AVX2 on x86-64 |
 | `src/live.h` | the measured guitar: what the impedance program tells, and the filter that removes its tones |
 | `src/clap.h` | the parts of the [CLAP](https://github.com/free-audio/clap) plugin interface used here, written out by hand |
+| `CMakeLists.txt`, `build.py` | CMake (`clap-wrapper` CLAP + VST3) and Python build/packaging scripts |
 | `designs.py`, `designs_check.py` | our own pedals: written from the designs, versions, comparison with ngspice |
 | `src/render.cpp` | the engine as a command-line program, for the checks |
 | [`impedance/`](impedance/README.md) | measures a guitar's impedance live through a box with one resistor, and gives its values for the plugin, or tells the plugin while you play. Tried on simulated guitars only |
 | [`cd4046/`](cd4046/README.md) | measures the oscillator of a CD4046 on a breadboard, for the Flock. Tried on simulated chips only |
 | [`recordings/SF300/`](recordings/SF300/README.md) | what to record from a Behringer SF300, the test file for it, and a check of the takes. Nothing is recorded yet |
 
-## Licence
+## Names and licence
+
+Names of pedals, amps and their makers belong to their respective owners and are used only to identify which circuit is described. Pedal Box is not made, approved or supported by any of them.
 
 Pedal Box is under the [MIT licence](LICENSE). Other people's work in it is listed in [Third-party notices.txt](Third-party%20notices.txt).

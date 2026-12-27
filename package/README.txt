@@ -13,7 +13,7 @@ INSTALL
 
 1. Close your music program.
 2. Copy this whole "Pedal Box" folder to your CLAP folder:
-       Windows: C:\Program Files\Common Files\CLAP
+       Windows: C:\Program Files\Common Files\CLAP  (or %LOCALAPPDATA%\Programs\Common\CLAP)
        macOS:   ~/Library/Audio/Plug-Ins/CLAP  (or /Library/Audio/Plug-Ins/CLAP)
        Linux:   ~/.clap                        (or /usr/lib/clap)
    Make the CLAP folder if it is not there. Keep "Pedal Box.clap" and "pedals" beside each other.
