@@ -2,7 +2,7 @@
 
 Shows what a guitar looks like to a pedal while its knobs are turned: impedance over frequency, volume and tone. It also gives the pickup's four values for the plugin. The hardware is one resistor in a box with three jacks, and an audio interface.
 
-**Tried on one guitar so far,** with the circuit below in a cardboard box and a Quad Cortex mini. Calibration and both knobs worked. It also showed a volume that crept up when held at 0 and jumped in quick turns; both are fixed, but the fix has only been tried on simulated guitars and that guitar's saved recording. All numbers below come from simulated guitars. The UMC404HD has not been tried.
+**Tried on one guitar so far,** with the circuit below in a cardboard box and a Quad Cortex mini. Calibration and both knobs work quite well there, after calibrating again with the present version. The tone reads 9.6 to 9.9 when it is at 10, which changes the impedance by 0.6 dB at most. All numbers below come from simulated guitars. The UMC404HD has not been tried.
 
 ## The box
 
