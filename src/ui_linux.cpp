@@ -394,7 +394,7 @@ public:
                 if (ks == XK_Escape) done = true;
                 else if (ks == XK_Down) step(1);
                 else if (ks == XK_Up) step(-1);
-                else if (ks == XK_Right && mw.hover >= 0 && !vec[mw.hover].sub.empty()) { openSub((int)stack.size()-1, mw.hover); if (stack.size() > 1) { stack.back().hover = 0; drawMenuLevel(stack.back()); } }
+                else if (ks == XK_Right && mw.hover >= 0 && vec[mw.hover].enabled && !vec[mw.hover].sub.empty()) { openSub((int)stack.size()-1, mw.hover); if (stack.size() > 1) { stack.back().hover = 0; drawMenuLevel(stack.back()); } }
                 else if (ks == XK_Left && stack.size() > 1) closeMenuLevels(stack, stack.size()-1);
                 else if ((ks == XK_Return || ks == XK_KP_Enter) && mw.hover >= 0) {
                     const auto& it = vec[mw.hover];

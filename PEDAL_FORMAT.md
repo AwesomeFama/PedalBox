@@ -11,6 +11,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `.size 119 94` | width and height without a picture |
 | `.knob Name x y start` | start is 0 to 1 |
 | `.switch Name x y "start" "pos 1" "pos 2"` | two or more positions |
+| `.menu Speaker x y Load Cabinet` | a button that opens these switches as a menu, with a sub-menu for each. They get no levers of their own, so the place in their `.switch` lines does not count. A sub-menu is grey while nothing in use depends on its switch |
 | `.dip Name x y "Off"` | one lever of a DIP switch, with the positions `"Off"` and `"On"`. Levers 2.54 mm apart make a block |
 | `.led x y` `.foot x y` | light and footswitch |
 | `.volts 5 40` | volts at digital full scale, in and out; 5 if left out, and out is the same as in if only one is given |

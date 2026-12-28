@@ -43,7 +43,8 @@ inline double number(const string& s) {
     throw Error("unknown unit: "+s);
 }
 
-struct Control { string name; double x = 0, y = 0, start = .5; vector<string> positions; bool placed = true, dip = false; bool isSwitch() const { return !positions.empty(); } };
+struct Control { string name; double x = 0, y = 0, start = .5; vector<string> positions; bool placed = true, dip = false, listed = false; bool isSwitch() const { return !positions.empty(); } };
+struct Menu { string name; double x = 0, y = 0; vector<string> switches; };  // a button on the face that opens the lists of these switches; they are `listed` and have no lever of their own
 struct Part { char kind; string name; vector<string> nodes; double value = 0; string model, control, by; vector<double> range, wave; vector<string> coils; char taper = 'B'; double width = 1; vector<int> at; string onlyControl; vector<int> only; int many = 1; };   // model: also the .subckt of an X and the voltage source an F listens to; width: W/L of a MOSFET
                                                                            // coils: what a K couples; by: the voltage source whose current sets a delay or a frequency; range: shortest and longest delay, lowest and highest frequency; wave: see Wave
 struct Block { vector<string> ports; vector<Part> parts; };                // a .subckt
@@ -51,7 +52,7 @@ struct Model { string type; std::map<string, double> p; double get(const char* k
 
 struct Pedal {                                                             // right: the second output, if there is one
     string name = "Pedal", version = "1", about, face, in, out, right, text; double faceW = 56, faceH = 111, volts = 5, voltsOut = 5, ledX = 0, ledY = 0, footX = 0, footY = -45.1; bool led = false;
-    vector<Control> controls; vector<Part> parts; const Part* coil(const string& name) const { for (const Part& q : parts) if (q.kind == 'L' && low(q.name) == name) return &q; return nullptr; } std::map<string, Model> models;
+    vector<Control> controls; vector<Menu> menus; vector<Part> parts; const Part* coil(const string& name) const { for (const Part& q : parts) if (q.kind == 'L' && low(q.name) == name) return &q; return nullptr; } std::map<string, Model> models;
     int control(const string& n) const { for (size_t i = 0; i < controls.size(); i++) if (low(controls[i].name) == low(n)) return (int)i; throw Error("no knob or switch called "+n); }
 };
 
@@ -146,6 +147,7 @@ inline Pedal parse(const string& text) {
                     need(7); fresh({w[1], number(w[2]), number(w[3]), 0, vector<string>(w.begin()+5, w.end())}); p.controls.back().start = place(w[1], {w[4]}, 0)[0];
                 }
                 else if (k == ".dip") { need(5); fresh({w[1], number(w[2]), number(w[3]), 0, {"Off", "On"}, true, true}); p.controls.back().start = place(w[1], {w[4]}, 0)[0]; }   // .dip Name x y start-position: one lever of a DIP switch
+                else if (k == ".menu") { need(5); p.menus.push_back({w[1], number(w[2]), number(w[3]), vector<string>(w.begin()+4, w.end())}); }   // .menu Speaker x y Load Cabinet: one button for these switches
                 else if (k == ".only") { need(3); onlyC = w[1]; only = place(w[1], w, 2); }
                 else if (k == ".always") { onlyC.clear(); only.clear(); }
                 else throw Error("unknown line "+w[0]);
@@ -242,6 +244,7 @@ inline Pedal parse(const string& text) {
     for (const Part& q : p.parts) for (const string& c : q.coils) if (!p.coil(c)) throw Error(q.name+": no coil called "+c);
     for (const Part& q : p.parts) if (q.kind == 'A' && q.model.empty() && !q.by.empty()) throw Error(q.name+": by= needs a chip");
     for (const auto& [from, to] : renamed) if (!to.second) throw Error("no circuit after .rename "+from+" has a knob of that name");
+    for (const Menu& m : p.menus) for (const string& n : m.switches) { Control& c = p.controls[p.control(n)]; if (!c.isSwitch() || c.dip) throw Error("only a .switch can be in a .menu: "+n); if (c.listed) throw Error(n+" is in two menus"); c.listed = true; c.x = m.x; c.y = m.y; }
     int loose = 0, k = 0; double y = p.faceH/2-17; for (Control& c : p.controls) { if (std::isnan(c.start)) c.start = .5; if (c.placed) y = std::min(y, c.y-19); else loose++; }
     const int wide = loose == 1 ? 1 : loose <= 4 ? 2 : loose <= 9 ? 3 : 4;  // knobs without a .knob line stand in rows
     for (Control& c : p.controls) if (!c.placed) { const int in = std::min(wide, loose-k/wide*wide); c.x = (k%wide-(in-1)/2.)*(p.faceW-4)/wide; c.y = y-k/wide*19; k++; }
