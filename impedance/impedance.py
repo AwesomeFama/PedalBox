@@ -181,10 +181,13 @@ class Meter:
         self.kept = self.kept[-n:]; self.check(self.kept, True)
         if self.loud: return self.now                                     # a chord too loud for the input: the knobs stay where they were
         r, sigma = self.live.ratio(self.kept); self.noise = np.maximum(sigma, .8*self.noise); y, s = self.admittance(r, self.noise, self.sweep.live)
-        far = abs(self.map-y)**2/(s**2+(.015*abs(y)+3e-7)**2+(.015*abs(self.map))**2+(30*abs(y)**2)**2); d = far.sum(-1)
+        w = 1/(s**2+(.015*abs(y)+3e-7)**2+(.015*abs(self.map))**2+(30*abs(y)**2)**2); miss = y-self.map; d = (abs(miss)**2*w).sum(-1)
+        step = np.diff(self.map, axis=0)/2                                # near the bottom one place of the volume is 20 % from the next, and a wrong tone would fill the gap: so the distance is to the line halfway to either neighbour
+        for at, way in ((slice(None, -1), step), (slice(1, None), -step)):
+            along = np.clip((np.conj(way)*miss[at]*w[at]).real.sum(-1)/(abs(way)**2*w[at]).sum(-1), 0, 1); d[at] = np.minimum(d[at], (abs(miss[at]-along[..., None]*way)**2*w[at]).sum(-1))
         from scipy.ndimage import gaussian_filter
         b = self.belief; each = 1/len(self.places); one, other = b.sum(1, keepdims=True), b.sum(0, keepdims=True)   # mostly one knob moves at a time: with the volume down the tone is hard to hear, and then it stays what it was
-        b = (gaussian_filter(b, (1.5, .4), mode='nearest')+1e-4*each*other+1e-6*one*each+1e-9)*np.exp(-.3*(d-d.min())); self.belief = b/b.sum(); p = self.places; mean = lambda w: (float(w@p), float(np.sqrt(max(w@p**2-(w@p)**2, 0))))
+        b = (gaussian_filter(b, (1.5, .4), mode='nearest')+1e-4*each*other+1e-6*one*each+1e-9)*np.exp(-.6*(d-d.min())); self.belief = b/b.sum(); p = self.places; mean = lambda w: (float(w@p), float(np.sqrt(max(w@p**2-(w@p)**2, 0))))
         (v, dv), (t, dt) = mean(self.belief.sum(1)), mean(self.belief.sum(0)); alone = np.exp(-.3*(d-d.min())).sum(0); heard = mean(alone/alone.sum())[1] < .11   # heard: the tones tell the tone knob's place now, without what was known before
         self.now = dict(volume=v, tone=t, volume_off=dv, tone_off=dt, tone_heard=heard, miss=float(d.min()/(2*len(y)-2)), y=y, sigma=s); return self.now
     def impedance(self, f, volume=1., tone=1.):

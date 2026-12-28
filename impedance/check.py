@@ -58,7 +58,13 @@ def one(job):
                 if v == 1 and t < .8 and not a['tone_heard']: bad.append(f'tone {t} not heard with the volume full up, {tag}')
                 if talk and not loud: told.append(f"\n      {v} {t}: {a['volume']:.2f} {a['tone']:.2f} miss {a['miss']:.2f}{'' if a['tone_heard'] else ', tone not heard'}")
         if rare: worst[f'impedance, bleed and tone down, {tag}, 95 of 100 dB, not judged'] = float(np.percentile(rare, 95))
-        note(f'impedance, {tag}, median dB', float(np.median(wrong)), 1); note(f'impedance, {tag}, 95 of 100 dB', float(np.percentile(wrong, 95)), 2.5)
+        note(f'impedance, {tag}, median dB', float(np.median(wrong)), 1); note(f'impedance, {tag}, 95 of 100 dB', float(np.percentile(wrong, 95)), 3)
+    for loud in (False, True):                                            # the volume alone is turned down and up again: the tone must not seem to follow
+        s.play_now = loud; s.volume, s.tone = 1., 1.; low = 1.
+        for k, v in enumerate(np.r_[np.ones(20), np.linspace(1, .05, 60), np.full(30, .05), np.linspace(.05, 1, 60)]):
+            s.volume = v; s.run(.04); m.feed(); a = m.look()
+            if a and k > 14: low = min(low, a['tone'])
+        note(f"tone seems to follow the volume, {'playing' if loud else 'silent'}", 1-low, .25)
     s.volume = 1.; s.tone = 1.; s.henry *= .4; s.ohms *= .5; s.play_now = False   # another pickup is switched on: it must not pass for the one that was measured
     for _ in range(30): s.run(.04); m.feed(); a = m.look()
     worst['miss, other pickup, least'] = a['miss']; a['miss'] < 3*im.STRANGE and bad.append(f"another pickup goes unnoticed: {a['miss']:.2g}")

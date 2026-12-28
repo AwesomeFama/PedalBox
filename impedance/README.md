@@ -62,9 +62,10 @@ After that the window follows the guitar, also while it is played. Steps 1 to 3 
 |---|---|
 | Impedance, volume and tone at 10 | 0.5 % |
 | The plugin's guitar with the four values, 80 Hz to 8 kHz | 0.5 dB |
-| Impedance live, 80 Hz to 8 kHz | 0.2 dB typical, up to 0.8 dB with a treble bleed; below 1.4 dB for 95 of 100 readings |
-| Volume knob | 0.4 of 10 |
+| Impedance live, 80 Hz to 8 kHz | 0.2 dB typical, up to 0.8 dB with a treble bleed; below 1.7 dB for 95 of 100 readings, 2.7 dB while playing |
+| Volume knob | 0.5 of 10 |
 | Tone knob, volume at 10 | 0.3 of 10 |
+| Tone knob left at 10 while the volume is turned down and up | 0.8 of 10 |
 
 - **The tone knob is hidden while the volume is down.** The pot then separates it from the tones. The window says so and keeps the last place it heard, which can be far off.
 - **Knob places are on the plugin's scale.** They fit its Volume and Tone, not the numbers on the guitar, as real pots have other tapers.
