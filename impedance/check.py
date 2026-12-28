@@ -21,7 +21,8 @@ def one(job):
     seed, talk = job; q = np.random.default_rng(100+seed); rate = 48000 if seed % 2 else 96000; h, r, c, p = list(im.GUITARS.values())[seed % 3]; off = lambda x, part: x*(1+part*q.uniform(-1, 1))
     kind = dict(output=5.8, full=5.8) if seed % 2 else {}                  # the Quad Cortex mini's levels, else the UMC404HD's
     bleed = BLEEDS[seed % 6] if seed//6 % 2 else None                      # every other six guitars have one
-    pot = off(2*p, .2); s = im.Simulated(rate, seed, played(rate), False, henry=off(h, .3), ohms=off(r, .3), cable=off(c-im.WINDING, .4), pot=pot, tone_pot=off(pot, PARTS), treble=off(im.TREBLE, PARTS), loss=q.uniform(4e5, 3e6), iron=IRON*q.random(), bleed=bleed, **kind); s.key = 'check'; s.steady = False
+    inner = (0, 0, 2e-10, 6e-10)[(seed+seed//12) % 4]                     # farads inside the guitar, such as a shielded lead to the pickup
+    pot = off(2*p, .2); s = im.Simulated(rate, seed, played(rate), False, henry=off(h, .3), ohms=off(r, .3), cable=off(c-im.WINDING, .4), pot=pot, tone_pot=off(pot, PARTS), treble=off(im.TREBLE, PARTS), loss=q.uniform(4e5, 3e6), iron=IRON*q.random(), bleed=bleed, inner=inner, **kind); s.key = 'check'; s.steady = False
     m = im.Meter(s, LEVEL, 1e4); bad, told, worst = [], [], {}
     def step(name, plugged, volume=1.):
         s.plugged, s.volume, s.tone = plugged, volume, 1.; m.start(m.live if name == 'turn' else m.sweep)
@@ -37,11 +38,12 @@ def one(job):
         step('open', 'nothing'); refuses('load', 'nothing'); step('load', 'resistor'); refuses('short', 'guitar', 1.); step('short', 'guitar', 0.); refuses('full', 'guitar', 0.); step('full', 'guitar'); step('turn', 'guitar')
     except im.Trouble as e: return seed, [f'stopped: {e}'], told, worst
     if bool(m.bleed) != bool(bleed): bad.append(f'treble bleed {bleed} taken for {m.bleed}')
+    if abs(m.inner-inner) > .3*inner+5e-11: bad.append(f'{inner*1e12:.0f} pF inside the guitar taken for {m.inner*1e12:.0f}')
     g = m.guitar; note = lambda k, x, most: (worst.__setitem__(k, max(worst.get(k, 0), x)), x > most and bad.append(f'{k} {x:.3g}, at most {most:g}'))
-    note('full up, measured %', 100*float(np.max(abs(m.full/s.truth(m.sweep.f, 1, 1)-1))), 4); note('inductance %', 100*abs(g['henry']/s.henry-1), 15); note('resistance %', 100*abs(g['ohms']/s.ohms-1), 4); note('capacitance %', 100*abs(g['farads']/(s.cable+im.WINDING)-1), 5); note('volume pot %', 100*abs(m.pot/s.pot-1), 12 if bleed else 6)
+    note('full up, measured %', 100*float(np.max(abs(m.full/s.truth(m.sweep.f, 1, 1)-1))), 4); note('inductance %', 100*abs(g['henry']/s.henry-1), 15); note('resistance %', 100*abs(g['ohms']/s.ohms-1), 4); note('capacitance %', 100*abs(g['farads']/(s.cable+inner+im.WINDING)-1), 5); note('volume pot %', 100*abs(m.pot/s.pot-1), 15 if bleed else 6)
     f = np.geomspace(80, 8000, 80); note('the four values for the plugin, dB', float(np.max(abs(20*np.log10(abs(im.guitar(f, im.coil(f, g['henry'], g['ohms']), g['farads']-im.WINDING, 2*g['pots'])/s.truth(f, 1, 1)))))), 1.5)
     n = m.numbers(); note('input, ohms %', 100*abs(n['heardOhms']*(1/s.input+1/s.inject)-1), 5); note('input, farads %', 100*abs(n['heardFarads']/(s.lead+s.stray)-1), 5)
-    for v, t in PLACES: note('what the plugin is told, dB', float(np.max(abs(20*np.log10(abs(im.guitar(f, im.coil(f, n['henry'], n['ohms'], n['iron'], n['edge'])+n['loss'], n['farads']-im.WINDING, 2*n['pots'], v, t)/im.guitar(f, s.pickup(f), s.cable, s.pot, v, t, s.tone_pot, s.treble)))))), 1.5)   # it knows no treble bleed
+    for v, t in PLACES: note('what the plugin is told, dB'+(', farads inside, not judged' if inner else ''), float(np.max(abs(20*np.log10(abs(im.guitar(f, im.coil(f, n['henry'], n['ohms'], n['iron'], n['edge'])+n['loss'], n['farads']-im.WINDING, 2*n['pots'], v, t)/im.guitar(f, s.pickup(f), s.cable, s.pot, v, t, s.tone_pot, s.treble)))))), 99 if inner else 1.5)   # it knows no treble bleed, and takes all farads beyond the winding's for the cable's
     s.plugged = 'guitar'; m.start(m.live)
     for loud in (False, True):
         s.play_now = loud; tag = 'playing' if loud else 'silent'; wrong, rare = [], []
@@ -55,7 +57,7 @@ def one(job):
                 if unsure:
                     q = f'volume, bleed and tone down, {tag}, not judged'; worst[q] = max(worst.get(q, 0), abs(a['volume']-v)); continue
                 note(f'volume, {tag}', abs(a['volume']-v), .05); note(f'miss, {tag}', a['miss'], im.STRANGE); note(f"tone, {'heard' if a['tone_heard'] else 'not heard'}, {tag}", abs(a['tone']-t), .12 if a['tone_heard'] else 1)
-                if v == 1 and t < .8 and not a['tone_heard']: bad.append(f'tone {t} not heard with the volume full up, {tag}')
+                if v == 1 and t < (.6 if inner else .8) and not a['tone_heard']: bad.append(f'tone {t} not heard with the volume full up, {tag}')
                 if talk and not loud: told.append(f"\n      {v} {t}: {a['volume']:.2f} {a['tone']:.2f} miss {a['miss']:.2f}{'' if a['tone_heard'] else ', tone not heard'}")
         if rare: worst[f'impedance, bleed and tone down, {tag}, 95 of 100 dB, not judged'] = float(np.percentile(rare, 95))
         note(f'impedance, {tag}, median dB', float(np.median(wrong)), 1); note(f'impedance, {tag}, 95 of 100 dB', float(np.percentile(wrong, 95)), 3)

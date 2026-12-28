@@ -80,7 +80,7 @@ class Window:
         if self.a.sim: s = self.audio; s.plugged, s.volume, s.tone, s.play_now, s.resistor = self.plug.get(), self.knob['volume'].get()/10, self.knob['tone'].get()/10, self.playing.get(), 1e4
         if self.busy:
             k, began, _ = self.busy; m.feed(); need = im.SECONDS[k]; have = len(m.kept)/self.audio.rate; self.say(self.steps[k][1], f'Listening, {max(need-have, 0):.0f} s' if k != 'turn' else f'Turn the volume to 0 and back, {max(need-have, 0):.0f} s', LIVE)
-            if have >= need: self.finish(k, m.kept)
+            if have >= need: self.say(self.steps[k][1], 'Working it out', LIVE); self.root.update_idletasks(); self.finish(k, m.kept)
             elif time.monotonic()-began > 3*need+5: self.finish(k, m.kept[:0] if k != 'turn' else m.kept)
             return
         if m.guitar is None: self.audio.take(); self.draw(None); return

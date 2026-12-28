@@ -13,6 +13,7 @@ HERE = Path(__file__).resolve().parent; MEASURED = HERE/'measured'
 WINDING, TREBLE = 130e-12, 22e-9                                          # as in src/engine.h: the winding's capacitance and the capacitor at the tone pot
 GUITARS = {'Single coil': (2.4, 6e3, 610e-12, 125e3), 'Humbucker': (4.4, 8e3, 630e-12, 250e3), 'Hot humbucker': (8, 16e3, 650e-12, 250e3)}   # as in src/box.h: henry, ohms, farads with the cable, the two pots side by side
 SHORT = .32                                                               # seconds of sound behind each live answer. The sweep looks at three times as much
+POOR = 6                                                                  # from here on what step 5 found does not describe the guitar
 STRANGE = 10                                                              # from here on the guitar is not the one that was measured
 STEPS = ('open', 'load', 'short', 'full', 'turn'); SECONDS = {'open': 5, 'load': 5, 'short': 5, 'full': 6, 'turn': 14}
 
@@ -74,7 +75,7 @@ class Trouble(Exception): pass
 class Meter:
     """The line reads r = x + a/(y0 + y): y is the guitar, y0 the box and the input, x what leaks past the resistor. Nothing plugged in, a short and a known resistor give the three unknowns at every tone."""
     def __init__(self, audio, level=-3., resistor=1e4):
-        self.audio, self.level, self.resistor = audio, level, resistor; self.sweep, self.live = Tones(audio.rate, True), Tones(audio.rate, False); self.raw, self.guitar, self.pot, self.bleed = {}, None, None, None; self.now = None; self.load()
+        self.audio, self.level, self.resistor = audio, level, resistor; self.sweep, self.live = Tones(audio.rate, True), Tones(audio.rate, False); self.raw, self.guitar, self.pot, self.bleed, self.inner = {}, None, None, None, 0.; self.now = None; self.load()
     # what is kept on disk
     def place(self): return MEASURED/f'{self.audio.key}.json'
     def about(self): return dict(rate=self.audio.rate, level=self.level, tones=[int(b) for b in self.sweep.bins])
@@ -132,7 +133,7 @@ class Meter:
         if size(y) > 1/500: raise Trouble('The guitar is as good as shorted. Is its volume at 10?')
         g = fit(self.sweep.f[keep], y[keep], sy[keep])
         if size(y) < 3e-7: raise Trouble('Nothing plugged in, it seems.')
-        self.guitar = g; self.full = y; self.pot = self.bleed = None; self.know(2*g['rich'][3]); return f"{g['henry']:.1f} H, {g['ohms']/1e3:.1f} k, {g['farads']*1e12:.0f} pF, off by {100*g['off']:.1f} %."
+        self.guitar = g; self.full = y; self.pot = self.bleed = None; self.inner = 0.; self.know(2*g['rich'][3]); return f"{g['henry']:.1f} H, {g['ohms']/1e3:.1f} k, {g['farads']*1e12:.0f} pF, off by {100*g['off']:.1f} %."
     def turned(self, x):
         """At its worst place a volume pot adds a quarter of its value: that tells the pot, which full up hides behind the pickup's own losses."""
         if self.guitar is None: raise Trouble('Measure the guitar full up first.')
@@ -142,37 +143,59 @@ class Meter:
             z += [1/abs(y[k]) for k in (0, 1) if s[k] < .04*abs(y[k])]; seen.append((y, s))
         r = self.guitar['rich'][1]; top = np.percentile(z, 99) if len(z) > 20 else 0
         if top < 3*r or top < 2e4: raise Trouble('The volume did not turn. Turn it slowly from 10 to 0 and back.')
-        self.pot, self.bleed = self.bled(4*top-r, np.array(seen)); self.know(self.pot); b = self.bleed
-        return f'Volume pot: about {self.pot/1e3:.0f} k.'+(f' Treble bleed: about {b[0]*1e12:.0f} pF.' if b else '')
+        self.pot, self.bleed, self.inner = self.bled(4*top-r, np.array(seen)); self.know(self.pot); self.keep_turn(np.array(seen), 4*top-r); b = self.bleed
+        return f'Volume pot: about {self.pot/1e3:.0f} k.'+(f' Treble bleed: about {b[0]*1e12:.0f} pF.' if b else '')+(f' Inside the guitar: about {(WINDING+self.inner)*1e12:.0f} pF.' if self.inner else '')+(f' These do not fit this guitar well (off by {self.bled_miss[1]:.0f}): the knobs will be read badly. Try steps 4 and 5 again.' if self.bled_miss[1] > POOR else '')
+    def keep_turn(self, seen, pot):
+        """Steps 4 and 5 on disk, to look into a guitar whose knobs are read badly."""
+        if isinstance(self.audio, Simulated): return
+        pair = lambda v: [np.real(v).tolist(), np.imag(v).tolist()]; MEASURED.mkdir(exist_ok=True)
+        (MEASURED/f'{self.audio.key}-turn.json').write_text(json.dumps(dict(about=self.about(), when=time.strftime('%Y-%m-%d %H:%M'), resistor=self.resistor, raw={k: pair(v) for k, v in self.raw.items()}, guitar=self.guitar, full=pair(self.full), seen=pair(seen), top=pot, pot=self.pot, bleed=self.bleed, inner=self.inner, miss=self.bled_miss)))
     def bled(self, pot, seen):
-        """The pot and its treble bleed, if it has one. While the volume turned, the low tones and the high ones have to agree on one place at every moment; with a bleed they only do when it is reckoned with."""
+        """The pot, its treble bleed if it has one, and the farads on the pickup's side of the pot beyond the winding's (a shielded lead to the pickup has hundreds of pF). While the volume turned, the low tones and the high ones have to agree on one place at every moment; they only do when both are reckoned with."""
         from scipy.optimize import least_squares
-        y, s = seen[:, 0], seen[:, 1].real; f = self.live.f; places = np.linspace(0, 1, 201); cable = self.guitar['rich'][2]-WINDING; o, l, c = (self.raw[k][self.sweep.live] for k in ('open', 'load', 'short')); box = 1/self.resistor*(l-c)/(o-l)
-        def off(pot, bleed, y, close):
+        y, s = seen[:, 0], seen[:, 1].real; f = self.live.f; places = np.linspace(0, 1, 201); total = self.guitar['rich'][2]-WINDING; o, l, c = (self.raw[k][self.sweep.live] for k in ('open', 'load', 'short')); box = 1/self.resistor*(l-c)/(o-l)
+        log = np.log(np.c_[abs(y), abs(y.real)+abs(y)/20]); j = np.arange(len(y)); fast = abs(log[np.minimum(j+4, len(y)-1)]-log[np.maximum(j-4, 0)]).max(1); slow = np.flatnonzero(fast < .6)   # what is heard while the knob moves fast belongs to no place
+        if len(slow) < 40: slow = np.argsort(fast)[:40]
+        some = [int(slow[0])]; gap = np.full(len(slow), np.inf)           # of the rest, moments spread evenly over all that was seen, however long the knob stood at its ends
+        while len(some) < min(70, len(slow)): gap = np.minimum(gap, abs(log[slow]-log[some[-1]]).max(1)); some.append(int(slow[np.argmax(gap)]))
+        some = np.sort(some)
+        def off(pot, bleed, inner, y, close, s=None):
             """How far every moment is from its nearest place, and that place."""
-            m = guitar(f, self.coil_at(pot), cable, pot, places[:, None], 1., bleed=bleed); d = (m-y[:, None])/np.sqrt(s[:, None]**2+(close*abs(y[:, None])+3e-7)**2+(close*abs(m))**2); i = np.arange(len(y)); k = np.argmin((abs(d)**2).sum(-1), 1); best = d[i, k], places[k]
+            s = seen[some, 1].real if s is None else s; m = guitar(f, self.coil_at(pot, inner), total-inner, pot, places[:, None], 1., bleed=bleed); d = (m-y[:, None])/np.sqrt(s[:, None]**2+(close*abs(y[:, None])+3e-7)**2+(close*abs(m))**2); i = np.arange(len(y)); k = np.argmin((abs(d)**2).sum(-1), 1); best = d[i, k], places[k]
             for to in (np.maximum(k-1, 0), np.minimum(k+1, len(places)-1)):   # between two places
                 step = d[i, to]-d[i, k]; part = np.clip(-(d[i, k]*step.conj()).real.sum(-1)/np.maximum((abs(step)**2).sum(-1), 1e-30), 0, 1); e = d[i, k]+part[:, None]*step; nearer = (abs(e)**2).sum(-1) < (abs(best[0])**2).sum(-1)
                 best = np.where(nearer[:, None], e, best[0]), np.where(nearer, places[k]+part*(places[to]-places[k]), best[1])
             return best
-        def still(pot, bleed):
+        def still(pot, bleed, inner):
             """What would have been measured, had the knob stood still at every moment: it moves on while the tones are listened to."""
-            v = off(pot, bleed, y, .015)[1]; w = self.live.window[::self.live.n//8]; j = np.arange(len(w))-len(w)//2; near = v[np.clip(np.arange(len(v))[:, None]+j, 0, len(v)-1)]
-            z = lambda v: 1/(box+guitar(f, self.coil_at(pot), cable, pot, v[..., None], 1., bleed=bleed)); return (box+y)*(z(near)*w[:, None]).sum(1)/w.sum()/z(v)-box
-        def closest(q, y, close):
-            flat = lambda p: (lambda d: np.r_[d.real.ravel(), d.imag.ravel()])(off(np.exp(p[0]), np.exp(p[1:]), y, close)[0]); return least_squares(flat, np.clip(np.log(q), low+1e-6, high-1e-6), bounds=(low, high), loss='soft_l1', diff_step=1e-3)
-        def miss(pot, bleed): return float(np.mean(np.minimum((abs(off(pot, bleed, still(pot, bleed), .015)[0])**2).sum(-1), 50)))
-        low, high = np.log([pot/2, 2e-11, 1, 3e4]), np.log([pot*4, 2e-8, 1e6, 1e9]); tries = [(pot, 1e-9, 1e3, 1e7), (pot*1.4, 7e-10, 1e3, 1.5e5), (pot, 1e-9, 1e5, 1e7), (pot, 2e-10, 1e5, 1e7)]
-        best = np.exp(min((closest(q, y, .015) for q in tries), key=lambda q: q.cost).x)
-        for _ in range(3): best = np.exp(closest(best, still(best[0], best[1:]), .004).x)
-        bleed = tuple(float(q) for q in best[1:]); self.bled_miss = miss(pot, None), miss(best[0], bleed)
-        return (float(best[0]), bleed) if self.bled_miss[1] < .5*self.bled_miss[0] and self.bled_miss[0] > 1 else (pot, None)
-    def coil_at(self, pot):
+            v = off(pot, bleed, inner, y, .015, s)[1]; w = self.live.window[::self.live.n//8]; j = np.arange(len(w))-len(w)//2; near = v[np.clip(np.arange(len(v))[:, None]+j, 0, len(v)-1)]
+            z = lambda v: 1/(box+guitar(f, self.coil_at(pot, inner), total-inner, pot, v[..., None], 1., bleed=bleed)); return ((box+y)*(z(near)*w[:, None]).sum(1)/w.sum()/z(v)-box)[some]
+        def miss(*way): return float(np.mean(np.sort(np.minimum((abs(off(*way, still(*way), .015)[0])**2).sum(-1), 50))[:-4]))   # without the few worst, where the knob jumped
+        low, high = np.array([*np.log([pot/2, 2e-11, 1, 3e4]), 0]), np.array([*np.log([pot*4, 2e-8, 1e6, 1e9]), .95])   # the last: the share of the farads that is inside the guitar
+        def found(tries, use):
+            """The way that fits best from any of the tries. use: which of the five numbers may move; without a bleed the middle three do not count."""
+            use = np.array(use); bleeds = 1 in use
+            def way(p): return float(np.exp(p[0])), tuple(float(q) for q in np.exp(p[1:4])) if bleeds else None, float(p[4]*total)
+            def closest(p, y, close):
+                def flat(q): full = p.copy(); full[use] = q; d = off(*way(full), y, close)[0]; return np.r_[d.real.ravel(), d.imag.ravel()]
+                q = least_squares(flat, np.clip(p[use], low[use]+1e-6, high[use]-1e-6), bounds=(low[use], high[use]), loss='soft_l1', diff_step=1e-3, x_scale=np.where(use == 4, .1, 1.)); best = p.copy(); best[use] = q.x; return q.cost, best
+            best = min((closest(np.array([*np.log(t[:4]), t[4]]), y[some], .015) for t in tries), key=lambda q: q[0])[1]
+            for _ in range(3): best = closest(best, still(*way(best)), .004)[1]
+            return way(best)
+        kinds = [(pot, 1e-9, 1e3, 1e7), (pot*1.4, 7e-10, 1e3, 1.5e5), (pot, 1e-9, 1e5, 1e7), (pot, 2e-10, 1e5, 1e7)]; way = pot, None, 0.; plain = least = miss(*way)
+        for tries, use in (([(*k, 0.) for k in kinds], (0, 1, 2, 3)), ([(*kinds[0], q) for q in (.2, .6)], (0, 4)), ([(*k, q) for k in kinds for q in (.2, .6)], (0, 1, 2, 3, 4))):   # the simplest that fits
+            if least < (.5 if way == (pot, None, 0.) else .2): break
+            new = found(tries, use); now = miss(*new)
+            if now < max(.5*least, least-.4): way, least = new, now
+        if way[1]:                                                         # a few moments tell what kind of guitar it is, all of them what its bleed's values are
+            some = slow; q = way[2]/total; way = found([(way[0], *way[1], q), (way[0], 2.5*way[1][0], *way[1][1:], q)], (0, 1, 2, 3, 4) if q else (0, 1, 2, 3))
+        self.bled_miss = plain, least; return way
+    def coil_at(self, pot, inner=None):
         """The coil as measured, not as fitted: what is left of the guitar full up without its cable and pots."""
-        s = 2j*np.pi*self.live.f; return self.full[self.sweep.live]-s*(self.guitar['rich'][2]-WINDING)-1/pot-1/(pot+1/(s*TREBLE))
+        s = 2j*np.pi*self.live.f; return self.full[self.sweep.live]-s*(self.guitar['rich'][2]-WINDING-(self.inner if inner is None else inner))-1/pot-1/(pot+1/(s*TREBLE))
     def know(self, pot):
         """Every place of the two knobs and what the tones would find there."""
-        f = self.live.f; cable = self.guitar['rich'][2]-WINDING; self.own = self.coil_at(pot); self.track = pot, cable
+        f = self.live.f; cable = self.guitar['rich'][2]-WINDING-self.inner; self.own = self.coil_at(pot); self.track = pot, cable
         self.places = np.linspace(0, 1, 101); v, t = np.meshgrid(self.places, self.places, indexing='ij'); self.map = guitar(f, self.own, cable, pot, v[..., None], t[..., None], bleed=self.bleed); self.belief = np.full(v.shape, 1/v.size); self.noise = 0
     def look(self):
         """One live answer from the last third of a second: volume, tone, how sure of each, whether the tone knob is heard at all, and whether this is still the guitar that was measured. None while there is too little sound."""
@@ -192,7 +215,7 @@ class Meter:
         self.now = dict(volume=v, tone=t, volume_off=dv, tone_off=dt, tone_heard=heard, miss=float(d.min()/(2*len(y)-2)), y=y, sigma=s); return self.now
     def impedance(self, f, volume=1., tone=1.):
         """Ohms by the fitted guitar with its knobs anywhere."""
-        h, r, c, pots, *metal = self.guitar['rich']; pot, cable = self.track; return 1/guitar(f, coil(f, h, r, *metal)+self.loss(), cable, pot, volume, tone, bleed=self.bleed)
+        h, r, c, pots, *metal = self.guitar['rich']; pot, cable = self.track; return 1/guitar(f, coil(f, h, r, *metal)+self.loss()+2j*np.pi*f*self.inner, cable, pot, volume, tone, bleed=self.bleed)
     def loss(self): return max(1/self.guitar['rich'][3]-2/self.track[0], 0)   # siemens across the coil, beside the two pots
     def numbers(self):
         """The guitar as the plugin takes it, link.NUMBERS but for the knobs."""
@@ -228,14 +251,14 @@ class Interface:
 class Simulated:
     """The box, an interface with its faults and a guitar that can be turned and played. Sound is worked out in overlapping pieces, each with the knobs where they stand."""
     name = 'Simulated interface'; key = 'simulated'; steady = True; latency = .05
-    def __init__(self, rate=48000, seed=0, playing=None, clock=True, henry=4.1, ohms=7.6e3, cable=480e-12, pot=5.2e5, loss=9e5, resistor=1e4, output=1.55, full=2.2, iron=.25, tone_pot=None, treble=TREBLE, bleed=None):
+    def __init__(self, rate=48000, seed=0, playing=None, clock=True, henry=4.1, ohms=7.6e3, cable=480e-12, pot=5.2e5, loss=9e5, resistor=1e4, output=1.55, full=2.2, iron=.25, tone_pot=None, treble=TREBLE, bleed=None, inner=0.):
         self.rate, self.playing, self.clock, self.resistor = rate, playing, clock, resistor; self.draw = q = np.random.default_rng(seed); off = lambda x, part: x*(1+part*q.uniform(-1, 1)); self.output, self.full = output, full   # volts at digital full scale
         self.inject, self.stray, self.input, self.lead = off(4.7e6, .05), off(4e-13, .5), off(1e6, .03), off(2e-10, .3); self.gain, self.copy, self.late = off(1, .1), off(.4, .3), q.uniform(0, 1e-6); self.leak = off(1e-4, .5)
-        self.henry, self.ohms, self.cable, self.pot, self.loss = henry, ohms, cable, pot, loss; self.iron, self.tone_pot, self.treble, self.bleed = iron, tone_pot or pot, treble, bleed; self.plugged, self.volume, self.tone, self.play_now = 'nothing', 1., 1., False
+        self.henry, self.ohms, self.cable, self.pot, self.loss = henry, ohms, cable, pot, loss; self.iron, self.tone_pot, self.treble, self.bleed, self.inner = iron, tone_pot or pot, treble, bleed, inner; self.plugged, self.volume, self.tone, self.play_now = 'nothing', 1., 1., False
         self.hop = round(rate*.04); self.n = 4*self.hop; self.f = np.fft.rfftfreq(self.n, 1/rate); self.f[0] = 1e-3; self.shape = .5-.5*np.cos(np.pi*np.arange(2*self.hop)/self.hop); self.play(np.zeros(1))
     def play(self, wave): self.loop = wave.astype(float); self.at = 0; self.tail = np.zeros((self.n, 2)); self.began = time.monotonic(); self.done = 0; self.ready = np.zeros((0, 2))
     def pickup(self, f):
-        s = 2j*np.pi*f; q = np.sqrt(s/(2*np.pi*3e3)); return 1/(self.ohms+s*self.henry*(1-self.iron*q/(1+q)))+s*WINDING+1/self.loss   # iron: currents in the metal parts, here pushed out of them bit by bit, which the fit's plain edge does not follow exactly
+        s = 2j*np.pi*f; q = np.sqrt(s/(2*np.pi*3e3)); return 1/(self.ohms+s*self.henry*(1-self.iron*q/(1+q)))+s*(WINDING+self.inner)+1/self.loss   # iron: currents in the metal parts, here pushed out of them bit by bit, which the fit's plain edge does not follow exactly
     def truth(self, f, volume=None, tone=None): return guitar(f, self.pickup(f), self.cable, self.pot, self.volume if volume is None else volume, self.tone if tone is None else tone, self.tone_pot, self.treble, self.bleed)
     def piece(self):
         """The next 40 ms."""

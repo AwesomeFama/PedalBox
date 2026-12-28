@@ -2,7 +2,7 @@
 
 Shows what a guitar looks like to a pedal while its knobs are turned: impedance over frequency, volume and tone. It also gives the pickup's four values for the plugin. The hardware is one resistor in a box with three jacks, and an audio interface.
 
-**Nobody has built the box yet.** The program has measured simulated guitars only. On the real Quad Cortex mini it has opened the inputs and outputs, but played nothing but silence. The UMC404HD has not been tried.
+**Tried on one guitar so far,** with the circuit below in a cardboard box and a Quad Cortex mini. Calibration and the tone knob worked; reading the volume knob is still being sorted out. All numbers below come from simulated guitars. The UMC404HD has not been tried.
 
 ## The box
 
@@ -48,29 +48,30 @@ python impedance/impedance.py
 2. **Known resistor:** 10 to 22 kΩ between tip and sleeve of the GUITAR jack. Measure it with a multimeter and type in the value; everything else rests on it.
 3. **Guitar at zero:** guitar plugged in, volume at 0.
 4. **Guitar full up:** volume and tone at 10, one pickup on, strings muted.
-5. **Turn the volume** slowly from 10 to 0 and back. This tells the pot's value, and whether there is a treble bleed. The program then works for a few seconds.
+5. **Turn the volume** slowly from 10 to 0 and back. This tells the pot's value, whether there is a treble bleed, and whether much of the capacitance is inside the guitar, as with a shielded lead to the pickup. The program then works for up to half a minute. If the result does not fit the guitar, the step says so.
 
-After that the window follows the guitar, also while it is played. Steps 1 to 3 are kept in `measured/` for the next start. Repeat them after changing a cable or a gain knob, and steps 4 and 5 for another guitar or pickup.
+After that the window follows the guitar, also while it is played. Steps 1 to 3 are kept in `measured/` for the next start. What steps 4 and 5 heard is kept there too, in a file ending in `-turn.json`, only to look into a guitar that is read badly. Repeat them after changing a cable or a gain knob, and steps 4 and 5 for another guitar or pickup.
 
 `--sim` starts a simulated guitar with its own knobs in the window. `--list` shows the ASIO devices, `--device "name"` picks one, `--help` shows the rest.
 
 ## What to expect
 
-`python impedance/check.py 24` draws guitars, pots, boxes and interfaces at random and plays the guitars with a real recording. The simulated pickups have losses in their metal parts, and tone pots and capacitors 10 % off. Half of them have a treble bleed. The worst of 24 guitars, without the cases with a bleed that are named below:
+`python impedance/check.py 24` draws guitars, pots, boxes and interfaces at random and plays the guitars with a real recording. The simulated pickups have losses in their metal parts, and tone pots and capacitors 10 % off. Half of them have a treble bleed, and half have 200 or 600 pF inside the guitar. The worst of 24 guitars, without the cases with a bleed that are named below:
 
 | | Error |
 |---|---|
-| Impedance, volume and tone at 10 | 0.5 % |
+| Impedance, volume and tone at 10 | 0.8 % |
 | The plugin's guitar with the four values, 80 Hz to 8 kHz | 0.5 dB |
-| Impedance live, 80 Hz to 8 kHz | 0.2 dB typical, up to 0.8 dB with a treble bleed; below 1.7 dB for 95 of 100 readings, 2.7 dB while playing |
+| Impedance live, 80 Hz to 8 kHz | 0.4 dB typical; below 1.7 dB for 95 of 100 readings |
 | Volume knob | 0.5 of 10 |
 | Tone knob, volume at 10 | 0.3 of 10 |
 | Tone knob left at 10 while the volume is turned down and up | 0.8 of 10 |
 
 - **The tone knob is hidden while the volume is down.** The pot then separates it from the tones. The window says so and keeps the last place it heard, which can be far off.
 - **Knob places are on the plugin's scale.** They fit its Volume and Tone, not the numbers on the guitar, as real pots have other tapers.
-- **The guitar is assumed to be wired like the plugin's:** one volume, one tone with 22 nF, not active. A treble bleed is found in step 5. Another wiring still gets a correct step 4. Live it shows wrong knobs, or "Not the guitar that was measured".
+- **The guitar is assumed to be wired like the plugin's:** one volume, one tone with 22 nF, not active. A treble bleed and capacitance inside the guitar are found in step 5. Another wiring still gets a correct step 4. Live it shows wrong knobs, or "Not the guitar that was measured".
 - **With a treble bleed, a tone that is turned down can upset the volume.** With the tone at 10 the volume is followed as without one. With the tone down, the volume can be read wrong while you play or when it is down too. Pedal Box is told the knobs but not the bleed, so with the volume down it sounds as if there were none.
+- **Pedal Box is not told about capacitance inside the guitar.** It takes all of it for the cable's. With 200 to 600 pF inside, it can be up to 8 dB off with the knobs turned down.
 - **Tones and a real fuzz do not mix.** With the volume halfway, the tones reach up to 30 mV with the UMC404HD and 0.1 V with the Quad Cortex mini. Pedal Box filters them out; a real pedal or a capture cannot. `--level -20` makes them 7 times quieter; the live readings then become unsteady while playing.
 
 ## With Pedal Box
