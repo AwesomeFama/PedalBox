@@ -10,14 +10,16 @@
 .knob "Other volume"    -30    24
 .knob Volume              0    24
 .knob Tone               30    24
-.switch Load 24 -5 "Speaker" "Speaker" "Resistor" "Green Beret" "Veteran 30" "Jensen P12R" "Jensen C12N"
-.switch Cabinet 48 -5 "Open back" "Open back" "Closed back"
+.menu Speaker 36 -5 Load Cabinet
+.switch Load 0 0 "Guitar 12 inch" "Resistor" "Guitar 12 inch" "Green Beret" "Veteran 30" "Jensen P12R" "Jensen C12N" "Bass 4x12" "Bass 8x10" "Bass 1x15" "Bass 1x18"
+.switch Cabinet 0 0 "Open back" "Open back" "Closed back"
 .circuit "fender-5e3.cir"
 
-* The impedance of a 12 inch guitar speaker in its cabinet: the voice coil's 13.4 ohm and its inductance with losses, and the cone's resonance at 95 Hz, five times the nominal impedance.
-* Estimates: no one speaker was measured. See "Speaker or resistor" in the README.
 * The .cir has a 16 ohm resistor there. GLOAD takes its current away again, so that file can stay as it is.
-.only Load "Speaker"
+* What the output transformer drives, brought to 16 ohm. The same list is in every amp; see "Speaker or resistor" in the README.
+* RSP1 is the voice coil and LSP1 its inductance with losses; RSP3, LSP2 and CSP1 are the resonance of the cone; LSP3 is the spring of the air in the cabinet, CSP2 the mass of the air in its opening, which SCAB closes.
+* An estimate of a 12 inch guitar speaker in its cabinet: resonance at 95 Hz, five times the nominal impedance
+.only Load "Guitar 12 inch"
 GLOAD 0 out out 0 0.0625
 RSP1 out spa 13.4
 LSP1 spa spb 1.2m
@@ -25,7 +27,7 @@ RSP2 spa spb 48
 RSP3 spb 0 70
 LSP2 spb 0 30m
 CSP1 spb 0 93.5u
-* Four speakers from their makers' data, in a cabinet of one, 45 litres. LSP3 is the spring of the air in it, CSP2 the mass of the air in the open back, which SCAB closes.
+* Four speakers from their makers' data, in a cabinet of one, 45 litres
 .only Load "Green Beret"
 GLOAD 0 out out 0 0.0625
 RSP1 out spa 16.1
@@ -78,4 +80,44 @@ RSP4 spb box 376
 CSP2 box 0 46.7u
 RSP5 box 0 124
 SCAB box 0 Cabinet "Closed back"
+* An estimate of a closed cabinet of four 12 inch bass speakers: resonance at 75 Hz
+.only Load "Bass 4x12"
+GLOAD 0 out out 0 0.0625
+RSP1 out spa 12.8
+LSP1 spa spb 1.4m
+RSP2 spa spb 56
+RSP3 spb 0 66
+LSP2 spb 0 35m
+CSP1 spb 0 128u
+* An estimate of the closed 8 x 10 inch cabinet of an SVT: nobody publishes data of its speakers
+.only Load "Bass 8x10"
+GLOAD 0 out out 0 0.0625
+RSP1 out spa 12.8
+LSP1 spa spb 1m
+RSP2 spa spb 64
+RSP3 spb 0 56
+LSP2 spb 0 39.6m
+CSP1 spb 0 114u
+* A Jensen C15N from its data sheet, https://media.tubetown.net/info/datenblaetter/jensen/c15n.pdf, in a cabinet with an opening, like the Portaflex: an estimate of 85 litres, tuned to 50 Hz
+.only Load "Bass 1x15"
+GLOAD 0 out out 0 0.0625
+RSP1 out spa 13
+LSP1 spa spb 1.86m
+RSP2 spa spb 74
+RSP3 spb 0 78
+LSP2 spb 0 23m
+CSP1 spb 0 206u
+LSP3 spb box 21m
+RSP4 spb box 124
+CSP2 box 0 482u
+RSP5 box 0 33
+* An estimate of the 18 inch speaker of the 361
+.only Load "Bass 1x18"
+GLOAD 0 out out 0 0.0625
+RSP1 out spa 12.8
+LSP1 spa spb 2m
+RSP2 spa spb 64
+RSP3 spb 0 48
+LSP2 spb 0 56m
+CSP1 spb 0 225u
 .always

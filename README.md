@@ -191,11 +191,14 @@ Turn on **Pickup** for these (see [Use](#use)). It matters most for the Fuzz Fac
 
 ### Speaker or resistor
 
-All the whole amps except the JC-120 have a **Load** switch for what the output transformer drives:
+All the whole amps except the JC-120 and all the power amps have a **Speaker** button for what the output transformer drives. The list is the same in every amp, for guitar and bass, and each amp starts with what suits it. Under **Load**:
 
-- **Speaker** has the impedance of a guitar speaker (a bass speaker in the bass amps), which gives more lows and highs, as with a real cabinet.
-- **Resistor** is flat. Use it if your impulse response was recorded through a tube amp, since that already holds the lift.
-- **Green Beret, Veteran 30, Jensen P12R and Jensen C12N**, in the guitar amps, are particular speakers. **Cabinet** sets an open or a closed back.
+- **Resistor** is flat. Use it if your impulse response was recorded through a tube amp, since that already holds the lift that a speaker gives to the lows and highs.
+- **Guitar 12 inch** is an average guitar speaker.
+- **Green Beret, Veteran 30, Jensen P12R and Jensen C12N** are particular guitar speakers.
+- **Bass 4x12, 8x10, 1x15 and 1x18** are bass cabinets. The 1x15 is a Jensen C15N in a cabinet with an opening, like the Portaflex.
+
+**Cabinet** sets an open or a closed back for the four particular guitar speakers. The others have a fixed cabinet, so it is grey there. The number of speakers is not in the list because it hardly matters: at the same impedance, one, two or four of the same speaker behind a closed back differ by less than 1 dB. Another speaker, or an open back, changes the sound by several dB, mostly in the lows.
 
 This only changes how the amp behaves. You still need a cabinet after it. The speakers' values are from data sheets and estimates.
 

@@ -41,7 +41,9 @@
 .switch Bright -44 -2 "Off" "Off" "On"
 .switch "Variamp range" 0 26 "3" "1" "2" "3" "4" "5"
 .switch Fuzz    55 -2 "Off" "Off" "On"
-.switch Load    55 -26 "Speaker" "Speaker" "Resistor"
+.menu Speaker 55 -26 Load Cabinet
+.switch Load 0 0 "Bass 1x18" "Resistor" "Guitar 12 inch" "Green Beret" "Veteran 30" "Jensen P12R" "Jensen C12N" "Bass 4x12" "Bass 8x10" "Bass 1x15" "Bass 1x18"
+.switch Cabinet 0 0 "Closed back" "Open back" "Closed back"
 .in in
 .out spk
 
@@ -236,15 +238,103 @@ Rpos rpos rpos2 10
 Vpos rpos2 0 0
 Fsup p80 0 Vpos 1
 CP9 mid spk 3900u
-.only Load "Speaker"
+* What the output transformer drives, brought to 4 ohm. The same list is in every amp; see "Speaker or resistor" in the README.
+* RSP1 is the voice coil and LSP1 its inductance with losses; RSP3, LSP2 and CSP1 are the resonance of the cone; LSP3 is the spring of the air in the cabinet, CSP2 the mass of the air in its opening, which SCAB closes.
+.only Load "Resistor"
+RLOAD spk 0 4
+* An estimate of a 12 inch guitar speaker in its cabinet: resonance at 95 Hz, five times the nominal impedance
+.only Load "Guitar 12 inch"
+RSP1 spk spa 3.35
+LSP1 spa spb 300u
+RSP2 spa spb 12
+RSP3 spb 0 17.5
+LSP2 spb 0 7.5m
+CSP1 spb 0 374u
+* Four speakers from their makers' data, in a cabinet of two, 38 litres each
+.only Load "Green Beret"
+RSP1 spk spa 4.03
+LSP1 spa spb 170u
+RSP2 spa spb 6.8
+RSP3 spb 0 28.4
+LSP2 spb 0 3.79m
+CSP1 spb 0 463u
+LSP3 spb box 7.67m
+RSP4 spb box 106
+CSP2 box 0 240u
+RSP5 box 0 28.3
+SCAB box 0 Cabinet "Closed back"
+.only Load "Veteran 30"
+RSP1 spk spa 4
+LSP1 spa spb 175u
+RSP2 spa spb 7
+RSP3 spb 0 62.2
+LSP2 spb 0 8.6m
+CSP1 spb 0 357u
+LSP3 spb box 9.87m
+RSP4 spb box 116
+CSP2 box 0 187u
+RSP5 box 0 36.3
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen P12R"
+RSP1 spk spa 3.02
+LSP1 spa spb 250u
+RSP2 spa spb 10
+RSP3 spb 0 15.8
+LSP2 spb 0 2.41m
+CSP1 spb 0 1.81m
+LSP3 spb box 1.72m
+RSP4 spb box 19.1
+CSP2 box 0 1.07m
+RSP5 box 0 6.32
+SCAB box 0 Cabinet "Closed back"
+.only Load "Jensen C12N"
+RSP1 spk spa 3.02
+LSP1 spa spb 450u
+RSP2 spa spb 18
+RSP3 spb 0 19.3
+LSP2 spb 0 3.61m
+CSP1 spb 0 597u
+LSP3 spb box 6.09m
+RSP4 spb box 78.6
+CSP2 box 0 302u
+RSP5 box 0 22.4
+SCAB box 0 Cabinet "Closed back"
+* An estimate of a closed cabinet of four 12 inch bass speakers: resonance at 75 Hz
+.only Load "Bass 4x12"
+RSP1 spk spa 3.2
+LSP1 spa spb 350u
+RSP2 spa spb 14
+RSP3 spb 0 16.5
+LSP2 spb 0 8.75m
+CSP1 spb 0 514u
+* An estimate of the closed 8 x 10 inch cabinet of an SVT: nobody publishes data of its speakers
+.only Load "Bass 8x10"
+RSP1 spk spa 3.2
+LSP1 spa spb 250u
+RSP2 spa spb 16
+RSP3 spb 0 14
+LSP2 spb 0 9.9m
+CSP1 spb 0 455u
+* A Jensen C15N from its data sheet, https://media.tubetown.net/info/datenblaetter/jensen/c15n.pdf, in a cabinet with an opening, like the Portaflex: an estimate of 85 litres, tuned to 50 Hz
+.only Load "Bass 1x15"
+RSP1 spk spa 3.25
+LSP1 spa spb 465u
+RSP2 spa spb 18.5
+RSP3 spb 0 19.5
+LSP2 spb 0 5.75m
+CSP1 spb 0 824u
+LSP3 spb box 5.25m
+RSP4 spb box 31
+CSP2 box 0 1.93m
+RSP5 box 0 8.25
+* An estimate of the 18 inch speaker of the 361
+.only Load "Bass 1x18"
 RSP1 spk spa 3.2
 LSP1 spa spb 500u
 RSP2 spa spb 16
 RSP3 spb 0 12
 LSP2 spb 0 14m
 CSP1 spb 0 900u
-.only Load "Resistor"
-RLOAD spk 0 4
 .always
 V80 s80 0 81
 RS s80 p80 1

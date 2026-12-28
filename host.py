@@ -193,7 +193,7 @@ def switches():
     def one(d, moves=(), offline=False, two=0, block=512, calls=True, **k):
         b = Box(); assert b.load(d); b.put(Stereo=two, **k); b.render.set(b.p, offline); b.start(48000, block); y = []
         for a in range(0, len(x), block): y.append(b.run(x[a:a+block], block, [(t-a, q, v) for t, q, v in moves if a <= t < a+block], z[a:a+block])); b.callback &= calls
-        t = b.text('Mode'); b.close(); return np.concatenate(y, 1), t
+        t = b.text('Mode' if 'Mode' in b.names() else 'Load'); b.close(); return np.concatenate(y, 1), t
     m = [(20000, 'Mode', 1), (30000, 'Gain', .9), (45000, 'Mode', .5)]; more = [(33000, 'X3', 1), (60000, 'X22', 1), (60000, 'X1', 1)]
     ok(diff(one(many)[0][0], one(few)[0][0]) < 1e-9, 'it opens and plays the same'); ok(diff(one(many, Mode=1)[0][0], one(few, Mode=1)[0][0]) < 1e-9, 'also with a switch set before it plays')
     (a, _), (c, t) = one(few, m), one(many, m); far = lambda s, e: diff(c[0][s:e], a[0][s:e]); ok(t == 'Fuzz II' and far(0, 20000) < 1e-9 and max(far(38000, 45000), far(80000, 96000)) < 1e-3, f'switched while playing: {far(38000, 45000):.1e} and {far(80000, 96000):.1e} once it has settled'); jump = lambda q: np.abs(np.diff(q)).max(); ok(jump(c[0]) < 1.2*jump(a[0]), 'without a click')
@@ -203,6 +203,9 @@ def switches():
     g = dict(Pickup_loading=2, Guitar_volume=.6, Guitar_tone=.3); r, _ = one(many, m, True, **g); a, _ = one(few, m, **g); ok(diff(r[0], a[0]) < 1e-9 and diff(a[0], one(few, m)[0][0]) > .1, f"the next circuit keeps the guitar's pickup, volume and tone: {diff(r[0], a[0]):.1e}")
     s = b.save(); c = Box(); ok(c.load(s) and c.save() == s and c.text('X1') == 'Off', 'saved and loaded'); c.close()
     rng = np.random.default_rng(1); n = [q for q in b.names() if q[0] == 'X' or q == 'Mode']; y = b.run(x, 64, [(int(t), n[rng.integers(len(n))], float(rng.integers(2))) for t in np.sort(rng.integers(0, 90000, 400))])[0]; ok(np.isfinite(y).all() and abs(y).max() < 2, f'400 random flips in two seconds: peak {abs(y).max():.2f}, slowest block {100*b.peak*48000/64:.0f} %'); b.close()
+    for amp, other in (('360-361', 'Fuzz'), ('SVT', 'Ultra high I')):       # one speaker's circuits at a time, and one circuit at a time
+        d = pedal(amp); f = d.decode(); to = place_of(f, 'Load', 'Veteran 30'); start = one(d, offline=True)[0][0]; b = Box(); b.load(d); b.put(Load=to); b.put(**{other.replace(' ', '_'): 1}); b.start(); alone = b.run(x, right=z)[0]; b.close(); r = one(d, [(20000, 'Load', to), (30000, other, 1)], True)[0][0]
+        ok(np.array_equal(r[:20000], start[:20000]) and diff(r[70000:], alone[70000:]) < 1e-3 and diff(start[70000:], alone[70000:]) > 1e-3, f'{amp}: another speaker and {other} while playing: {diff(r[70000:], alone[70000:]):.1e} from having them all along, {diff(start[70000:], alone[70000:]):.1e} from neither'); ok(jump(r) < 1.5*max(jump(start), jump(alone)), f'{amp}: without a click')
 
 def pickup():
     """Pickup loading: against the test program with the same guitar in front, switched while playing, and kept by the project."""
@@ -359,15 +362,23 @@ def hands():
     _, listed, got = menu([0x28]*3+[0x0d], at['Pickup']); names = [t for t, *_ in listed]; got = got['Pickup loading']; ok(got == 'Humbucker' and names[1:4] == ['Single coil', 'Humbucker', 'Hot humbucker'] and [k for *_, k in listed] == [True]+4*[False], f'the pickup button has a menu: {names}; chosen: {got}'); (OUT/'menu.png').replace(OUT/'menu-pickup.png')
     *_, listed, _ = menu([0x26, 0x27, 0x0d], then=shrunk); ok(more(listed)[1][0][2], 'and has its mark while it is shown'); ok(CHOICES.read_text() == 'guitar 0\n', 'that is kept too'); send(0x113); z = b.resized; ok(z == (size[0], round(size[1]*700/726)), f'a window of another size follows: {size} to {z}'); end()
     _, listed, got = menu([0x28]*4+[0x0d], at['Gate']); names = [t for t, *_ in listed]; got = got['Input gate']; ok(got == '-60 dB' and names[:6] == ['Off', '-80 dB', '-70 dB', '-60 dB', '-50 dB', '-40 dB'] and [k for *_, k in listed] == [True]+6*[False], f'so has the gate button: {names}; chosen: {got}'); (OUT/'menu.png').replace(OUT/'menu-gate.png')
+    amp = '1959 Super Lead'; b, send, shot, (w, h), end = window(amp); s = h/700; m = 612/(94+6.7); f = pedal(amp).decode(); x, y = map(float, re.search(r'(?m)^\.menu Speaker (\S+) (\S+)', f).groups()); at['Speaker'] = ((w/s/2+x*m)*s, (354-y*m)*s); shot('window-amp'); send(MOVE, *at['Speaker']); shot('window-speaker'); b.put(Load=0); shot('window-resistor'); end()
+    marked = lambda q: [(t, [p for p, _, k in s if k]) for t, s, _ in q]; two = dict(at=at['Speaker'], folder=amp, more=('Load', 'Cabinet')); down, right, enter = 0x28, 0x27, 0x0d
+    _, listed, got = menu([down, right, down, down, down, enter], **two); ok(marked(listed) == [('Load', ['Guitar 12 inch']), ('Cabinet', ['Closed back'])] and len(listed[0][1]) == 10, f"the speaker button has a menu with two lists: {[p for p, *_ in listed[0][1]]} and {[p for p, *_ in listed[1][1]]}"); ok(got['Load'] == 'Veteran 30' and got['Cabinet'] == 'Closed back', f"chosen from the first: {got['Load']}"); (OUT/'menu.png').replace(OUT/'menu-speaker.png')
+    got = menu([down, down, right, enter], Load=place_of(f, 'Load', 'Veteran 30'), **two)[2]; ok(got['Cabinet'] == 'Open back' and got['Load'] == 'Veteran 30', f"from the second: {got['Cabinet']}"); got = menu([down, down, right, enter], Load=0, **two)[2]; ok(got['Cabinet'] == 'Closed back', 'with a resistor the cabinet cannot be chosen'); (OUT/'menu.png').replace(OUT/'menu-resistor.png')
     shut, listed, _ = menu([]); names = [t for t, *_ in listed]; groups = {t: [q for q, *_ in s] for t, s, _ in listed if s and t != 'Advanced'}; here = {d.name: sorted(p.name for p in d.iterdir() if p.is_dir()) for d in (HERE/'pedals').iterdir() if d.is_dir()}
     ok(list(groups) == sorted(here) and all(len(groups[g]) == len(here[g]) for g in here), f"the menu has a sub-menu for each category: {', '.join(f'{g} {len(q)}' for g, q in groups.items())}"); ok([(t, [q for q, _, k in s if k]) for t, s, k in listed if k] == [('Fuzzes', ['FZ-2'])], 'the pedal that is on has its mark, and so has its category'); ok(shut == 'Fuzzes/FZ-2', 'closing the menu leaves the pedal')
     at = names.index('Distortions'); got, *_ = menu([0x28]*(at+1)+[0x27, 0x28, 0x0d]); ok(got == 'Distortions/'+here['Distortions'][1], f'chosen from a sub-menu: {got}')
 
-def menu(keys, at=(20, 10), then=None):
-    """Opens the menu under this place, reads it, presses these keys in it and tells which pedal, pickup and gate are on after that; then() looks at the window before it closes. A picture of the menu is taken before the last key."""
+def place_of(text, switch, position):
+    """The value of a switch in this position, as the host sees it."""
+    p = re.findall('"(.*?)"', re.search(rf'(?m)^\.switch {switch} (.*)', text)[1])[1:]; return p.index(position)/(len(p)-1)
+
+def menu(keys, at=(20, 10), then=None, folder='FZ-2', more=(), **put):
+    """Opens the menu under this place, reads it, presses these keys in it and tells which pedal, pickup, gate and more are on after that; then() looks at the window before it closes. A picture of the menu is taken before the last key."""
     from PIL import Image
     from threading import Thread
-    b, send, shot, size, end = window(); u, g = C.WinDLL('user32'), C.WinDLL('gdi32'); u.GetWindowThreadProcessId.argtypes = [vp, vp]; u.GetMenuStringW.argtypes = [vp, C.c_uint, W.LPWSTR, C.c_int, C.c_uint]; u.GetSubMenu.argtypes = [vp, C.c_int]; u.GetSubMenu.restype = vp; u.GetMenuState.argtypes = [vp, C.c_uint, C.c_uint]; u.GetMenuItemCount.argtypes = [vp]; u.PostMessageW.argtypes = [vp, C.c_uint, C.c_size_t, C.c_ssize_t]; u.GetWindowRect.argtypes = [vp, vp]; u.IsWindowVisible.argtypes = [vp]
+    b, send, shot, size, end = window(folder); b.put(**put); u, g = C.WinDLL('user32'), C.WinDLL('gdi32'); u.GetWindowThreadProcessId.argtypes = [vp, vp]; u.GetMenuStringW.argtypes = [vp, C.c_uint, W.LPWSTR, C.c_int, C.c_uint]; u.GetSubMenu.argtypes = [vp, C.c_int]; u.GetSubMenu.restype = vp; u.GetMenuState.argtypes = [vp, C.c_uint, C.c_uint]; u.GetMenuItemCount.argtypes = [vp]; u.PostMessageW.argtypes = [vp, C.c_uint, C.c_size_t, C.c_ssize_t]; u.GetWindowRect.argtypes = [vp, vp]; u.IsWindowVisible.argtypes = [vp]
     seen, main = [], C.WinDLL('kernel32').GetCurrentThreadId()
     def read(m):
         r = []
@@ -394,7 +405,7 @@ def menu(keys, at=(20, 10), then=None):
         finally:
             time.sleep(.1); end = time.time()+10
             while menus() and time.time() < end: [u.PostMessageW(h, 0x100, 0x1b, 1) for h in menus()]; time.sleep(.2)   # a key can come too early on a busy computer, and an open menu would wait for ever
-    t = Thread(target=hand); t.start(); send(0x201, *at, 1); t.join(); chosen = {q: b.text(q) for q in ('Pickup loading', 'Input gate')}; r = re.search(rb'\nfile (.*)\n', b.save())[1].decode(); then and then(b, send, shot, size); end(); return r, seen, chosen
+    t = Thread(target=hand); t.start(); send(0x201, *at, 1); t.join(); chosen = {q: b.text(q) for q in ('Pickup loading', 'Input gate', *more)}; r = re.search(rb'\nfile (.*)\n', b.save())[1].decode(); then and then(b, send, shot, size); end(); return r, seen, chosen
 
 def processor():
     """On a processor without AVX2 the plugin must be refused before any of its AVX2 code runs. A build whose guard always says no stands for such a processor."""

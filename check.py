@@ -292,7 +292,7 @@ def kept(tag, u, deck, **kw):
 
 def load(n):
     """The whole amps are compared with the resistor as their load."""
-    return dict(Load=1) if re.search(r'(?m)^\.switch Load ', netlist(n).read_text(encoding='utf-8')) else {}
+    m = re.search(r'(?m)^\.switch Load +\S+ \S+ (".*)', netlist(n).read_text(encoding='utf-8')); return dict(Load=re.findall('"(.*?)"', m[1])[1:].index('Resistor')) if m else {}
 
 def still(n):
     """The pedal's file with a silent spring tank, because ngspice has none: the tank's driver and everything after it are compared, the springs are not."""
