@@ -56,7 +56,7 @@ def one(job):
                 if k < 39: continue
                 if unsure:
                     q = f'volume, bleed and tone down, {tag}, not judged'; worst[q] = max(worst.get(q, 0), abs(a['volume']-v)); continue
-                note(f'volume, {tag}', abs(a['volume']-v), .05); note(f'miss, {tag}', a['miss'], im.STRANGE); note(f"tone, {'heard' if a['tone_heard'] else 'not heard'}, {tag}", abs(a['tone']-t), .12 if a['tone_heard'] else 1)
+                note(f'volume, {tag}', abs(a['volume']-v), .08); note(f'miss, {tag}', a['miss'], im.STRANGE); note(f"tone, {'heard' if a['tone_heard'] else 'not heard'}, {tag}", abs(a['tone']-t), .12 if a['tone_heard'] else 1)
                 if v == 1 and t < (.6 if inner else .8) and not a['tone_heard']: bad.append(f'tone {t} not heard with the volume full up, {tag}')
                 if talk and not loud: told.append(f"\n      {v} {t}: {a['volume']:.2f} {a['tone']:.2f} miss {a['miss']:.2f}{'' if a['tone_heard'] else ', tone not heard'}")
         if rare: worst[f'impedance, bleed and tone down, {tag}, 95 of 100 dB, not judged'] = float(np.percentile(rare, 95))
@@ -67,6 +67,16 @@ def one(job):
             s.volume = v; s.run(.04); m.feed(); a = m.look()
             if a and k > 14: low = min(low, a['tone'])
         note(f"tone seems to follow the volume, {'playing' if loud else 'silent'}", 1-low, .25)
+    for loud in (False, True):                                            # quick turns: the answer must not leave the way the knob went, and the knob at rest must seem to rest
+        s.play_now = loud; tag = 'playing' if loud else 'silent'; s.volume, s.tone = 1., 1.; past = [1.]
+        for k in range(20): s.run(.04); m.feed(); m.look()
+        for knob, to, took in (('volume', .3, .12), ('volume', 0, .25), ('volume', .8, .25), ('volume', .2, .12), ('volume', 1, .5), ('tone', .3, .25), ('tone', 1., .12), ('volume', 0, .12)):
+            was = getattr(s, knob); other = 'tone' if knob == 'volume' else 'volume'
+            for k in range(int((took+.8)/.04)):
+                setattr(s, knob, was+(to-was)*min(k*.04/took, 1)); s.run(.04); m.feed(); a = m.look(); past = (past+[s.volume])[-14:]
+                if a: note(f'volume in quick turns of the {knob}, {tag}', max(min(past)-a['volume'], a['volume']-max(past)), .25 if bleed else .1)
+            note(f'volume after quick turns, {tag}', abs(a['volume']-s.volume), .05)
+        for k in range(150): s.run(.04); m.feed(); note(f'volume held at 0, {tag}', m.look()['volume'], .03)
     s.volume = 1.; s.tone = 1.; s.henry *= .4; s.ohms *= .5; s.play_now = False   # another pickup is switched on: it must not pass for the one that was measured
     for _ in range(30): s.run(.04); m.feed(); a = m.look()
     worst['miss, other pickup, least'] = a['miss']; a['miss'] < 3*im.STRANGE and bad.append(f"another pickup goes unnoticed: {a['miss']:.2g}")

@@ -68,6 +68,12 @@ class Tones:
     def ratio(self, x):
         """Guitar line over the copy of the tones, at every tone, and how uncertain it is by what is heard beside the tones."""
         s = np.fft.rfft(x*self.window[:, None], axis=0); copy = s[self.bins, 1]; copy = np.where(abs(copy) > 0, copy, 1e-30); return s[self.bins, 0]/copy, abs(s[self.probe, 0]/copy)
+    def quick(self, x):
+        """The same for the high tones alone, in seven pieces of a quarter of the time, the newest last: they are far enough apart for that, and so tell what happened while a knob was turned. Also how much each piece counts in the whole."""
+        q = self.n//4; f = self.f[self.f > 1e4]; at = np.arange(7)*(self.n-q)//6; w = self.window[::4][:q]; t = np.arange(q)/self.rate
+        if not hasattr(self, 'turns'): self.turns = w*np.exp(-2j*np.pi*np.r_[f, f-150, f-100, f+100, f+150][:, None]*t)
+        s = np.array([self.turns@x[i:i+q] for i in at]).reshape(7, 5, len(f), 2); copy = s[:, 0, :, 1]; copy = np.where(abs(copy) > 0, copy, 1e-30); part = self.window[at+q//2]
+        return s[:, 0, :, 0]/copy, np.sqrt((abs(s[:, 1:, :, 0])**2).mean((0, 1)))/abs(copy).mean(0), part/part.sum()
 
 # --- Measuring ------------------------------------------------------------------------------------
 class Trouble(Exception): pass
@@ -196,23 +202,49 @@ class Meter:
     def know(self, pot):
         """Every place of the two knobs and what the tones would find there."""
         f = self.live.f; cable = self.guitar['rich'][2]-WINDING-self.inner; self.own = self.coil_at(pot); self.track = pot, cable
-        self.places = np.linspace(0, 1, 101); v, t = np.meshgrid(self.places, self.places, indexing='ij'); self.map = guitar(f, self.own, cable, pot, v[..., None], t[..., None], bleed=self.bleed); self.belief = np.full(v.shape, 1/v.size); self.noise = 0
+        self.places = np.linspace(0, 1, 101); v, t = np.meshgrid(self.places, self.places, indexing='ij'); self.map = guitar(f, self.own, cable, pot, v[..., None], t[..., None], bleed=self.bleed); self.belief = np.full(v.shape, 1/v.size); self.noise = 0; self.rest = [self.belief]; self.turning = None; self.fresh = 0; self.seen = np.full(len(f), np.inf)
+        o, l, c = (self.raw[k][self.sweep.live] for k in ('open', 'load', 'short')); self.short, self.scale = c, self.resistor*(o-l)/(l-c)/(o-c); self.box = 1/self.scale/(o-c); self.ohms = 1/(self.map+self.box)   # ohms at the line = scale*(r-short), with the box and the input beside the guitar
     def look(self):
         """One live answer from the last third of a second: volume, tone, how sure of each, whether the tone knob is heard at all, and whether this is still the guitar that was measured. None while there is too little sound."""
         n = self.live.n
         if self.guitar is None or len(self.kept) < n: return None
         self.kept = self.kept[-n:]; self.check(self.kept, True)
         if self.loud: return self.now                                     # a chord too loud for the input: the knobs stay where they were
-        r, sigma = self.live.ratio(self.kept); self.noise = np.maximum(sigma, .8*self.noise); y, s = self.admittance(r, self.noise, self.sweep.live)
-        w = 1/(s**2+(.015*abs(y)+3e-7)**2+(.015*abs(self.map))**2+(30*abs(y)**2)**2); miss = y-self.map; d = (abs(miss)**2*w).sum(-1)
-        step = np.diff(self.map, axis=0)/2                                # near the bottom one place of the volume is 20 % from the next, and a wrong tone would fill the gap: so the distance is to the line halfway to either neighbour
+        r, sigma = self.live.ratio(self.kept); z, moved, moving = self.follow(r, sigma); y = 1/z-self.box; s = np.hypot(abs(self.scale)*self.noise, moved)
+        w = 1/(s**2+(abs(z)**2*(.015*abs(y)+3e-7))**2+(.015*abs(self.map)*abs(self.ohms)**2)**2+30**2); miss = z-self.ohms; d = (abs(miss)**2*w).sum(-1)   # in ohms: near the bottom, siemens go to infinity and their noise with them
+        step = np.diff(self.ohms, axis=0)/2                                # near the bottom one place of the volume is 20 % from the next, and a wrong tone would fill the gap: so the distance is to the line halfway to either neighbour
         for at, way in ((slice(None, -1), step), (slice(1, None), -step)):
             along = np.clip((np.conj(way)*miss[at]*w[at]).real.sum(-1)/(abs(way)**2*w[at]).sum(-1), 0, 1); d[at] = np.minimum(d[at], (abs(miss[at]-along[..., None]*way)**2*w[at]).sum(-1))
         from scipy.ndimage import gaussian_filter
-        b = self.belief; each = 1/len(self.places); one, other = b.sum(1, keepdims=True), b.sum(0, keepdims=True)   # mostly one knob moves at a time: with the volume down the tone is hard to hear, and then it stays what it was
-        b = (gaussian_filter(b, (1.5, .4), mode='nearest')+1e-4*each*other+1e-6*one*each+1e-9)*np.exp(-.6*(d-d.min())); self.belief = b/b.sum(); p = self.places; mean = lambda w: (float(w@p), float(np.sqrt(max(w@p**2-(w@p)**2, 0))))
+        b = self.belief if moving == self.turning or not moving else self.rest[0]; each = 1/len(self.places); one, other = b.sum(1, keepdims=True), b.sum(0, keepdims=True)   # mostly one knob moves at a time: with the volume down the tone is hard to hear, and then it stays what it was
+        if moving == 'volume': b = (gaussian_filter(b, (1.5, 0), mode='nearest')+.05*gaussian_filter(b, (8, 0), mode='nearest')+1e-3*each*other+1e-12)*np.exp(-.6*(d-d.min(0))); self.belief = b/b.sum(0)*other   # only the high tones keep up with a quick turn, and to them volume 6 looks like volume 9 with the tone down: so the knob at rest stays what it was until the low ones have caught up
+        elif moving: b = (gaussian_filter(b, (0, 1.5), mode='nearest')+.05*gaussian_filter(b, (0, 8), mode='nearest')+1e-3*each*one+1e-12)*np.exp(-.6*(d-d.min(1, keepdims=True))); self.belief = b/b.sum(1, keepdims=True)*one
+        else:
+            stirred = bool((abs(z-self.seen) > .004*abs(z)+3*abs(self.scale)*self.noise+10).any()); self.fresh = 12 if stirred else max(self.fresh-1, 0)
+            b = (gaussian_filter(b, (1.5, .4) if d.flat[b.argmax()]-d.min() > .05 else (.9, .4) if self.fresh else (.5, .3), mode='nearest')+1e-4*each*other+1e-6*one*each+1e-9)*np.exp(-.6*(d-d.min())); self.belief = b/b.sum()   # at rest it hardly spreads, or noise carries it off, as at volume 0. It does for half a second after a change, and more while another place fits better
+        if moving or stirred: self.seen = z
+        self.turning = moving; self.rest = (self.rest+[self.belief])[-8:] if moving else [self.belief]   # what was known before the turn, or a third of a second ago when it lasts longer
+        p = self.places; mean = lambda w: (float(w@p), float(np.sqrt(max(w@p**2-(w@p)**2, 0))))
         (v, dv), (t, dt) = mean(self.belief.sum(1)), mean(self.belief.sum(0)); alone = np.exp(-.3*(d-d.min())).sum(0); heard = mean(alone/alone.sum())[1] < .11   # heard: the tones tell the tone knob's place now, without what was known before
-        self.now = dict(volume=v, tone=t, volume_off=dv, tone_off=dt, tone_heard=heard, miss=float(d.min()/(2*len(y)-2)), y=y, sigma=s); return self.now
+        self.now = dict(volume=v, tone=t, volume_off=dv, tone_off=dt, tone_heard=heard, miss=float(d.min()/(2*len(y)-2)), y=y, sigma=s*abs(y+self.box)**2); return self.now
+    def follow(self, r, sigma):
+        """Ohms at the line now, and how wrong each may be because a knob moved in the last third of a second. The high tones are then taken from its newest piece. The low ones cannot be; how far the knob took them meanwhile follows from the places the high ones passed. Also which knob that was, None when both rest: the low tones hear the volume much more than the tone."""
+        z = self.scale*(r-self.short); moved = np.zeros(len(z)); high = self.live.f > 1e4; quick = self.live.quick(self.kept)
+        if quick is None: self.noise = np.maximum(sigma, .8*self.noise); return z, moved, None
+        q, loose, part = quick; k = abs(self.scale[high]); q = self.scale[high]*(q-self.short[high]); loose = k*loose; far = abs(q-q[-1]); spread = np.sqrt((part[:, None]*far**2).sum(0)); moving = None
+        if (far > 4*loose+.02*abs(q[-1])+60).any():
+            best = np.inf; place = np.arange(len(self.places)); jump = ((place[:, None]-place)/25)**2; hold = np.maximum(sigma, .8*self.noise)[~high]; step = abs(np.diff(q, axis=0)); blur = np.zeros(q.shape); blur[1:] = step; blur[:-1] = np.maximum(blur[:-1], step)   # a piece in which the knob moved lies between places
+            v, t = self.rest[0].sum(1).argmax(), self.rest[0].sum(0).argmax()
+            for knob, way, at in (('volume', self.ohms[:, t], v), ('tone', self.ohms[v], t)):   # the likeliest way of either knob through the pieces, from where it was
+                d = (abs(q[:, None]-way[:, high])**2/(loose**2+(.15*blur[:, None])**2+(.015*abs(way[:, high]))**2+30**2)).sum(-1); cost = d[0]+jump[at]; back = []
+                for one in d[1:]: total = cost[:, None]+jump; back.append(total.argmin(0)); cost = total.min(0)+one
+                path = [cost.argmin()]
+                for one in back[::-1]: path.append(one[path[-1]])
+                low = way[path[::-1]][:, ~high]; mean = part@low; far = np.sqrt((part[:, None]*abs(low-low[-1])**2).sum(0))
+                off = cost.min()+(abs(z[~high]-mean)**2/((.3*far)**2+(.02*abs(mean))**2+(k.max()*hold)**2+30**2)).sum()
+                if off < best: best = off; moving = knob; moved[~high] = far
+            newer = np.hypot(k*sigma[high], spread) > loose; i = np.flatnonzero(high); z = z.copy(); z[i[newer]] = q[-1][newer]; moved[i] = np.where(newer, loose, spread); sigma = np.where(high & np.isin(np.arange(len(z)), i[newer]), 0, sigma)
+        self.noise = np.maximum(sigma, .8*self.noise); return z, moved, moving
     def impedance(self, f, volume=1., tone=1.):
         """Ohms by the fitted guitar with its knobs anywhere."""
         h, r, c, pots, *metal = self.guitar['rich']; pot, cable = self.track; return 1/guitar(f, coil(f, h, r, *metal)+self.loss()+2j*np.pi*f*self.inner, cable, pot, volume, tone, bleed=self.bleed)

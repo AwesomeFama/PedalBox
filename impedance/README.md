@@ -2,7 +2,7 @@
 
 Shows what a guitar looks like to a pedal while its knobs are turned: impedance over frequency, volume and tone. It also gives the pickup's four values for the plugin. The hardware is one resistor in a box with three jacks, and an audio interface.
 
-**Tried on one guitar so far,** with the circuit below in a cardboard box and a Quad Cortex mini. Calibration and the tone knob worked; reading the volume knob is still being sorted out. All numbers below come from simulated guitars. The UMC404HD has not been tried.
+**Tried on one guitar so far,** with the circuit below in a cardboard box and a Quad Cortex mini. Calibration and both knobs worked. It also showed a volume that crept up when held at 0 and jumped in quick turns; both are fixed, but the fix has only been tried on simulated guitars and that guitar's saved recording. All numbers below come from simulated guitars. The UMC404HD has not been tried.
 
 ## The box
 
@@ -62,10 +62,12 @@ After that the window follows the guitar, also while it is played. Steps 1 to 3 
 |---|---|
 | Impedance, volume and tone at 10 | 0.8 % |
 | The plugin's guitar with the four values, 80 Hz to 8 kHz | 0.5 dB |
-| Impedance live, 80 Hz to 8 kHz | 0.4 dB typical; below 1.7 dB for 95 of 100 readings |
-| Volume knob | 0.5 of 10 |
-| Tone knob, volume at 10 | 0.3 of 10 |
-| Tone knob left at 10 while the volume is turned down and up | 0.8 of 10 |
+| Impedance live, 80 Hz to 8 kHz | 0.5 dB typical; below 1.4 dB for 95 of 100 readings |
+| Volume knob, at rest | 0.8 of 10 |
+| Volume knob, in a quick turn | 1.4 of 10 |
+| Volume knob, held at 0 | 0.0 of 10 |
+| Tone knob, volume at 10 | 0.4 of 10 |
+| Tone knob left at 10 while the volume is turned down and up | 1.0 of 10 |
 
 - **The tone knob is hidden while the volume is down.** The pot then separates it from the tones. The window says so and keeps the last place it heard, which can be far off.
 - **Knob places are on the plugin's scale.** They fit its Volume and Tone, not the numbers on the guitar, as real pots have other tapers.
