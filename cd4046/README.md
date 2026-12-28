@@ -43,7 +43,7 @@ From the repository's folder, with [the packages of the checks](../README.md#che
 python cd4046/cd4046.py measure TI-1 --device "mini (1+2)"
 ```
 
-`TI-1` is a name for the chip. `list` instead of `measure TI-1` shows the inputs, and `--device` takes any part of a name that only one of them has. On the Quad Cortex mini use input 1, set USB to dry and turn the input gate off.
+`TI-1` is a name for the chip. `list` instead of `measure TI-1` shows the inputs, and `--device` takes any part of a name that only one of them has. On the Quad Cortex mini use input 1, an empty preset, and `1/2 D - 3/4 W` for DRY - WET in the I/O settings under USB.
 
 The program asks for everything in turn: 22 readings with four resistors. For each one:
 

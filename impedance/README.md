@@ -31,7 +31,7 @@ all three sleeves joined
 | Tones | interface output 3 | TONE |
 | Copy of the tones | interface output 4 | interface input 2 |
 
-- **Quad Cortex or Quad Cortex mini alone:** set USB to dry in its I/O settings, and turn the input gate off. Its preset must not send anything to outputs 3 and 4. It runs at 48 kHz.
+- **Quad Cortex or Quad Cortex mini alone:** in its I/O settings, under USB, set DRY - WET to `1/2 D - 3/4 W`, so that the computer gets the raw inputs. Use an empty preset: a gate is then not in the way, and nothing but the tones reaches outputs 3 and 4. It runs at 48 kHz.
 - **UMC404HD:** input 1 on INST, input 2 on LINE with its gain at minimum. It runs at 96 kHz.
 - Turn the amplifier down: the tones pass through the pedals too. They are at 22 and 34 Hz and above 17 kHz while you play. During calibration and step 4 they cover everything in between.
 - Without the fourth cable, use `--copy-input 0`. Then steps 1 to 3 are needed at every start.
