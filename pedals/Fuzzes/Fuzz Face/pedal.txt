@@ -9,6 +9,7 @@
 *                 (table 1). CJE, TF and TR are typical ones.
 *   Silicon       the later pedal: NPN, negative ground and 330 ohm for R2. BC549C, which is a BC109C in plastic.
 * The NKT275 readings are from collectors of old pedals: the D*A*M forum. The numbers not named above are typical for germanium of this kind.
+* Input cap is not in the drawing either: 2.2 uF is the original, and the smaller ones let less bass into the fuzz, for a thinner sound.
 .pedal "Fuzz Face"
 .version 1
 .about "Fuzz Face with five transistor sets"
@@ -17,7 +18,8 @@
 *      name     x mm   y mm  start
 .knob  Volume  -15.24  38.1  0.657
 .knob  Fuzz     15.24  38.1  1
-.switch Transistors 0 12.7 "Picked pair" "Picked pair" "NKT275" "Leaky NKT275" "AC128" "Silicon"
+.switch "Input cap" -15.24 12.7 "2.2 uF" "2.2 uF" "100 nF" "47 nF" "22 nF"
+.switch Transistors 15.24 12.7 "Picked pair" "Picked pair" "NKT275" "Leaky NKT275" "AC128" "Silicon"
 .in SRC
 .out OUT
 
@@ -37,7 +39,15 @@ S1 RAIL MINUS Transistors "Picked pair" "NKT275" "Leaky NKT275" "AC128"
 S2 RAIL PLUS Transistors "Silicon"
 
 RSOURCE SRC IN 1k
+.only "Input cap" "2.2 uF"
 C1 IN B1 2.2u
+.only "Input cap" "100 nF"
+C1B IN B1 100n
+.only "Input cap" "47 nF"
+C1C IN B1 47n
+.only "Input cap" "22 nF"
+C1D IN B1 22n
+.always
 R1 RAIL C1 33k
 R4 B1 E2 100k
 

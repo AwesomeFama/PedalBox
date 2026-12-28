@@ -449,6 +449,33 @@
   "worst_iterations": 12,
   "iterations": 1.532
  },
+ "Fuzz Face, 0.95": {
+  "esr": 5.982144369374729e-06,
+  "band": 0.01239247628283478,
+  "load": 0.12956,
+  "ngspice_load": 5.522922447762268,
+  "stuck": 0,
+  "worst_iterations": 26,
+  "iterations": 1.626
+ },
+ "Fuzz Face, 0.85": {
+  "esr": 4.009314131417687e-06,
+  "band": 0.014824896024625911,
+  "load": 0.1293,
+  "ngspice_load": 5.387728955223548,
+  "stuck": 0,
+  "worst_iterations": 29,
+  "iterations": 1.672
+ },
+ "Fuzz Face, 0.75": {
+  "esr": 2.3606156740451255e-06,
+  "band": 0.013927926126656174,
+  "load": 0.12117,
+  "ngspice_load": 5.379598507461739,
+  "stuck": 0,
+  "worst_iterations": 29,
+  "iterations": 1.675
+ },
  "Big Muff Triangle, 1": {
   "esr": 3.9472557241786244e-07,
   "band": 0.042807119499221606,

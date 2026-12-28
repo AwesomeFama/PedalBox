@@ -128,7 +128,7 @@ Turn on **Pickup** for these (see [Use](#use)). It matters most for the Fuzz Fac
 
 | Name | What it is |
 |---|---|
-| [Fuzz Face](pedals/Fuzzes/Fuzz%20Face/pedal.txt) | From the sixties, with four pairs of germanium transistors and one of silicon |
+| [Fuzz Face](pedals/Fuzzes/Fuzz%20Face/pedal.txt) | From the sixties, with four pairs of germanium transistors and one of silicon, and smaller input capacitors for less bass |
 | [Big Muff Triangle](pedals/Fuzzes/Big%20Muff%20Triangle/pedal.txt) | The first Big Muff, about 1971 |
 | [Big Muff Ram's Head](pedals/Fuzzes/Big%20Muff%20Ram%27s%20Head/pedal.txt) | Violet, 1973 |
 | [Big Muff Green Russian](pedals/Fuzzes/Big%20Muff%20Green%20Russian/pedal.txt) | From the nineties |
