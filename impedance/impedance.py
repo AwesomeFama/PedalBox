@@ -257,32 +257,53 @@ class Meter:
 class Interface:
     """An ASIO device: the tones out, the guitar and a copy of the tones in, all by one clock."""
     def __init__(self, name=None, rate=None, inputs=(1, 2), outputs=(3, 4)):
-        os.environ['SD_ENABLE_ASIO'] = '1'; import sounddevice as sd
+        os.environ['SD_ENABLE_ASIO'] = '1'; import sounddevice as sd; self.sd = sd; sys.setswitchinterval(2e-4)   # the driver's calls must not wait for the window's sums when its buffer is short
         found = [d for d in sd.query_devices() if sd.query_hostapis(d['hostapi'])['name'] == 'ASIO']
         fits = [d for w in ([name] if name else ['UMC', 'Quad Cortex']) for d in found if w.lower() in d['name'].lower()]
         if not fits: raise Trouble(f"No ASIO device {'called '+name if name else 'that I know'} is connected. Connected: {', '.join(d['name'] for d in found) or 'none'}. Choose one with --device.")
         d = fits[0]; self.name = d['name']; self.steady = inputs[1] > 0; ins = [c-1 for c in inputs if c]; outs = [c-1 for c in outputs if c]
         if max(ins) >= d['max_input_channels'] or max(outs) >= d['max_output_channels']: raise Trouble(f"{self.name} has {d['max_input_channels']} inputs and {d['max_output_channels']} outputs. Choose others with --input, --copy-input, --tone and --copy.")
-        self.key = ''.join(c if c.isalnum() else '-' for c in f"{self.name} {'-'.join(map(str, (*inputs, *outputs)))}"); self.loop = np.zeros(1, np.float32); self.at = 0; self.heard = []; self.lost = False; self.lock = threading.Lock(); tried = []
-        for r in [rate] if rate else [96000, 48000, 44100]:
-            try: self.stream = sd.Stream(device=(d['index'], d['index']), samplerate=r, channels=(len(ins), len(outs)), dtype='float32', latency='high', extra_settings=(sd.AsioSettings(ins), sd.AsioSettings(outs)), callback=self.turn); break
-            except sd.PortAudioError as e: tried.append(f'{r}: {e}')
+        self.key = ''.join(c if c.isalnum() else '-' for c in f"{self.name} {'-'.join(map(str, (*inputs, *outputs)))}"); self.loop = np.zeros(1, np.float32); self.at = 0; self.heard = []; self.lost = False; self.lock = threading.Lock(); self.plugs = ins, outs; self.stream = self.over = None; self.block = self.skip = 0; self.last = time.monotonic()
+        self.open(d, [rate] if rate else [96000, 48000, 44100])
+    def open(self, d, rates):
+        sd, (ins, outs), tried = self.sd, self.plugs, []
+        for r in rates:
+            now = d['default_low_input_latency']*d['default_samplerate']/r   # the buffer the driver is set to: any other would change it for every program, and 'high' asks for its largest
+            try: self.stream = sd.Stream(device=(d['index'], d['index']), samplerate=r, channels=(len(ins), len(outs)), dtype='float32', latency=now, extra_settings=(sd.AsioSettings(ins), sd.AsioSettings(outs)), callback=self.turn); self.stream.start(); break
+            except sd.PortAudioError as e: tried.append(f'{r}: {e}'); self.shut()
         else: raise Trouble(f'{self.name} does not open. Close other programs that use it, such as REAPER. ({"; ".join(tried)})')
-        self.rate = r; self.stream.start(); self.latency = sum(self.stream.latency)
+        self.rate = r; self.latency = sum(self.stream.latency); self.last = time.monotonic()+1   # a driver may need a moment for its first call
+    def again(self):
+        """Opens the device anew after its sound stopped, as when another program changes the buffer: PortAudio does not pass on that the driver asks for it."""
+        self.last = time.monotonic()+1; self.shut(); self.sd._terminate(); self.sd._initialize()   # only this reads the new buffer size
+        d = [d for d in self.sd.query_devices() if d['name'] == self.name and self.sd.query_hostapis(d['hostapi'])['name'] == 'ASIO']
+        if not d: raise Trouble(f'{self.name} is gone. Waiting for it.')
+        self.open(d[0], [self.rate])
+        with self.lock: self.heard, self.lost, self.skip = [], True, int(self.rate*(.5+self.latency))
+        if not self.steady: self.over = 'The interface stopped and was opened again. Without the cable for the copy that spoils the calibration: restart this program and calibrate again.'
+    def shut(self):
+        s, self.stream = self.stream, None
+        try: s and s.close()
+        except self.sd.PortAudioError: pass
+    @property
+    def about(self): return f'{self.name}, {self.rate/1000:g} kHz'+(f', buffer {self.block}' if self.block else '')
     def turn(self, heard, out, frames, when, status):
         with self.lock:
-            i = (self.at+np.arange(frames)) % len(self.loop); out[:] = self.loop[i, None]; self.at += frames; self.lost |= bool(status)
+            i = (self.at+np.arange(frames)) % len(self.loop); out[:] = self.loop[i, None]; self.at += frames; self.lost |= bool(status); self.block = frames; self.last = max(self.last, time.monotonic())
+            if self.skip > 0: self.skip -= frames; return                 # just opened again: the tones are still on their way
             self.heard.append(np.column_stack([heard[:, 0], heard[:, 1] if self.steady else out[:, 0]]).astype(float))   # without the second cable: what was sent, which is late by the same time as long as the device stays open
     def play(self, wave):
         with self.lock: self.loop, self.at, self.heard, self.lost = wave.astype(np.float32), 0, [], False
     def take(self):
+        if self.over: raise Trouble(self.over)
+        if time.monotonic()-self.last > 1: self.again()
         with self.lock: x, lost, self.heard, self.lost = self.heard, self.lost, [], False
         return (np.concatenate(x) if x else np.zeros((0, 2))), lost
-    def close(self): self.stream.stop(); self.stream.close()
+    def close(self): self.shut()
 
 class Simulated:
     """The box, an interface with its faults and a guitar that can be turned and played. Sound is worked out in overlapping pieces, each with the knobs where they stand."""
-    name = 'Simulated interface'; key = 'simulated'; steady = True; latency = .05
+    name = about = 'Simulated interface'; key = 'simulated'; steady = True; latency = .05
     def __init__(self, rate=48000, seed=0, playing=None, clock=True, henry=4.1, ohms=7.6e3, cable=480e-12, pot=5.2e5, loss=9e5, resistor=1e4, output=1.55, full=2.2, iron=.25, tone_pot=None, treble=TREBLE, bleed=None, inner=0.):
         self.rate, self.playing, self.clock, self.resistor = rate, playing, clock, resistor; self.draw = q = np.random.default_rng(seed); off = lambda x, part: x*(1+part*q.uniform(-1, 1)); self.output, self.full = output, full   # volts at digital full scale
         self.inject, self.stray, self.input, self.lead = off(4.7e6, .05), off(4e-13, .5), off(1e6, .03), off(2e-10, .3); self.gain, self.copy, self.late = off(1, .1), off(.4, .3), q.uniform(0, 1e-6); self.leak = off(1e-4, .5)

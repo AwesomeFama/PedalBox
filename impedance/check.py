@@ -82,8 +82,36 @@ def one(job):
     worst['miss, other pickup, least'] = a['miss']; a['miss'] < 3*im.STRANGE and bad.append(f"another pickup goes unnoticed: {a['miss']:.2g}")
     return seed, bad, told, worst
 
+def device():
+    """The interface without one: the buffer must stay as the driver has it, also after another program changed it and the sound stopped."""
+    class Driver:
+        PortAudioError = OSError; now = 128; ready, asked, refuse = True, [], False; AsioSettings = staticmethod(list)
+        def query_devices(self): return [dict(name='Quad Cortex', index=0, hostapi=0, max_input_channels=8, max_output_channels=8, default_samplerate=48000., default_low_input_latency=self.known/48000)]
+        def query_hostapis(self, i): return dict(name='ASIO')
+        def _terminate(self): self.ready = False
+        def _initialize(self): self.ready, self.known = True, self.now
+        def Stream(self, samplerate, latency, callback, **_):
+            if samplerate != 48000 or self.refuse: raise OSError('no')
+            assert self.ready; self.asked.append(round(latency*samplerate)); self.call = callback; stream = lambda: None; stream.start = stream.close = lambda: None; stream.latency = latency, latency; return stream
+        def sound(self, blocks):
+            for _ in range(blocks): out = np.zeros((self.asked[-1], 2), np.float32); self.call(out+.1, out, len(out), None, 0)
+    d = Driver(); d._initialize(); was = sys.modules.get('sounddevice'); sys.modules['sounddevice'] = d; bad = []; turns = sys.getswitchinterval()
+    try:
+        a = im.Interface(); d.sound(10); x, lost = a.take()
+        if d.asked != [128] or len(x) != 1280 or lost: bad.append(f'buffer 128: asked for {d.asked}, heard {len(x)}')
+        d.now = 256; d.refuse = True; a.last -= 4
+        try: a.take(); bad.append('a device that does not open again goes unnoticed')
+        except im.Trouble: pass
+        d.refuse = False; a.last -= 3; x, lost = a.take(); d.sound(100); y, _ = a.take(); d.sound(20); z, _ = a.take()
+        if d.asked != [128, 256] or not lost or len(y) > 3000 or len(z) != 5120: bad.append(f'buffer changed to 256: asked for {d.asked}, lost {lost}, heard {len(y)}, {len(z)}')
+        if '256' not in a.about: bad.append(f'the window says {a.about}')
+    finally:
+        sys.setswitchinterval(turns); sys.modules.pop('sounddevice')
+        if was: sys.modules['sounddevice'] = was
+    return bad
+
 if __name__ == '__main__':
-    given = [int(a) for a in sys.argv[1:] if a.isdigit()]; n, first = (given+[12, 0][len(given):])[:2]; t = time.time(); most, wrong = {}, 0
+    given = [int(a) for a in sys.argv[1:] if a.isdigit()]; n, first = (given+[12, 0][len(given):])[:2]; t = time.time(); most, bad = {}, device(); wrong = len(bad); print(f"interface: {'BAD' if bad else 'ok'}", *bad, sep='\n    ' if bad else '')
     with ProcessPoolExecutor(max(1, (os.cpu_count() or 2)//2)) as pool:
         for seed, bad, told, worst in pool.map(one, [(k, '-v' in sys.argv) for k in range(first, first+n)]):
             wrong += len(bad); print(f"guitar {seed}: {'BAD' if bad else 'ok'}", *bad, sep='\n    ' if bad else '')

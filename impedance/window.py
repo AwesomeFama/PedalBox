@@ -43,7 +43,7 @@ class Window:
             if a.sim: self.audio = im.Simulated(playing=im.plucks(48000))
             else: self.audio = im.Interface(a.device, a.rate, (a.input, a.copy_input), (a.tone, a.copy))
         except im.Trouble as e: self.say(self.device, str(e), BAD); [b.state(['disabled']) for b, _ in self.steps.values()]; return
-        m = self.meter = im.Meter(self.audio, a.level); self.ohms.set(f'{m.resistor:g}'); self.say(self.device, f'{self.audio.name}, {self.audio.rate/1000:g} kHz')
+        m = self.meter = im.Meter(self.audio, a.level); self.ohms.set(f'{m.resistor:g}'); self.say(self.device, self.audio.about)
         if m.calibrated():
             for k in ('open', 'load', 'short'): self.done.add(k); self.say(self.steps[k][1], f'Kept from {m.when}. Repeat after changing a cable or a gain knob.', GOOD)
     def say(self, label, text, colour=DIM): label.configure(text=text, fg=colour)
@@ -83,8 +83,8 @@ class Window:
             if have >= need: self.say(self.steps[k][1], 'Working it out', LIVE); self.root.update_idletasks(); self.finish(k, m.kept)
             elif time.monotonic()-began > 3*need+5: self.finish(k, m.kept[:0] if k != 'turn' else m.kept)
             return
-        if m.guitar is None: self.audio.take(); self.draw(None); return
-        m.feed(); now = m.look(); self.say(self.device, f'{self.audio.name}, {self.audio.rate/1000:g} kHz'+(', too loud at the moment' if m.loud else ''))
+        if m.guitar is None: self.audio.take(); self.say(self.device, self.audio.about); self.draw(None); return
+        m.feed(); now = m.look(); self.say(self.device, self.audio.about+(', too loud at the moment' if m.loud else ''))
         if now is None: return
         strange = now['miss'] > im.STRANGE; self.draw(None if strange else now)
         if strange:
