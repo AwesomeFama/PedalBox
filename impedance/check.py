@@ -56,7 +56,10 @@ def one(job):
                 if k < 39: continue
                 if unsure:
                     q = f'volume, bleed and tone down, {tag}, not judged'; worst[q] = max(worst.get(q, 0), abs(a['volume']-v)); continue
-                note(f'volume, {tag}', abs(a['volume']-v), .08); note(f'miss, {tag}', a['miss'], im.STRANGE); note(f"tone, {'heard' if a['tone_heard'] else 'not heard'}, {tag}", abs(a['tone']-t), .12 if a['tone_heard'] else 1)
+                note(f'volume, {tag}', abs(a['volume']-v), .08);
+                if v == t == 1:
+                    for knob in im.TOPS: note(f'{knob} at 10 heard below, {tag}', 1-a[knob], 1-im.TOPS[knob])
+                note(f'miss, {tag}', a['miss'], im.STRANGE); note(f"tone, {'heard' if a['tone_heard'] else 'not heard'}, {tag}", abs(a['tone']-t), .12 if a['tone_heard'] else 1)
                 if v == 1 and t < (.6 if inner else .8) and not a['tone_heard']: bad.append(f'tone {t} not heard with the volume full up, {tag}')
                 if talk and not loud: told.append(f"\n      {v} {t}: {a['volume']:.2f} {a['tone']:.2f} miss {a['miss']:.2f}{'' if a['tone_heard'] else ', tone not heard'}")
         if rare: worst[f'impedance, bleed and tone down, {tag}, 95 of 100 dB, not judged'] = float(np.percentile(rare, 95))
@@ -110,8 +113,19 @@ def device():
         if was: sys.modules['sounddevice'] = was
     return bad
 
+def tops():
+    """Full up: readings from the chosen place on give exactly 10, and below it the knob goes on without a jump, in order, and unchanged further down."""
+    bad = []; x = np.linspace(0, 1, 20001)
+    for top in (*im.TOPS.values(), .9, .98, 1.):
+        y = np.array([im.topped(q, top) for q in x]); step = np.diff(y)
+        if (y[x >= top] != 1).any() or y[0] != 0: bad.append(f'{top}: the ends are {y[0]}, {y[x >= top].min()}')
+        if step.min() < 0 or step.max() > 1.4*x[1]: bad.append(f'{top}: steps from {step.min():.2g} to {step.max():.2g}')
+        if abs(y-x)[x < 4*top-3].max() > 1e-12: bad.append(f'{top}: changes the places far below')
+    return bad
+
 if __name__ == '__main__':
-    given = [int(a) for a in sys.argv[1:] if a.isdigit()]; n, first = (given+[12, 0][len(given):])[:2]; t = time.time(); most, bad = {}, device(); wrong = len(bad); print(f"interface: {'BAD' if bad else 'ok'}", *bad, sep='\n    ' if bad else '')
+    given = [int(a) for a in sys.argv[1:] if a.isdigit()]; n, first = (given+[12, 0][len(given):])[:2]; t = time.time(); most, wrong = {}, 0
+    for name, bad in (('interface', device()), ('full up', tops())): wrong += len(bad); print(f"{name}: {'BAD' if bad else 'ok'}", *bad, sep='\n    ' if bad else '')
     with ProcessPoolExecutor(max(1, (os.cpu_count() or 2)//2)) as pool:
         for seed, bad, told, worst in pool.map(one, [(k, '-v' in sys.argv) for k in range(first, first+n)]):
             wrong += len(bad); print(f"guitar {seed}: {'BAD' if bad else 'ok'}", *bad, sep='\n    ' if bad else '')

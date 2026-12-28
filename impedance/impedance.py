@@ -14,11 +14,15 @@ WINDING, TREBLE = 130e-12, 22e-9                                          # as i
 GUITARS = {'Single coil': (2.4, 6e3, 610e-12, 125e3), 'Humbucker': (4.4, 8e3, 630e-12, 250e3), 'Hot humbucker': (8, 16e3, 650e-12, 250e3)}   # as in src/box.h: henry, ohms, farads with the cable, the two pots side by side
 SHORT = .32                                                               # seconds of sound behind each live answer. The sweep looks at three times as much
 POOR = 6                                                                  # from here on what step 5 found does not describe the guitar
+TOPS = {'volume': .995, 'tone': .95}                                      # from these readings on a knob counts as full up, until the window is told otherwise. Into a fuzz, volume 9.9 takes up to 5 dB off the highs and has to stay apart from 10; tone 9.5 takes 0.1 dB, and the tones hardly hear it either
 STRANGE = 10                                                              # from here on the guitar is not the one that was measured
 STEPS = ('open', 'load', 'short', 'full', 'turn'); SECONDS = {'open': 5, 'load': 5, 'short': 5, 'full': 6, 'turn': 14}
 
 # --- The guitar as a circuit ----------------------------------------------------------------------
 def taper(x): a = (.88/.12)**2; return (a**np.clip(x, 0, 1)-1)/(a-1)      # share of the track below the wiper, the plugin's taper A
+def topped(x, top):
+    """A knob's place as passed on, when readings from top on count as full up. What that takes off the end is spread over the next three times as much below it, so the knob never jumps."""
+    x = min(max(float(x), 0.), 1.); return 1. if x >= top else x+max(x-(4*top-3), 0)/3
 def coil(f, henry, ohms, iron=0., edge=1e4):
     """iron: the share of the inductance that currents in the pickup's metal take away far above the frequency edge. The plugin knows none of that, but the tones up there meet it."""
     s = 2j*np.pi*f; return 1/(ohms+s*henry*(1-iron*s/(s+2*np.pi*edge)))+s*WINDING
@@ -91,6 +95,14 @@ class Meter:
         try: d = json.loads(self.place().read_text())
         except (OSError, ValueError): return
         if self.audio.steady and d['about'] == self.about(): self.resistor = d['resistor']; self.raw = {k: np.array(a)+1j*np.array(b) for k, (a, b) in d['raw'].items()}; self.when = d['when']
+    def tops(self, new=None):
+        """From where on each knob counts as full up; new ones are kept on disk."""
+        place = MEASURED/f'{self.audio.key}-tops.json'
+        if new is not None:
+            if self.audio.steady: MEASURED.mkdir(exist_ok=True); place.write_text(json.dumps(new))
+            return new
+        try: d = json.loads(place.read_text()); return {k: min(max(float(d[k]), .9), 1.) for k in TOPS}
+        except (OSError, ValueError, KeyError, TypeError): return dict(TOPS)
     def calibrated(self): return all(k in self.raw for k in ('open', 'load', 'short'))
     # sound in and out
     def start(self, tones):

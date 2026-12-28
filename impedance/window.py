@@ -25,9 +25,12 @@ class Window:
             if k == 'load': self.ohms = tk.StringVar(value='10000'); tk.Entry(f, textvariable=self.ohms, width=10, bg=BACK, fg=TEXT, insertbackground=TEXT, relief='flat').pack(anchor='w', pady=3)
             s = tk.Label(f, text='', bg=PANEL, fg=DIM, justify='left', anchor='w', wraplength='250p'); s.pack(fill='x'); self.steps[k] = b, s
         if a.sim: self.pretend(left)
-        self.device = tk.Label(right, text='', bg=BACK, fg=DIM, anchor='w', justify='left', wraplength='525p'); self.device.pack(fill='x'); row = tk.Frame(right, bg=BACK); row.pack(fill='x', pady=8); self.read = {}
+        self.device = tk.Label(right, text='', bg=BACK, fg=DIM, anchor='w', justify='left', wraplength='525p'); self.device.pack(fill='x'); row = tk.Frame(right, bg=BACK); row.pack(fill='x', pady=8); self.read, self.top = {}, {}
         for i, k in enumerate(('Volume', 'Tone', 'At 1 kHz')):
             row.columnconfigure(i, weight=1, uniform='read'); f = tk.Frame(row, bg=PANEL, padx=14, pady=6); f.grid(row=0, column=i, sticky='nsew', padx=(0, 8 if i < 2 else 0)); tk.Label(f, text=k, bg=PANEL, fg=DIM).pack(anchor='w'); v = tk.Label(f, text='–', bg=PANEL, fg=TEXT, font=('Segoe UI Semibold', 22)); v.pack(anchor='w'); n = tk.Label(f, text='', bg=PANEL, fg=DIM); n.pack(anchor='w'); self.read[k] = v, n
+            if k.lower() in im.TOPS:
+                line = tk.Frame(f, bg=PANEL); line.pack(anchor='w', pady=(4, 0)); tk.Label(line, text='Full up from', bg=PANEL, fg=DIM).pack(side='left'); s = self.top[k.lower()] = tk.StringVar(value=f'{10*im.TOPS[k.lower()]:.2f}')
+                tk.Spinbox(line, textvariable=s, from_=9, to=10, increment=.05, format='%.2f', width=5, state='readonly', command=self.retop, readonlybackground=BACK, fg=TEXT, buttonbackground='#3a3d43', relief='flat', highlightthickness=0).pack(side='left', padx=(6, 0))
         self.plot = tk.Canvas(right, bg=PANEL, highlightthickness=0); self.plot.pack(fill='both', expand=True)
         self.told = tk.Text(right, height=4, bg=BACK, fg=TEXT, relief='flat', wrap='word', highlightthickness=0); self.told.pack(fill='x', pady=(8, 0)); self.open(); r.after(50, self.tick)
     def pretend(self, left):
@@ -43,9 +46,11 @@ class Window:
             if a.sim: self.audio = im.Simulated(playing=im.plucks(48000))
             else: self.audio = im.Interface(a.device, a.rate, (a.input, a.copy_input), (a.tone, a.copy))
         except im.Trouble as e: self.say(self.device, str(e), BAD); [b.state(['disabled']) for b, _ in self.steps.values()]; return
-        m = self.meter = im.Meter(self.audio, a.level); self.ohms.set(f'{m.resistor:g}'); self.say(self.device, self.audio.about)
+        m = self.meter = im.Meter(self.audio, a.level); self.tops = m.tops(); [self.top[k].set(f'{10*x:.2f}') for k, x in self.tops.items()]; self.ohms.set(f'{m.resistor:g}'); self.say(self.device, self.audio.about)
         if m.calibrated():
             for k in ('open', 'load', 'short'): self.done.add(k); self.say(self.steps[k][1], f'Kept from {m.when}. Repeat after changing a cable or a gain knob.', GOOD)
+    def retop(self):
+        if self.meter: self.tops = self.meter.tops({k: float(s.get())/10 for k, s in self.top.items()})
     def say(self, label, text, colour=DIM): label.configure(text=text, fg=colour)
     def begin(self, k):
         if self.busy or not self.meter: return
@@ -90,10 +95,10 @@ class Window:
         if strange:
             for v, n in self.read.values(): v.configure(text='–'); self.say(n, '')
             self.say(self.read['Volume'][1], 'Not the guitar that was measured', BAD); return
-        self.tell(link.PLAYING, volume=min(max(now['volume'], 0.), 1.), tone=min(max(now['tone'], 0.), 1.))
-        z = abs(m.impedance(np.array([1000.]), now['volume'], now['tone'])[0])
-        for k, q in (('Volume', now['volume']), ('Tone', now['tone'])): self.read[k][0].configure(text=f'{10*q:.1f}')
-        scale = 'on the plugin\'s scale' if m.pot else 'roughly, until step 5'; self.say(self.read['Volume'][1], scale); self.say(self.read['Tone'][1], scale if now['tone_heard'] else 'last heard, hidden now'); self.read['At 1 kHz'][0].configure(text=f'{z/1e3:.1f} kΩ' if z >= 1e3 else f'{z:.0f} Ω')
+        knob = self.knobs(now); self.tell(link.PLAYING, **knob); z = abs(m.impedance(np.array([1000.]), **knob)[0])
+        for k, q in knob.items(): self.read[k.capitalize()][0].configure(text=f'{10*q:.1f}')
+        heard = lambda k: f'heard as {10*now[k]:.2f}'+('' if m.pot else ', roughly'); self.say(self.read['Volume'][1], heard('volume')); self.say(self.read['Tone'][1], heard('tone') if now['tone_heard'] else 'last heard, hidden now'); self.read['At 1 kHz'][0].configure(text=f'{z/1e3:.1f} kΩ' if z >= 1e3 else f'{z:.0f} Ω')
+    def knobs(self, now): return {k: im.topped(now[k], top) for k, top in self.tops.items()}
     def draw(self, now):
         c, m = self.plot, self.meter; c.delete('all'); w, h = c.winfo_width(), c.winfo_height(); l, r, t, b = 58, w-14, 26, h-30
         if w < 200 or h < 120: return
@@ -105,7 +110,7 @@ class Window:
         seen = (f >= 20) & (f <= 20000)
         for px, py in zip(x(f[seen]), y(1/abs(m.full[seen]))): c.create_oval(px-2, py-2, px+2, py+2, outline=LINE, fill=PANEL)
         c.create_text(l+8, t-12, text='full up: dots measured, line fitted', fill=LINE, anchor='w')
-        if now: c.create_line(*curve(HERTZ, m.impedance(HERTZ, now['volume'], now['tone'])), fill=LIVE, width=3); c.create_text(r, t-12, text='now', fill=LIVE, anchor='e')
+        if now: c.create_line(*curve(HERTZ, m.impedance(HERTZ, **self.knobs(now))), fill=LIVE, width=3); c.create_text(r, t-12, text='now', fill=LIVE, anchor='e')
     def close(self):
         try:
             if self.audio: self.audio.close()
