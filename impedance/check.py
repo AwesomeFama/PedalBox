@@ -123,9 +123,28 @@ def tops():
         if abs(y-x)[x < 4*top-3].max() > 1e-12: bad.append(f'{top}: changes the places far below')
     return bad
 
+def probes():
+    """Low-tone probes must ignore Drop-D and Low-E guitar notes, sweep_now must resist a single glitch window, and look must not double-count an unchanged buffer."""
+    bad = []; t = im.Tones(48000, False); tt = np.arange(t.n)/48000
+    for f in (73.42, 82.41):
+        _, sig = t.ratio(np.column_stack([.1*np.sin(2*np.pi*f*tt)+.002*t.wave, t.wave]))
+        if sig[:2].max() > 1e-3: bad.append(f'note {f} Hz inflated low-tone sigma to {sig[:2].max():.2g}')
+    s = im.Simulated(48000, seed=0, clock=False); s.key = 'probe'; s.steady = False; m = im.Meter(s, -3., 1e4)
+    s.plugged = 'nothing'; m.start(m.sweep); s.run(im.SECONDS['open']+1); m.feed(); x = m.kept.copy()
+    _, s0 = m.sweep_now(x); x[m.sweep.n:m.sweep.n+200, 0] += .5; _, s1 = m.sweep_now(x)
+    if np.median(s1)/max(np.median(s0), 1e-12) > 5: bad.append(f'one glitch inflated sweep_now sigma {np.median(s1)/np.median(s0):.1f}x')
+    x_bad = m.kept.copy(); x_bad[:, 0] += np.random.default_rng(0).normal(0, .2, len(x_bad))
+    try: m.finish('open', x_bad); bad.append('noisy open calibration was accepted')
+    except im.Trouble: pass
+    for name, plugged, vol in (('open', 'nothing', 1.), ('load', 'resistor', 1.), ('short', 'guitar', 0.), ('full', 'guitar', 1.)):
+        s.plugged, s.volume, s.tone = plugged, vol, 1.; m.start(m.sweep); s.run(im.SECONDS[name]+1); m.feed(); m.finish(name, m.kept)
+    s.plugged = 'guitar'; m.start(m.live); s.run(1.2); m.feed(); a1 = m.look(); b1 = m.belief.copy(); a2 = m.look()
+    if a1 is None or a2 is not a1 or not np.array_equal(m.belief, b1): bad.append('look updated belief without new samples')
+    return bad
+
 if __name__ == '__main__':
     given = [int(a) for a in sys.argv[1:] if a.isdigit()]; n, first = (given+[12, 0][len(given):])[:2]; t = time.time(); most, wrong = {}, 0
-    for name, bad in (('interface', device()), ('full up', tops())): wrong += len(bad); print(f"{name}: {'BAD' if bad else 'ok'}", *bad, sep='\n    ' if bad else '')
+    for name, bad in (('interface', device()), ('full up', tops()), ('probes', probes())): wrong += len(bad); print(f"{name}: {'BAD' if bad else 'ok'}", *bad, sep='\n    ' if bad else '')
     with ProcessPoolExecutor(max(1, (os.cpu_count() or 2)//2)) as pool:
         for seed, bad, told, worst in pool.map(one, [(k, '-v' in sys.argv) for k in range(first, first+n)]):
             wrong += len(bad); print(f"guitar {seed}: {'BAD' if bad else 'ok'}", *bad, sep='\n    ' if bad else '')

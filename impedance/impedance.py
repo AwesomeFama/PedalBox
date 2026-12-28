@@ -62,16 +62,20 @@ class Tones:
                     if k > 6 and far(k) and min(abs(k-b) for b in bins) >= 9: bins.append(k); break
             self.bins = np.sort(bins); self.live = np.searchsorted(self.bins, live*3); size = np.ones(len(bins))
         else: self.bins = live; self.live = np.arange(len(live)); size = np.array([.4, .4, .2/3, .2/3, .2/3])   # the low ones need more: they have the hand's thumps to compete with
-        self.f = self.bins*step
-        self.probe = [next(q for d in range(4, 60) for q in (k-d, k+d) if q > 2 and far(q) and min(abs(self.bins-q)) >= 4) for k in self.bins]   # places without a tone, to hear how much else there is
+        self.f = self.bins*step; self.sweep = sweep
+        if sweep: self.probe = [next(q for d in range(4, 60) for q in (k-d, k+d) if q > 2 and far(q) and min(abs(self.bins-q)) >= 4) for k in self.bins]
+        else: self.high_probes = np.array([[k+d for d in (-16, -12, -8, 8, 12, 16)] for k in self.bins[2:]])   # six symmetric bins beside each high tone
         draw, best = np.random.default_rng(1), None
         for _ in range(60):
             s = np.zeros(n//2+1, complex); s[self.bins] = size*np.exp(2j*np.pi*draw.random(len(size))); w = np.fft.irfft(s, n); top = abs(w).max()/np.sqrt(np.mean(w*w))
             if best is None or top < best[0]: best = top, w/abs(w).max()
         self.wave = best[1].astype(np.float32); p = 2*np.pi*np.arange(n)/n; self.window = .35875-.48829*np.cos(p)+.14128*np.cos(2*p)-.01168*np.cos(3*p)
-    def ratio(self, x):
+    def ratio(self, x, turning=False):
         """Guitar line over the copy of the tones, at every tone, and how uncertain it is by what is heard beside the tones."""
-        s = np.fft.rfft(x*self.window[:, None], axis=0); copy = s[self.bins, 1]; copy = np.where(abs(copy) > 0, copy, 1e-30); return s[self.bins, 0]/copy, abs(s[self.probe, 0]/copy)
+        s = np.fft.rfft((x-x.mean(0))*self.window[:, None], axis=0); copy = s[self.bins, 1]; copy = np.where(abs(copy) > 0, copy, 1e-30); r = s[self.bins, 0]/copy
+        if self.sweep: return r, abs(s[self.probe, 0]/copy)
+        s_low = abs(s[24 if turning else 3, 0])/abs(copy[:2]); s_high = np.sqrt(np.mean(abs(s[self.high_probes, 0])**2, axis=1))/abs(copy[2:])   # live: bin 3 (9.4 Hz), below guitar notes and mains hum; step 5 (muted, turning): bin 24 (75 Hz), free of turn sidebands
+        return r, np.r_[s_low, s_high]
     def quick(self, x):
         """The same for the high tones alone, in seven pieces of a quarter of the time, the newest last: they are far enough apart for that, and so tell what happened while a knob was turned. Also how much each piece counts in the whole."""
         q = self.n//4; f = self.f[self.f > 1e4]; at = np.arange(7)*(self.n-q)//6; w = self.window[::4][:q]; t = np.arange(q)/self.rate
@@ -106,11 +110,11 @@ class Meter:
     def calibrated(self): return all(k in self.raw for k in ('open', 'load', 'short'))
     # sound in and out
     def start(self, tones):
-        self.tones = tones; self.audio.play(tones.wave*10**(self.level/20)); self.wait = int(self.audio.rate*(.5+self.audio.latency)); self.kept = np.zeros((0, 2)); self.all = []
+        self.tones = tones; self.audio.play(tones.wave*10**(self.level/20)); self.wait = int(self.audio.rate*(.5+self.audio.latency)); self.kept = np.zeros((0, 2)); self.new = 0; self.all = []
     def feed(self):
         x, lost = self.audio.take()
-        if lost: self.kept = self.kept[:0]                                # a gap: what was heard before it does not fit what comes after
-        cut = min(self.wait, len(x)); self.wait -= cut; self.kept = np.concatenate([self.kept, x[cut:]])
+        if lost: self.kept = self.kept[:0]; self.new = 0                  # a gap: what was heard before it does not fit what comes after
+        cut = min(self.wait, len(x)); self.wait -= cut; fresh = x[cut:]; self.new += len(fresh); self.kept = np.concatenate([self.kept, fresh])
     def check(self, x, playing=False):
         top, copy = abs(x[:, 0]).max(), np.sqrt(np.mean(x[:, 1]**2)); self.loud = top > .985
         if self.loud and not playing: raise Trouble('The guitar input is too loud. Turn its gain down, then calibrate again.')
@@ -120,7 +124,8 @@ class Meter:
     def sweep_now(self, x):
         n = self.sweep.n
         if len(x) < 2*n: raise Trouble('The sound from the interface has gaps. Close other audio programs and try again.')
-        self.check(x); r = np.array([self.sweep.ratio(x[i:i+n])[0] for i in range(0, len(x)-n+1, n//2)]); return np.median(r.real, 0)+1j*np.median(r.imag, 0), 1.25*np.std(r, axis=0)/np.sqrt(len(r)/2)
+        self.check(x); r = np.array([self.sweep.ratio(x[i:i+n])[0] for i in range(0, len(x)-n+1, n//2)]); med = np.median(r.real, 0)+1j*np.median(r.imag, 0)
+        return med, 1.505*np.median(abs(r-med), axis=0)/np.sqrt(len(r)/2)
     def admittance(self, r, sigma, at=slice(None)):
         o, l, s = (self.raw[k][at] for k in ('open', 'load', 'short')); u, uo, ul = 1/(r-s), 1/(o-s), 1/(l-s); a = 1/self.resistor/(ul-uo); return a*(u-uo), abs(a)*abs(u)**2*sigma
     def input(self):
@@ -132,17 +137,20 @@ class Meter:
         r, sigma = self.sweep_now(x); mid = (self.sweep.f > 200) & (self.sweep.f < 2000); size = lambda q: float(np.median(abs(q[mid])))
         if step == 'open':
             if size(r) < 1e-4: raise Trouble('The tones do not reach the guitar input. Check the resistor and the tone cable.')
+            if float(np.median(sigma[mid]/abs(r[mid]))) > .05: raise Trouble('Too much noise on the input. Check the cables and try again.')
             self.raw = {'open': r}; self.guitar = self.pot = None; return 'Tones arrive.'
         if 'open' not in self.raw: raise Trouble('Start with nothing plugged in.')
         if step == 'load':
             part = size(r)/size(self.raw['open'])
             if part > .6: raise Trouble('No resistor found between tip and sleeve of the guitar jack.')
             if part < 1e-4: raise Trouble('That looks like a short, not a resistor.')
+            if float(np.median(sigma[mid]/abs(r[mid]))) > .05: raise Trouble('The resistor reading is unsteady. Hold it still and try again.')
             self.raw['load'] = r; self.raw.pop('short', None); self.guitar = self.pot = None; return f'Found: about {self.resistor/1e3:g} k.'
         if 'load' not in self.raw: raise Trouble('Measure the known resistor first.')
         if step == 'short':
             ohms = self.resistor*size(r)/size(self.raw['load'])
             if ohms > max(300, self.resistor/20): raise Trouble(f'Still about {ohms:,.0f} ohms there. Turn the volume to zero, all the way.')
+            if self.resistor*float(np.median(sigma[mid]))/size(self.raw['load']) > max(100, self.resistor/50): raise Trouble('Too much noise at zero. Check the cables and try again.')
             self.raw['short'] = r; self.save(); ohms, farads = self.input()
             return f'Input and box: {ohms/1e6:.2f} M, {farads*1e12:.0f} pF.'
         if not self.calibrated(): raise Trouble('Calibrate first: steps 1 to 3.')
@@ -157,7 +165,7 @@ class Meter:
         if self.guitar is None: raise Trouble('Measure the guitar full up first.')
         n = self.live.n; z, seen = [], []
         for i in range(0, len(x)-n+1, n//8):
-            y, s = self.admittance(*self.live.ratio(x[i:i+n]), self.sweep.live)
+            y, s = self.admittance(*self.live.ratio(x[i:i+n], True), self.sweep.live)
             z += [1/abs(y[k]) for k in (0, 1) if s[k] < .04*abs(y[k])]; seen.append((y, s))
         r = self.guitar['rich'][1]; top = np.percentile(z, 99) if len(z) > 20 else 0
         if top < 3*r or top < 2e4: raise Trouble('The volume did not turn. Turn it slowly from 10 to 0 and back.')
@@ -220,7 +228,8 @@ class Meter:
         """One live answer from the last third of a second: volume, tone, how sure of each, whether the tone knob is heard at all, and whether this is still the guitar that was measured. None while there is too little sound."""
         n = self.live.n
         if self.guitar is None or len(self.kept) < n: return None
-        self.kept = self.kept[-n:]; self.check(self.kept, True)
+        if self.now is not None and not self.new: return self.now
+        self.new = 0; self.kept = self.kept[-n:]; self.check(self.kept, True)
         if self.loud: return self.now                                     # a chord too loud for the input: the knobs stay where they were
         r, sigma = self.live.ratio(self.kept); z, moved, moving = self.follow(r, sigma); y = 1/z-self.box; s = np.hypot(abs(self.scale)*self.noise, moved)
         w = 1/(s**2+(abs(z)**2*(.015*abs(y)+3e-7))**2+(.015*abs(self.map)*abs(self.ohms)**2)**2+30**2); miss = z-self.ohms; d = (abs(miss)**2*w).sum(-1)   # in ohms: near the bottom, siemens go to infinity and their noise with them
@@ -253,7 +262,7 @@ class Meter:
                 path = [cost.argmin()]
                 for one in back[::-1]: path.append(one[path[-1]])
                 low = way[path[::-1]][:, ~high]; mean = part@low; far = np.sqrt((part[:, None]*abs(low-low[-1])**2).sum(0))
-                off = cost.min()+(abs(z[~high]-mean)**2/((.3*far)**2+(.02*abs(mean))**2+(k.max()*hold)**2+30**2)).sum()
+                off = cost.min()+(abs(z[~high]-mean)**2/((.3*far)**2+(.02*abs(mean))**2+(abs(self.scale[~high])*hold)**2+30**2)).sum()
                 if off < best: best = off; moving = knob; moved[~high] = far
             newer = np.hypot(k*sigma[high], spread) > loose; i = np.flatnonzero(high); z = z.copy(); z[i[newer]] = q[-1][newer]; moved[i] = np.where(newer, loose, spread); sigma = np.where(high & np.isin(np.arange(len(z)), i[newer]), 0, sigma)
         self.noise = np.maximum(sigma, .8*self.noise); return z, moved, moving
