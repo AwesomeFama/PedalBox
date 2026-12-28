@@ -1,6 +1,6 @@
 // The guitar as the measuring program in impedance/ finds it while it is played: the line between the two programs, and the filter that takes the measuring tones out of the sound.
 #pragma once
-#include "engine.h"                                                        // before windows.h, whose macros it does not survive
+#include "box.h"                                                           // before windows.h, whose macros it does not survive
 #include <atomic>
 #ifdef _WIN32
 #ifndef NOMINMAX
@@ -76,6 +76,37 @@ public:
     }
 private:
     Block last = {}; uint32_t beat = 0; uint64_t since = 0; bool known = false, alive = false;
+};
+
+// --- The nose -------------------------------------------------------------------------------------
+// Finds the tones in the sound itself: a recorded guitar still has them when it is played back or rendered, long after the program that made them has ended.
+// Two of the high tones have to stand far above what is around them, twice in a row. A guitar has next to nothing up there, and noise is as loud beside them.
+// A recording made at 88 kHz or more and rendered at less has lost one of the two, and is not recognized.
+class Nose {
+public:
+    void open(double rate) {
+        static const double AT[2][6] = {{17000, 19500, 17500, 18250, 18750, 20250}, {21000, 27000, 22000, 24000, 25500, 28500}};   // two tones, and four places beside them; the second row is for 88 kHz and up
+        n = int(std::lround(.02*rate)); sets = rate >= 88000 ? 2 : rate > 42000 ? 1 : 0; turn.assign(size_t(n)*sets*12, 0.f); const double circle = 6.283185307179586;
+        for (int i = 0; i < n; i++) for (int k = 0; k < sets*6; k++) { const double w = (1-std::cos(circle*(i+.5)/n))/n, a = circle*AT[k/6][k%6]*i/rate; turn[(size_t(i)*sets*6+k)*2] = float(w*std::cos(a)); turn[(size_t(i)*sets*6+k)*2+1] = float(w*std::sin(a)); }
+        lasts = int(5*rate); clear();
+    }
+    void clear() { memset(sum, 0, sizeof sum); at = left = 0; for (int s = 0; s < 2; s++) for (int q = 0; q < 2; q++) row[s][q] = 0; }
+    // Whether the tones are there, or were a moment ago. x: up to two sides, `sides` of which count.
+    bool operator()(const double (*x)[box::STEP], int sides, int count) {
+        if (!sets) return false; left = std::max(left-count, 0);
+        for (int k = 0; k < count; k++) {
+            const float* t = &turn[size_t(at)*sets*12]; for (int s = 0; s < sides; s++) { const float v = (float)x[s][k]; for (int i = 0; i < sets*12; i++) sum[s][i] += v*t[i]; }
+            if (++at < n) continue;
+            for (int s = 0; s < 2; s++) for (int q = 0; q < sets; q++) {
+                double p[6]; for (int i = 0; i < 6; i++) { const double a = sum[s][q*12+2*i], b = sum[s][q*12+2*i+1]; p[i] = a*a+b*b; }
+                row[s][q] = std::min(p[0], p[1]) > 5*(p[2]+p[3]+p[4]+p[5])+1e-13 ? row[s][q]+1 : 0; if (row[s][q] >= 2) left = lasts;
+            }
+            memset(sum, 0, sizeof sum); at = 0;
+        }
+        return left > 0;
+    }
+private:
+    std::vector<float> turn; float sum[2][24] = {}; int n = 0, sets = 0, at = 0, left = 0, lasts = 0, row[2][2] = {};   // row: how many times in a row the tones were found; left: samples until they count as gone
 };
 
 // --- The filter -----------------------------------------------------------------------------------

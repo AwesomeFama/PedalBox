@@ -46,7 +46,7 @@ struct Box {
     std::atomic<double> value[SLOTS] = {}, in{0}, out{0}, off{0}, stereo{0}, pickup{0}, noise{0}, volume{1}, tone{1}, twice{0}; std::atomic<box::Rig*> pending{nullptr}; Ring<box::Rig*, 16> trash; Ring<Touch, 1024> touches; std::atomic<bool> wanted{false}, offline{false};   // wanted: the switches ask for a circuit that the rig does not have
     std::atomic<uint32_t> line{live::NOTHING}, serial{0}; std::atomic<double> realVolume{1}, realTone{1};   // from the audio thread: what the measuring program says (live::Mode), the guitar it measures if it is to be used, and where its knobs are
     // audio thread
-    box::Rig *engine = nullptr, *leaving = nullptr; int swap = 0; double gate = 1, width = 0, gainIn = 1, gainOut = 1, dry[2][64] = {}, peak[2] = {}, door[2] = {1, 1}; bool heard[2] = {}; int dp = 0; bool asleep = false, asked = false; live::Ear ear; live::Sieve sieve; double sifted = 0, still = 1; int silent = 0, missing = 0;   // gate: the bypass fade; peak, heard, door: the noise gate of each side, its level, whether it is open and how far; sifted: how much the filter against the measuring tones does; still, silent: the silence while a guitar is measured, and how many samples it still lasts; missing: samples since the main thread was asked for the measured guitar
+    box::Rig *engine = nullptr, *leaving = nullptr; int swap = 0; double gate = 1, width = 0, gainIn = 1, gainOut = 1, dry[2][64] = {}, peak[2] = {}, door[2] = {1, 1}; bool heard[2] = {}; int dp = 0; bool asleep = false, asked = false; live::Ear ear; live::Nose nose; live::Sieve sieve; double sifted = 0, still = 1; int silent = 0, missing = 0;   // gate: the bypass fade; peak, heard, door: the noise gate of each side, its level, whether it is open and how far; sifted: how much the filter against the measuring tones does; still, silent: the silence while a guitar is measured, and how many samples it still lasts; missing: samples since the main thread was asked for the measured guitar
     double cachedRate = 0, fadeStep = 0, trimCoef = 0, gateFall = 0, gateUp = 0, gateDown = 0, lastInDb = 1e9, inLin = 1, lastOutDb = 1e9, outLin = 1;
     void cacheRate() { if (cachedRate == rate) return; cachedRate = rate; fadeStep = 1/(.01*rate); trimCoef = 1-std::exp(-fadeStep); gateFall = std::exp(-1/(.05*rate)); gateUp = 1/(.001*rate); gateDown = 1/(.1*rate); }
 
@@ -133,9 +133,9 @@ struct Box {
         if (use && m == live::SWEEPING) silent = int(.5*rate)+n;           // the last tones have to ring out too
         missing = engine && engine->live() != serial ? missing+n : 0; if (missing && (serial != was || missing > 2*rate)) { missing = 0; wanted = true; host->request_callback(host); }   // the main thread builds it; and once more if it could not
     }
-    // Takes the measuring tones out of what comes in, for as long as they may be there.
+    // Takes the measuring tones out of what comes in: while the program runs, and wherever a recording still has them.
     void sift(double (*x)[box::STEP], int n) {
-        const bool on = line && box::guitar(pickup); if (!on && sifted == 0) return;
+        const bool on = box::guitar(pickup) && (line || nose(x, engine && engine->stereo() ? 2 : 1, n)); if (!on && sifted == 0) return;
         if (sifted == 0) sieve.clear(); const double step = 1/(.02*rate);
         for (int k = 0; k < n; k++) { sifted = std::clamp(sifted+(on ? step : -step), 0., 1.); for (int s = 0; s < 2; s++) x[s][k] += sifted*(sieve(s, x[s][k])-x[s][k]); }
     }
@@ -191,7 +191,7 @@ struct Box {
     }
     void aim(double* at) const { aim(at, engine && engine->live()); }
     void aim(double* at, bool real) const { for (int k = 0; k < SLOTS; k++) at[k] = value[k].load(std::memory_order_relaxed); at[SLOTS] = real ? realVolume : volume; at[SLOTS+1] = real ? realTone : tone; }   // where the knobs should be, the same for both channels. real: the guitar's own, on the one that is measured
-    void settle() { cacheRate(); double at[box::KNOBS]; aim(at); if (engine) { engine->jump(at); const double inDb = in.load(std::memory_order_relaxed), outDb = out.load(std::memory_order_relaxed); lastInDb = inDb; inLin = std::pow(10, inDb/20); lastOutDb = outDb; outLin = std::pow(10, outDb/20); gainIn = inLin*engine->volts(); gainOut = outLin/engine->voltsOut(); } gate = off < .5; width = engine && engine->stereo(); asleep = off >= .5; memset(dry, 0, sizeof dry); sieve.open(rate); sifted = line && box::guitar(pickup); still = 1; silent = missing = 0; for (int s = 0; s < 2; s++) { peak[s] = 0; heard[s] = false; door[s] = !gateAt(noise); } }
+    void settle() { cacheRate(); double at[box::KNOBS]; aim(at); if (engine) { engine->jump(at); const double inDb = in.load(std::memory_order_relaxed), outDb = out.load(std::memory_order_relaxed); lastInDb = inDb; inLin = std::pow(10, inDb/20); lastOutDb = outDb; outLin = std::pow(10, outDb/20); gainIn = inLin*engine->volts(); gainOut = outLin/engine->voltsOut(); } gate = off < .5; width = engine && engine->stereo(); asleep = off >= .5; memset(dry, 0, sizeof dry); sieve.open(rate); nose.open(rate); sifted = line && box::guitar(pickup); still = 1; silent = missing = 0; for (int s = 0; s < 2; s++) { peak[s] = 0; heard[s] = false; door[s] = !gateAt(noise); } }
 };
 static Box& self(const clap_plugin* p) { return *(Box*)p->plugin_data; }
 static box::fs::path here;                                                 // where the plugin file is

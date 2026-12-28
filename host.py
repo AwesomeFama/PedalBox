@@ -266,6 +266,14 @@ def live():
     tones = sum(a*np.sin(2*np.pi*f*np.arange(SR+len(x))/SR+f) for f, a in ((21.875, .0065), (34.375, .0065), (17000, .01), (19500, .01), (21500, .01)))/5; left = one(n, tones, Bypass=1)[0][SR:]; ok(db(left) < -90, f'the tones, {db(tones):.0f} dB, come out at {db(left):.0f} dB'); lead = lambda q, more, **k: one(n, np.concatenate([np.zeros(SR), q])+more, **k)[0][SR:]   # the tones are there before the first note
     e, bad = diff(lead(x, tones), lead(x, 0)), diff(lead(x, tones, guitar=0), lead(x, 0, guitar=0)); ok(e < 1e-3 < bad, f'tones under the chord change the fuzz by {e:.1e}, unfiltered by {bad:.1e}')
     y = one(n, tones, Input_gate=2)[0]; ok(db(y[SR:]) < -100, f'a gate at -70 dB closes in spite of them: {db(y[SR:]):.0f} dB')
+    after = np.concatenate([np.zeros(SR), x]).astype(np.float32); clean = one(n, np.append(after, np.zeros(31, np.float32)), Bypass=1)[0][31:].astype(np.float32)   # what the filter leaves of the chord
+    line.tell(link.NOTHING)                                               # from here to the next line.tell nobody measures: a recording that still has the tones is played back or rendered
+    def later(q, off=1, guitar=1): b = Box(); assert b.load(pedal(n)); b.put(Pickup_loading=guitar); b.render.set(b.p, off); b.start(SR); y = b.run(q)[0]; b.close(); return y
+    both_ = (after+tones).astype(np.float32); dry = later(clean)
+    for off in (1, 0): e = diff(later(both_, off)[SR:], dry[SR:]); ok(e < 1e-3, f'a recording with the tones, {"rendered" if off else "played back"} without the program: they change the fuzz by {e:.1e}')
+    q = tones.astype(np.float32); y, u = later(q)[3*SR//2:], later(q, guitar=0)[3*SR//2:]; ok(db(y) < db(u)-40, f'alone they are down to {db(y):.0f} dB after 1.5 seconds, unfiltered {db(u):.0f} dB')
+    for q, what in ((after, 'a chord'), (np.random.default_rng(1).normal(0, .01, 4*SR).astype(np.float32), 'noise')): b = Box(); assert b.load(pedal(n)); b.put(Pickup_loading=1, Bypass=1); b.render.set(b.p, 1); b.start(SR); y = b.run(q)[0]; b.close(); ok(same(y[31:], q[:-31]), f'{what} without the tones is not filtered')
+    line.tell(link.PLAYING)
     for rate in (44100, 96000): b = box(n, rate=rate); t = np.arange(2*rate)/rate; f = (17000, 19500, 21500) if rate < 88000 else (21000, 27000, 33000); b.put(Bypass=1); y = b.run(sum(.002*np.sin(2*np.pi*q*t) for q in (21.875, 34.375, *f)))[0][rate:]; b.close(); ok(db(y) < -90, f'at {rate} Hz they come out at {db(y):.0f} dB')
 
     for off in (0, 1):

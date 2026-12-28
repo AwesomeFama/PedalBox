@@ -86,5 +86,6 @@ python impedance/impedance.py --link
 Every open Pedal Box on the same computer then takes the guitar from here, if its Pickup is not Off. It uses the pickup's values, the volume and the tone, and it leaves out what the box and the interface already load the guitar with. It removes the tones and is silent during steps 1 to 4. When the program closes or stops answering, Pedal Box goes back to its own settings. The [main README](../README.md) says what to expect.
 
 - **Interface:** Pedal Box and this program need the signal at the same time. The Quad Cortex mini's driver allows that. Many others do not, so test it first. With two interfaces, measure with one and play through the other; the guitar's signal then has to reach both, and each input loads it.
+- **Recordings keep the tones:** a guitar recorded while this program ran has them in it. Pedal Box recognizes and removes them, also in a render or with this program closed, if its Pickup is not Off. The first 0.05 seconds of each clip get through. Other plugins do not remove them. A recording made at 88.2 kHz or more has to be played at such a rate too.
 - **Trying it without the box:** `--sim --link` sends a simulated guitar with its own knobs. Turn them and watch Volume and Tone in Pedal Box.
 - [`link.py`](link.py) is the sending side: 112 bytes of shared memory called `Local\PedalBoxGuitar`.
