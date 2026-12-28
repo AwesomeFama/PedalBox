@@ -33,6 +33,7 @@ all three sleeves joined
 
 - **Quad Cortex or Quad Cortex mini alone:** in its I/O settings, under USB, set DRY - WET to `1/2 D - 3/4 W`, so that the computer gets the raw inputs. Use an empty preset: a gate is then not in the way, and nothing but the tones reaches outputs 3 and 4. It runs at 48 kHz.
 - **UMC404HD:** input 1 on INST, input 2 on LINE with its gain at minimum. It runs at 96 kHz.
+- **Headphones on the Quad Cortex mini:** they can play USB 3/4 too, and then the tones are heard as a loud, high whine that nothing in Pedal Box can filter. In the I/O settings, under USB, set HP SELECT to USB 1/2.
 - Turn the amplifier down: the tones pass through the pedals too. They are at 22 and 34 Hz and above 17 kHz while you play. During calibration and step 4 they cover everything in between.
 - Without the fourth cable, use `--copy-input 0`. Then steps 1 to 3 are needed at every start.
 
