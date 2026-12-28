@@ -1,32 +1,49 @@
 * The first Fuzz Face, with two PNP germanium transistors and a positive ground: https://fuzzcentral.ssguitar.com/fuzzface.php
 * Values as in that schematic. It names NKT275, AC128 or SFT363E for both transistors.
-* Not in the drawing: how much the transistors amplify and leak, which differs from one to the next. Here Q1 amplifies about 70 times and Q2 about 120,
-* and they leak 60 and 100 uA with the base open: a pair a builder would pick. The model's other numbers are typical for germanium of this kind.
+* Not in the drawing: how much the transistors amplify and leak, which differs from one to the next. Transistors picks between:
+*   Picked pair   they amplify 70 and 120 times and leak 60 and 100 uA with the base open: a pair a builder would pick.
+*   NKT275        50 and 61 times, as read from a pedal of 1968. IS and the leaks (70 and 90 uA) are chosen to give the volts read in another
+*                 original, of 1966: collectors at .66 and 4.76 V, base of Q1 at .1 V and emitter of Q2 at .51 V. Here they are .62, 4.66, .1 and .5 V.
+*   Leaky NKT275  36 and 73 times with leaks of .32 and .69 mA, as read from a pedal of 1966 (the unit of the leaks was not given; mA is the likely one).
+*   AC128         the best fitting of four that were measured: https://www.hsu-hh.de/ant/wp-content/uploads/sites/699/2017/10/Holmes-Holters-van-Walstijn-2017-Comparison-of-Germanium-Bipolar-Junction-Transistor-Models-for-Real-time-Circuit-Simulation2.pdf
+*                 (table 1). CJE, TF and TR are typical ones.
+*   Silicon       the later pedal: NPN, negative ground and 330 ohm for R2. BC549C, which is a BC109C in plastic.
+* The NKT275 readings are from collectors of old pedals: the D*A*M forum. The numbers not named above are typical for germanium of this kind.
 .pedal "Fuzz Face"
 .version 1
-.about "Germanium Fuzz Face from the sixties"
+.about "Fuzz Face with five transistor sets"
 .led 0 -27.3
 .foot 0 -45.1
 *      name     x mm   y mm  start
 .knob  Volume  -15.24  38.1  0.657
 .knob  Fuzz     15.24  38.1  1
+.switch Transistors 0 12.7 "Picked pair" "Picked pair" "NKT275" "Leaky NKT275" "AC128" "Silicon"
 .in SRC
 .out OUT
 
 .model GEQ1 PNP BF=65 IS=2u ISC=.6902u BR=20 NF=1.03 NR=1.03 NC=1.5 VAF=80 IKF=30m RB=10 RE=.5 RC=2 CJE=200p CJC=50p TF=150n TR=500n
 .model GEQ2 PNP BF=110 IS=2u ISC=.6957u BR=20 NF=1.03 NR=1.03 NC=1.5 VAF=80 IKF=30m RB=10 RE=.5 RC=2 CJE=200p CJC=50p TF=150n TR=500n
+.model NKTQ1 PNP BF=45.45 IS=6u ISC=.9316u BR=20 NF=1.03 NR=1.03 NC=1.5 VAF=80 IKF=30m RB=10 RE=.5 RC=2 CJE=200p CJC=50p TF=150n TR=500n
+.model NKTQ2 PNP BF=55.77 IS=6u ISC=1.026u BR=20 NF=1.03 NR=1.03 NC=1.5 VAF=80 IKF=30m RB=10 RE=.5 RC=2 CJE=200p CJC=50p TF=150n TR=500n
+.model LEAKYQ1 PNP BF=33.15 IS=6u ISC=8.057u BR=20 NF=1.03 NR=1.03 NC=1.5 VAF=80 IKF=30m RB=10 RE=.5 RC=2 CJE=200p CJC=50p TF=150n TR=500n
+.model LEAKYQ2 PNP BF=68.98 IS=6u ISC=8.679u BR=20 NF=1.03 NR=1.03 NC=1.5 VAF=80 IKF=30m RB=10 RE=.5 RC=2 CJE=200p CJC=50p TF=150n TR=500n
+.model AC128 PNP IS=20.66u BF=229.6 BR=14.66 NF=1.133 NR=1.140 VAF=19.68 VAR=88.28 IKF=463m IKR=241.5m ISE=2.190u NE=1.796 ISC=7.546u NC=1.364 RB=1.885 RE=306.4m RC=1.727u CJE=200p CJC=100p TF=150n TR=500n
+.model BC549C NPN IS=1.822E-14 BF=600 NF=.9932 ISE=2.894E-16 NE=1.4 IKF=.1357 VAF=82 NR=.9931 ISC=1.784E-14 NC=1.4 BR=10.04 IKR=.105 VAR=17 RB=10 RE=.649 RC=.7014 CJE=1.244E-11 VJE=.7579 MJE=.3656 TF=4.908E-10 CJC=3.347E-12 VJC=.5463 MJC=.391
 
-* Supply: the battery's plus side is ground
-V9 RAIL 0 -9
+* Supply: the battery's plus side is ground, except for Silicon
+V9 MINUS 0 -9
+V9B PLUS 0 9
+S1 RAIL MINUS Transistors "Picked pair" "NKT275" "Leaky NKT275" "AC128"
+S2 RAIL PLUS Transistors "Silicon"
 
 RSOURCE SRC IN 1k
 C1 IN B1 2.2u
-Q1 C1 B1 0 GEQ1
 R1 RAIL C1 33k
 R4 B1 E2 100k
 
-Q2 C2 C1 E2 GEQ2
-R2 RAIL TAP 470
+R2 RAIL R2B 330
+R2B R2B TAP 140                       ; 470 in all
+S3 R2B TAP Transistors "Silicon"
 R3 TAP C2 8.2k
 PFUZZ 0 FUZZ_W E2 1k B Fuzz
 C2 FUZZ_W 0 20u
@@ -34,3 +51,19 @@ C2 FUZZ_W 0 20u
 C3 TAP VOL_H .01u
 PVOLUME 0 OUT VOL_H 500k 15A Volume
 RLOAD OUT 0 1Meg
+.only Transistors "Picked pair"
+Q1 C1 B1 0 GEQ1
+Q2 C2 C1 E2 GEQ2
+.only Transistors "NKT275"
+Q1B C1 B1 0 NKTQ1
+Q2B C2 C1 E2 NKTQ2
+.only Transistors "Leaky NKT275"
+Q1C C1 B1 0 LEAKYQ1
+Q2C C2 C1 E2 LEAKYQ2
+.only Transistors "AC128"
+Q1D C1 B1 0 AC128
+Q2D C2 C1 E2 AC128
+.only Transistors "Silicon"
+Q1E C1 B1 0 BC549C
+Q2E C2 C1 E2 BC549C
+.always
