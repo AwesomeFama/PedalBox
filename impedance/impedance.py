@@ -60,7 +60,7 @@ class Tones:
             for f in np.geomspace(24, high[-1], 64):
                 for k in sorted(range(int(f/step)-12, int(f/step)+13), key=lambda k: abs(k*step-f)):
                     if k > 6 and far(k) and min(abs(k-b) for b in bins) >= 9: bins.append(k); break
-            self.bins = np.sort(bins); self.live = np.searchsorted(self.bins, live*3); size = np.ones(len(bins))
+            self.bins = np.sort(bins); self.live = np.searchsorted(self.bins, live*3); size = 1+2.5/(1+(self.bins*step/150)**2)   # boost low frequencies where the guitar's impedance is lowest and 1/f noise and hum sit
         else: self.bins = live; self.live = np.arange(len(live)); size = np.array([.4, .4, .2/3, .2/3, .2/3])   # the low ones need more: they have the hand's thumps to compete with
         self.f = self.bins*step; self.sweep = sweep
         if sweep: self.probe = [next(q for d in range(4, 60) for q in (k-d, k+d) if q > 2 and far(q) and min(abs(self.bins-q)) >= 4) for k in self.bins]
@@ -177,9 +177,9 @@ class Meter:
         pair = lambda v: [np.real(v).tolist(), np.imag(v).tolist()]; MEASURED.mkdir(exist_ok=True)
         (MEASURED/f'{self.audio.key}-turn.json').write_text(json.dumps(dict(about=self.about(), when=time.strftime('%Y-%m-%d %H:%M'), resistor=self.resistor, raw={k: pair(v) for k, v in self.raw.items()}, guitar=self.guitar, full=pair(self.full), seen=pair(seen), top=pot, pot=self.pot, bleed=self.bleed, inner=self.inner, miss=self.bled_miss)))
     def bled(self, pot, seen):
-        """The pot, its treble bleed if it has one, and the farads on the pickup's side of the pot beyond the winding's (a shielded lead to the pickup has hundreds of pF). While the volume turned, the low tones and the high ones have to agree on one place at every moment; they only do when both are reckoned with."""
+        """The pot, its treble bleed if it has one, and the farads on the pickup's side of the pot (winding plus any shielded lead). While the volume turned, the low tones and the high ones have to agree on one place at every moment; they only do when both are reckoned with."""
         from scipy.optimize import least_squares
-        y, s = seen[:, 0], seen[:, 1].real; f = self.live.f; places = np.linspace(0, 1, 201); total = self.guitar['rich'][2]-WINDING; o, l, c = (self.raw[k][self.sweep.live] for k in ('open', 'load', 'short')); box = 1/self.resistor*(l-c)/(o-l)
+        y, s = seen[:, 0], seen[:, 1].real; f = self.live.f; places = np.linspace(0, 1, 201); c_total = self.guitar['rich'][2]; total = c_total-WINDING; w0 = WINDING/c_total; o, l, c = (self.raw[k][self.sweep.live] for k in ('open', 'load', 'short')); box = 1/self.resistor*(l-c)/(o-l)
         log = np.log(np.c_[abs(y), abs(y.real)+abs(y)/20]); j = np.arange(len(y)); fast = abs(log[np.minimum(j+4, len(y)-1)]-log[np.maximum(j-4, 0)]).max(1); slow = np.flatnonzero(fast < .6)   # what is heard while the knob moves fast belongs to no place
         if len(slow) < 40: slow = np.argsort(fast)[:40]
         some = [int(slow[0])]; gap = np.full(len(slow), np.inf)           # of the rest, moments spread evenly over all that was seen, however long the knob stood at its ends
@@ -197,11 +197,11 @@ class Meter:
             v = off(pot, bleed, inner, y, .015, s)[1]; w = self.live.window[::self.live.n//8]; j = np.arange(len(w))-len(w)//2; near = v[np.clip(np.arange(len(v))[:, None]+j, 0, len(v)-1)]
             z = lambda v: 1/(box+guitar(f, self.coil_at(pot, inner), total-inner, pot, v[..., None], 1., bleed=bleed)); return ((box+y)*(z(near)*w[:, None]).sum(1)/w.sum()/z(v)-box)[some]
         def miss(*way): return float(np.mean(np.sort(np.minimum((abs(off(*way, still(*way), .015)[0])**2).sum(-1), 50))[:-4]))   # without the few worst, where the knob jumped
-        low, high = np.array([*np.log([pot/2, 2e-11, 1, 3e4]), 0]), np.array([*np.log([pot*4, 2e-8, 1e6, 1e9]), .95])   # the last: the share of the farads that is inside the guitar
+        low, high = np.array([*np.log([pot/2, 2e-11, 1, 3e4]), 0.]), np.array([*np.log([pot*4, 2e-8, 1e6, 1e9]), .95])   # the last: the share of total farads inside the guitar (may be below WINDING on low-capacitance single coils)
         def found(tries, use):
             """The way that fits best from any of the tries. use: which of the five numbers may move; without a bleed the middle three do not count."""
             use = np.array(use); bleeds = 1 in use
-            def way(p): return float(np.exp(p[0])), tuple(float(q) for q in np.exp(p[1:4])) if bleeds else None, float(p[4]*total)
+            def way(p): return float(np.exp(p[0])), tuple(float(q) for q in np.exp(p[1:4])) if bleeds else None, float(p[4]*c_total-WINDING)
             def closest(p, y, close):
                 def flat(q): full = p.copy(); full[use] = q; d = off(*way(full), y, close)[0]; return np.r_[d.real.ravel(), d.imag.ravel()]
                 q = least_squares(flat, np.clip(p[use], low[use]+1e-6, high[use]-1e-6), bounds=(low[use], high[use]), loss='soft_l1', diff_step=1e-3, x_scale=np.where(use == 4, .1, 1.)); best = p.copy(); best[use] = q.x; return q.cost, best
@@ -209,16 +209,23 @@ class Meter:
             for _ in range(3): best = closest(best, still(*way(best)), .004)[1]
             return way(best)
         kinds = [(pot, 1e-9, 1e3, 1e7), (pot*1.4, 7e-10, 1e3, 1.5e5), (pot, 1e-9, 1e5, 1e7), (pot, 2e-10, 1e5, 1e7)]; way = pot, None, 0.; plain = least = miss(*way)
-        for tries, use in (([(*k, 0.) for k in kinds], (0, 1, 2, 3)), ([(*kinds[0], q) for q in (.2, .6)], (0, 4)), ([(*k, q) for k in kinds for q in (.2, .6)], (0, 1, 2, 3, 4))):   # the simplest that fits
+        for tries, use in (([(*kinds[0], q) for q in (w0, .4, .7)], (0, 4)), ([(*k, w0) for k in kinds], (0, 1, 2, 3)), ([(*k, q) for k in kinds for q in (.1, .4, .7)], (0, 1, 2, 3, 4))):   # the simplest that fits: internal capacitance before treble bleed
             if least < (.5 if way == (pot, None, 0.) else .2): break
             new = found(tries, use); now = miss(*new)
             if now < max(.5*least, least-.4): way, least = new, now
-        if way[1]:                                                         # a few moments tell what kind of guitar it is, all of them what its bleed's values are
-            some = slow; q = way[2]/total; way = found([(way[0], *way[1], q), (way[0], 2.5*way[1][0], *way[1][1:], q)], (0, 1, 2, 3, 4) if q else (0, 1, 2, 3))
+        some = slow; q = (WINDING+way[2])/c_total
+        if way[1]:                                                         # a few moments tell what kind of guitar it is, all of them its exact values
+            way = found([(way[0], *way[1], q), (way[0], 2.5*way[1][0], *way[1][1:], q)], (0, 1, 2, 3, 4) if abs(way[2]) > 1e-12 else (0, 1, 2, 3))
+        elif abs(way[2]) > 1e-12:
+            way = found([(*kinds[0], q)], (0, 4))
         self.bled_miss = plain, least; return way
     def coil_at(self, pot, inner=None):
-        """The coil as measured, not as fitted: what is left of the guitar full up without its cable and pots."""
-        s = 2j*np.pi*self.live.f; return self.full[self.sweep.live]-s*(self.guitar['rich'][2]-WINDING-(self.inner if inner is None else inner))-1/pot-1/(pot+1/(s*TREBLE))
+        """The coil as measured, not as fitted: what is left of the guitar full up without its cable and pots. At the two low tones, use the rich fit when it describes the guitar well, avoiding single-bin sweep noise."""
+        f = self.live.f; s = 2j*np.pi*f; full = self.full[self.sweep.live].copy()
+        if self.guitar.get('rich_off', 1.) < .03:
+            h, r, c, pots, *metal = self.guitar['rich']; low = guitar(f[:2], coil(f[:2], h, r, *metal), c-WINDING, 2*pots)
+            if (abs(full[:2]/low-1) < .1).all(): full[:2] = low
+        return full-s*(self.guitar['rich'][2]-WINDING-(self.inner if inner is None else inner))-1/pot-1/(pot+1/(s*TREBLE))
     def know(self, pot):
         """Every place of the two knobs and what the tones would find there."""
         f = self.live.f; cable = self.guitar['rich'][2]-WINDING-self.inner; self.own = self.coil_at(pot); self.track = pot, cable

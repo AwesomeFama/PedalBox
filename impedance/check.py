@@ -142,9 +142,22 @@ def probes():
     if a1 is None or a2 is not a1 or not np.array_equal(m.belief, b1): bad.append('look updated belief without new samples')
     return bad
 
+def low_winding():
+    """A single-coil pickup with less than 130 pF winding capacitance must not be mistaken for a treble bleed."""
+    bad = []; s = im.Simulated(48000, seed=7, clock=False, henry=2.4, ohms=6e3, cable=450e-12, pot=250e3, loss=1e6, iron=.15, inner=80e-12-im.WINDING, output=5.8, full=5.8); s.key = 'low_cw'; s.steady = False; m = im.Meter(s, -3., 1e4)
+    for name, plugged, vol in (('open', 'nothing', 1.), ('load', 'resistor', 1.), ('short', 'guitar', 0.), ('full', 'guitar', 1.)):
+        s.plugged, s.volume, s.tone = plugged, vol, 1.; m.start(m.sweep); s.run(im.SECONDS[name]+1); m.feed(); m.finish(name, m.kept)
+    s.plugged, s.volume, s.tone = 'guitar', 1., 1.; m.start(m.live)
+    for v in np.r_[np.linspace(1, 0, 150), np.linspace(0, 1, 150)]: s.volume = v; s.run(.04)
+    m.feed(); m.finish('turn', m.kept)
+    if m.bleed is not None: bad.append(f'80 pF single coil mistaken for treble bleed {m.bleed}')
+    if abs(m.pot/250e3-1) > .03: bad.append(f'pot {m.pot/1e3:.1f} k, expected 250 k')
+    if abs((im.WINDING+m.inner)-80e-12) > 2e-11: bad.append(f'inside {(im.WINDING+m.inner)*1e12:.0f} pF, expected 80 pF')
+    return bad
+
 if __name__ == '__main__':
     given = [int(a) for a in sys.argv[1:] if a.isdigit()]; n, first = (given+[12, 0][len(given):])[:2]; t = time.time(); most, wrong = {}, 0
-    for name, bad in (('interface', device()), ('full up', tops()), ('probes', probes())): wrong += len(bad); print(f"{name}: {'BAD' if bad else 'ok'}", *bad, sep='\n    ' if bad else '')
+    for name, bad in (('interface', device()), ('full up', tops()), ('probes', probes()), ('low winding', low_winding())): wrong += len(bad); print(f"{name}: {'BAD' if bad else 'ok'}", *bad, sep='\n    ' if bad else '')
     with ProcessPoolExecutor(max(1, (os.cpu_count() or 2)//2)) as pool:
         for seed, bad, told, worst in pool.map(one, [(k, '-v' in sys.argv) for k in range(first, first+n)]):
             wrong += len(bad); print(f"guitar {seed}: {'BAD' if bad else 'ok'}", *bad, sep='\n    ' if bad else '')
