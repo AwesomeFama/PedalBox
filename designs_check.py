@@ -15,7 +15,8 @@ SECONDS = 2
 # settings to compare, on top of the starting positions
 TESTS = {'Argus': [{}, dict(Tone='Square', Gate=.5, Body=0, Sustain=1), dict(Tone='Sine', Input=.4, Sustain=.2, Body=1)],
          'Arkaim': [{}, {'Shift': '600 Hz', 'Notch': 1, 'Slope': .2, 'More': 1}, {'Shift': '710 Hz', 'Low cut': .6, 'Input': .5, 'More': .1}],
-         'Percolator': [{}, dict(Sound='Chord'), dict(Gain=.3, Tilt=.9, Mid=.1, Sub=.2), dict(Sound='Chord', Gain=.6, Tilt=.2, Mid=.8, Boost=.3, Level=.3)],
+         'Percolator': [{}, dict(Sound='Chord'), dict(Gain=.3, Tilt=.9, Mid=.1, Sub=.2), dict(Sound='Chord', Gain=.6, Tilt=.2, Mid=.8, Boost=.3, Level=.3),
+                        dict(Transistor='Silicon'), dict(Transistor='Silicon', Sound='Chord'), dict(Transistor='Silicon', Gain=.3, Tilt=.9, Mid=.1, Sub=.2)],
          'Hyper Fuzz': [{}, dict(Octave='Off', Gain=1, Blend=1), dict(Gain=.1, Blend=0, Treble=.9, Bass=.8)],
          'Muff-TS': [{}, {'Blend': 1, 'TS drive': 1, 'Sustain': .3, 'TS tone': .8}, {'Blend': 0, 'Sustain': 1, 'Tone': .2}, dict(Gate=.4), dict(Gate=1, Blend=0, Sustain=1), {'Gate mod': 'Off'}, {'Gate mod': 'Off', 'Gate': 1, 'Blend': 0, 'Sustain': 1}],
          'Clean Boost': [{}, dict(Level=1)]}
@@ -24,6 +25,7 @@ def settings(name, k):
     """Every control's position, 0 to 1 or the position's name."""
     d = DESIGNS[name]; s = {n.strip('"'): v for n, _, _, _, v in d['knobs']}
     if 'switch' in d: s[d['switch'][0].strip('"')] = d['switch'][3]
+    if 'swap' in d: s[d['swap'][0]] = d['swap'][3]
     assert set(k) <= set(s), k; return s | k
 
 # The engine and each design draw their own audio curve. The reference is turned to where its pot has the same resistance.
@@ -45,7 +47,7 @@ def deck(name, k):
         d = arkaim.circuit(board='Arkaim-Megalith-v1/build-r1', INPUT=back(slope)(s['Input']), CUT=slope(s['Low cut']), SLOPE=slope(s['Slope']), NOTCH=slope(s['Notch']), MORE=s['More'], OUTPUT=s['Output'], shift={'600 Hz': 22, '1060 Hz': 0, '710 Hz': 12}[s['Shift']], gain='typ')+arkaim.drive(src, 'buffer')
     elif name == 'Percolator':
         import simulate
-        d = simulate.deck(chord=s['Sound'] == 'Chord', GAIN=back(slope)(s['Gain']), VOLUME=slope(s['Volume']), TILT=s['Tilt'], MID=s['Mid'], BOOST=s['Boost'], SUB=s['Sub'], LEVEL=s['Level'])
+        d = simulate.deck(chord=s['Sound'] == 'Chord', GAIN=back(slope)(s['Gain']), VOLUME=slope(s['Volume']), TILT=s['Tilt'], MID=s['Mid'], BOOST=s['Boost'], SUB=s['Sub'], LEVEL=s['Level'], q1={'Germanium': '48.8/98uA', 'Silicon': 'Si 200'}[s['Transistor']])
         d = [' '.join({'OUT': 'VOL_W', 'TOUT': 'OUT'}.get(w, w) for w in l.split()).replace('V(OUT)', 'V(VOL_W)').replace('V(TOUT)', 'V(OUT)').replace('TNOM=25', 'TNOM=27') for l in d]+[f'Vs src 0 {src}', 'Rsrc src IN 1k', 'Rload OUT 0 1Meg']
     elif name == 'Hyper Fuzz':
         import simulate
@@ -80,7 +82,7 @@ def main(names):
     for (n, k), ref in zip(jobs, refs):
         d = DESIGNS[n]; what = ', '.join(f'{a} {b}' for a, b in k.items()) or 'starting positions'
         if isinstance(ref, str): print(f'{n:12s} {what}: ngspice failed: {ref}'); continue
-        q = {a: list(d['switch'][4]).index(b) if isinstance(b, str) else b for a, b in settings(n, k).items()}
+        q = {a: list(d['swap'][5] if a == d.get('swap', [None])[0] else d['switch'][4]).index(b) if isinstance(b, str) else b for a, b in settings(n, k).items()}
         runs = [check.play(folder(n)/'pedal.txt', u, f'design{os.getpid()}', **q) for _ in range(3)]; y, s = min(runs, key=lambda r: r[1]['load']); y0, took = ref;   # load: the run least disturbed by other programs
         loud = lambda v: 20*np.log10(np.std(v[SR//3:])+1e-12)
         r = dict(commit=marks((folder(n)/'pedal.txt').read_text(encoding='utf-8'))['commit'], esr=esr(y0, y), band=worst(y0, y), level=loud(y)-loud(u), load=s['load'], stuck=s['stuck'], iterations=s['iterations'], junctions=s['junctions'], ngspice_load=took/SECONDS)

@@ -18,6 +18,7 @@ L, M_, R_ = -20.32, 0, 20.32; TOP, LOW, IN_, LAMP = 38.1, 12.7, -10.16, -7.62   
 
 # A and C pots get the 15 % curve, 15A and 15C.
 # knobs: name, part in the design, x, y, start.   switch: name, x, y, start, {position: contacts that are closed, as part:pin pin}
+# swap: a second switch that puts another transistor in a socket: name, x, y, start, part, {position: (model, jumpers that are on)}
 DESIGNS = {
  'Argus': dict(rev='R1', source='Argus-v1/build-r1/netlist.csv', about='Two-transistor fuzz with a gate and three tones',
     knobs=[('Gate', 'GATE', L, TOP, 0), ('Sustain', 'SUSTAIN', M_, TOP, 0.763), ('Body', 'BODY', R_, TOP, 0.61), ('Output', 'OUTPUT', L, LOW, 0.39), ('Input', 'INPUT', R_, LOW, 1)],
@@ -33,10 +34,12 @@ DESIGNS = {
  'Percolator': dict(rev='R1', source='Percolator-v1/build-r1/netlist.csv', about='Harmonic Percolator with a riff and a chord sound', out='TOUT',
     knobs=[('Volume', 'VOLUME', L, TOP, 0.805), ('Gain', 'GAIN', R_, TOP, 1), ('Tilt', 'TILT', L, LOW, .5), ('Mid', 'MID', R_, LOW, .5), ('Boost', 'BOOST', L, IN_, .75), ('Sub', 'SUB', M_, IN_, 1), ('Level', 'LEVEL', R_, IN_, 1)],
     switch=('Sound', M_, 25.4, 'Riff', {'Riff': ('S1.1:23', 'S1.2:56', 'S1.3:89', 'S1.4:12 11'), 'Chord': ('S1.1:21', 'S1.2:54', 'S1.3:87', 'S1.4:10 11')}),
+    swap=('Transistor', M_, 45.5, 'Germanium', 'Q1', {'Germanium': ('germanium', ('JP1',)), 'Silicon': ('2N3906', ())}),
     models={'B5819W': 'D IS=3u N=1.05 RS=.1 CJO=110p M=.4', 'BC847C': 'NPN IS=18.2f BF=525 NF=.9932 VAF=82 IKF=.109 ISE=.29f NE=1.4 BR=8.3 RB=10 RC=1 CJE=12.4p CJC=3.35p TF=.49n TR=90n',
-            'zener': 'D IS=1f N=1 RS=10 CJO=40p', '1N34A': 'D IS=.2u N=1.3 RS=7 CJO=.5p VJ=.1 M=.27', '2N7002': 'NJF BETA=.075 VTO=-2.9 LAMBDA=.01 IS=1e-18', 'germanium': None},
+            'zener': 'D IS=1f N=1 RS=10 CJO=40p', '1N34A': 'D IS=.2u N=1.3 RS=7 CJO=.5p VJ=.1 M=.27', '2N7002': 'NJF BETA=.075 VTO=-2.9 LAMBDA=.01 IS=1e-18', 'germanium': None,
+            '2N3906': 'PNP IS=1.4f BF=200 VAF=19 IKF=80m RB=10 RC=2.5 CJE=8p CJC=9.7p TF=.18n TR=34n'},
     opamp=dict(gbw=2.2e6, low=.05, high=.05, ro=10, sections={'A': (3, 2, 1), 'B': (5, 6, 7), 'C': (10, 9, 8)}, supply=(4, 11), iq='4.4m'),
-    led=(0, 7.62), face=dict(title='PERCOLATOR', subtitle='RIFF  /  CHORD', background=['#b98a4e', '#3a2110'], ink='#fbf0d9', lever=['RIFF', 'CHORD'])),
+    led=(0, 7.62), face=dict(title='PERCOLATOR', subtitle='RIFF  /  CHORD', background=['#b98a4e', '#3a2110'], ink='#fbf0d9', lever=['RIFF', 'CHORD'], swap=['GERMANIUM', 'SILICON'])),
  'Hyper Fuzz': dict(rev='R1', source='Hyper-Fuzz-v1/build-r1/netlist.csv', about='Boss FZ-2 with a blend knob',
     knobs=[('Gain', 'GAIN', R_, LOW, 0.39), ('Blend', 'BLEND', R_, TOP, .5), ('Level', 'LEVEL', L, LOW, 0.657), ('Treble', 'TREBLE', M_, TOP, .5), ('Bass', 'BASS', L, TOP, .5)],      # places as on the board
     switch=('Octave', M_, LOW, 'On', {'On': ('OCTAVE:12',), 'Off': ()}),
@@ -68,12 +71,12 @@ def parts(d, text):
         for r in csv.DictReader(text.splitlines()):
             p = r['part']; n = {k: node(v) for k, v in (q.split('=') for q in r['pins'].split())}
             if r['block'] == 'bypass' or p.startswith('DC jack') or 'LED1_A' in n.values() or 'not fitted' in p: continue
-            kind = next(k for k, words in dict(R=('resistor',), C=('capacitor', 'electrolytic'), P=('pot', 'trimmer'), S=('switch', 'toggle'), Q=('Si NPN', 'Ge PNP'), M=('N-MOSFET',), U=('quad op-amp', 'dual op-amp'), D=('Schottky', 'zener', 'LED', 'Ge diode', 'Si diode')).items() if p.startswith(words))
+            kind = next(k for k, words in dict(R=('resistor',), C=('capacitor', 'electrolytic'), P=('pot', 'trimmer'), S=('switch', 'toggle', 'jumper'), Q=('Si NPN', 'Ge PNP', 'Ge or Si PNP'), M=('N-MOSFET',), U=('quad op-amp', 'dual op-amp'), D=('Schottky', 'zener', 'LED', 'Ge diode', 'Si diode')).items() if p.startswith(words))
             if kind == 'Q': n = [n[k] for k in 'CBE']
             elif kind == 'M': n = [n[k] for k in 'DGS']
             elif kind == 'D': n = [n[k] for k in 'AK']
             taper = p.split()[1][0] if kind == 'P' else ''
-            out.append((r['ref'], kind, (taper if taper in 'ABC' else 'B')+r['value'] if kind == 'P' else 'germanium' if p.startswith('Ge PNP') else 'zener' if p == 'zener' else r['value'], n))
+            out.append((r['ref'], kind, (taper if taper in 'ABC' else 'B')+r['value'] if kind == 'P' else 'germanium' if 'PNP' in p and p.startswith('Ge') else 'zener' if p == 'zener' else r['value'], n))
     else:
         for l in re.search(r'LINES = """\n(.*?)"""', text, re.S)[1].strip().splitlines():
             ref, v, foot, _, *n = l.split(); n = [node(q) for q in n]
@@ -87,10 +90,10 @@ def parts(d, text):
     return out
 
 def germanium():
-    """The Percolator's germanium transistor, fitted to hFE 44 and 7 uA of leakage as in its own simulation."""
+    """The Percolator's germanium transistor, the best one measured so far: a TG5S with hFE 48.8 and 98 uA of leakage."""
     f = HERE/'results/germanium.json'
     if not f.exists():
-        code = "import sys, json; sys.path.insert(0, sys.argv[1]); import models as m; print('@'+m.ge(*m.fit(*m.GE['44/7uA'])))"
+        code = "import sys, json; sys.path.insert(0, sys.argv[1]); import models as m; print('@'+m.ge(*m.fit(48.8, 98)))"
         r = subprocess.run([sys.executable, '-c', code, str(PCBSTUFF/'Percolator-References-v1')], capture_output=True, text=True, check=True, cwd=PCBSTUFF/'Percolator-References-v1').stdout.split('@')[1]
         f.write_text(json.dumps(re.search(r'PNP\((.*)\)', r)[1]))
     return 'PNP '+' '.join(q for q in json.loads(f.read_text()).split() if q.split('=')[0] not in ('EG', 'XTI', 'TNOM'))
@@ -107,6 +110,8 @@ def circuit(d, text):
     knob = {ref: name for name, ref, *_ in d['knobs']}; sw = d.get('switch')
     head = ['*       name        x mm   y mm   start', *(f'.knob   {n:10s} {x:7g} {y:6g}   {s:g}' for n, _, x, y, s in d['knobs'])]
     if sw: head.append(f'.switch {sw[0]:10s} {sw[1]:7g} {sw[2]:6g}   '+f'"{sw[3]}"  '+' '.join(f'"{q}"' for q in sw[4]))
+    swap = d.get('swap'); inserts = {swap[4]: swap} if swap else {}; jumpers = {j: [p for p, (_, js) in swap[5].items() if j in js] for _, js in swap[5].values() for j in js} if swap else {}
+    if swap: head.append(f'.switch {swap[0]:10s} {swap[1]:7g} {swap[2]:6g}   '+f'"{swap[3]}"  '+' '.join(f'"{q}"' for q in swap[5]))
     supply = next(n[0] for r, k, _, n in P.values() if k == 'D' and n[0] in ('V9', 'JACK9', 'BAT'))
     c += ['* The guitar side as a buffered pedal or an interface, a 9 V supply, and the next input', 'RSOURCE SRC IN 1k', f'VSUPPLY {supply} 0 9', f"RLOAD {d.get('out', 'OUT')} 0 1Meg", '']
     for ref, kind, v, n in P.values():
@@ -116,8 +121,12 @@ def circuit(d, text):
             a, b = n.values(); v = value(d.get('values', {}).get(ref, v)); c.append(f'{ref} {a} {b} {".001" if v == "0" else v}')
         elif kind == 'P': c.append(f"{'P_'+ref} {n['1']} {n['2']} {n['3']} {value(v[1:])} {'B' if v[0] == 'B' else '15'+v[0]} {knob[ref]}"); seen.add(ref)
         elif kind == 'S':
+            if ref in jumpers: c.append(f"S_{ref} {n['1']} {n['2']} {swap[0]} "+' '.join(f'"{p}"' for p in jumpers[ref]))
             if ref in d.get('closed', ()): c.append(f"{ref.replace('JP', 'R_JP')} {n['1']} {n['2']} .001")
         elif kind == 'D': c.append(f'{name} {n[0]} {n[1]} {model(v)}'); used.add(v)
+        elif ref in inserts:
+            for pos, (m, _) in swap[5].items(): c += [f'.only {swap[0]} "{pos}"', f'{name} {" ".join(n)} {model(m)}']; used.add(m)
+            c.append('.always')
         elif kind == 'Q': c.append(f'{name} {" ".join(n)} {model(v)}'); used.add(v)
         elif kind == 'M':
             c += [f'* {ref} {v}: a JFET with 5 V in its gate follows the same curve as the MOSFET', f'J_{ref} {n[0]} {ref}_G {n[2]} {model(v)}', f'V_{ref} {n[1]} {ref}_G 5', f'C_{ref}GS {n[1]} {n[2]} 25p', f'C_{ref}GD {n[1]} {n[0]} 12p']; used.add(v)
@@ -134,7 +143,7 @@ def circuit(d, text):
             ref, pins = q.split(':'); a, b = pins.split() if ' ' in pins else pins; n = P[ref][3]
             if len(pins) == 4: a, b = pins[:2], pins[2:]                       # two-digit pins
             if 'NC' not in (n[a], n[b]): c.append(f'S{i} {n[a]} {n[b]} {sw[0]} '+' '.join(f'"{p}"' for p in pos))
-        assert {p[0] for p in P.values() if p[1] == 'S'}-set(d.get('open', ()))-set(d.get('closed', ())) == {q.split(':')[0] for q in at}
+        assert {p[0] for p in P.values() if p[1] == 'S'}-set(d.get('open', ()))-set(d.get('closed', ()))-set(jumpers) == {q.split(':')[0] for q in at}
     c += ['']+[f'.model {model(k)} {m or germanium()}' for k, m in d['models'].items() if k in used]; assert used == set(d['models']), used
     o = d.get('opamp', {}); many = o if 'gbw' not in o else {'opamp': o}      # one op-amp for all of the design, or one for each part name
     return head, c+[l for n, q in many.items() for l in amplifier(q, n)]+(['.model opamp_limit D IS=1e-14 N=1'] if o else [])
@@ -173,11 +182,12 @@ def status(names):
     return list(dict.fromkeys(behind))
 
 def faceplate(name):
-    d = DESIGNS[name]; f = d['face']; inside = lambda y: y == IN_; label = lambda q: q.strip('"').upper(); ks = sorted(d['knobs'], key=lambda k: (-k[3], k[2])); sw = d.get('switch')      # Faceplate Maker numbers them in reading order
+    d = DESIGNS[name]; f = d['face']; inside = lambda y: y == IN_; label = lambda q: q.strip('"').upper(); ks = sorted(d['knobs'], key=lambda k: (-k[3], k[2])); sw, swap = d.get('switch'), d.get('swap')      # Faceplate Maker numbers them in reading order
     layout = dict(pots=[[x, y] for _, _, x, y, _ in ks], led=list(d.get('led', (0, LAMP))))
     labels = {f'K{i}': label(n)+('\n(INSIDE)' if inside(y) else '') for i, (n, _, _, y, _) in enumerate(ks, 1)}
-    at = [k[2:4] for k in ks]+([sw[1:3]] if sw else []); apart = min([30]+[math.dist(a, b) for i, a in enumerate(at) for b in at[:i]])       # knob size as in the plugin's window
-    if sw: layout['toggles'] = [[sw[1], sw[2]]]; labels['T1'] = f['lever']
+    at = [k[2:4] for k in ks]+([sw[1:3]] if sw else [])+([swap[1:3]] if swap else []); apart = min([30]+[math.dist(a, b) for i, a in enumerate(at) for b in at[:i]])       # knob size as in the plugin's window
+    levers = sorted([(q[1:3], f[k]) for q, k in ((sw, 'lever'), (swap, 'swap')) if q], key=lambda t: (-t[0][1], t[0][0]))
+    if levers: layout['toggles'] = [list(xy) for xy, _ in levers]; labels |= {f'T{i}': l for i, (_, l) in enumerate(levers, 1)}
     return dict(name=f"{name} {d['rev']}".replace(' ', '-'), enclosure='125B', layout=layout, knob_d=round(min(max(.74*apart, 9), 19), 1), notes='For the plugin, made by designs.py. Knobs marked INSIDE are trimmers on the board.', labels=labels,
                 front=dict(title=f['title'], subtitle=f"{f['subtitle']}   {d['rev']}", background=dict(gradient=f['background'], direction='vertical'), grain=6, label_color=f['ink'], title_color=f['ink'], subtitle_color=f['ink'], shadow=f['ink'][1] in 'ef' and name != 'Clean Boost'))
 
