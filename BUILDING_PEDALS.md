@@ -135,7 +135,7 @@ Instead of copy-pasting `.model` and `.subckt` blocks into every pedal, put `.in
 | `.include "diodes"` | `1N4148`, `1N914`, `1N4001`, `1N34A`, `1N5817`, `BAT41`, `redLED`/`greenLED`/`blueLED`, `opamp_limit` |
 | `.include "bjts"` | `2N3904`, `2N3906`, `2N5088`, `2N5089`, `2N2222A`, `BC547A`, `BC549C`, `2SC1815`, `MPSA18`, `AC128`, `AC176`, `GE_Q1`/`GE_Q2`, `NKT275_1`/`NKT275_2` |
 | `.include "fets"` | `J201`, `2N5457`, `J113`, `2SK30AY`, `2SK117GR`, `2SK184`, `BS170`, `2N7000`, `CMOSN`, `CMOSP` |
-| `.include "opamps"` | Lightweight 2-diode models (`plus minus out vcc vee`): `TL071`, `TL072`, `TL074`, `TL082`, `TL051`, `TL022`, `JRC4558`, `NJM4558`, `RC4558`, `NE5532`, `LM308`, `LM741`, `UA741`, `LF356`, `MC33172`, `OP07`, `OPA2134`, `OPAMP2` |
+| `.include "opamps"` | Lightweight 2-diode models (`plus minus out vcc vee`; `LM308` has 2 more diodes for its slew rate): `TL071`, `TL072`, `TL074`, `TL082`, `TL051`, `TL022`, `JRC4558`, `NJM4558`, `RC4558`, `NE5532`, `LM308`, `LM741`, `UA741`, `LF356`, `MC33172`, `OP07`, `OPA2134`, `OPAMP2` |
 | `.include "tubes"` | `12AX7`/`ECC83`, `12AT7`/`ECC81`, `12AU7`/`ECC82`, `12BH7`, `6SL7`, `EL34`, `EL84`, `6L6`, `5881`, `6V6`, `KT66`, `KT77`, `6550` (plus `*PAIR` variants) |
 | `.include "special"` | `VTL5C3`, `BULB`, `LM13700`, `MN3005`, `MN3007`, `MN3207`, `PT2399`, `SPRING4AB`, `CD4093`, `CD4017`, `CD4024_Q1`/`Q2`, `CD4046_VCO`/`PHASE`, `IRON_LARGE`/`SMALL` |
 | `.include "speakers-8"` / `"speakers-16"` | Full 10-option reactive speaker load menu (`Speaker` button) wired to node `OUT` |

@@ -41,7 +41,7 @@ OPAMP_SPECS = {
     "njm4558": (1.8, 1.8, "5.305e-11", "0.01",     "NJM4558 / JRC4558, ~3 MHz"),
     "rc4558":  (1.6, 1.6, "5.305e-11", "0.01",     "RC4558, ~3 MHz"),
     "ne5532":  (2.1, 2.1, "1.592e-11", "0.01",     "NE5532, ~10 MHz"),
-    "lm308":   (2.0, 2.0, "1.592e-10", "0.01",     "LM308, ~1 MHz"),
+    "lm308":   (1.02, 1.03, "3e-11", "0.004",      "LM308, ~0.48 MHz, slew rate 0.2 V/us up and 0.29 V/us down"),
     "lm741":   (2.2, 1.9, "1.592e-10", "0.01333",  "LM741 / uA741, ~1 MHz"),
     "ua741":   (2.2, 1.9, "1.592e-10", "0.01333",  "uA741 / LM741, ~1 MHz"),
     "lf356":   (2.6, 2.6, "3.183e-11", "0.01",     "LF356 JFET op-amp, ~5 MHz"),
@@ -50,6 +50,26 @@ OPAMP_SPECS = {
     "opa2134": (1.5, 1.5, "1.989e-11", "0.01",     "OPA2134, ~8 MHz"),
     "opamp2":  (1.8, 1.8, "5.305e-11", "0.01",     "Generic 3 MHz op-amp"),
 }
+
+# The LM308 is slow enough to hear, so it has an input pair with a limited current.
+LM308_LINES = [
+    "Rin plus minus 4e7",
+    "Itail 0 tail 1.47e-05",
+    "Epair p 0 plus minus 1",
+    "Dp tail p opamp_pair",
+    "Dn tail n opamp_pair",
+    "Vn n 0 -0.01458",
+    "Fpair 0 stage Vn 1",
+    "Irest stage 0 8.7e-06",
+    "Rstage stage 0 3.316e9",
+    "Cstage stage 0 3e-11",
+    "Vhigh vcc top 1.02",
+    "Dhigh stage top opamp_limit",
+    "Vlow bottom vee 1.03",
+    "Dlow bottom stage opamp_limit",
+    "Gout 0 out stage out 0.004",
+    ".ends",
+]
 
 PB_TRIODES = {"12ax7", "ecc83", "12at7", "ecc81", "12au7", "ecc82", "12bh7", "6sl7"}
 PB_PENTODES = {"el34", "el34pair", "el84", "el84pair", "6l6", "6l6pair", "5881", "6v6", "6v6pair", "kt66", "kt77", "6550", "6k6"}
@@ -189,6 +209,13 @@ def eval_braced(expr: str, params: dict) -> str:
 def make_opamp_subckt(name: str, ltspice_pins: bool) -> str:
     hi, lo, cg, go, note = OPAMP_SPECS[name.lower()]
     pins = "plus minus vcc vee out" if ltspice_pins else "plus minus out vcc vee"
+    if name.lower() == "lm308":
+        return "\n".join([
+            f"* {note} (Pedal Box model; pin order: {pins})",
+            f".subckt {name} {pins}",
+            *LM308_LINES,
+            ".model opamp_pair D IS=1e-15 N=1.517",
+        ])
     return "\n".join([
         f"* {note} (Pedal Box lightweight 2-diode model; pin order: {pins})",
         f".subckt {name} {pins}",

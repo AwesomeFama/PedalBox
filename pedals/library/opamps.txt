@@ -1,8 +1,9 @@
 * Pedal Box shared lightweight 2-diode op-amp models.
 * Standard Pedal Box pin order: (plus minus out vcc vee)
-* Each op-amp uses only 2 junctions (fast real-time solving).
+* Each op-amp uses only 2 junctions (fast real-time solving); the LM308 has 2 more for its slew rate.
 
 .model opamp_limit D IS=1e-14 N=1
+.model opamp_pair D IS=1e-15 N=1.517
 
 * TL07x / TL082 JFET op-amps (~2.5 MHz, ~2.1 V headroom, 100 ohm out)
 .subckt TL071 plus minus out vcc vee
@@ -98,17 +99,25 @@ Dlow bottom stage opamp_limit
 Gout 0 out stage out 0.01
 .ends
 
-* LM308 (~1 MHz)
+* LM308 with 30 pF compensation, from its data sheet: 0.48 MHz, slew rate 0.20 V/us up and 0.29 V/us down,
+* 250 ohm out, stops 0.5 V from the rails. Dp and Dn are the input pair: they share Itail, so the current
+* into Cstage, and with it the slew rate, has a limit. Vn balances their unequal halves.
 .subckt LM308 plus minus out vcc vee
-Rin plus minus 1e9
-Ggain 0 stage plus minus 1m
-Rgain stage 0 1e8
-Cgain stage 0 1.592e-10
-Vhigh vcc top 2.0
+Rin plus minus 4e7
+Itail 0 tail 1.47e-05
+Epair p 0 plus minus 1
+Dp tail p opamp_pair
+Dn tail n opamp_pair
+Vn n 0 -0.01458
+Fpair 0 stage Vn 1
+Irest stage 0 8.7e-06
+Rstage stage 0 3.316e9
+Cstage stage 0 3e-11
+Vhigh vcc top 1.02
 Dhigh stage top opamp_limit
-Vlow bottom vee 2.0
+Vlow bottom vee 1.03
 Dlow bottom stage opamp_limit
-Gout 0 out stage out 0.01
+Gout 0 out stage out 0.004
 .ends
 
 * LM741 / uA741 (~1 MHz, 75 ohm out)
