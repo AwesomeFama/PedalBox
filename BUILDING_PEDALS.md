@@ -3,32 +3,41 @@
 If you already know how to draw and simulate a circuit in **LTspice** (or ngspice/KiCad), you can build working Pedal Box models by hand — **no C++ and no plugin rebuild required**. Drop a `pedal.txt` into a folder inside `pedals/`, click the pedal name in the plugin, and play it immediately.
 
 This guide covers:
-1. [10-minute workflow from LTspice](#1-10-minute-workflow-from-ltspice)
+1. [Fastest start: scaffold or open an LTspice template](#1-fastest-start-scaffold-or-open-an-ltspice-template)
 2. [LTspice → Pedal Box translation cheat sheet](#2-ltspice--pedal-box-translation-cheat-sheet)
 3. [Complete annotated example](#3-complete-annotated-example)
-4. [Copy-paste verified parts library](#4-copy-paste-verified-parts-library)
-5. [Testing, auditioning, and comparing against LTspice](#5-testing-auditioning-and-comparing-against-ltspice)
+4. [Shared parts library (`.include`)](#4-shared-parts-library-include)
+5. [Testing, auditioning, and exporting back to LTspice](#5-testing-auditioning-and-exporting-back-to-ltspice)
 6. [Troubleshooting common errors](#6-troubleshooting-common-errors)
 
 For CPU performance tips on big multi-stage amps, see [OPTIMIZATION.md](OPTIMIZATION.md).
 
 ---
 
-## 1. 10-Minute Workflow from LTspice
+## 1. Fastest Start: Scaffold or Open an LTspice Template
 
-1. **Draw & verify your circuit in LTspice** as usual (check `.op` DC bias voltages and a quick `.tran` sine wave so you know the schematic itself works).
-2. **Export the netlist**: in LTspice choose **View → SPICE Netlist**, then right-click → **Save As** (e.g. `my_drive.net`).
-3. **Convert to a starter `pedal.txt`**:
+### Option A — Start from a template in LTspice (`ltspice/` kit)
+1. **Open a starter schematic in LTspice**: copy [ltspice/pedal_9v_template.asc](ltspice/pedal_9v_template.asc) (9 V overdrive) or [ltspice/amp_tube_template.asc](ltspice/amp_tube_template.asc) (300 V tube preamp). Keep it in `ltspice/` (or copy `pedalbox.lib` and `pb_*.asy` beside it).
+   - Use the bundled symbols (`pb_pot`, `pb_switch`, `pb_opamp`, `pb_triode`, `pb_pentode`) and `pedalbox.lib` models so LTspice and Pedal Box match out of the box.
+   - Name each `pb_pot` instance after the knob you want (e.g. `Drive`, `Tone`, `Level`) and optionally add schematic comment lines like `; .pedal "My Drive"` or `; .volts 5 80`.
+2. **Convert & live-watch as you edit**:
    ```bash
-   python tools/import_ltspice.py my_drive.net -o "pedals/Boosts and overdrives/My Drive/pedal.txt" --name "My Drive"
+   python tools/import_ltspice.py ltspice/my_drive.asc -o "pedals/Boosts and overdrives/My Drive/pedal.txt" --watch --check
    ```
-   The converter strips LTspice-only directives (`.tran`, `.op`, `.backanno`, `.lib`), expands `.param` constants and inline `Rser`/`Rpar`, converts `µ` → `u` and `SINE` → `SIN`, swaps common op-amp names (`TL072`, `JRC4558`, `NE5532`, `LM308`, `LM741`) for Pedal Box's fast 2-diode op-amp model, lays out `.knob` coordinates automatically, and prints line-numbered warnings for anything that needs manual attention (such as `B`-sources or tube subcircuits).
-4. **Replace any two-resistor pots with `P` lines** and review any warnings from step 3.
-5. **Validate DC bias, stability, level, and CPU** (build `out/render.exe` once with `python build.py render`):
-   ```bash
-   python tools/test_pedal.py "pedals/Boosts and overdrives/My Drive/pedal.txt" --op
-   ```
-6. **Play it in your DAW**: pick **My Drive** from the Pedal Box menu. While tweaking `pedal.txt`, click the pedal name at the top → **Read this pedal's file again** to hot-reload your changes without leaving the DAW.
+   - When LTspice is installed, passing `.asc` runs `LTspice -netlist` automatically (otherwise export *View → SPICE Netlist* as `.net`, or pass a KiCad `.cir` netlist).
+   - Every time you hit **Ctrl+S** in LTspice, `pedal.txt` is regenerated using `.include "parts"` and auto-placed controls, and `test_pedal.py` checks DC bias and stability.
+3. **Play live in your DAW**: pick **My Drive** from the Pedal Box menu and turn on **Advanced → Auto-reload when pedal file changes** (or click the reload bar at the bottom) to hear every schematic save immediately.
+
+### Option B — Scaffold a hand-written `pedal.txt` in one command
+```bash
+python tools/new_pedal.py "My Drive" --template overdrive
+# Other templates: fuzz, jfet, tube-amp, blank (run --list to see categories)
+# Add --ltspice to also create a matching starter .asc in ltspice/
+```
+Then validate DC bias, stability, level, and CPU (build `out/render.exe` once with `python build.py render`):
+```bash
+python tools/test_pedal.py "pedals/Boosts and overdrives/My Drive/pedal.txt" --op
+```
 
 ---
 
@@ -39,11 +48,11 @@ For CPU performance tips on big multi-stage amps, see [OPTIMIZATION.md](OPTIMIZA
 | **Audio input** | `V1 in 0 SINE(0 0.5 440)` | Delete `V1`; add `.in SRC` and `RSOURCE SRC in 1k` |
 | **Audio output** | Probe node `out` | Add `.out out` and `RLOAD out 0 1Meg` |
 | **Full-scale volts** | Raw volts in waveform viewer | Default ±5 V; for loud amps add `.volts 5 80` (5 V in, 80 V out = 0 dBFS) |
-| **Potentiometer** | Two resistors `{R*k}` and `{R*(1-k)}` or `.subckt pot` | `.knob Drive -20 20 0.5` and `P1 low wiper high 100k 15A Drive` *(pin order: **low wiper high**!)* |
-| **Pot tapers** | Manual formula | `B` (linear), `15A` (standard audio log), `15C` (reverse log), `A`/`C` (smooth 12% log) |
-| **Switches** | Manual jumper or `S` VSWITCH | `.switch Clip 20 20 "Si" "Si" "LED"` + `S1 a b Clip "Si"` or `.only Clip "LED"` … `.always` |
-| **Op-amps** | 30-transistor vendor `.subckt` | Lightweight 2-diode `.subckt` (see [Section 4](#op-amps-lightweight-2-diode-models)) |
-| **Vacuum tubes** | Koren `.subckt` using `B`-sources | Built-in `U` / `T` parts + `.model ... DZTRIODE` / `TRIODE` / `PENTODE` |
+| **Potentiometer** | `pb_pot.asy` (`PB_POT_15A`, etc.) or two resistors | `.knob Drive 0.5` *(or `.knob Drive -20 20 0.5`)* and `P1 low wiper high 100k 15A Drive` *(pin order: **low wiper high**!)* |
+| **Pot tapers** | Manual formula or `PB_POT_*` | `B` (linear), `15A` (standard audio log), `15C` (reverse log), `A`/`C` (smooth 12% log) |
+| **Switches** | `pb_switch.asy` (`PB_SW`) or jumper | `.switch Clip "Si" "Si" "LED"` *(coordinates optional)* + `S1 a b Clip "Si"` or `.only Clip "LED"` … `.always` |
+| **Op-amps** | `pb_opamp.asy` or `opamp2.asy` (`import_ltspice.py` reorders pins) | `.include "opamps"` (or `"parts"`) — lightweight 2-diode models |
+| **Vacuum tubes** | `pb_triode.asy` / `pb_pentode.asy` | `.include "tubes"` (or `"parts"`) + native `U` / `T` parts |
 | **Behavioral `B`-sources** | `B1 out 0 V=tanh(V(in))` | **Not supported** — use `E`/`G`/`F`, diodes, transistors, or built-in tube/OTA/logic models |
 | **MOSFET models** | `VDMOS` / `LEVEL=3` / `BSIM` | Only SPICE **`LEVEL=1`** (`NMOS` / `PMOS`) |
 | **Inline `Rser`/`Rpar`** | `L1 a b 500m Rser=40` | Separate `R` in series/parallel (`import_ltspice.py` expands these automatically) |
@@ -64,23 +73,21 @@ Each nonlinear part counts toward the 48-junction per-stage limit:
 
 ## 3. Complete Annotated Example
 
-Here is a complete, ready-to-play soft-clipping overdrive pedal (similar to a minimal Tube Screamer) showing every section of a `pedal.txt`:
+With `.include "parts"` and optional control coordinates, a complete, ready-to-play soft-clipping overdrive fits in ~35 lines:
 
 ```spice
 * Simple soft-clipping overdrive example
 .pedal "Simple Overdrive"
 .version 1
 .about "Hand-built 9 V soft-clipping overdrive"
-.size 56 111
-.led 0 -13
-.foot 0 -40
+.include "parts"
 .in SRC
 .out OUT
 
-*       name     x mm   y mm  start (0..1)
-.knob   Drive   -16     32    0.5
-.knob   Tone      0     10    0.5
-.knob   Level    16     32    0.5
+* Coordinates are optional — Pedal Box auto-places controls cleanly
+.knob Drive 0.5
+.knob Tone  0.5
+.knob Level 0.5
 
 * Supply (+9 V) and half-supply bias (+4.5 V)
 V9   VCC  0    9
@@ -97,7 +104,7 @@ R1   G1   VB    510k
 X1   G1   M1    CLIP  VCC  0  JRC4558
 R2   M1   F1    4.7k
 C2   F1   0     47n
-PDRV M1   CLIP  CLIP  500k 15A Drive   ; rheostat: low=M1, wiper=high=CLIP (50k min via R3)
+PDRV M1   CLIP  CLIP  500k 15A Drive   ; rheostat: low=M1, wiper=high=CLIP (51k min via R3)
 R3   M1   CLIP  51k
 C3   M1   CLIP  51p
 D1   M1   CLIP  1N4148
@@ -110,22 +117,6 @@ PTONE T1  TW    CLIP  20k  B   Tone
 C5   TW   L1    1u
 PLVL 0    OUT   L1    100k 15A Level
 RLOAD OUT 0     1Meg
-
-* Lightweight 2-diode op-amp (pin order: plus minus out vcc vee)
-.subckt JRC4558 plus minus out vcc vee
-Rin plus minus 1e9
-Ggain 0 stage plus minus 1m
-Rgain stage 0 1e8
-Cgain stage 0 5.305e-11
-Vhigh vcc top 1.8
-Dhigh stage top opamp_limit
-Vlow bottom vee 1.8
-Dlow bottom stage opamp_limit
-Gout 0 out stage out 0.01
-.ends
-
-.model opamp_limit D IS=1e-14 N=1
-.model 1N4148 D IS=2.52n N=1.752 RS=.568 CJO=4p M=.4 TT=20n
 ```
 
 > **Note on pot wiring (`P name low wiper high value taper Control`)**:
@@ -134,96 +125,26 @@ Gout 0 out stage out 0.01
 
 ---
 
-## 4. Copy-Paste Verified Parts Library
+## 4. Shared Parts Library (`.include`)
 
-All models below are taken directly from verified circuits in `pedals/`.
+Instead of copy-pasting `.model` and `.subckt` blocks into every pedal, put `.include "parts"` (or pick specific files) near the top of your `pedal.txt`. Pedal Box resolves library files from [`pedals/library/`](pedals/library/) and inlines them on load so saved DAW projects stay 100% self-contained. Any `.model` or `.subckt` defined *below* `.include` overrides the library version.
 
-### Diodes
-```spice
-.model 1N4148 D IS=2.52n N=1.752 RS=.568 CJO=4p M=.4 TT=20n
-.model 1N34A  D IS=.2u N=1.3 RS=7 CJO=.5p VJ=.1 M=.27          ; germanium
-.model 1N5817 D IS=3.2u N=1.04 RS=.05 CJO=190p                 ; Schottky
-.model redLED D IS=1.5e-19 N=1.84 RS=3 CJO=30p                 ; red LED clipper (~1.7 V)
-```
+| Directive | What it provides |
+|---|---|
+| `.include "parts"` | Includes all six device libraries below |
+| `.include "diodes"` | `1N4148`, `1N914`, `1N4001`, `1N34A`, `1N5817`, `BAT41`, `redLED`/`greenLED`/`blueLED`, `opamp_limit` |
+| `.include "bjts"` | `2N3904`, `2N3906`, `2N5088`, `2N5089`, `2N2222A`, `BC547A`, `BC549C`, `2SC1815`, `MPSA18`, `AC128`, `AC176`, `GE_Q1`/`GE_Q2`, `NKT275_1`/`NKT275_2` |
+| `.include "fets"` | `J201`, `2N5457`, `J113`, `2SK30AY`, `2SK117GR`, `2SK184`, `BS170`, `2N7000`, `CMOSN`, `CMOSP` |
+| `.include "opamps"` | Lightweight 2-diode models (`plus minus out vcc vee`): `TL071`, `TL072`, `TL074`, `TL082`, `TL051`, `TL022`, `JRC4558`, `NJM4558`, `RC4558`, `NE5532`, `LM308`, `LM741`, `UA741`, `LF356`, `MC33172`, `OP07`, `OPA2134`, `OPAMP2` |
+| `.include "tubes"` | `12AX7`/`ECC83`, `12AT7`/`ECC81`, `12AU7`/`ECC82`, `12BH7`, `6SL7`, `EL34`, `EL84`, `6L6`, `5881`, `6V6`, `KT66`, `KT77`, `6550` (plus `*PAIR` variants) |
+| `.include "special"` | `VTL5C3`, `BULB`, `LM13700`, `MN3005`, `MN3007`, `MN3207`, `PT2399`, `SPRING4AB`, `CD4093`, `CD4017`, `CD4024_Q1`/`Q2`, `CD4046_VCO`/`PHASE`, `IRON_LARGE`/`SMALL` |
+| `.include "speakers-8"` / `"speakers-16"` | Full 10-option reactive speaker load menu (`Speaker` button) wired to node `OUT` |
 
-### BJTs (`Q name collector base emitter model`)
-```spice
-.model 2N3904 NPN IS=6.734f VAF=74.03 BF=416.4 NE=1.259 ISE=6.734f IKF=66.78m BR=.7371 NC=2 RC=1 CJC=3.638p MJC=.3085 VJC=.75 CJE=4.493p MJE=.2593 VJE=.75 TR=239.5n TF=301.2p RB=10
-.model 2N3906 PNP IS=1.4f BF=200 VAF=19 IKF=80m RB=10 RC=2.5 CJE=8p CJC=9.7p TF=.18n TR=34n
-.model 2N5088 NPN IS=5.9e-15 BF=1120 VAF=62 IKF=15m ISE=5.9e-15 NE=1.39 RB=10 RC=1.6 CJE=5p CJC=4p TF=.82n TR=5n
-.model 2N5089 NPN IS=5.911f VAF=62.37 BF=1122 NE=1.394 ISE=5.911f IKF=14.92m BR=1.262 NC=2 RC=1.61 CJC=4.017p MJC=.3174 VJC=.75 CJE=4.973p MJE=.4146 VJE=.75 TR=4.673n TF=821.7p RB=10
-.model BC549C NPN IS=1.822E-14 BF=600 NF=.9932 ISE=2.894E-16 NE=1.4 IKF=.1357 VAF=82 NR=.9931 ISC=1.784E-14 NC=1.4 BR=10.04 IKR=.105 VAR=17 RB=10 RE=.649 RC=.7014 CJE=1.244E-11 VJE=.7579 MJE=.3656 TF=4.908E-10 CJC=3.347E-12 VJC=.5463 MJC=.391
-```
-
-### JFETs (`J name drain gate source model`) & MOSFETs (`M name drain gate source bulk model`)
-```spice
-.model J201    NJF VTO=-.67 BETA=1m LAMBDA=5m IS=30f CGS=4p CGD=4p RD=5 RS=5
-.model 2N5457  NJF VTO=-1.372 BETA=1.125m LAMBDA=2.3m IS=1e-14 CGS=3p CGD=6p PB=1
-.model BS170   NMOS LEVEL=1 VTO=1.824 KP=0.1233 IS=1e-15
-.model 2N7000  NMOS LEVEL=1 VTO=1.96 KP=0.109 IS=8e-14
-```
-
-### Op-Amps (Lightweight 2-Diode Models)
-> **Watch the pin order!**
-> - Pedal Box convention: `.subckt TL072 plus minus out vcc vee`
-> - LTspice `opamp2.asy` symbol: `.subckt TL072 plus minus vcc vee out`
->
-> `tools/import_ltspice.py` defaults to LTspice's `opamp2` pin order automatically.
-
-```spice
-* TL072 (2.5 MHz, stops ~2.1 V from rails, 100 ohm output)
-.subckt TL072 plus minus out vcc vee
-Rin plus minus 1e9
-Ggain 0 stage plus minus 1m
-Rgain stage 0 1e8
-Cgain stage 0 6.366e-11
-Vhigh vcc top 2.1
-Dhigh stage top opamp_limit
-Vlow bottom vee 2.1
-Dlow bottom stage opamp_limit
-Gout 0 out stage out 0.01
-.ends
-.model opamp_limit D IS=1e-14 N=1
-```
-To make other op-amps, just adjust `Vhigh`/`Vlow` (headroom) and `Cgain` (`Cgain = 1e-3 / (2*pi*GBW)`):
-- **JRC4558 / NJM4558** (~3 MHz): `Vhigh=1.8`, `Vlow=1.8`, `Cgain=5.305e-11`
-- **NE5532** (~10 MHz): `Vhigh=2.1`, `Vlow=2.1`, `Cgain=1.592e-11`
-- **LM308** (~1 MHz): `Vhigh=2.0`, `Vlow=2.0`, `Cgain=1.592e-10`
-- **LM741** (~1 MHz): `Vhigh=2.2`, `Vlow=1.9`, `Cgain=1.592e-10`, `Gout=0.01333`
-
-### Vacuum Tubes (`U name plate grid cathode model` or `U name plate grid screen cathode model`)
-```spice
-* 12AX7 / ECC83 (Dempwolf & Zoelzer DAFx-11; add CGP 1.7p, CGK 1.6p externally if needed)
-.model ecc83 DZTRIODE(G=2.242e-3 MU=1.032e2 GAMMA=1.26e0 C=3.4e0 GG=6.177e-4 XI=1.314e0 CG=9.901e0 IG0=8.025e-8)
-
-* 12AT7 / ECC81 (Koren triode)
-.model ecc81 TRIODE(MU=71.9 EX=1.1 KG1=344.4 KP=267.7 KVB=1684)
-
-* Power pentodes (with Reefman screen-current redistribution VS1/VS2)
-.model el34 PENTODE(MU=11.55 EX=1.35 KG1=650.2 KG2=1420 KP=51.85 KVB=25.4 VS1=8 RGK=1e3 VG=1 KN=1)
-.model 6l6  PENTODE(MU=10.4 EX=1.248 KG1=785.1 KG2=4355 KP=37.12 KVB=35.19 VS1=4.4 RGK=1e3 VG=1 KN=1)
-.model 6v6  PENTODE(MU=9.285 EX=1.395 KG1=2720 KG2=11000 KP=55.22 KVB=29.79 VS1=74 VS2=25 RGK=1e3 VG=1 KN=1)
-.model el84 PENTODE(MU=19.56 EX=1.35 KG1=593 KG2=1750 KP=131.34 KVB=17.5 VS1=8 VS2=14 RGK=1e3 VG=1 KN=1)
-```
-
-### Native Spring Reverb Tank & Reactive Speaker Load
-```spice
-* Native 100-section SIMD spring reverb tank (A name out+ out- in+ in- model)
-ATANK ret 0 drv 0 spring4ab
-.model spring4ab SPRING T1=33m T2=41m DECAY=2.8 FC=4300 CHIRPS=100 A=.75 DAMP=10.6k RIPPLE=.12 HIGH=.008 GAIN=.116
-
-* Reactive 8-ohm 12" guitar speaker load (resonance ~95 Hz, 6.7 ohm voice coil)
-RSP1 spk spa 6.7
-LSP1 spa spb 600u
-RSP2 spa spb 24
-RSP3 spb 0 35
-LSP2 spb 0 15m
-CSP1 spb 0 187u
-```
+*(You can also `.include "local_file.txt"` for files in the same folder as your `pedal.txt`.)*
 
 ---
 
-## 5. Testing, Auditioning, and Comparing Against LTspice
+## 5. Testing, Auditioning, and Exporting Back to LTspice
 
 Build the CLI runner once (only needed once, not when editing `pedal.txt` files):
 ```bash
@@ -250,6 +171,13 @@ python tools/test_pedal.py my_pedal/pedal.txt Drive=1 Tone=0.7 --pickup humbucke
    python tools/test_pedal.py my_pedal/pedal.txt --wav dry.wav wet.wav --compare ltspice_out.wav
    ```
    This writes a 32-bit float `wet.wav` you can listen to and prints waveform **ESR (%)**, RMS level difference (dB), and **worst 1/3-octave band difference (dB)** against LTspice.
+
+### Open any existing Pedal Box model in LTspice
+To inspect an existing pedal or amp in LTspice (for `.ac` Bode plots, `.op` bias checks, or waveform probing):
+```bash
+python tools/export_ltspice.py "pedals/Boosts and overdrives/TS9/pedal.txt" Drive=0.8 Tone=0.6 --ac -o ts9.cir
+```
+Open `ts9.cir` directly in LTspice and click **Run**. You can also pass `--wav-in dry.wav --wav-out ltspice_out.wav` to generate a reference WAV for `test_pedal.py --compare`.
 
 ---
 

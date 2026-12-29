@@ -9,10 +9,10 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `.pedal "Name"` `.version 1` `.about "Text"` | shown in the window |
 | `.face face.png 56 111` | picture, width and height |
 | `.size 119 94` | width and height without a picture |
-| `.knob Name x y start` | start is 0 to 1 |
-| `.switch Name x y "start" "pos 1" "pos 2"` | two or more positions |
-| `.menu Speaker x y Load Cabinet` | a button that opens these switches as a menu, with a sub-menu for each. They get no levers of their own, so the place in their `.switch` lines does not count. A sub-menu is grey while nothing in use depends on its switch |
-| `.dip Name x y "Off"` | one lever of a DIP switch, with the positions `"Off"` and `"On"`. Levers 2.54 mm apart make a block |
+| `.knob Name [x y] [start]` | start is 0 to 1 (default 0.5); omit `x y` to auto-place on the face |
+| `.switch Name [x y] "start" "pos 1" "pos 2"` | two or more positions; omit `x y` to auto-place |
+| `.menu Speaker [x y] Load Cabinet` | a button that opens these switches as a menu, with a sub-menu for each. They get no levers of their own, so the place in their `.switch` lines does not count. A sub-menu is grey while nothing in use depends on its switch |
+| `.dip Name [x y] ["Off"]` | one lever of a DIP switch, with the positions `"Off"` and `"On"`. Levers 2.54 mm apart make a block; omit `x y` to auto-place |
 | `.led x y` `.foot x y` | light and footswitch |
 | `.volts 5 40` | volts at digital full scale, in and out; 5 if left out, and out is the same as in if only one is given |
 | `.in NODE` `.out NODE` | where the signal enters and leaves. A second node after `.out` is a second output, for the right channel. Beside a `.circuit` line, `.in` puts your own parts in front of that file |
@@ -47,6 +47,7 @@ Lines starting with `*` are comments, and so is anything after `;`. Values take 
 | `X1 a b c name` | a block defined with `.subckt name x y z` … `.ends`, for example an op-amp |
 | `E1 out+ out- in+ in- gain`, `G1` | voltage or current controlled by a voltage |
 | `F1 a b V1 gain` | current controlled by the current through `V1` |
+| `.include "parts"` | also `.inc`; pulls in a file beside `pedal.txt` or from `pedals/library/` (`parts`, `diodes`, `bjts`, `fets`, `opamps`, `tubes`, `special`, `speakers-8`, `speakers-16`). Inlined when loaded so saved projects stay self-contained; definitions later in `pedal.txt` override library ones |
 | `.circuit "file.cir"` | a robine-spice circuit file from the same folder, with its own knobs |
 | `.rename R13 Volume` | another name for a knob in that file; goes above `.circuit` |
 | `.model name TYPE KEY=value` | `D`, `NPN`, `PNP`, `NJF`, `PJF`, `NMOS`, `PMOS` (level 1), `TRIODE` (Koren's formula), and robine-spice's `DZTRIODE`, `CLTRIODE` and `PENTODE` |

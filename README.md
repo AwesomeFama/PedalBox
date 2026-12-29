@@ -210,14 +210,13 @@ How high Track reaches and how fast it glides and drops are estimates, because t
 
 ## Add a pedal
 
-1. Make a folder with the pedal's name in one of the categories in `pedals`.
-2. Write a `pedal.txt` in it, or put in a robine-spice `.cir` file as it is.
-3. Choose it from the menu. A mistake in the file is shown with its line number.
-4. Optional: describe a face in `faceplate/faceplate.json` and run `python build.py face "Name"`. Without one the plugin draws a plain face.
+1. Scaffold a folder with `python tools/new_pedal.py "My Pedal" --template overdrive` (or open a starter schematic in [`ltspice/`](ltspice/README.md) and convert it with `python tools/import_ltspice.py`), or put in a robine-spice `.cir` file as it is.
+2. Choose it from the menu. A mistake in the file is shown with its line number.
+3. Optional: describe a face in `faceplate/faceplate.json` and run `python build.py face "Name"`. Without one the plugin draws a plain face and auto-places controls that omit coordinates.
 
-[BUILDING_PEDALS.md](BUILDING_PEDALS.md) goes through it step by step, [PEDAL_FORMAT.md](PEDAL_FORMAT.md) lists everything a `pedal.txt` can hold, and [OPTIMIZATION.md](OPTIMIZATION.md) helps with large circuits.
+[BUILDING_PEDALS.md](BUILDING_PEDALS.md) goes through it step by step (including the LTspice starter kit, `.include` parts library, live `--watch` workflow, and exporting existing pedals to LTspice), [PEDAL_FORMAT.md](PEDAL_FORMAT.md) lists everything a `pedal.txt` can hold, and [OPTIMIZATION.md](OPTIMIZATION.md) helps with large circuits.
 
-A project keeps its own copy of `pedal.txt`. After editing the file, click the name at the top and then **Read this pedal's file again**.
+A project keeps its own copy of `pedal.txt`. After editing the file, click the name at the top and then **Read this pedal's file again** — or turn on **Advanced → Auto-reload when pedal file changes** while developing a circuit.
 
 ## How accurate it is
 
@@ -253,6 +252,7 @@ The other names are the functions in those two files.
 | `src/render.cpp` | the engine as a command-line program |
 | `build.py`, `CMakeLists.txt` | building and packaging |
 | `check.py`, `reference.py`, `host.py`, `tests/` | the checks |
+| [`ltspice/`](ltspice/README.md), `tools/`, `pedals/library/` | LTspice templates/symbols, importer/exporter/scaffolder/validator CLI tools, and shared `.include` parts library |
 | [`impedance/`](impedance/README.md) | measures a guitar's impedance |
 | [`cd4046/`](cd4046/README.md) | measures a CD4046 for the Flock |
 | [`recordings/SF300/`](recordings/SF300/README.md), [`recordings/Echo Dream 2/`](recordings/Echo%20Dream%202/README.md) | what to record from the real pedals to compare with |
