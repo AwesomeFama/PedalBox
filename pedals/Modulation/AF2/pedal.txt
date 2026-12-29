@@ -18,9 +18,11 @@
 .out OUT
 
 .model NPN1 NPN IS=1e-14 BF=300 VAF=100 CJE=8p CJC=3p TF=.4n RB=50   ; 2SC1815
+.model NPNDC NPN IS=1e-14 BF=300 VAF=100   ; the same for the sweep, where nothing is fast
 .model PNP1 PNP IS=1.4f BF=200 VAF=19 IKF=80m RB=10 RC=2.5 CJE=8p CJC=9.7p TF=.18n TR=34n   ; 2N3906
-.model 1N4148 D IS=2.52n N=1.752 RS=.568 CJO=4p M=.4 TT=20n
-.model redLED D IS=1.5e-19 N=1.84 RS=3 CJO=30p
+* The diodes are without their few pF and ohms, which do nothing beside the kilohms round them but cost a lot of processor time in the gate
+.model 1N4148 D IS=2.52n N=1.752
+.model redLED D IS=1.5e-19 N=1.84
 * The 2SK209 has the ratings of the 2SK117 (15 mS, 13 pF, 3 pF) in a smaller case
 .model 2SK209 NJF VTO=-0.4981 BETA=16.20m LAMBDA=4.5m IS=10f CGS=11p CGD=9.3p PB=0.3
 * The BL3207 is a copy of the MN3207. Its clock has the BF-2's 47 pF in Taxi, and 150 pF more in Takeoff
@@ -28,15 +30,10 @@
 .model BL3207_SLOW BBD STAGES=1024 SMEAR=.15 K2=.016 K3=.09 FULL=.479 BASE=.7m SCALE=591n
 
 * Supplies
-VCC VIN 0 9
-R77 VIN VC 3.3
-C48 VC 0 470u
-R78 VC VB 10k
-R79 VB 0 10k
-C49 VB 0 100u
-R62 VC VL 10k
-R63 VL 0 10k
-C43 VL 0 100u
+* 9 V behind R77, and the two halves of it from R78/R79 and R62/R63, each with 100u or more. They hardly move, so they are fixed here.
+VCC VC 0 8.98
+VBIAS VB 0 4.48
+VLFO VL 0 4.49
 VDD VD 0 5
 
 * Input, with the treble lifted
@@ -130,7 +127,7 @@ R41 MG GO 10Meg
 R83 MG GL 4.7k
 DLED3 GL GO redLED
 DLED4 GO GL redLED
-XU2A VB MG GO VC 0 NJM4560
+XU2A VB MG GO VC 0 NJM4560_GATE
 C28 GO G2 129n
 D7 G2 0 1N4148
 D8 G3 G2 1N4148
@@ -176,7 +173,7 @@ R51 VC MAN_H 2.2k
 PMANUAL MAN_L MAN_W MAN_H 50k B Manual
 R52 MAN_L 0 4.7k
 C38 MAN_W 0 140n
-Q13 VC MAN_W CENTRE NPN1
+Q13 VC MAN_W CENTRE NPNDC
 R53 CENTRE 0 1k
 PRANGE CENTRE SWEEP TRI 50k B Range
 
@@ -200,8 +197,8 @@ C37 CB 0 22u
 VVR7 TRIM 0 2.2   ; the trimmer VR7 (22k) with R72, between the 5 V and ground
 R71 TRIM CC 100k
 R70 CC CB 4.7k
-Q11 CC CB 0 NPN1
-Q12 C12N CB 0 NPN1
+Q11 CC CB 0 NPNDC
+Q12 C12N CB 0 NPNDC
 VCLOCK VPIN C12N 0
 VOX VPIN 0 2.5
 
@@ -210,6 +207,18 @@ Rin plus minus 1e9
 Ggain 0 stage plus minus 1m
 Rgain stage 0 1e8
 Cgain stage 0 1.592e-11
+Vhigh vcc top 1.8
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.8
+Dlow bottom stage opamp_limit
+Gout 0 out stage out .01
+.ends
+* U2A jumps from one LED to the other at each zero crossing. With 1 MHz in place of 10 it needs fewer rounds of the solver, and the gate does the same.
+.subckt NJM4560_GATE plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 1.592e-10
 Vhigh vcc top 1.8
 Dhigh stage top opamp_limit
 Vlow bottom vee 1.8
