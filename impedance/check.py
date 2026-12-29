@@ -155,9 +155,30 @@ def low_winding():
     if abs((im.WINDING+m.inner)-80e-12) > 2e-11: bad.append(f'inside {(im.WINDING+m.inner)*1e12:.0f} pF, expected 80 pF')
     return bad
 
+def tracking():
+    """Kept tone must not drift while volume is held low, and volume near 10 (9.95, 9.98) must resolve accurately."""
+    bad = []; s = im.Simulated(48000, seed=1, clock=False, henry=2.4, ohms=6e3, cable=480e-12, pot=300e3, loss=5e5, iron=.13, output=5.8, full=5.8); s.key = 'track'; s.steady = False; m = im.Meter(s, -3., 1e4)
+    for name, plugged, vol in (('open', 'nothing', 1.), ('load', 'resistor', 1.), ('short', 'guitar', 0.), ('full', 'guitar', 1.)):
+        s.plugged, s.volume, s.tone = plugged, vol, 1.; m.start(m.sweep); s.run(im.SECONDS[name]+1); m.feed(); m.finish(name, m.kept)
+    s.plugged, s.volume, s.tone = 'guitar', 1., 1.; m.start(m.live)
+    for v in np.r_[np.linspace(1, 0, 150), np.linspace(0, 1, 150)]: s.volume = v; s.run(.04)
+    m.feed(); m.finish('turn', m.kept)
+    s.plugged = 'guitar'; m.start(m.live)
+    for t_init, v_hold in ((1., 0.), (.2, .3)):
+        s.volume, s.tone = 1., t_init
+        for _ in range(30): s.run(.04); m.feed(); a0 = m.look()
+        s.volume = v_hold
+        for _ in range(300): s.run(.04); m.feed(); a1 = m.look()
+        if abs(a1['tone']-a0['tone']) > .02: bad.append(f'tone drifted from {a0["tone"]:.3f} to {a1["tone"]:.3f} at vol {v_hold}')
+    for v_true in (1., .998, .995, .99):
+        s.volume, s.tone = v_true, 1.
+        for _ in range(30): s.run(.04); m.feed(); a = m.look()
+        if abs(a['volume']-v_true) > .003: bad.append(f'volume {v_true} read as {a["volume"]:.4f}')
+    return bad
+
 if __name__ == '__main__':
     given = [int(a) for a in sys.argv[1:] if a.isdigit()]; n, first = (given+[12, 0][len(given):])[:2]; t = time.time(); most, wrong = {}, 0
-    for name, bad in (('interface', device()), ('full up', tops()), ('probes', probes()), ('low winding', low_winding())): wrong += len(bad); print(f"{name}: {'BAD' if bad else 'ok'}", *bad, sep='\n    ' if bad else '')
+    for name, bad in (('interface', device()), ('full up', tops()), ('probes', probes()), ('low winding', low_winding()), ('tracking', tracking())): wrong += len(bad); print(f"{name}: {'BAD' if bad else 'ok'}", *bad, sep='\n    ' if bad else '')
     with ProcessPoolExecutor(max(1, (os.cpu_count() or 2)//2)) as pool:
         for seed, bad, told, worst in pool.map(one, [(k, '-v' in sys.argv) for k in range(first, first+n)]):
             wrong += len(bad); print(f"guitar {seed}: {'BAD' if bad else 'ok'}", *bad, sep='\n    ' if bad else '')
