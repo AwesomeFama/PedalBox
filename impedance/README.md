@@ -51,7 +51,9 @@ python impedance/impedance.py
 4. **Guitar full up:** volume and tone at 10, one pickup on, strings muted.
 5. **Turn the volume** slowly from 10 to 0 and back. This tells the pot's value, whether there is a treble bleed, and whether much of the capacitance is inside the guitar, as with a shielded lead to the pickup. The program then works for up to half a minute. If the result does not fit the guitar, the step says so.
 
-After that the window follows the guitar, also while it is played. Steps 1 to 3 are kept in `measured/` for the next start. What steps 4 and 5 heard is kept there too, in a file ending in `-turn.json`, only to look into a guitar that is read badly. Repeat them after changing a cable or a gain knob, and steps 4 and 5 for another guitar or pickup.
+After that the window follows the guitar, also while it is played. Steps 1 to 3 and your measured guitar (steps 4, 5 and any extra pickups) are kept in `measured/` for the next start. What steps 4 and 5 heard is kept there too, in a file ending in `-turn.json`, only to look into a guitar that is read badly. Repeat steps 1 to 3 after changing a cable or a gain knob, and steps 4 and 5 for another guitar.
+
+To follow a pickup switch or coil split live, measure one position through steps 4 and 5, then flip to each other switch position and click **Add** in the **Pickups** box (6 seconds each; step 5 is shared). While the volume is near 10, the program detects which position is selected and updates Pedal Box automatically; while the volume is turned down, it holds the last pickup until the volume comes back up.
 
 `--sim` starts a simulated guitar with its own knobs in the window. `--list` shows the ASIO devices, `--device "name"` picks one, `--help` shows the rest.
 

@@ -176,9 +176,44 @@ def tracking():
         if abs(a['volume']-v_true) > .003: bad.append(f'volume {v_true} read as {a["volume"]:.4f}')
     return bad
 
+def switching():
+    """Multiple pickup positions (humbucker, coil split, and parallel middle) must switch automatically live without false switches during volume turns, and persist across restarts."""
+    bad = []; rate = 48000; s = im.Simulated(rate, seed=3, playing=im.plucks(rate), clock=False, cable=460e-12, pot=500e3, output=5.8, full=5.8); s.key = '_check_pickups'; s.steady = True
+    def mk(h, r, iron, cin, loss=1e6):
+        return lambda f: 1/(r+2j*np.pi*f*h*(1-iron*np.sqrt(2j*np.pi*f/(2*np.pi*3e3))/(1+np.sqrt(2j*np.pi*f/(2*np.pi*3e3)))))+2j*np.pi*f*cin+1/loss
+    p0, p1 = mk(4.4, 8.2e3, .22, 160e-12, 8e5), mk(2.2, 4.1e3, .15, 110e-12, 1.2e6); p2 = lambda f: p0(f)+p1(f)
+    coils = (p0, p1, p2)
+    try:
+        m = im.Meter(s, -3., 1e4)
+        for name, plugged, vol in (('open', 'nothing', 1.), ('load', 'resistor', 1.), ('short', 'guitar', 0.), ('full', 'guitar', 1.)):
+            s.plugged, s.volume, s.tone, s.coil = plugged, vol, 1., p0; m.start(m.sweep); s.run(im.SECONDS[name]+1); m.feed(); m.finish(name, m.kept)
+        s.plugged, s.volume, s.tone, s.coil = 'guitar', 1., 1., p0; m.start(m.live)
+        for v in np.r_[np.linspace(1, 0, 150), np.linspace(0, 1, 150)]: s.volume = v; s.run(.04)
+        m.feed(); m.finish('turn', m.kept)
+        for c in (p1, p2): s.volume, s.tone, s.coil = 1., 1., c; m.start(m.sweep); s.run(im.SECONDS['extra']+1); m.feed(); m.finish('extra', m.kept)
+        m2 = im.Meter(s, -3., 1e4)                                        # persistence round-trip
+        if len(m2.pickups) != 3 or m2.pot is None or abs(m2.pot/m.pot-1) > 1e-6: bad.append(f'reloaded {len(m2.pickups)} pickups, pot={m2.pot}')
+        s.plugged = 'guitar'; s.play_now = True; m2.start(m2.live); m2.select_pickup(0)
+        for target in (0, 1, 2, 0, 2, 1):
+            s.volume, s.tone, s.coil = 1., 1., coils[target]
+            for _ in range(30): s.run(.04); m2.feed(); a = m2.look()
+            if a['pickup'] != target: bad.append(f'pickup {target} read as {a["pickup"]}')
+        s.volume, s.tone, s.coil = 1., 1., p0
+        for _ in range(25): s.run(.04); m2.feed(); m2.look()
+        for to, took in ((.2, .16), (1., .2), (0., .2), (1., .2)):
+            was = s.volume
+            for k in range(int((took+.5)/.04)):
+                s.volume = was+(to-was)*min(k*.04/took, 1); s.run(.04); m2.feed(); a = m2.look()
+                if a and a['pickup'] != 0: bad.append(f'false pickup switch to {a["pickup"]} during volume turn'); break
+    finally:
+        for suf in ('', '-guitar', '-tops', '-turn'):
+            try: (im.MEASURED/f'{s.key}{suf}.json').unlink()
+            except OSError: pass
+    return bad
+
 if __name__ == '__main__':
     given = [int(a) for a in sys.argv[1:] if a.isdigit()]; n, first = (given+[12, 0][len(given):])[:2]; t = time.time(); most, wrong = {}, 0
-    for name, bad in (('interface', device()), ('full up', tops()), ('probes', probes()), ('low winding', low_winding()), ('tracking', tracking())): wrong += len(bad); print(f"{name}: {'BAD' if bad else 'ok'}", *bad, sep='\n    ' if bad else '')
+    for name, bad in (('interface', device()), ('full up', tops()), ('probes', probes()), ('low winding', low_winding()), ('tracking', tracking()), ('switching', switching())): wrong += len(bad); print(f"{name}: {'BAD' if bad else 'ok'}", *bad, sep='\n    ' if bad else '')
     with ProcessPoolExecutor(max(1, (os.cpu_count() or 2)//2)) as pool:
         for seed, bad, told, worst in pool.map(one, [(k, '-v' in sys.argv) for k in range(first, first+n)]):
             wrong += len(bad); print(f"guitar {seed}: {'BAD' if bad else 'ok'}", *bad, sep='\n    ' if bad else '')

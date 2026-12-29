@@ -16,7 +16,7 @@ SHORT = .32                                                               # seco
 POOR = 6                                                                  # from here on what step 5 found does not describe the guitar
 TOPS = {'volume': .995, 'tone': .95}                                      # from these readings on a knob counts as full up, until the window is told otherwise. Into a fuzz, volume 9.9 takes up to 5 dB off the highs and has to stay apart from 10; tone 9.5 takes 0.1 dB, and the tones hardly hear it either
 STRANGE = 10                                                              # from here on the guitar is not the one that was measured
-STEPS = ('open', 'load', 'short', 'full', 'turn'); SECONDS = {'open': 5, 'load': 5, 'short': 5, 'full': 6, 'turn': 14}
+STEPS = ('open', 'load', 'short', 'full', 'turn'); SECONDS = {'open': 5, 'load': 5, 'short': 5, 'full': 6, 'turn': 14, 'extra': 6}
 
 # --- The guitar as a circuit ----------------------------------------------------------------------
 def taper(x): a = (.88/.12)**2; return (a**np.clip(x, 0, 1)-1)/(a-1)      # share of the track below the wiper, the plugin's taper A
@@ -89,16 +89,41 @@ class Trouble(Exception): pass
 class Meter:
     """The line reads r = x + a/(y0 + y): y is the guitar, y0 the box and the input, x what leaks past the resistor. Nothing plugged in, a short and a known resistor give the three unknowns at every tone."""
     def __init__(self, audio, level=-3., resistor=1e4):
-        self.audio, self.level, self.resistor = audio, level, resistor; self.sweep, self.live = Tones(audio.rate, True), Tones(audio.rate, False); self.raw, self.guitar, self.pot, self.bleed, self.inner = {}, None, None, None, 0.; self.now = None; self.load()
+        self.audio, self.level, self.resistor = audio, level, resistor; self.sweep, self.live = Tones(audio.rate, True), Tones(audio.rate, False); self.raw, self.pickups, self.active, self.guitar, self.pot, self.bleed, self.inner = {}, [], 0, None, None, None, 0.; self.guitar_when = None; self.now = None; self.load()
     # what is kept on disk
     def place(self): return MEASURED/f'{self.audio.key}.json'
+    def guitar_place(self): return MEASURED/f'{self.audio.key}-guitar.json'
     def about(self): return dict(rate=self.audio.rate, level=self.level, tones=[int(b) for b in self.sweep.bins])
     def save(self):
         if self.audio.steady: MEASURED.mkdir(exist_ok=True); self.place().write_text(json.dumps(dict(about=self.about(), resistor=self.resistor, when=time.strftime('%Y-%m-%d %H:%M'), raw={k: [v.real.tolist(), v.imag.tolist()] for k, v in self.raw.items()}), indent=1))
+    def save_guitar(self):
+        """Steps 4, 5 and any extra pickup positions on disk, reloaded at the next start."""
+        if not self.audio.steady or not self.pickups: return
+        MEASURED.mkdir(exist_ok=True); self.guitar_when = time.strftime('%Y-%m-%d %H:%M')
+        items = [dict(name=p['name'], guitar=p['guitar'], full=[p['full'].real.tolist(), p['full'].imag.tolist()], inner=float(p['inner'])) for p in self.pickups]
+        self.guitar_place().write_text(json.dumps(dict(about=self.about(), resistor=self.resistor, when=self.guitar_when, pot=self.pot, bleed=list(self.bleed) if self.bleed else None, active=self.active, pickups=items), indent=1))
+    def clear_guitar(self):
+        self.pickups, self.active, self.guitar, self.pot, self.bleed, self.inner, self.guitar_when = [], 0, None, None, None, 0., None
+        if self.audio.steady:
+            try: self.guitar_place().unlink()
+            except OSError: pass
     def load(self):
         try: d = json.loads(self.place().read_text())
         except (OSError, ValueError): return
-        if self.audio.steady and d['about'] == self.about(): self.resistor = d['resistor']; self.raw = {k: np.array(a)+1j*np.array(b) for k, (a, b) in d['raw'].items()}; self.when = d['when']
+        if self.audio.steady and d['about'] == self.about():
+            self.resistor = d['resistor']; self.raw = {k: np.array(a)+1j*np.array(b) for k, (a, b) in d['raw'].items()}; self.when = d['when']
+            if self.calibrated(): self.load_guitar()
+    def load_guitar(self):
+        try: d = json.loads(self.guitar_place().read_text())
+        except (OSError, ValueError): return
+        if d.get('about') != self.about() or d.get('resistor') != self.resistor or not d.get('pickups'): return
+        self.pickups = [dict(name=p['name'], guitar=p['guitar'], full=np.array(p['full'][0])+1j*np.array(p['full'][1]), inner=float(p['inner'])) for p in d['pickups']]
+        self.active = min(int(d.get('active', 0)), len(self.pickups)-1); self.pot = d.get('pot'); self.bleed = tuple(d['bleed']) if d.get('bleed') else None; self.guitar_when = d.get('when')
+        self._sync(); self.know(self.pot or 2*self.guitar['rich'][3])
+    def _sync(self):
+        if not self.pickups: self.guitar = None; return
+        p = self.pickups[self.active]; self.guitar, self.full, self.inner = p['guitar'], p['full'], p['inner']
+        if 'map' in p: self.own, self.map, self.ohms = p['own'], p['map'], p['ohms']
     def tops(self, new=None):
         """From where on each knob counts as full up; new ones are kept on disk."""
         place = MEASURED/f'{self.audio.key}-tops.json'
@@ -138,20 +163,20 @@ class Meter:
         if step == 'open':
             if size(r) < 1e-4: raise Trouble('The tones do not reach the guitar input. Check the resistor and the tone cable.')
             if float(np.median(sigma[mid]/abs(r[mid]))) > .05: raise Trouble('Too much noise on the input. Check the cables and try again.')
-            self.raw = {'open': r}; self.guitar = self.pot = None; return 'Tones arrive.'
+            self.raw = {'open': r}; self.clear_guitar(); return 'Tones arrive.'
         if 'open' not in self.raw: raise Trouble('Start with nothing plugged in.')
         if step == 'load':
             part = size(r)/size(self.raw['open'])
             if part > .6: raise Trouble('No resistor found between tip and sleeve of the guitar jack.')
             if part < 1e-4: raise Trouble('That looks like a short, not a resistor.')
             if float(np.median(sigma[mid]/abs(r[mid]))) > .05: raise Trouble('The resistor reading is unsteady. Hold it still and try again.')
-            self.raw['load'] = r; self.raw.pop('short', None); self.guitar = self.pot = None; return f'Found: about {self.resistor/1e3:g} k.'
+            self.raw['load'] = r; self.raw.pop('short', None); self.clear_guitar(); return f'Found: about {self.resistor/1e3:g} k.'
         if 'load' not in self.raw: raise Trouble('Measure the known resistor first.')
         if step == 'short':
             ohms = self.resistor*size(r)/size(self.raw['load'])
             if ohms > max(300, self.resistor/20): raise Trouble(f'Still about {ohms:,.0f} ohms there. Turn the volume to zero, all the way.')
             if self.resistor*float(np.median(sigma[mid]))/size(self.raw['load']) > max(100, self.resistor/50): raise Trouble('Too much noise at zero. Check the cables and try again.')
-            self.raw['short'] = r; self.save(); ohms, farads = self.input()
+            self.raw['short'] = r; self.save(); self.clear_guitar(); ohms, farads = self.input()
             return f'Input and box: {ohms/1e6:.2f} M, {farads*1e12:.0f} pF.'
         if not self.calibrated(): raise Trouble('Calibrate first: steps 1 to 3.')
         y, sy = self.admittance(r, sigma); keep = sy < .1*abs(y)
@@ -159,7 +184,22 @@ class Meter:
         if size(y) > 1/500: raise Trouble('The guitar is as good as shorted. Is its volume at 10?')
         g = fit(self.sweep.f[keep], y[keep], sy[keep])
         if size(y) < 3e-7: raise Trouble('Nothing plugged in, it seems.')
-        self.guitar = g; self.full = y; self.pot = self.bleed = None; self.inner = 0.; self.know(2*g['rich'][3]); return f"{g['henry']:.1f} H, {g['ohms']/1e3:.1f} k, {g['farads']*1e12:.0f} pF, off by {100*g['off']:.1f} %."
+        if step == 'extra':
+            if not self.pickups: raise Trouble('Measure the first pickup in step 4 first.')
+            cable = self.track[1]; inner = max(g['rich'][2]-WINDING-cable, -WINDING)
+            self.pickups.append(dict(name=f'Pickup {len(self.pickups)+1}', guitar=g, full=y, inner=inner)); self.active = len(self.pickups)-1
+            self._sync(); self.know(self.pot or self.track[0], focus=self.active); self.save_guitar()
+            return f"{g['henry']:.1f} H, {g['ohms']/1e3:.1f} k, {g['farads']*1e12:.0f} pF, off by {100*g['off']:.1f} %."
+        self.pickups = [dict(name='Pickup 1', guitar=g, full=y, inner=0.)]; self.active = 0; self.pot = self.bleed = None; self._sync(); self.know(2*g['rich'][3]); self.save_guitar()
+        return f"{g['henry']:.1f} H, {g['ohms']/1e3:.1f} k, {g['farads']*1e12:.0f} pF, off by {100*g['off']:.1f} %."
+    def select_pickup(self, index):
+        """Manually choose one of the measured pickup positions."""
+        if not (0 <= index < len(self.pickups)): return
+        self.active = index; self._sync(); self.know(self.pot or self.track[0], focus=index); self.save_guitar()
+    def remove_pickup(self, index):
+        """Drop a measured pickup position, keeping at least one."""
+        if len(self.pickups) <= 1 or not (0 <= index < len(self.pickups)): return
+        self.pickups.pop(index); self.active = min(self.active, len(self.pickups)-1); self._sync(); self.know(self.pot or self.track[0], focus=self.active); self.save_guitar()
     def turned(self, x):
         """At its worst place a volume pot adds a quarter of its value: that tells the pot, which full up hides behind the pickup's own losses."""
         if self.guitar is None: raise Trouble('Measure the guitar full up first.')
@@ -169,7 +209,11 @@ class Meter:
             z += [1/abs(y[k]) for k in (0, 1) if s[k] < .04*abs(y[k])]; seen.append((y, s))
         r = self.guitar['rich'][1]; top = np.percentile(z, 99) if len(z) > 20 else 0
         if top < 3*r or top < 2e4: raise Trouble('The volume did not turn. Turn it slowly from 10 to 0 and back.')
-        self.pot, self.bleed, self.inner = self.bled(4*top-r, np.array(seen)); self.know(self.pot); self.keep_turn(np.array(seen), 4*top-r); b = self.bleed
+        self.pot, self.bleed, self.inner = self.bled(4*top-r, np.array(seen)); self.pickups[self.active]['inner'] = self.inner
+        cable = self.guitar['rich'][2]-WINDING-self.inner
+        for i, p in enumerate(self.pickups):
+            if i != self.active: p['inner'] = max(p['guitar']['rich'][2]-WINDING-cable, -WINDING)
+        self.know(self.pot, focus=self.active); self.save_guitar(); self.keep_turn(np.array(seen), 4*top-r); b = self.bleed
         return f'Volume pot: about {self.pot/1e3:.0f} k.'+(f' Treble bleed: about {b[0]*1e12:.0f} pF.' if b else '')+(f' Inside the guitar: about {(WINDING+self.inner)*1e12:.0f} pF.' if self.inner else '')+(f' These do not fit this guitar well (off by {self.bled_miss[1]:.0f}): the knobs will be read badly. Try steps 4 and 5 again.' if self.bled_miss[1] > POOR else '')
     def keep_turn(self, seen, pot):
         """Steps 4 and 5 on disk, to look into a guitar whose knobs are read badly."""
@@ -219,20 +263,32 @@ class Meter:
         elif abs(way[2]) > 1e-12:
             way = found([(*kinds[0], q)], (0, 4))
         self.bled_miss = plain, least; return way
-    def coil_at(self, pot, inner=None):
+    def coil_at(self, pot, inner=None, p=None):
         """The coil as measured, not as fitted: what is left of the guitar full up without its cable and pots. At the two low tones, use the rich fit when it describes the guitar well, avoiding single-bin sweep noise."""
-        f = self.live.f; s = 2j*np.pi*f; full = self.full[self.sweep.live].copy()
-        if self.guitar.get('rich_off', 1.) < .03:
-            h, r, c, pots, *metal = self.guitar['rich']; low = guitar(f[:2], coil(f[:2], h, r, *metal), c-WINDING, 2*pots)
+        g = self.guitar if p is None else p['guitar']; full_all = self.full if p is None else p['full']; inn = (self.inner if p is None else p['inner']) if inner is None else inner
+        f = self.live.f; s = 2j*np.pi*f; full = full_all[self.sweep.live].copy()
+        if g.get('rich_off', 1.) < .03:
+            h, r, c, pots, *metal = g['rich']; low = guitar(f[:2], coil(f[:2], h, r, *metal), c-WINDING, 2*pots)
             if (abs(full[:2]/low-1) < .1).all(): full[:2] = low
-        return full-s*(self.guitar['rich'][2]-WINDING-(self.inner if inner is None else inner))-1/pot-1/(pot+1/(s*TREBLE))
-    def know(self, pot):
-        """Every place of the two knobs and what the tones would find there."""
-        f = self.live.f; cable = self.guitar['rich'][2]-WINDING-self.inner; self.own = self.coil_at(pot); self.track = pot, cable
-        self.v_places = np.r_[np.linspace(0, .98, 99), np.linspace(.982, 1., 10)]   # 0.002 resolution across 9.8..10.0 where taper(x) is steepest
+        return full-s*(g['rich'][2]-WINDING-inn)-1/pot-1/(pot+1/(s*TREBLE))
+    def know(self, pot, focus=None):
+        """Every place of the two knobs (for each measured pickup position) and what the tones would find there."""
+        if not self.pickups and self.guitar is not None: self.pickups = [dict(name='Pickup 1', guitar=self.guitar, full=self.full, inner=self.inner)]; self.active = 0
+        elif len(self.pickups) == 1: self.pickups[0]['inner'] = self.inner
+        f = self.live.f; self.v_places = np.r_[np.linspace(0, .98, 99), np.linspace(.982, 1., 10)]   # 0.002 resolution across 9.8..10.0 where taper(x) is steepest
         self.places = np.linspace(0, 1, 101); v, t = np.meshgrid(self.v_places, self.places, indexing='ij'); vw = np.diff(np.r_[0., (self.v_places[:-1]+self.v_places[1:])/2, 1.]); self.v_prior = vw[:, None]
-        self.map = guitar(f, self.own, cable, pot, v[..., None], t[..., None], bleed=self.bleed); self.belief = np.broadcast_to(self.v_prior/len(self.places), v.shape).copy(); self._k = {}; self.noise = 0; self.rest = [self.belief]; self.turning = None; self.fresh = 0; self.seen = np.full(len(f), np.inf)
-        o, l, c = (self.raw[k][self.sweep.live] for k in ('open', 'load', 'short')); self.short, self.scale = c, self.resistor*(o-l)/(l-c)/(o-c); self.box = 1/self.scale/(o-c); self.ohms = 1/(self.map+self.box)   # ohms at the line = scale*(r-short), with the box and the input beside the guitar
+        o, l, c = (self.raw[k][self.sweep.live] for k in ('open', 'load', 'short')); self.short, self.scale = c, self.resistor*(o-l)/(l-c)/(o-c); self.box = 1/self.scale/(o-c)   # ohms at the line = scale*(r-short), with the box and the input beside the guitar
+        for p in self.pickups:
+            cable = p['guitar']['rich'][2]-WINDING-p['inner']; p['own'] = self.coil_at(pot, p=p)
+            p['map'] = guitar(f, p['own'], cable, pot, v[..., None], t[..., None], bleed=self.bleed); p['ohms'] = 1/(p['map']+self.box)
+        self._sync(); self.track = pot, self.guitar['rich'][2]-WINDING-self.inner
+        self.all_map = np.stack([p['map'] for p in self.pickups]); self.all_ohms = np.stack([p['ohms'] for p in self.pickups]); m = len(self.pickups)
+        self._or, self._oi = self.all_ohms.real.astype(np.float32), self.all_ohms.imag.astype(np.float32)   # precomputed real/imag tables keep multi-pickup look() fast
+        self._var0 = ((.015*abs(self.all_map)*abs(self.all_ohms)**2)**2+30**2).astype(np.float32)
+        self._sr, self._si = np.diff(self._or, axis=1)/2, np.diff(self._oi, axis=1)/2; self._s2 = self._sr**2+self._si**2
+        pw = np.full(m, 1/m) if focus is None or m == 1 else np.where(np.arange(m) == focus, .99, .01/(m-1))
+        self.belief = (pw[:, None, None]*self.v_prior[None]/len(self.places)*np.ones((1, 1, len(self.places)))).copy()
+        self._k = {}; self.noise = 0; self.rest = [self.belief]; self.turning = None; self.fresh = 0; self.seen = np.full(len(f), np.inf); self._sw = 0
     def _blur(self, b, sv, st):
         """Reflecting Gaussian transition in knob space (stationary on [0, 1], exact on the refined volume grid)."""
         def mat(key, p, sig):
@@ -246,39 +302,57 @@ class Meter:
             return k
         return mat(('v', sv), self.v_places, sv)@b@mat(('t', st), self.places, st).T
     def look(self):
-        """One live answer from the last third of a second: volume, tone, how sure of each, whether the tone knob is heard at all, and whether this is still the guitar that was measured. None while there is too little sound."""
+        """One live answer from the last third of a second: volume, tone, active pickup, how sure of each, whether the tone knob is heard at all, and whether this is still a measured pickup. None while there is too little sound."""
         n = self.live.n
         if self.guitar is None or len(self.kept) < n: return None
         if self.now is not None and not self.new: return self.now
         self.new = 0; self.kept = self.kept[-n:]; self.check(self.kept, True)
         if self.loud: return self.now                                     # a chord too loud for the input: the knobs stay where they were
         r, sigma = self.live.ratio(self.kept); z, moved, moving = self.follow(r, sigma); y = 1/z-self.box; s = np.hypot(abs(self.scale)*self.noise, moved)
-        w = 1/(s**2+(abs(z)**2*(.015*abs(y)+3e-7))**2+(.015*abs(self.map)*abs(self.ohms)**2)**2+30**2); miss = z-self.ohms; d = (abs(miss)**2*w).sum(-1)   # in ohms: near the bottom, siemens go to infinity and their noise with them
-        step = np.diff(self.ohms, axis=0)/2                                # near the bottom one place of the volume is 20 % from the next, and a wrong tone would fill the gap: so the distance is to the line halfway to either neighbour
-        for at, way in ((slice(None, -1), step), (slice(1, None), -step)):
-            along = np.clip((np.conj(way)*miss[at]*w[at]).real.sum(-1)/(abs(way)**2*w[at]).sum(-1), 0, 1); d[at] = np.minimum(d[at], (abs(miss[at]-along[..., None]*way)**2*w[at]).sum(-1))
-        vp, tp = self.v_places, self.places; mean = lambda wt, p: (float(wt@p), float(np.sqrt(max(wt@p**2-(wt@p)**2, 0))))
-        b = self.belief if moving == self.turning or not moving else self.rest[0]; each_t = 1/len(tp); one, other = b.sum(1, keepdims=True), b.sum(0, keepdims=True)   # mostly one knob moves at a time: with the volume down the tone is hard to hear, and then it stays what it was
-        if moving == 'volume': b = (self._blur(b, 1.5, 0)+.05*self._blur(b, 8, 0)+1e-3*self.v_prior*other+1e-12)*np.exp(-.6*(d-d.min(0))); self.belief = b/b.sum(0)*other   # only the high tones keep up with a quick turn, and to them volume 6 looks like volume 9 with the tone down: so the knob at rest stays what it was until the low ones have caught up
-        elif moving: b = (self._blur(b, 0, 1.5)+.05*self._blur(b, 0, 8)+1e-3*each_t*one+1e-12)*np.exp(-.6*(d-d.min(1, keepdims=True))); self.belief = b/b.sum(1, keepdims=True)*one
+        v_z = (s**2+(abs(z)**2*(.015*abs(y)+3e-7))**2).astype(np.float32); w = 1/(v_z+self._var0)   # in ohms: near the bottom, siemens go to infinity and their noise with them
+        mr, mi = np.float32(z.real)-self._or, np.float32(z.imag)-self._oi; d = ((mr*mr+mi*mi)*w).sum(-1).astype(np.float64)
+        for at, sign in ((slice(None, -1), np.float32(1.)), (slice(1, None), np.float32(-1.))):   # near the bottom one place of the volume is 20 % from the next: exact projection via ||m - a*u||^2 = ||m||^2 - 2*a*<u,m> + a^2*||u||^2
+            wa = w[:, at]; dot = (sign*(self._sr*mr[:, at]+self._si*mi[:, at])*wa).sum(-1); uu = (self._s2*wa).sum(-1)
+            along = np.clip(dot/np.maximum(uu, np.float32(1e-30)), np.float32(0.), np.float32(1.))
+            d[:, at] = np.minimum(d[:, at], d[:, at]+(along*(along*uu-2*dot)).astype(np.float64))
+        vp, tp = self.v_places, self.places; mean = lambda wt, p: (float(wt@p), float(np.sqrt(max(wt@p**2-(wt@p)**2, 0)))); m = len(self.pickups)
+        b = self.belief if moving == self.turning or not moving else self.rest[0]; each_t = 1/len(tp); one, other = b.sum(2, keepdims=True), b.sum(1, keepdims=True)   # mostly one knob moves at a time: with the volume down the tone is hard to hear, and then it stays what it was
+        if moving == 'volume': b = (self._blur(b, 1.5, 0)+.05*self._blur(b, 8, 0)+1e-3*self.v_prior[None]*other+1e-12)*np.exp(-.6*(d-d.min(1, keepdims=True))); self.belief = b/np.maximum(b.sum(1, keepdims=True), 1e-30)*other
+        elif moving: b = (self._blur(b, 0, 1.5)+.05*self._blur(b, 0, 8)+1e-3*each_t*one+1e-12)*np.exp(-.6*(d-d.min(2, keepdims=True))); self.belief = b/np.maximum(b.sum(2, keepdims=True), 1e-30)*one
         else:
             stirred = bool((abs(z-self.seen) > .004*abs(z)+3*abs(self.scale)*self.noise+10).any()); self.fresh = 12 if stirred else max(self.fresh-1, 0)
             sv, st = (1.5, .4) if d.flat[b.argmax()]-d.min() > .05 else (.9, .4) if self.fresh else (.2, .1)   # at rest it hardly spreads, or noise carries it off, as at volume 0 and tone 10
-            if np.ptp(d.min(0)) < 1.: b = (self._blur(b, sv, 0)+1e-4*self.v_prior*other+1e-12)*np.exp(-.6*(d-d.min(0))); self.belief = b/b.sum(0)*other   # tone completely hidden by low volume: preserve last heard tone without drifting
-            else: b = (self._blur(b, sv, st)+1e-4*self.v_prior*other+1e-6*one*each_t+1e-9)*np.exp(-.6*(d-d.min())); self.belief = b/b.sum()
+            d_pk = d.min((1, 2)); best_k = int(d_pk.argmin()); pk_seen = m > 1 and np.ptp(d_pk) >= 1.; t_hidden = np.ptp(d[best_k].min(0)) < 1.
+            if pk_seen:                                                   # allow switching pickup at the same (volume, tone)
+                p_sw = 2e-3; b = (1-p_sw)*b+(p_sw/(m-1))*(b.sum(0, keepdims=True)-b); one, other = b.sum(2, keepdims=True), b.sum(1, keepdims=True)
+            if t_hidden:                                                  # tone hidden by low volume: preserve tone marginal (and pickup marginal if pickups are hidden too)
+                if pk_seen:
+                    bt = b.sum((0, 1), keepdims=True); b = (self._blur(b, sv, 0)+1e-4*self.v_prior[None]*other+1e-8*self.v_prior[None]*bt/m+1e-12)*np.exp(-.6*(d-d.min((0, 1), keepdims=True))); self.belief = b/np.maximum(b.sum((0, 1), keepdims=True), 1e-30)*bt
+                else:
+                    b = (self._blur(b, sv, 0)+1e-4*self.v_prior[None]*other+1e-12)*np.exp(-.6*(d-d.min(1, keepdims=True))); self.belief = b/np.maximum(b.sum(1, keepdims=True), 1e-30)*other
+            elif m > 1 and not pk_seen:                                   # pickups indistinguishable (rare with tone visible): preserve pickup marginal
+                pk_w = b.sum((1, 2), keepdims=True); b = (self._blur(b, sv, st)+1e-4*self.v_prior[None]*other+1e-6*one*each_t+1e-9)*np.exp(-.6*(d-d.min((1, 2), keepdims=True))); self.belief = b/np.maximum(b.sum((1, 2), keepdims=True), 1e-30)*pk_w
+            else:
+                b = (self._blur(b, sv, st)+1e-4*self.v_prior[None]*other+1e-6*one*each_t+(1e-7*self.v_prior[None]*each_t/m if pk_seen else 0)+1e-9)*np.exp(-.6*(d-d.min())); self.belief = b/b.sum()
         if moving or stirred: self.seen = z
         self.turning = moving; self.rest = (self.rest+[self.belief])[-8:] if moving else [self.belief]   # what was known before the turn, or a third of a second ago when it lasts longer
-        d101 = np.vstack([d[:98], d[98:101].min(0), d[101:106].min(0), d[106:].min(0)])
-        (v, dv), (t, dt) = mean(self.belief.sum(1), vp), mean(self.belief.sum(0), tp); alone = np.exp(-.3*(d101-d.min())).sum(0); heard = mean(alone/alone.sum(), tp)[1] < .12   # heard: the tones tell the tone knob's place now, without what was known before
-        self.now = dict(volume=v, tone=t, volume_off=dv, tone_off=dt, tone_heard=heard, miss=float(d.min()/(2*len(y)-2)), y=y, sigma=s*abs(y+self.box)**2); return self.now
+        pk_prob = self.belief.sum((1, 2)); best_pk = int(pk_prob.argmax()); best_miss = float(d[best_pk].min()/(2*len(y)-2))
+        if not moving and m > 1 and np.ptp(d.min((1, 2))) >= 1. and best_pk != self.active and pk_prob[best_pk] > .85 and best_miss < STRANGE:
+            self._sw += 1
+            if self._sw >= 3: self.active = best_pk; self._sw = 0; self._sync()
+        else: self._sw = 0
+        ba = self.belief[self.active]; bs = ba.sum(); ba = ba/bs if bs > 1e-12 else self.belief.sum(0)
+        da = d[self.active]; d101 = np.vstack([da[:98], da[98:101].min(0), da[101:106].min(0), da[106:].min(0)])
+        (v, dv), (t, dt) = mean(ba.sum(1), vp), mean(ba.sum(0), tp); alone = np.exp(-.3*(d101-da.min())).sum(0); heard = mean(alone/alone.sum(), tp)[1] < .12   # heard: the tones tell the tone knob's place now, without what was known before
+        self.now = dict(volume=v, tone=t, volume_off=dv, tone_off=dt, tone_heard=heard, miss=float(d.min()/(2*len(y)-2)), pickup=self.active, pickup_name=self.pickups[self.active]['name'], pickup_prob=float(pk_prob[self.active]), y=y, sigma=s*abs(y+self.box)**2); return self.now
     def follow(self, r, sigma):
-        """Ohms at the line now, and how wrong each may be because a knob moved in the last third of a second. The high tones are then taken from its newest piece. The low ones cannot be; how far the knob took them meanwhile follows from the places the high ones passed. Also which knob that was, None when both rest: the low tones hear the volume much more than the tone."""
+        """Ohms at the line now, and how wrong each may be because a knob moved or a pickup switched in the last third of a second. The high tones are then taken from its newest piece. The low ones cannot be; how far the knob took them meanwhile follows from the places the high ones passed. Also which knob that was, None when both rest or a pickup switched."""
         z = self.scale*(r-self.short); moved = np.zeros(len(z)); high = self.live.f > 1e4; quick = self.live.quick(self.kept)
         if quick is None: self.noise = np.maximum(sigma, .8*self.noise); return z, moved, None
         q, loose, part = quick; k = abs(self.scale[high]); q = self.scale[high]*(q-self.short[high]); loose = k*loose; far = abs(q-q[-1]); spread = np.sqrt((part[:, None]*far**2).sum(0)); moving = None
         if (far > 4*loose+.02*abs(q[-1])+60).any():
             best = np.inf; hold = np.maximum(sigma, .8*self.noise)[~high]; step = abs(np.diff(q, axis=0)); blur = np.zeros(q.shape); blur[1:] = step; blur[:-1] = np.maximum(blur[:-1], step)   # a piece in which the knob moved lies between places
-            v, t = self.rest[0].sum(1).argmax(), self.rest[0].sum(0).argmax()
+            ra = self.rest[0][self.active]; v, t = ra.sum(1).argmax(), ra.sum(0).argmax()
             for knob, way, at, pl in (('volume', self.ohms[:, t], v, self.v_places), ('tone', self.ohms[v], t, self.places)):   # the likeliest way of either knob through the pieces, from where it was
                 jump = ((pl[:, None]-pl)/.25)**2
                 d = (abs(q[:, None]-way[:, high])**2/(loose**2+(.15*blur[:, None])**2+(.015*abs(way[:, high]))**2+30**2)).sum(-1); cost = d[0]+jump[at]; back = []
@@ -288,6 +362,15 @@ class Meter:
                 low = way[path[::-1]][:, ~high]; mean = part@low; far = np.sqrt((part[:, None]*abs(low-low[-1])**2).sum(0))
                 off = cost.min()+(abs(z[~high]-mean)**2/((.3*far)**2+(.02*abs(mean))**2+(abs(self.scale[~high])*hold)**2+30**2)).sum()
                 if off < best: best = off; moving = knob; moved[~high] = far
+            if len(self.pickups) > 1:                                     # check whether a sudden jump is a pickup switch rather than a knob turn
+                o0 = self.all_ohms[self.active, v, t]; d0 = (abs(q-o0[high])**2/(loose**2+(.15*blur)**2+(.015*abs(o0[high]))**2+30**2)).sum(-1)
+                for j in range(len(self.pickups)):
+                    if j == self.active: continue
+                    oj = self.all_ohms[j, v, t]; dj = (abs(q-oj[high])**2/(loose**2+(.15*blur)**2+(.015*abs(oj[high]))**2+30**2)).sum(-1)
+                    costs = [d0[:c].sum()+dj[c:].sum() for c in range(len(q))]; cut = int(np.argmin(costs))
+                    w0 = part[:cut].sum(); mean = w0*o0[~high]+(1-w0)*oj[~high]; far_sw = np.sqrt(w0)*abs(o0[~high]-oj[~high])
+                    off = costs[cut]+(abs(z[~high]-mean)**2/((.3*far_sw)**2+(.02*abs(mean))**2+(abs(self.scale[~high])*hold)**2+30**2)).sum()
+                    if off < best: best = off; moving = None; moved[~high] = far_sw
             newer = np.hypot(k*sigma[high], spread) > loose; i = np.flatnonzero(high); z = z.copy(); z[i[newer]] = q[-1][newer]; moved[i] = np.where(newer, loose, spread); sigma = np.where(high & np.isin(np.arange(len(z)), i[newer]), 0, sigma)
         self.noise = np.maximum(sigma, .8*self.noise); return z, moved, moving
     def impedance(self, f, volume=1., tone=1.):
@@ -356,6 +439,7 @@ class Simulated:
         self.hop = round(rate*.04); self.n = 4*self.hop; self.f = np.fft.rfftfreq(self.n, 1/rate); self.f[0] = 1e-3; self.shape = .5-.5*np.cos(np.pi*np.arange(2*self.hop)/self.hop); self.play(np.zeros(1))
     def play(self, wave): self.loop = wave.astype(float); self.at = 0; self.tail = np.zeros((self.n, 2)); self.began = time.monotonic(); self.done = 0; self.ready = np.zeros((0, 2))
     def pickup(self, f):
+        if getattr(self, 'coil', None) is not None: return self.coil(f)
         s = 2j*np.pi*f; q = np.sqrt(s/(2*np.pi*3e3)); return 1/(self.ohms+s*self.henry*(1-self.iron*q/(1+q)))+s*(WINDING+self.inner)+1/self.loss   # iron: currents in the metal parts, here pushed out of them bit by bit, which the fit's plain edge does not follow exactly
     def truth(self, f, volume=None, tone=None): return guitar(f, self.pickup(f), self.cable, self.pot, self.volume if volume is None else volume, self.tone if tone is None else tone, self.tone_pot, self.treble, self.bleed)
     def piece(self):
