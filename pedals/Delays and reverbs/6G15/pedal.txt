@@ -78,8 +78,9 @@ FTR rs 0 VTR -30.82
 * Input coil (type A, 8 ohm at 1 kHz, 28 mA nominal)
 LTI rs ti 1.27m
 RTI ti 0 .81
-* Two springs, 33 and 41 ms long, 3.2 s long decay, 100 ISAF stretched all-pass sections per spring up to 4.3 kHz
-.model tank SPRING T1=33m T2=41m DECAY=3.2 FC=4300 CHIRPS=100 A=.75 DAMP=10.6k RIPPLE=.12 HIGH=.008 GAIN=.116
+* Two springs, 33 and 41 ms long, 3.2 s long decay, 100 ISAF stretched all-pass sections per spring up to 4.3 kHz.
+* GAIN=.045 (-8.2 dB vs the 28 mA small-signal .116 used in amp reverbs) keeps the wet recovery balanced with the unity dry cathode follower under the 6K6/6V6 driver's heavy tank current.
+.model tank SPRING T1=33m T2=41m DECAY=3.2 FC=4300 CHIRPS=100 A=.75 DAMP=10.6k RIPPLE=.12 HIGH=.008 GAIN=.045
 ATANK q2 0 ti 0 tank
 * Band-end filter near 4.3 kHz and output pickup coil (type B, 2250 ohm at 1 kHz, DC return for 7025 grid)
 R1T q2 q3 1k
