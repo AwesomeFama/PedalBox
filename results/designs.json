@@ -71,81 +71,81 @@
  },
  "Percolator R1": {
   "starting positions": {
-   "commit": "9158d5e+ 2026-12-25",
+   "commit": "3d27c49 2026-12-29",
    "esr": 9.152223245673566e-06,
    "band": 0.005739823256192808,
    "level": 1.393978794306097,
-   "load": 0.18534,
+   "load": 0.14767,
    "stuck": 0,
    "iterations": 1.088,
    "junctions": 16,
-   "ngspice_load": 12.733642099999997
+   "ngspice_load": 9.104656049999903
   },
   "Sound Chord": {
-   "commit": "9158d5e+ 2026-12-25",
+   "commit": "3d27c49 2026-12-29",
    "esr": 6.331822930519343e-07,
    "band": 0.01410617277440111,
    "level": 14.015031420346189,
-   "load": 0.13689,
+   "load": 0.12057,
    "stuck": 0,
    "iterations": 1.054,
    "junctions": 16,
-   "ngspice_load": 12.570910200000071
+   "ngspice_load": 8.972224549997918
   },
   "Gain 0.3, Tilt 0.9, Mid 0.1, Sub 0.2": {
-   "commit": "9158d5e+ 2026-12-25",
+   "commit": "3d27c49 2026-12-29",
    "esr": 3.5934416548364864e-06,
    "band": 0.016158320100504643,
    "level": -7.147821783778209,
-   "load": 0.14543,
+   "load": 0.12013,
    "stuck": 0,
    "iterations": 1.018,
    "junctions": 16,
-   "ngspice_load": 12.322914150001452
+   "ngspice_load": 8.971854200000962
   },
   "Sound Chord, Gain 0.6, Tilt 0.2, Mid 0.8, Boost 0.3, Level 0.3": {
-   "commit": "9158d5e+ 2026-12-25",
+   "commit": "3d27c49 2026-12-29",
    "esr": 5.0500084552745775e-09,
    "band": 0.001953758734258902,
    "level": 11.048580371884153,
-   "load": 0.14737,
+   "load": 0.11612,
    "stuck": 0,
    "iterations": 1.019,
    "junctions": 16,
-   "ngspice_load": 12.408336899999995
+   "ngspice_load": 8.965007499999047
   },
   "Transistor Silicon": {
-   "commit": "9158d5e+ 2026-12-25",
+   "commit": "3d27c49 2026-12-29",
    "esr": 1.4443958277728054e-05,
    "band": 0.0057942322753134394,
    "level": 2.861926298262805,
-   "load": 0.18389,
+   "load": 0.15032,
    "stuck": 0,
    "iterations": 1.12,
    "junctions": 16,
-   "ngspice_load": 12.551228450000053
+   "ngspice_load": 9.034740350001812
   },
   "Transistor Silicon, Sound Chord": {
-   "commit": "9158d5e+ 2026-12-25",
+   "commit": "3d27c49 2026-12-29",
    "esr": 1.0156201576209736e-07,
    "band": 0.009681127558108266,
    "level": 13.583549787507891,
-   "load": 0.15533,
+   "load": 0.12743,
    "stuck": 0,
    "iterations": 1.067,
    "junctions": 16,
-   "ngspice_load": 12.376419799998985
+   "ngspice_load": 9.092987399999402
   },
   "Transistor Silicon, Gain 0.3, Tilt 0.9, Mid 0.1, Sub 0.2": {
-   "commit": "9158d5e+ 2026-12-25",
+   "commit": "3d27c49 2026-12-29",
    "esr": 5.70589857907629e-06,
    "band": 0.013493404426301203,
    "level": -6.134011340569877,
-   "load": 0.17956,
+   "load": 0.12916,
    "stuck": 0,
    "iterations": 1.021,
    "junctions": 16,
-   "ngspice_load": 12.143254899998283
+   "ngspice_load": 8.993160800000624
   }
  },
  "Hyper Fuzz R1": {
