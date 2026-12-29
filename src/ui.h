@@ -1,44 +1,78 @@
-// The window: the pedal's own face with knobs that turn, a toggle, a lamp and a footswitch, shared across Windows, macOS and Linux. Included by plugin.cpp.
+// The window: the active pedal's face with knobs, toggles, lamp, footswitch, and a chain bar when multiple models are loaded. Included by plugin.cpp.
 #pragma once
 #include "ui_backend.h"
 
 // What the user has chosen under Advanced in the menu. It holds for every project, so it is in a file of the user's own and not in the project.
 static bool guitarToo = false, autoReload = false;                         // show the pickup, volume and tone of the guitar; watch pedal.txt and reload on save
-static void recall() { try { const auto f = ui::settingsPath(); if (!f.empty()) { const string s = "\n"+pedal::read(f); guitarToo = s.find("\nguitar 1") != string::npos; autoReload = s.find("\nreload 1") != string::npos; } } catch (...) {} }
-static void remember() { try { const auto f = ui::settingsPath(); if (f.empty()) return; box::fs::create_directories(f.parent_path()); std::ofstream(f, std::ios::binary) << "guitar " << (guitarToo ? 1 : 0) << "\nreload " << (autoReload ? 1 : 0) << "\n"; } catch (...) {} }
+static void recall() {
+    guitarToo = false; autoReload = false; multiCorePref.store(true, std::memory_order_relaxed);
+    try {
+        if (const auto f = ui::settingsPath(); !f.empty()) {
+            const string s = "\n"+pedal::read(f);
+            guitarToo = s.find("\nguitar 1") != string::npos;
+            autoReload = s.find("\nreload 1") != string::npos;
+            multiCorePref.store(s.find("\nmulticore 0") == string::npos, std::memory_order_relaxed);
+        }
+    } catch (...) {}
+}
+static void remember() {
+    try {
+        const auto f = ui::settingsPath(); if (f.empty()) return;
+        box::fs::create_directories(f.parent_path());
+        std::ofstream o(f, std::ios::binary);
+        o << "guitar " << (guitarToo ? 1 : 0) << "\n";
+        if (autoReload) o << "reload 1\n";
+        if (!multiCorePref.load(std::memory_order_relaxed)) o << "multicore 0\n";
+    } catch (...) {}
+}
 
 class View : public ui::Client {
-    static constexpr double BAR = 34, FOOT = 26, ROOM = 640, PAD = 14, SIDES = 50, NOISE = 52, FAST = 28, SKIRT = 3.35;   // sizes at 100 %: top bar, bottom line and the guitar's line, height for the pedal, margins, the Mono/Stereo button, the gate button, the 2x button; the enclosure shows this many mm around the face
-    static constexpr double LOAD = 58, LOADW = 100, DIAL = 110;            // the guitar's line: where the pickup button starts, how wide it is, and the room for the volume and for the tone at the right end
-    static constexpr double DIPW = 2.54, DIPH = 9.6;                       // one lever's share of a DIP switch, in mm; neighbours make a block
+    static constexpr double BAR = 34, CHAIN = 30, FOOT = 26, ROOM = 640, PAD = 14, SIDES = 50, NOISE = 52, FAST = 28, SKIRT = 3.35;
+    static constexpr double LOAD = 58, LOADW = 100, DIAL = 110;
+    static constexpr double DIPW = 2.54, DIPH = 9.6;
+    static constexpr double MENUW = 22, MENUH = 10;
+    static constexpr int UI_MENU = 900, UI_NOTE = 901, UI_ADD = 902, MENUS = 910, UI_SEL = 950, UI_BYP = 960, UI_REM = 970;
 
     Box& b; std::unique_ptr<ui::Host> host; std::unique_ptr<ui::Image> face;
-    double drawn[SLOTS+13] = {}; string shownPedal, shownNote; bool shownChanged = false, guitar = false;   // guitar: this window has the guitar's line
-    box::fs::path watchedFile; box::fs::file_time_type watchedTime{}; uint64_t nextWatchMs = 0; bool watching = false;   // for auto-reload on save
-    int hot = -1, held = -1; double lastY = 0, grip = 0;                   // parameter number under the mouse, and the one being turned
+    double drawn[SLOTS+16] = {}; string shownPedal, shownNote; bool shownChanged = false, guitar = false; int shownUnits = 1, shownSel = 0; double shownW = 0, shownH = 0;
+    bool watching = false; box::fs::path watchedFile; box::fs::file_time_type watchedTime{}; uint64_t nextWatchMs = 0;
+    int hot = -1, held = -1; double lastY = 0, grip = 0;
 
-    double W() const { return std::max(410., (b.pedal.faceW+2*SKIRT)*mm()+2*PAD); }
-    double H() const { return BAR+ROOM+FOOT*(1+guitar); }
-    double mm() const { return (ROOM-2*PAD)/(b.pedal.faceH+2*SKIRT); }     // dots per millimetre at 100 %
-    double X(double x) const { return W()/2+x*mm(); } double Y(double y) const { return BAR+ROOM/2-y*mm(); }
-    double wordsEnd() const { return W()-SIDES-NOISE-FAST-20; }             // of the bottom line, where its buttons start
-    double knobSize() const { double d = 30; const auto& c = b.pedal.controls; for (size_t i = 0; i < c.size(); i++) for (size_t j = 0; j < i; j++) if (!c[i].listed && !c[j].listed && (!c[i].dip || !c[j].dip)) d = std::min(d, std::hypot(c[i].x-c[j].x, c[i].y-c[j].y)); return std::clamp(.74*d, 9., 19.); }
+    const Unit& cur() const { return b.units[std::clamp(b.selected, 0, std::max(b.unitCount-1, 0))]; }
+    int sel() const { return std::clamp(b.selected, 0, std::max(b.unitCount-1, 0)); }
+    double chainH() const { return b.unitCount > 1 ? CHAIN : 0; }
+    double W() const { const double minW = b.unitCount > 1 ? 450. : 410.; return std::max(minW, (cur().pedal.faceW+2*SKIRT)*mm()+2*PAD); }
+    double H() const { return BAR+chainH()+ROOM+FOOT*(1+guitar); }
+    double mm() const { return (ROOM-2*PAD)/(cur().pedal.faceH+2*SKIRT); }
+    double X(double x) const { return W()/2+x*mm(); }
+    double Y(double y) const { return BAR+chainH()+ROOM/2-y*mm(); }
+    double wordsEnd() const { return W()-SIDES-NOISE-FAST-20; }
+    double knobSize() const { double d = 30; const auto& c = cur().pedal.controls; for (size_t i = 0; i < c.size(); i++) for (size_t j = 0; j < i; j++) if (!c[i].listed && !c[j].listed && (!c[i].dip || !c[j].dip)) d = std::min(d, std::hypot(c[i].x-c[j].x, c[i].y-c[j].y)); return std::clamp(.74*d, 9., 19.); }
     static bool lever(const pedal::Control& c) { return c.isSwitch() && c.positions.size() <= 3; }
-    static constexpr double MENUW = 22, MENUH = 10; static constexpr int MENUS = 910;   // the button of a .menu, in mm, and the number of the first one, for under()
+
+    struct PillRect { double x, w; };
+    void chainLayout(PillRect pills[UNITS], double& addX, double& addW) const {
+        const int n = b.unitCount; const bool hasAdd = n < UNITS;
+        const double pad = 8, gap = 16; addW = hasAdd ? 24 : 0;
+        const double avail = W()-2*pad-(n-1)*gap-(hasAdd ? addW+8 : 0);
+        const double pw = std::max(60., avail/n);
+        double x = pad;
+        for (int i = 0; i < n; i++) { pills[i] = {x, pw}; x += pw+gap; }
+        addX = W()-pad-addW;
+    }
 
     static void shadow(ui::Canvas& g, double x, double y, double r) { for (int k = 0; k < 6; k++) g.fillDisc(x, y, r*(1.02+.035*k), ui::rgb(0, 0, 0, 26)); }
 
     double logicalW() const override { return W(); }
     double logicalH() const override { return H(); }
 
-    // The parts that never move, kept as one picture until the pedal or the size changes.
     void paintBack(ui::Canvas& g, double s) override {
         g.clear(ui::rgb(38, 38, 41));
-        const auto& p = b.pedal; const double m = mm(), fw = p.faceW*m, fh = p.faceH*m, fx = X(-p.faceW/2), fy = Y(p.faceH/2), k = SKIRT*m;
+        const auto& p = cur().pedal; const double m = mm(), fw = p.faceW*m, fh = p.faceH*m, fx = X(-p.faceW/2), fy = Y(p.faceH/2), k = SKIRT*m;
         for (int i = 6; i > 0; i--) g.fillRoundRect(fx-k-i, fy-k-i+3, fw+2*k+2*i, fh+2*k+2*i, 5*m+i, ui::rgb(0, 0, 0, 22));
         g.fillRoundRectGradV(fx-k, fy-k, fw+2*k, fh+2*k, 5*m, ui::rgb(196, 197, 200), ui::rgb(128, 129, 133));
         if (face) g.fillRoundRectImage(fx, fy, fw, fh, 2*m, *face, s);
-        else {                                                             // no picture: a plain face with the names written on it
+        else {
             unsigned h = 7; for (char c : p.name) h = h*31+(unsigned char)c; const double hue = h%360/60., f = 1-std::abs(std::fmod(hue, 2)-1); const int i = (int)hue; const double r = i == 0 || i == 5 ? 1 : i == 1 || i == 4 ? f : 0, q = i == 1 || i == 2 ? 1 : i == 0 || i == 3 ? f : 0, v = i == 3 || i == 4 ? 1 : i == 2 || i == 5 ? f : 0;
             g.fillRoundRectGradV(fx, fy, fw, fh, 2*m, ui::rgb(int(50+80*r), int(50+80*q), int(54+80*v)), ui::rgb(int(30+45*r), int(30+45*q), int(34+45*v)));
             const double d = knobSize();
@@ -47,7 +81,6 @@ class View : public ui::Client {
             else g.drawText(c.name, X(c.x)-60, Y(c.y+(lever(c) ? 5 : d/2)+3.6)-9, 120, 18, 2.9*m, ui::rgb(240, 236, 224), 0, true);
             g.drawText(p.name, fx+4, Y(-22)-24, fw-8, 48, std::min(7*m, 1.7*fw/std::max<size_t>(p.name.size(), 1)), ui::rgb(240, 236, 224), 0, true);
         }
-        // footswitch: nut and washer
         const double x = X(p.footX), y = Y(p.footY); shadow(g, x, y+2, 6.6*m); g.fillLitDisc(x, y, 6.8*m, ui::rgb(236, 236, 238), ui::rgb(120, 121, 125)); g.strokeRing(x, y, 6.8*m, ui::rgb(70, 70, 74, 160), 1);
         for (const auto& c : p.controls) if (c.listed) continue; else if (c.dip) {
             const double dx = X(c.x), dy = Y(c.y); g.fillRect(dx-DIPW/2*m-.3, dy-DIPH/2*m, DIPW*m+.6, DIPH*m, ui::rgb(28, 74, 148)); g.fillRect(dx-.8*m, dy-2.7*m, 1.6*m, 5.4*m, ui::rgb(14, 22, 38));
@@ -55,13 +88,14 @@ class View : public ui::Client {
     }
 
     void paintFront(ui::Canvas& g, double) override {
-        const auto& p = b.pedal; const double m = mm(), d = knobSize(), pi = 3.14159265358979; const bool on = b.off < .5;
-        if (b.engine || b.active) for (size_t k = 0; k < p.controls.size(); k++) {
-            const auto& c = p.controls[k]; const double x = X(c.x), y = Y(c.y), v = b.value[k]; if (c.listed) continue;
-            if (c.dip) {                                                   // up is on
+        const int u = sel(); const Unit& U = b.units[u]; const auto& p = U.pedal; const double m = mm(), d = knobSize(), pi = 3.14159265358979; const bool on = U.off < .5;
+        const uint32_t offId = unitOff(u), inId = unitIn(u), outId = unitOut(u), stId = unitStereo(u);
+        if (U.engine || b.active) for (size_t k = 0; k < p.controls.size(); k++) {
+            const auto& c = p.controls[k]; const double x = X(c.x), y = Y(c.y), v = U.value[k]; if (c.listed) continue;
+            if (c.dip) {
                 const double top = y+(box::position(c, v) ? -2.5 : .1)*m; g.fillRectGradV(x-.65*m, top, 1.3*m, 2.4*m, ui::rgb(255, 255, 255), ui::rgb(186, 188, 194)); continue;
             }
-            if (lever(c)) {                                                // first position up, last one down
+            if (lever(c)) {
                 const double t = c.positions.size() < 2 ? 0 : 1-2.*box::position(c, v)/(c.positions.size()-1), ly = y-4.3*m*t;
                 g.drawLine(x+1.5, y+2, x+1.5, ly+3, ui::rgb(0, 0, 0, 70), 3.2*m, true);
                 g.drawLine(x, y, x, ly, ui::rgb(176, 177, 181), 2.5*m, true);
@@ -73,7 +107,7 @@ class View : public ui::Client {
             g.fillLitDisc(x, y, r*.84, ui::rgb(84, 84, 89), ui::rgb(24, 24, 26)); g.strokeRing(x, y, r*.84, ui::rgb(110, 110, 116, 120), .8);
             g.drawLine(x+sx*r*.34, y+sy*r*.34, x+sx*r*.92, y+sy*r*.92, ui::rgb(246, 243, 232), std::max(.09*r, 1.6), true);
         }
-        if (b.engine || b.active) for (size_t k = 0; k < p.menus.size(); k++) {   // the choice in each list that matters now, one under the other
+        if (U.engine || b.active) for (size_t k = 0; k < p.menus.size(); k++) {
             const auto& c = p.menus[k]; const double x = X(c.x-MENUW/2), y = Y(c.y+MENUH/2), w = MENUW*m, h = MENUH*m; const bool lit = hot == MENUS+(int)k; const auto now = chosen(c); const double row = 3.9*m;
             g.fillRoundRect(x, y+1.5, w, h, 1.2*m, ui::rgb(0, 0, 0, 70)); g.fillRoundRectGradV(x, y, w, h, 1.2*m, lit ? ui::rgb(66, 66, 71) : ui::rgb(52, 52, 56), ui::rgb(26, 26, 29)); g.strokeRoundRect(x, y, w, h, 1.2*m, lit ? ui::rgb(170, 170, 176) : ui::rgb(112, 112, 118), 1);
             for (size_t i = 0; i < now.size(); i++) g.drawText(now[i], x+1.2*m, y+h/2+(i-now.size()/2.)*row, w-4*m, row, (i ? 2.3 : 2.6)*m, i ? ui::rgb(176, 176, 182) : ui::rgb(240, 236, 224), -1);
@@ -84,28 +118,69 @@ class View : public ui::Client {
             g.fillLitDisc(x, y, 2.6*m, ui::rgb(210, 210, 214), ui::rgb(80, 80, 84));
             if (on) g.fillLitDisc(x, y, 1.75*m, ui::rgb(255, 210, 190), ui::rgb(240, 24, 18)); else g.fillLitDisc(x, y, 1.75*m, ui::rgb(120, 60, 56), ui::rgb(58, 14, 14));
         }
-        { const double x = X(p.footX), y = Y(p.footY), r = (held == (int)ID_OFF ? 4.1 : 4.4)*m; shadow(g, x, y+1.5, r); g.fillLitDisc(x, y, r, ui::rgb(255, 255, 255), ui::rgb(134, 135, 140), held == (int)ID_OFF ? .15 : .5); g.strokeRing(x, y, r, ui::rgb(90, 90, 94, 150), .8); }
-        // bar and bottom line
-        g.fillRect(0, 0, W(), BAR, ui::rgb(24, 24, 26)); g.fillRect(0, BAR+ROOM, W(), H()-BAR-ROOM, ui::rgb(24, 24, 26));
+        { const double x = X(p.footX), y = Y(p.footY), r = (held == (int)offId ? 4.1 : 4.4)*m; shadow(g, x, y+1.5, r); g.fillLitDisc(x, y, r, ui::rgb(255, 255, 255), ui::rgb(134, 135, 140), held == (int)offId ? .15 : .5); g.strokeRing(x, y, r, ui::rgb(90, 90, 94, 150), .8); }
+
+        // Top bar, optional chain bar, and bottom line
+        const double ch = chainH();
+        g.fillRect(0, 0, W(), BAR, ui::rgb(24, 24, 26));
+        g.fillRect(0, BAR+ch+ROOM, W(), H()-(BAR+ch+ROOM), ui::rgb(24, 24, 26));
         const auto pale = ui::rgb(236, 236, 238), dim = ui::rgb(160, 160, 166);
         g.drawText("\xE2\x96\xBE", 10, 0, 18, BAR, 14, dim, -1);
-        g.drawText(p.name.empty() || !b.engine ? "Choose a pedal" : p.name, 28, 0, W()-204, BAR, 14, hot == 900 ? ui::rgb(255, 255, 255) : pale, -1, true);
-        g.drawText("In "+b.text(ID_IN, b.in), W()-176, 0, 80, BAR, 11.5, hot == (int)ID_IN ? pale : dim, 1);
-        g.drawText("Out "+b.text(ID_OUT, b.out), W()-92, 0, 80, BAR, 11.5, hot == (int)ID_OUT ? pale : dim, 1);
+        const double nameMaxW = b.unitCount == 1 ? W()-234 : W()-204;
+        g.drawText(p.name.empty() || !U.engine ? "Choose a pedal" : p.name, 28, 0, nameMaxW, BAR, 14, hot == UI_MENU ? ui::rgb(255, 255, 255) : pale, -1, true);
+        if (b.unitCount == 1) {
+            const double ax = W()-204, ay = 7, aw = 22, ah = 20;
+            if (hot == UI_ADD) g.fillRoundRect(ax, ay, aw, ah, 4, ui::rgb(64, 64, 70));
+            g.strokeRoundRect(ax, ay, aw, ah, 4, hot == UI_ADD ? ui::rgb(148, 148, 156) : ui::rgb(78, 78, 84), 1);
+            g.drawText("+", ax, ay-1, aw, ah, 14, hot == UI_ADD ? pale : dim, 0, true);
+        }
+        g.drawText("In "+b.text(inId, U.in), W()-176, 0, 80, BAR, 11.5, hot == (int)inId ? pale : dim, 1);
+        g.drawText("Out "+b.text(outId, U.out), W()-92, 0, 80, BAR, 11.5, hot == (int)outId ? pale : dim, 1);
+
+        if (b.unitCount > 1) {
+            g.fillRect(0, BAR, W(), CHAIN, ui::rgb(30, 30, 33));
+            g.drawLine(0, BAR, W(), BAR, ui::rgb(48, 48, 52), 1);
+            g.drawLine(0, BAR+CHAIN-1, W(), BAR+CHAIN-1, ui::rgb(18, 18, 20), 1);
+            PillRect pills[UNITS]; double addX = 0, addW = 0; chainLayout(pills, addX, addW);
+            for (int i = 0; i < b.unitCount; i++) {
+                const auto& pr = pills[i]; const bool isSel = i == u, isOn = b.units[i].off < .5;
+                const double py = BAR+4, ph = CHAIN-8;
+                g.fillRoundRect(pr.x, py, pr.w, ph, 4, isSel ? ui::rgb(62, 62, 68) : hot == UI_SEL+i ? ui::rgb(46, 46, 52) : ui::rgb(38, 38, 42));
+                g.strokeRoundRect(pr.x, py, pr.w, ph, 4, isSel ? ui::rgb(142, 142, 150) : ui::rgb(66, 66, 72), 1);
+                // Slot bypass LED dot
+                const double lx = pr.x+10, ly = BAR+CHAIN/2;
+                g.fillDisc(lx, ly, 3.3, isOn ? ui::rgb(236, 72, 54) : ui::rgb(82, 46, 44));
+                if (hot == UI_BYP+i) g.strokeRing(lx, ly, 5.2, ui::rgb(220, 220, 226, 180), 1);
+                // Slot name
+                const string label = b.units[i].pedal.name.empty() ? "Slot "+std::to_string(i+1) : b.units[i].pedal.name;
+                g.drawText(label, pr.x+18, py, std::max(10., pr.w-36), ph, 11.5, isSel ? ui::rgb(250, 250, 252) : isOn ? pale : dim, 0, isSel);
+                // Remove 'x' button
+                g.drawText("\xC3\x97", pr.x+pr.w-18, py, 16, ph, 12, hot == UI_REM+i ? ui::rgb(255, 130, 120) : dim, 0);
+                // Arrow to next slot
+                if (i+1 < b.unitCount) g.drawText("\xE2\x86\x92", pr.x+pr.w, BAR, 16, CHAIN, 11.5, dim, 0);
+            }
+            if (b.unitCount < UNITS) {
+                const double py = BAR+4, ph = CHAIN-8;
+                if (hot == UI_ADD) g.fillRoundRect(addX, py, addW, ph, 4, ui::rgb(64, 64, 70));
+                g.strokeRoundRect(addX, py, addW, ph, 4, hot == UI_ADD ? ui::rgb(148, 148, 156) : ui::rgb(78, 78, 84), 1);
+                g.drawText("+", addX, py-1, addW, ph, 13, hot == UI_ADD ? pale : dim, 0, true);
+            }
+        }
+
         auto button = [&](uint32_t id, const string& s, double x, double y, double wide) {
             const bool lit = *b.find(id) > .5;
             if (lit) g.fillRoundRect(x, y+4.5, wide, FOOT-9, 4, ui::rgb(70, 70, 76));
             g.strokeRoundRect(x, y+4.5, wide, FOOT-9, 4, ui::rgb(92, 92, 98), 1);
             g.drawText(s, x, y, wide, FOOT, 11.5, lit || hot == (int)id ? pale : dim);
         };
-        button(ID_STEREO, b.text(ID_STEREO, b.stereo), W()-SIDES-8, H()-FOOT, SIDES);
+        button(stId, b.text(stId, U.stereo), W()-SIDES-8, H()-FOOT, SIDES);
         button(ID_GATE, b.noise > .5 ? "Gate "+std::to_string(gateLevel(gateAt(b.noise))) : "Gate", W()-SIDES-NOISE-14, H()-FOOT, NOISE);
         button(ID_TWICE, "2x", wordsEnd(), H()-FOOT, FAST);
         if (guitar) {
-            const double top = BAR+ROOM; const bool in = b.pickup > .5, real = b.real();
+            const double top = BAR+ch+ROOM; const bool in = b.pickup > .5, real = b.real();
             g.drawText("Guitar", 12, top, 44, FOOT, 12, dim, -1);
             button(ID_PICKUP, real ? "Measured" : in ? b.text(ID_PICKUP, b.pickup) : "Pickup", LOAD, top, LOADW);
-            for (const uint32_t id : {ID_VOLUME, ID_TONE}) {               // a small knob with its name and place; without a pickup they do nothing and stay dark; orange: they follow the real ones
+            for (const uint32_t id : {ID_VOLUME, ID_TONE}) {
                 const double x = W()-(id == ID_VOLUME ? 2 : 1)*DIAL+6, y = top+FOOT/2, v = guitarAt(id), a = (-150+300*v)*pi/180;
                 const auto c = real ? ui::rgb(232, 163, 61) : !in ? ui::rgb(92, 92, 98) : hot == (int)id || held == (int)id ? pale : dim;
                 g.fillDisc(x, y, 8, in ? ui::rgb(70, 70, 76) : ui::rgb(44, 44, 48));
@@ -114,158 +189,272 @@ class View : public ui::Client {
                 g.drawText((id == ID_VOLUME ? "Volume " : "Tone ")+b.text(id, v), x+13, top, DIAL-20, FOOT, 11.5, c, -1);
             }
         }
-        g.drawText(note(), 12, H()-FOOT, wordsEnd()-20, FOOT, 12, !b.problem.empty() || (b.changed && line() < 0) ? ui::rgb(255, 196, 92) : dim, -1);
+        g.drawText(note(), 12, H()-FOOT, wordsEnd()-20, FOOT, 12, !U.problem.empty() || (U.changed && line() < 0) ? ui::rgb(255, 196, 92) : dim, -1);
     }
 
-    double guitarAt(uint32_t id) const { return b.real() ? id == ID_VOLUME ? b.realVolume : b.realTone : *b.find(id); }   // where the guitar's volume or tone is
-    // Whether nothing depends on this switch at the moment, because all that it changes is there only in another position of another switch: the back of the cabinet, with a resistor for a load.
+    double guitarAt(uint32_t id) const { return b.real() ? id == ID_VOLUME ? b.realVolume : b.realTone : *b.find(id); }
     bool idle(int k) const {
-        const auto& p = b.pedal; const string me = pedal::low(p.controls[k].name);
+        const Unit& U = cur(); const auto& p = U.pedal; const string me = pedal::low(p.controls[k].name);
         for (const auto& q : p.parts) {
             const string only = pedal::low(q.onlyControl); if (only == me) return false; if (pedal::low(q.control) != me) continue; if (only.empty()) return false;
-            const int o = p.control(only); if (std::find(q.only.begin(), q.only.end(), box::position(p.controls[o], b.value[o])) != q.only.end()) return false;
+            const int o = p.control(only); if (std::find(q.only.begin(), q.only.end(), box::position(p.controls[o], U.value[o])) != q.only.end()) return false;
         }
         return true;
     }
-    vector<string> chosen(const pedal::Menu& m) const { vector<string> r; for (const auto& n : m.switches) if (const int k = b.pedal.control(n); !idle(k)) r.push_back(b.text(ID_SLOT+k, b.value[k])); return r; }
+    vector<string> chosen(const pedal::Menu& m) const {
+        const int u = sel(); vector<string> r;
+        for (const auto& n : m.switches) if (const int k = b.units[u].pedal.control(n); !idle(k)) r.push_back(b.text(unitSlot(u, k), b.units[u].value[k]));
+        return r;
+    }
     int line() const { return held >= 0 ? held : hot >= 0 && hot < 900 ? hot : -1; }
-    string note() const {                                                  // the bottom line
-        if (!b.problem.empty()) return b.problem;
-        if (held < 0 && hot >= MENUS && hot-MENUS < (int)b.pedal.menus.size()) { string s; const auto& m = b.pedal.menus[hot-MENUS]; for (const auto& t : chosen(m)) s += (s.empty() ? m.name+"  " : ", ")+t; return s+". Click to choose."; }
-        const int i = line(); if (i == (int)ID_OFF) return b.off < .5 ? "On" : "Bypassed"; if (i == (int)ID_STEREO) return b.stereo > .5 ? "A pedal for each side. Click for mono." : "Plays the left side. Click for stereo.";
+    string note() const {
+        const int u = sel(); const Unit& U = b.units[u];
+        if (!U.problem.empty()) return U.problem;
+        if (held < 0) {
+            if (hot == UI_ADD) return "Add another pedal or amp to the chain (up to "+std::to_string(UNITS)+").";
+            if (hot >= UI_BYP && hot < UI_BYP+b.unitCount) { const int s = hot-UI_BYP; return b.units[s].pedal.name+(b.units[s].off < .5 ? " is on. Click to bypass." : " is bypassed. Click to turn on."); }
+            if (hot >= UI_REM && hot < UI_REM+b.unitCount) return "Remove "+b.units[hot-UI_REM].pedal.name+" from the chain.";
+            if (hot >= UI_SEL && hot < UI_SEL+b.unitCount) return "Show "+b.units[hot-UI_SEL].pedal.name+".";
+            if (hot >= MENUS && hot-MENUS < (int)U.pedal.menus.size()) { string s; const auto& m = U.pedal.menus[hot-MENUS]; for (const auto& t : chosen(m)) s += (s.empty() ? m.name+"  " : ", ")+t; return s+". Click to choose."; }
+        }
+        const int i = line();
         if (i == (int)ID_TWICE) return b.twice > .5 ? "Double internal rate. Click for normal." : "Click for cleaner highs at more load.";
-        if (i == (int)ID_PICKUP) return b.real() ? "Your guitar, measured while you play." : b.line && b.pickup < .5 ? "Choose any pickup to use your own guitar." : b.pickup > .5 ? "Loads the guitar like the real pedal." : "Pickup loading is off. Click to choose.";
+        if (i == (int)ID_PICKUP) return b.real() ? "Your guitar, measured while you play." : b.line && b.pickup < .5 ? "Choose any pickup to use your own guitar." : b.pickup > .5 ? "Loads the guitar like the real pedal (first slot)." : "Pickup loading is off. Click to choose.";
         if (i == (int)ID_VOLUME || i == (int)ID_TONE) return b.real() ? string("Measured. Turn the ")+(i == (int)ID_VOLUME ? "volume" : "tone")+" on your guitar." : b.pickup < .5 ? "Choose a pickup first." : string(i == (int)ID_VOLUME ? "Volume " : "Tone ")+b.text(i, *b.find(i))+". Keep the real one full up.";
         if (i == (int)ID_GATE) return b.noise > .5 ? "Silences an input below "+b.text(ID_GATE, b.noise)+"." : "The noise gate is off. Click to choose.";
-        if (i == (int)ID_IN) return "Input trim "+b.text(ID_IN, b.in)+"  (0 dB: "+std::to_string((int)std::lround(b.pedal.volts))+" V full scale)"; if (i == (int)ID_OUT) return "Output trim "+b.text(ID_OUT, b.out)+"  (0 dB: "+std::to_string((int)std::lround(b.pedal.voltsOut))+" V full scale)";
-        if (i >= 0) if (const auto* c = b.control(i)) return c->name+"  "+b.text(i, *b.find(i));
+        if (i >= 0) {
+            int kind = -1; const int pu = decodeUnit((uint32_t)i, kind);
+            if (pu >= 0 && pu < b.unitCount) {
+                const Unit& PU = b.units[pu];
+                if (kind == 0) return PU.off < .5 ? "On" : "Bypassed";
+                if (kind == 3) return PU.stereo > .5 ? "A pedal for each side. Click for mono." : "Plays the left side. Click for stereo.";
+                if (kind == 1) return "Input trim "+b.text(i, PU.in)+"  (0 dB: "+std::to_string((int)std::lround(PU.pedal.volts))+" V full scale)";
+                if (kind == 2) return "Output trim "+b.text(i, PU.out)+"  (0 dB: "+std::to_string((int)std::lround(PU.pedal.voltsOut))+" V full scale)";
+            }
+            if (const auto* c = b.control(i)) return c->name+"  "+b.text(i, *b.find(i));
+        }
         if (b.line == live::SWEEPING && b.pickup > .5) return "Silent while your guitar is measured.";
-        return b.changed ? "Pedal file has changed. Click to use it." : !guitar && b.real() ? "Your guitar: volume "+b.text(ID_VOLUME, b.realVolume)+", tone "+b.text(ID_TONE, b.realTone) : !guitar && b.pickup > .5 ? "Pickup: "+b.text(ID_PICKUP, b.pickup)+", set under Advanced." : b.pedal.about;
+        return U.changed ? "Pedal file has changed. Click to use it." : !guitar && b.real() ? "Your guitar: volume "+b.text(ID_VOLUME, b.realVolume)+", tone "+b.text(ID_TONE, b.realTone) : !guitar && b.pickup > .5 ? "Pickup: "+b.text(ID_PICKUP, b.pickup)+", set under Advanced." : U.pedal.about;
     }
 
-    int under(double x, double y) const {                                  // parameter number, 900 for the name, 901 for the bottom line, from MENUS on for the buttons of the pedal's lists, else -1
-        if (y < BAR) return x < W()-180 ? 900 : x < W()-94 ? (int)ID_IN : (int)ID_OUT; if (y > H()-FOOT) return x > W()-SIDES-10 ? (int)ID_STEREO : x > W()-SIDES-NOISE-16 ? (int)ID_GATE : x > wordsEnd()-2 ? (int)ID_TWICE : 901;
-        if (y > BAR+ROOM) return x > W()-DIAL-4 ? (int)ID_TONE : x > W()-2*DIAL-4 ? (int)ID_VOLUME : x > LOAD-4 && x < LOAD+LOADW+4 ? (int)ID_PICKUP : -1;
-        const auto& p = b.pedal; const double m = mm(); if (std::hypot(x-X(p.footX), y-Y(p.footY)) < 7*m) return ID_OFF;
+    int under(double x, double y) const {
+        const int u = sel(); const double ch = chainH();
+        if (y < BAR) {
+            if (b.unitCount == 1 && x >= W()-206 && x < W()-180) return UI_ADD;
+            return x < W()-180 ? UI_MENU : x < W()-94 ? (int)unitIn(u) : (int)unitOut(u);
+        }
+        if (ch > 0 && y < BAR+ch) {
+            PillRect pills[UNITS]; double addX = 0, addW = 0; chainLayout(pills, addX, addW);
+            if (b.unitCount < UNITS && x >= addX && x <= addX+addW) return UI_ADD;
+            for (int i = 0; i < b.unitCount; i++) {
+                const auto& pr = pills[i];
+                if (x >= pr.x && x <= pr.x+pr.w) {
+                    if (x < pr.x+18) return UI_BYP+i;
+                    if (x > pr.x+pr.w-18) return UI_REM+i;
+                    return UI_SEL+i;
+                }
+            }
+            return -1;
+        }
+        if (y > H()-FOOT) return x > W()-SIDES-10 ? (int)unitStereo(u) : x > W()-SIDES-NOISE-16 ? (int)ID_GATE : x > wordsEnd()-2 ? (int)ID_TWICE : UI_NOTE;
+        if (y > BAR+ch+ROOM) return x > W()-DIAL-4 ? (int)ID_TONE : x > W()-2*DIAL-4 ? (int)ID_VOLUME : x > LOAD-4 && x < LOAD+LOADW+4 ? (int)ID_PICKUP : -1;
+        const auto& p = cur().pedal; const double m = mm(); if (std::hypot(x-X(p.footX), y-Y(p.footY)) < 7*m) return (int)unitOff(u);
         for (size_t k = 0; k < p.menus.size(); k++) if (std::abs(x-X(p.menus[k].x)) < MENUW/2*m && std::abs(y-Y(p.menus[k].y)) < MENUH/2*m) return MENUS+(int)k;
-        for (size_t k = 0; k < p.controls.size(); k++) if (const auto& c = p.controls[k]; c.listed) continue; else if (c.dip) { if (std::abs(x-X(c.x)) < DIPW/2*m && std::abs(y-Y(c.y)) < DIPH/2*m) return int(ID_SLOT+k); } else if (std::hypot(x-X(p.controls[k].x), y-Y(p.controls[k].y)) < (lever(p.controls[k]) ? 6.5 : knobSize()/2)*m) return int(ID_SLOT+k);
+        for (size_t k = 0; k < p.controls.size(); k++) if (const auto& c = p.controls[k]; c.listed) continue; else if (c.dip) { if (std::abs(x-X(c.x)) < DIPW/2*m && std::abs(y-Y(c.y)) < DIPH/2*m) return (int)unitSlot(u, (int)k); } else if (std::hypot(x-X(p.controls[k].x), y-Y(p.controls[k].y)) < (lever(p.controls[k]) ? 6.5 : knobSize()/2)*m) return (int)unitSlot(u, (int)k);
         return -1;
     }
-    bool dead(int i) const { return (i == (int)ID_VOLUME || i == (int)ID_TONE) && (b.pickup < .5 || b.real()); }   // the guitar's knobs, while there is no guitar or a real one turns them
+    bool dead(int i) const { return (i == (int)ID_VOLUME || i == (int)ID_TONE) && (b.pickup < .5 || b.real()); }
     double scale() const { int w = 0, h = 0; host->clientSize(w, h); return std::max(.2, std::min(w/W(), h/H())); }
     void one(uint32_t id, double x) { b.touch('b', id); b.touch('v', id, x); b.touch('e', id); }
 
-    void menu() {
-        const auto list = box::scan(b.dir = box::folder(here));
+    vector<ui::MenuItem> pedalListItems(const vector<box::Found>& list, const box::fs::path& activeFile) const {
         struct Group { string name; bool on = false; vector<ui::MenuItem> items; }; std::map<string, Group> groups;
         int n = 1;
-        for (const auto& f : list) if (!f.group.empty()) { Group& g = groups[pedal::low(f.group)]; if (g.name.empty()) g.name = f.group; g.on |= f.file == b.file; }
+        for (const auto& f : list) if (!f.group.empty()) { Group& g = groups[pedal::low(f.group)]; if (g.name.empty()) g.name = f.group; g.on |= !activeFile.empty() && f.file == activeFile; }
         vector<ui::MenuItem> root;
         for (const auto& f : list) {
-            ui::MenuItem item{f.problem.empty() ? f.name : f.name+": "+f.problem, n++, f.file == b.file, f.problem.empty()};
+            ui::MenuItem item{f.problem.empty() ? f.name : f.name+": "+f.problem, n++, !activeFile.empty() && f.file == activeFile, f.problem.empty()};
             if (f.group.empty()) root.push_back(std::move(item)); else groups[pedal::low(f.group)].items.push_back(std::move(item));
         }
         vector<ui::MenuItem> items;
         for (auto& [k, g] : groups) items.push_back({g.name, 0, g.on, true, false, std::move(g.items)});
         for (auto& it : root) items.push_back(std::move(it));
         if (list.empty()) items.push_back({"No pedals in the folder yet", 0, false, false});
-        items.push_back({"", 0, false, true, true});
-        items.push_back({"Read this pedal's file again", 1000, false, !b.file.empty()});
-        items.push_back({"Open the pedals folder", 1001});
-        items.push_back({"Advanced", 0, false, true, false, {{"Show the guitar: pickup, volume and tone", 1002, guitarToo, true}, {"Auto-reload when pedal file changes", 1003, autoReload, true}}});
-        const int c = host->popupMenu(items, 8, BAR);
+        return items;
+    }
+
+    void addMenu(double px, double py) {
+        const auto list = box::scan(b.dir = box::folder(here));
+        auto items = pedalListItems(list, {});
+        const int c = host->popupMenu(items, px, py);
         if (!host->attached()) return;
-        if (c == 1000) b.open(b.file, true); else if (c == 1001) ui::openFolder(b.dir); else if (c == 1002) { guitarToo = !guitarToo; remember(); } else if (c == 1003) { autoReload = !autoReload; watching = false; remember(); } else if (c > 0 && c <= (int)list.size()) b.open(list[c-1].file, false);
+        if (c > 0 && c <= (int)list.size()) b.addSlot(list[c-1].file);
         refresh(true);
     }
 
-    void choose(uint32_t id, int count, const char* none, const char* about) {   // the menu of the pickup button or the gate button
+    void menu() {
+        const int u = sel(); const Unit& U = b.units[u];
+        const auto list = box::scan(b.dir = box::folder(here));
+        auto items = pedalListItems(list, U.file);
+        items.push_back({"", 0, false, true, true});
+        if (b.unitCount < UNITS) items.push_back({"Add pedal or amp to chain...", 1010});
+        if (b.unitCount > 1) {
+            if (u > 0) items.push_back({"Move slot left", 1011});
+            if (u+1 < b.unitCount) items.push_back({"Move slot right", 1012});
+            items.push_back({"Remove this slot", 1013});
+            items.push_back({"", 0, false, true, true});
+        }
+        items.push_back({"Read this pedal's file again", 1000, false, !U.file.empty()});
+        items.push_back({"Open the pedals folder", 1001});
+        items.push_back({"Advanced", 0, false, true, false, {
+            {"Show the guitar: pickup, volume and tone", 1002, guitarToo, true},
+            {"Auto-reload when pedal file changes", 1003, autoReload, true},
+            {"Multi-core pipeline (2+ slots)", 1004, multiCorePref.load(std::memory_order_relaxed), pipe::topology().physCount >= 2}
+        }});
+        const int c = host->popupMenu(items, 8, BAR);
+        if (!host->attached()) return;
+        if (c == 1000) b.openSlot(u, U.file, true);
+        else if (c == 1001) ui::openFolder(b.dir);
+        else if (c == 1002) { guitarToo = !guitarToo; remember(); }
+        else if (c == 1003) { autoReload = !autoReload; watching = false; remember(); }
+        else if (c == 1004) { multiCorePref.store(!multiCorePref.load(std::memory_order_relaxed), std::memory_order_relaxed); remember(); b.reform(); }
+        else if (c == 1010) { addMenu(8, BAR); return; }
+        else if (c == 1011) b.moveSlot(u, -1);
+        else if (c == 1012) b.moveSlot(u, 1);
+        else if (c == 1013) b.removeSlot(u);
+        else if (c > 0 && c <= (int)list.size()) b.openSlot(u, list[c-1].file, false);
+        refresh(true);
+    }
+
+    void choose(uint32_t id, int count, const char* none, const char* about) {
         const int now = (int)std::lround(*b.find(id)); vector<ui::MenuItem> items;
         for (int k = 0; k < count; k++) items.push_back({k ? b.text(id, k) : none, k+1, k == now, true});
         items.push_back({"", 0, false, true, true});
         items.push_back({about, 0, false, false});
         const bool front = id == ID_PICKUP;
-        const int c = host->popupMenu(items, front ? LOAD : W()-SIDES-14, front ? BAR+ROOM : H()-FOOT, !front, true);
+        const int c = host->popupMenu(items, front ? LOAD : W()-SIDES-14, front ? BAR+chainH()+ROOM : H()-FOOT, !front, true);
         if (!host->attached()) return;
         if (c > 0 && c-1 != now) one(id, c-1);
         refresh(true);
     }
 
-    void pick(const pedal::Menu& m) {                                      // the lists behind a button on the pedal, a sub-menu for each switch
-        struct Place { uint32_t id; double x; }; vector<Place> places; const string was = b.pedal.text; vector<ui::MenuItem> items;
+    void pick(const pedal::Menu& m) {
+        const int u = sel(); const Unit& U = b.units[u];
+        struct Place { uint32_t id; double x; }; vector<Place> places; const string was = U.pedal.text; vector<ui::MenuItem> items;
         for (const auto& n : m.switches) {
-            const int k = b.pedal.control(n); const auto& c = b.pedal.controls[k]; const int now = box::position(c, b.value[k]); vector<ui::MenuItem> list;
-            for (int i = 0; i < (int)c.positions.size(); i++) { places.push_back({uint32_t(ID_SLOT+k), box::place(c, i)}); list.push_back({c.positions[i], (int)places.size(), i == now, true}); }
+            const int k = U.pedal.control(n); const auto& c = U.pedal.controls[k]; const int now = box::position(c, U.value[k]); vector<ui::MenuItem> list;
+            for (int i = 0; i < (int)c.positions.size(); i++) { places.push_back({unitSlot(u, k), box::place(c, i)}); list.push_back({c.positions[i], (int)places.size(), i == now, true}); }
             items.push_back({c.name, 0, false, !idle(k), false, std::move(list)});
         }
         const int c = host->popupMenu(items, X(m.x-MENUW/2), Y(m.y-MENUH/2));
         if (!host->attached()) return;
-        if (c > 0 && c <= (int)places.size() && b.pedal.text == was && places[c-1].x != *b.find(places[c-1].id)) one(places[c-1].id, places[c-1].x);
+        if (c > 0 && c <= (int)places.size() && b.units[u].pedal.text == was && places[c-1].x != *b.find(places[c-1].id)) one(places[c-1].id, places[c-1].x);
         refresh(true);
     }
 
-    void refresh(bool force = false) {                                     // draw again when something moved
-        double now[SLOTS+13]; for (int k = 0; k < SLOTS; k++) now[k] = b.value[k]; now[SLOTS] = b.in; now[SLOTS+1] = b.out; now[SLOTS+2] = b.off; now[SLOTS+3] = b.stereo; now[SLOTS+4] = b.pickup; now[SLOTS+5] = b.noise; now[SLOTS+6] = b.volume; now[SLOTS+7] = b.tone; now[SLOTS+8] = b.line; now[SLOTS+9] = b.serial; now[SLOTS+10] = b.realVolume; now[SLOTS+11] = b.realTone; now[SLOTS+12] = b.twice;
-        const double s = host->attached() ? scale() : 1, w = W(), h = H(); if (guitar != guitarToo) { guitar = guitarToo; host->invalidateBack(); force = true; }   // chosen in this window or in another one
-        if (force || shownPedal != b.pedal.text) { load(); force = true; }
-        if (host->attached() && (std::abs(W()-w) > .5 || H() != h)) { const uint32_t x = (uint32_t)std::lround(W()*s), y = (uint32_t)std::lround(H()*s); if (b.gui) { b.gui->resize_hints_changed(b.host); if (b.gui->request_resize(b.host, x, y)) resize(x, y); } }
-        const string t = note(); if (force || memcmp(now, drawn, sizeof now) || t != shownNote || b.changed != shownChanged) { memcpy(drawn, now, sizeof now); shownNote = t; shownChanged = b.changed; if (host->attached()) host->invalidate(); }
+    void refresh(bool force = false) {
+        const int u = sel(); const Unit& U = b.units[u];
+        double now[SLOTS+16];
+        for (int k = 0; k < SLOTS; k++) now[k] = U.value[k];
+        now[SLOTS] = U.in; now[SLOTS+1] = U.out; now[SLOTS+2] = U.off; now[SLOTS+3] = U.stereo;
+        now[SLOTS+4] = b.pickup; now[SLOTS+5] = b.noise; now[SLOTS+6] = b.volume; now[SLOTS+7] = b.tone;
+        now[SLOTS+8] = b.line; now[SLOTS+9] = b.serial; now[SLOTS+10] = b.realVolume; now[SLOTS+11] = b.realTone;
+        now[SLOTS+12] = b.twice;
+        for (int i = 0; i < UNITS; i++) now[SLOTS+13+i] = i < b.unitCount ? b.units[i].off.load() : -1.;
+        int cw = 0, ch = 0; if (host->attached()) host->clientSize(cw, ch);
+        const double s = (host->attached() && cw > 0 && ch > 0 && shownW > 0 && shownH > 0) ? std::max(.2, std::min(cw/shownW, ch/shownH)) : zoom;
+        if (guitar != guitarToo) { guitar = guitarToo; host->invalidateBack(); force = true; }
+        if (force || shownPedal != U.pedal.text || shownUnits != b.unitCount || shownSel != u) { shownUnits = b.unitCount; shownSel = u; load(); force = true; }
+        if (host->attached() && (std::abs(W()-shownW) > .5 || std::abs(H()-shownH) > .5)) {
+            shownW = W(); shownH = H();
+            const uint32_t x = (uint32_t)std::lround(shownW*s), y = (uint32_t)std::lround(shownH*s);
+            if (b.gui) { b.gui->resize_hints_changed(b.host); if (b.gui->request_resize(b.host, x, y)) resize(x, y); }
+        }
+        const string t = note();
+        if (force || memcmp(now, drawn, sizeof now) || t != shownNote || U.changed != shownChanged) {
+            memcpy(drawn, now, sizeof now); shownNote = t; shownChanged = U.changed;
+            if (host->attached()) host->invalidate();
+        }
     }
     void load() {
-        shownPedal = b.pedal.text; face.reset(); host->invalidateBack(); if (b.pedal.face.empty() || b.file.empty() || b.pedal.face.find_first_of("/\\:") != string::npos) return;
-        try { face = host->loadImage(pedal::read(b.file.parent_path()/box::fs::path(std::u8string(b.pedal.face.begin(), b.pedal.face.end())))); } catch (...) {}
+        const Unit& U = cur();
+        shownPedal = U.pedal.text; face.reset(); host->invalidateBack();
+        if (U.pedal.face.empty() || U.file.empty() || U.pedal.face.find_first_of("/\\:") != string::npos) return;
+        try { face = host->loadImage(pedal::read(U.file.parent_path()/box::fs::path(std::u8string(U.pedal.face.begin(), U.pedal.face.end())))); } catch (...) {}
     }
 
     void watchFile() {
-        if (!autoReload || b.file.empty()) { watching = false; return; }
+        const int u = sel(); const Unit& U = b.units[u];
+        if (!autoReload || U.file.empty()) { watching = false; return; }
         const uint64_t now = nowMs(); if (now < nextWatchMs) return; nextWatchMs = now+500;
-        std::error_code e; const auto t = box::fs::last_write_time(b.file, e); if (e) return;
-        if (!watching || watchedFile != b.file) { watchedFile = b.file; watchedTime = t; watching = true; return; }
-        if (t != watchedTime) { watchedTime = t; b.open(b.file, true); refresh(true); }
+        std::error_code e; const auto t = box::fs::last_write_time(U.file, e); if (e) return;
+        if (!watching || watchedFile != U.file) { watchedFile = U.file; watchedTime = t; watching = true; return; }
+        if (t != watchedTime) { watchedTime = t; b.openSlot(u, U.file, true); refresh(true); }
     }
 
     void onTimer() override { watchFile(); refresh(); }
     void onMouseDown(double x, double y, bool dblClick) override {
-        const int i = under(x, y); if (i == 900) { menu(); return; }
-        if (i == 901) { if (b.changed && !b.file.empty()) { b.open(b.file, true); refresh(true); } return; }
-        if (i >= MENUS) { pick(pedal::Menu(b.pedal.menus[i-MENUS])); return; }   // a copy: another pedal may come while the menu is open
+        const int i = under(x, y);
+        if (i == UI_MENU) { menu(); return; }
+        if (i == UI_ADD) { addMenu(std::min(x, W()-180), b.unitCount > 1 ? BAR+CHAIN : BAR); return; }
+        if (i == UI_NOTE) { const int u = sel(); if (b.units[u].changed && !b.units[u].file.empty()) { b.openSlot(u, b.units[u].file, true); refresh(true); } return; }
+        if (i >= UI_SEL && i < UI_SEL+b.unitCount) { b.selected = i-UI_SEL; refresh(true); return; }
+        if (i >= UI_BYP && i < UI_BYP+b.unitCount) { const int u = i-UI_BYP; one(unitOff(u), b.units[u].off < .5); refresh(true); return; }
+        if (i >= UI_REM && i < UI_REM+b.unitCount) { b.removeSlot(i-UI_REM); refresh(true); return; }
+        if (i >= MENUS && i < UI_SEL) { pick(pedal::Menu(cur().pedal.menus[i-MENUS])); return; }
         if (i < 0 || dead(i)) return;
+        int kind = -1; const int pu = decodeUnit((uint32_t)i, kind);
         const pedal::Control* c = b.control(i);
-        if (i == (int)ID_OFF) { held = i; host->setCapture(true); one(ID_OFF, b.off < .5); }
-        else if (i == (int)ID_STEREO || i == (int)ID_TWICE) one(i, *b.find(i) < .5);
+        if (pu >= 0 && kind == 0) { held = i; host->setCapture(true); one((uint32_t)i, b.units[pu].off < .5); }
+        else if ((pu >= 0 && kind == 3) || i == (int)ID_TWICE) one((uint32_t)i, *b.find((uint32_t)i) < .5);
         else if (i == (int)ID_PICKUP) { choose(ID_PICKUP, box::PICKUPS, "Off: the pedal does not load the guitar", "For the first pedal after the guitar, with the real volume and tone full up"); return; }
         else if (i == (int)ID_GATE) { choose(ID_GATE, GATES, "Off", "The input falls silent below this peak level, measured before the In trim"); return; }
-        else if (c && c->isSwitch()) { const int n = (int)c->positions.size(); one(i, box::place(*c, (box::position(*c, *b.find(i))+1)%n)); }
-        else if (dblClick) one(i, b.startOf(i));
-        else { held = i; lastY = y; grip = *b.find(i); host->setCapture(true); b.touch('b', i); }
+        else if (c && c->isSwitch()) { const int n = (int)c->positions.size(); one((uint32_t)i, box::place(*c, (box::position(*c, *b.find((uint32_t)i))+1)%n)); }
+        else if (dblClick) one((uint32_t)i, b.startOf((uint32_t)i));
+        else { held = i; lastY = y; grip = *b.find((uint32_t)i); host->setCapture(true); b.touch('b', (uint32_t)i); }
         refresh(true);
     }
     void onMouseMove(double x, double y, bool shift) override {
-        if (held >= 0 && held != (int)ID_OFF) {                            // up is more; Shift for fine
-            const bool db = held == (int)ID_IN || held == (int)ID_OUT; const double range = db ? 2*TRIM : 1;
-            grip = std::clamp(grip+(lastY-y)*range/(shift ? 1600 : db ? 500 : 220), db ? -TRIM : 0., db ? TRIM : 1.); lastY = y; b.touch('v', held, grip);
+        int hk = -1; const bool heldOff = held >= 0 && decodeUnit((uint32_t)held, hk) >= 0 && hk == 0;
+        if (held >= 0 && !heldOff) {
+            const bool db = Box::isDb((uint32_t)held); const double range = db ? 2*TRIM : 1;
+            grip = std::clamp(grip+(lastY-y)*range/(shift ? 1600 : db ? 500 : 220), db ? -TRIM : 0., db ? TRIM : 1.); lastY = y; b.touch('v', (uint32_t)held, grip);
         } else if (held < 0) hot = under(x, y);
         refresh(held < 0 && note() != shownNote);
     }
-    void onMouseUp() override { if (held >= 0) { if (held != (int)ID_OFF) b.touch('e', held); held = -1; host->setCapture(false); refresh(true); } }
+    void onMouseUp() override {
+        if (held >= 0) {
+            int hk = -1; const bool heldOff = decodeUnit((uint32_t)held, hk) >= 0 && hk == 0;
+            if (!heldOff) b.touch('e', (uint32_t)held);
+            held = -1; host->setCapture(false); refresh(true);
+        }
+    }
     void onMouseLeave() override { if (held < 0) { hot = -1; refresh(true); } }
-    void onCaptureLost() override { if (held >= 0) { if (held != (int)ID_OFF) b.touch('e', held); held = -1; refresh(true); } }
+    void onCaptureLost() override {
+        if (held >= 0) {
+            int hk = -1; const bool heldOff = decodeUnit((uint32_t)held, hk) >= 0 && hk == 0;
+            if (!heldOff) b.touch('e', (uint32_t)held);
+            held = -1; refresh(true);
+        }
+    }
     void onWheel(double x, double y, double turn, bool shift) override {
-        const int i = under(x, y); if (i < 0 || i >= 900 || i == (int)ID_OFF || i == (int)ID_STEREO || i == (int)ID_TWICE || i == (int)ID_PICKUP || i == (int)ID_GATE || dead(i) || held >= 0) return;
-        const pedal::Control* c = b.control(i); const double v = *b.find(i);
-        if (c && c->isSwitch()) one(i, box::place(*c, std::clamp(box::position(*c, v)-((turn > 0) == c->dip ? -1 : 1), 0, (int)c->positions.size()-1)));
-        else one(i, i == (int)ID_IN || i == (int)ID_OUT ? std::clamp(v+turn*.5, -TRIM, TRIM) : std::clamp(v+turn*(shift ? .005 : .03), 0., 1.));
+        const int i = under(x, y);
+        if (i < 0 || i >= 900 || i == (int)ID_TWICE || i == (int)ID_PICKUP || i == (int)ID_GATE || dead(i) || held >= 0) return;
+        int kind = -1; if (decodeUnit((uint32_t)i, kind) >= 0 && (kind == 0 || kind == 3)) return;
+        const pedal::Control* c = b.control((uint32_t)i); const double v = *b.find((uint32_t)i);
+        if (c && c->isSwitch()) one((uint32_t)i, box::place(*c, std::clamp(box::position(*c, v)-((turn > 0) == c->dip ? -1 : 1), 0, (int)c->positions.size()-1)));
+        else one((uint32_t)i, Box::isDb((uint32_t)i) ? std::clamp(v+turn*.5, -TRIM, TRIM) : std::clamp(v+turn*(shift ? .005 : .03), 0., 1.));
         refresh();
     }
 
 public:
-    double zoom;                                                           // of the size the host asks for before there is a window
+    double zoom;
     explicit View(Box& box, const ui::HostCallbacks& cb) : b(box), host(ui::createHost(*this, cb)), zoom(host->defaultScale()) { recall(); guitar = guitarToo; load(); }
     ~View() override { host->detach(); face.reset(); host.reset(); }
     void size(uint32_t& w, uint32_t& h) const { w = (uint32_t)std::lround(W()*zoom); h = (uint32_t)std::lround(H()*zoom); }
     void fit(uint32_t& w, uint32_t& h) const { const double s = std::clamp(std::min(w/W(), h/H()), .5, 4.); w = (uint32_t)std::lround(W()*s); h = (uint32_t)std::lround(H()*s); }
-    void resize(uint32_t w, uint32_t h) { zoom = h/H(); host->resize(w, h); }
-    bool attach(void* parent) { uint32_t w, h; size(w, h); return host->attach(parent, w, h); }
+    void resize(uint32_t w, uint32_t h) { shownW = W(); shownH = H(); zoom = h/shownH; host->resize(w, h); }
+    bool attach(void* parent) { shownW = W(); shownH = H(); uint32_t w, h; size(w, h); return host->attach(parent, w, h); }
     void visible(bool y) { host->setVisible(y); }
     void onFd(int fd, uint32_t flags) { host->onFd(fd, flags); }
     void onHostTimer(uint32_t id) { host->onHostTimer(id); }
@@ -291,7 +480,7 @@ static const clap_plugin_gui GUI = {
     [](const clap_plugin* p) { delete self(p).view; self(p).view = nullptr; },
     [](const clap_plugin* p, double s) {
 #ifdef __APPLE__
-        (void)p; (void)s; return false;                                    // Cocoa uses logical points; returning true would double-scale on Retina
+        (void)p; (void)s; return false;
 #else
         if (!self(p).view || s <= 0) return false; self(p).view->zoom = s; return true;
 #endif
