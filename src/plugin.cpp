@@ -131,7 +131,7 @@ struct Box {
     int audioOver = 4;
     double masterGate = 1;
     bool masterAsleep = false;
-    pipe::OuterFilter outer;
+    pipeline::OuterFilter outer;
     static constexpr int MAX_INT = box::STEP * pedal::OVER;                // 32 * 8 = 256 internal samples per slice
     alignas(64) double ringL[UNITS-1][MAX_INT*2] = {}, ringR[UNITS-1][MAX_INT*2] = {};
     int ringPos[UNITS-1] = {};
@@ -153,7 +153,7 @@ struct Box {
         ChainPlan* p; while (trashPlans.take(p)) delete p;
     }
 
-    bool usePipeline(int count) const { return count >= 2 && multiCorePref.load(std::memory_order_relaxed) && pipe::topology().physCount >= 2; }
+    bool usePipeline(int count) const { return count >= 2 && multiCorePref.load(std::memory_order_relaxed) && pipeline::topology().physCount >= 2; }
     int calcLatency(int count, double sr, bool tw, bool piped) const {
         const int ov = box::oversample(sr, tw);
         const int fir = ov == 1 ? 0 : pedal::TAPS-1;
@@ -661,9 +661,9 @@ struct Box {
             }
         } else {
             // Pipelined: Stage 0 reads upL/upR; Stage u >= 1 reads from ring[u-1] at ringPos[u-1] (32-sample delay).
-            pipe::Pool& pool = pipe::Pool::global();
+            pipeline::Pool& pool = pipeline::Pool::global();
             const bool tryPar = !offline && n >= 8 && pool.capacity() > 0;
-            pipe::Pool::Worker* claimed[UNITS] = {};
+            pipeline::Pool::Worker* claimed[UNITS] = {};
             int nClaimed = 0;
             if (tryPar) {
                 for (int u = 1; u < U; u++) {
@@ -675,6 +675,8 @@ struct Box {
             }
 #ifdef _WIN32
             const DWORD callerCpu = nClaimed ? GetCurrentProcessorNumber() : 0;
+#else
+            (void)nClaimed;
 #endif
             int bucket = 0;
             for (int u = 1; u < U; u++) {
@@ -686,7 +688,7 @@ struct Box {
                 jobs[u].n = n; jobs[u].ov = ov;
                 if (claimed[u]) {
 #ifdef _WIN32
-                    const uint64_t mask = (uint64_t)pipe::topology().sliceMask(callerCpu, bucket++, nClaimed);
+                    const uint64_t mask = (uint64_t)pipeline::topology().sliceMask(callerCpu, bucket++, nClaimed);
 #else
                     const uint64_t mask = 0; (void)bucket;
 #endif

@@ -20,7 +20,7 @@
 #include <pthread.h>
 #endif
 
-namespace pipe {
+namespace pipeline {
 
 // Polyphase Kaiser FIR matching Circuit::filters() in src/engine.h bit-for-bit.
 // Handles over == 1 (passthrough, 0 latency) and over = 2, 4, 8 (31 host samples latency).
@@ -319,4 +319,4 @@ private:
     }
 };
 
-} // namespace pipe
+} // namespace pipeline

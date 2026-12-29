@@ -309,7 +309,7 @@ class View : public ui::Client {
         items.push_back({"Advanced", 0, false, true, false, {
             {"Show the guitar: pickup, volume and tone", 1002, guitarToo, true},
             {"Auto-reload when pedal file changes", 1003, autoReload, true},
-            {"Multi-core pipeline (2+ slots)", 1004, multiCorePref.load(std::memory_order_relaxed), pipe::topology().physCount >= 2}
+            {"Multi-core pipeline (2+ slots)", 1004, multiCorePref.load(std::memory_order_relaxed), pipeline::topology().physCount >= 2}
         }});
         const int c = host->popupMenu(items, 8, BAR);
         if (!host->attached()) return;
