@@ -1,0 +1,15 @@
+{
+  "name": "UniCab",
+  "enclosure": "125B",
+  "layout": {"pots": [[-20.32, 38.1], [0, 38.1], [20.32, 38.1], [-20.32, 12.7], [0, 12.7], [20.32, 12.7]], "led": [0, -27.3]},
+  "knob_d": 15.0,
+  "notes": "For the plugin. Controls as on PedalPCB's drill template, positions as in ../pedal.txt.",
+  "labels": {"K1": "TOP", "K2": "SIZE", "K3": "RES", "K4": "GAIN", "K5": "PUNCH", "K6": "MIDS"},
+  "front": {
+    "background": {"gradient": ["#c9b48a", "#7a6239"], "direction": "vertical"},
+    "grain": 8,
+    "label_color": "#1d1710",
+    "items": [{"text": "UNICAB", "at": [0, -11], "cap": 7, "color": "#1d1710"}, {"text": "CABINET SIMULATOR", "at": [0, -18.5], "cap": 2.0, "color": "#1d1710"}],
+    "shadow": true
+  }
+}

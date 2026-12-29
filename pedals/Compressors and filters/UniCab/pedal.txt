@@ -1,0 +1,100 @@
+* PedalPCB's UniCab, revision 4/23/23: https://docs.pedalpcb.com/project/UniCab-PedalPCB.pdf
+* An analog cabinet simulator. Part names and values as in its schematic and parts list (there is no R4 and no R5), places as on its drill template.
+* Not in the drawing: the make of the TL072s, whose limits here are those of the old kind at 9 V, the model of the 1N5817, typical, and the supply, taken as 9 V.
+* Left out because it is not heard: the lamp with its resistor.
+.pedal "UniCab"
+.version 1
+.face face.png 56 111
+.about "Analog cabinet simulator from PedalPCB. Put it last, after a preamp or a distortion"
+.led 0 -27.3
+.foot 0 -45.1
+*       name        x mm    y mm  start
+.knob   Top        -20.32   38.1   0.5
+.knob   Size         0      38.1   0.5
+.knob   Resonance   20.32   38.1   0.5
+.knob   Gain       -20.32   12.7   0.5
+.knob   Punch        0      12.7   0.5
+.knob   Mids        20.32   12.7   0.5
+.in SRC
+.out OUT
+
+* Supply and the middle voltage
+V9 V9 0 9
+D100 V9 VCC 1N5817
+C100 VCC 0 100u
+R100 VCC VREF 33k
+R101 VREF 0 33k
+C101 VREF 0 22u
+
+* The guitar side as a buffered pedal or an interface, and the next input
+RSOURCE SRC IN 1k
+RLOAD OUT 0 1Meg
+
+* Input follower
+R1 IN 0 1Meg
+C1 IN A1 470n
+R2 A1 VREF 1Meg
+R3 A1 A2 10k
+X1A A2 O1 O1 VCC 0 TL072
+
+* Mids: from the sound as it is, on the right, to a T filter's notch, on the left
+C2 O1 T1 100n
+C3 T1 MID_L 100n
+R6 T1 0 1k
+PMIDS MID_L MID_W O1 10k 15A Mids
+
+* Two low-passes one after the other, the second one moved by Top
+R7 MID_W B1 22k
+R8 B1 B2 10k
+C4 B1 O2 4.7n
+C5 B2 0 470p
+X2A B2 O2 O2 VCC 0 TL072
+PTOP TOP_W TOP_W O2 100k B Top
+R9 TOP_W D1 4.7k
+R10 D1 D2 10k
+C6 D1 O3 8.2n
+C7 D2 0 1n
+X3A D2 O3 O3 VCC 0 TL072
+
+* High-pass with a peak. Resonance lets more of the lows in, Size moves the corner
+C8 O3 RES_W 10n
+PRESONANCE RES_W RES_W O3 100k B Resonance
+R11 RES_W F1 1k
+C9 F1 F2 47n
+R12 F2 O4 4.7k
+C10 F2 F3 47n
+R13 F3 SIZE_W 100k
+PSIZE VREF SIZE_W SIZE_W 500k 15A Size
+X3B F3 O4 O4 VCC 0 TL072
+
+* Gain, and Punch: a T filter's notch inside the feedback, so a peak
+X2B O4 PUNCH_W O5 VCC 0 TL072
+PPUNCH FB PUNCH_W PUNCH_H 100k B Punch
+C11 PUNCH_H Q1 5.6n
+C12 Q1 FB 18n
+R14 Q1 0 15k
+PGAIN O5 FB FB 100k 15A Gain
+C13 FB O5 3.3n
+R15 FB S1 10k
+C14 S1 0 470n
+
+* Output follower
+X1B O5 O6 O6 VCC 0 TL072
+C15 O6 S2 470n
+R16 S2 OUT 10k
+R17 OUT 0 100k
+
+.model 1N5817 D IS=3.2u N=1.04 RS=.05 CJO=190p
+* TL072: 2.5 MHz, output stops 1.5 V above ground and .6 V below the supply
+.subckt TL072 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 6.366e-11
+Vhigh vcc top 1.2
+Dhigh stage top opamp_limit
+Vlow bottom vee 2.1
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+.model opamp_limit D IS=1e-14 N=1

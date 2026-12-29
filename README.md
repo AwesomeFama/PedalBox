@@ -162,6 +162,7 @@ Turn on **Pickup** for these (see [Use](#use)). It matters most for the Fuzz Fac
 | [Mu-Tron III](pedals/Compressors%20and%20filters/Mu-Tron%20III/pedal.txt) | Envelope filter, 1972 |
 | [Bass Balls](pedals/Compressors%20and%20filters/Bass%20Balls/pedal.txt) | Envelope filter, Electro-Harmonix, 1978 |
 | [TTTSNB EQ](pedals/Compressors%20and%20filters/TTTSNB%20EQ/pedal.txt) | Three movable bands and a graphic EQ, by N.E. Williams |
+| [UniCab](pedals/Compressors%20and%20filters/UniCab/pedal.txt) | PedalPCB's analog cabinet simulator. Put it after a preamp or a distortion |
 
 ### Modulation
 

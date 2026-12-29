@@ -223,6 +223,7 @@ OPAMPS = {'TS9': [dict(), dict(Drive=1, Tone=.8)], 'SD-1': [dict(), dict(Drive=1
           'Flock': [dict(Base=1, Oct1=0, Oct2=0, Master=.5), dict(Base=.5, Oct1=0, Oct2=0, Master=1)],   # the part without logic
           'OC-2': [{'Oct 1': 0, 'Oct 2': 0}, {'Oct 1': 0, 'Oct 2': 0, 'Direct': 1}],   # the same
           'Protolith': [dict(), dict(Drive=1, Tone=.8), dict(Drive=0, Volume=1), dict(Drive=1, Volume=1, Tone=0)],
+          'UniCab': [dict(), dict(Top=1, Size=1, Resonance=1, Gain=1, Punch=1, Mids=1), dict(Top=0, Size=0, Resonance=0, Gain=0, Punch=0, Mids=0), dict(Top=.8, Size=.2, Resonance=.7, Gain=.8, Punch=1, Mids=.2)],
           'Bass Balls': [dict(), dict(Fuzz=0, Sensitivity=1), dict(Sensitivity=.8, Low=.8, High=.3), dict(Fuzz=0, Sensitivity=.3, Low=1, High=1)],
           'B3K': [dict(), dict(Drive=1, Blend=1, Level=1, Attack=0, Grunt=0), dict(Drive=.2, Blend=.5, Attack=2, Grunt=2), dict(Drive=1, Blend=1, Attack=2, Grunt=1), dict(Drive=0, Blend=1, Grunt=0)],
           'Bass Driver': [dict(), dict(Drive=1, Blend=1, Level=1, Presence=1), dict(Drive=0, Blend=.5, Bass=1, Treble=1, Presence=0), dict(Drive=.8, Blend=1, Bass=0, Treble=0, Presence=.8), dict(Drive=.5, Blend=1, Level=.7, Presence=1, Treble=.8)]}
