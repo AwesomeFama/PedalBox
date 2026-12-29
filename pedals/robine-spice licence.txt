@@ -1,4 +1,4 @@
-The .cir files in these folders are from robine-spice, https://github.com/bailleul-dev/robine-spice, commit 81be102, unchanged.
+The .cir files in these folders are from robine-spice, https://github.com/bailleul-dev/robine-spice, commit 81be102, unchanged except where a file says "Pedal Box:".
 Most of them, and the op-amp model in them, come from LiveSPICE, https://github.com/dsharlet/LiveSPICE, copyright (c) 2013 Dillon Sharlet, under the same MIT licence as below.
 Each file says where its circuit is from.
 

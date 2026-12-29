@@ -36,22 +36,22 @@
   "iterations": 1.111
  },
  "Rat, start": {
-  "esr": 5.332180180198399e-07,
-  "band": 0.1325852720646178,
-  "load": 0.04521,
-  "ngspice_load": 4.510709970149471,
-  "stuck": 0,
-  "worst_iterations": 8,
-  "iterations": 1.322
- },
- "Rat, {'Distortion': 1, 'Tone': 0.8}": {
-  "esr": 1.1252069331040604e-06,
-  "band": 0.14386872282322302,
-  "load": 0.04931,
-  "ngspice_load": 4.496094626865942,
+  "esr": 4.054786558981296e-07,
+  "band": 0.1322244885913934,
+  "load": 0.05715,
+  "ngspice_load": 4.527427611940753,
   "stuck": 0,
   "worst_iterations": 9,
-  "iterations": 1.322
+  "iterations": 1.272
+ },
+ "Rat, {'Distortion': 1, 'Tone': 0.8}": {
+  "esr": 2.272982813416518e-06,
+  "band": 0.14171031675552423,
+  "load": 0.06064,
+  "ngspice_load": 4.477448179104205,
+  "stuck": 0,
+  "worst_iterations": 9,
+  "iterations": 1.231
  },
  "Centaur, start": {
   "esr": 2.1825313318640053e-08,

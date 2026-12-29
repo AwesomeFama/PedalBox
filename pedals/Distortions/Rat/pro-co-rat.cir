@@ -4,8 +4,14 @@ Pro Co Rat
 * grade-facts: score=30 ngspice=-29.3 compared=8 close=0
 * Converted by `spice-lab convert` from the LiveSPICE schematic
 * "Pro Co Rat.schx" (LiveSPICE is MIT licensed, (c) Dillon Sharlet).
+* Pedal Box: two things here are not robine-spice's; the grade above is for the old file.
+* C4 is 4.7 uF as in every schematic found (generalguitargadgets.com: Rodent, Type B of 7-81, R.G. Keen's drawing), not 47 uF.
+* The LM308 is fitted to National's data sheet with 30 pF of compensation: 0.48 MHz of gain-bandwidth from 100 Hz to 100 kHz (it was 1 MHz) and slew rates of
+* 0.20 V/us up and 0.29 V/us down, read off its plots, and an output of 250 ohms that stops 0.5 V from the rails. Slewing is the pair of diodes: they share Itail
+* as the input transistors do, Fpair takes Dn's part into the compensation capacitor and Irest takes away its resting part. Vn balances the unequal halves.
+* Itail = (up+down)*Cstage, Irest = down*Cstage, N of opamp_pair = Irest*(Itail-Irest)/Itail/(VT*2*pi*GBW*Cstage).
 V1 in 0 DC 0
-C4 n1 n2 4.7e-5
+C4 n1 n2 4.7e-6
 R5 n3 n1 1e3
 C1 n2 n4 1e-10
 C2 n5 0 4.7e-6
@@ -35,17 +41,24 @@ PTone n7 n7 n3 1e5 taper=log pos=0.5
 PVolume n16 out 0 1e5 taper=log pos=0.5
 .subckt opamp_lm308 inp inn out vcc vee
 Rin inp inn 4e7
-Ggain 0 stage inp inn 3e2
-Rstage stage 0 1e3
-Cstage stage 0 4.774648292756861e-5
-Vhigh vcc top DC 2
+Itail 0 tail 1.47e-05
+Epair p 0 inp inn 1
+Dp tail p opamp_pair
+Dn tail n opamp_pair
+Vn n 0 DC -0.01458
+Fpair 0 stage Vn 1
+Irest stage 0 8.7e-06
+Rstage stage 0 3.316e+09
+Cstage stage 0 3e-11
+Vhigh vcc top DC 1.09
 Dhigh stage top opamp_clamp
-Vlow bottom vee DC 2
+Vlow bottom vee DC 1.1
 Dlow bottom stage opamp_clamp
-Gout 0 out stage out 2e-2
+Gout 0 out stage out 4e-3
 .ends
 .model d_1n914 D(IS=2.52e-9 N=1.752e0)
 .model j_2n5458 NJF(VTO=-2.882e0 BETA=4.889e-4 LAMBDA=3.167e-3 IS=1e-14)
 .model opamp_clamp D(IS=8e-16 N=1)
+.model opamp_pair D(IS=1e-15 N=1.517)
 .input V1
 .output out

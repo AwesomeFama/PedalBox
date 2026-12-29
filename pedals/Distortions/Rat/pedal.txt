@@ -1,4 +1,4 @@
-* The circuit is the file pro-co-rat.cir from robine-spice, unchanged. See ../../robine-spice licence.txt.
+* The circuit is the file pro-co-rat.cir from robine-spice with another C4 and LM308 (see the top of it). See ../../robine-spice licence.txt.
 .pedal "Rat"
 .version 1
 .about "Rat circuit with an LM308"

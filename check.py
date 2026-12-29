@@ -236,7 +236,7 @@ def opamp_truth(a):
     if n.startswith('TTTSNB') or n in ('B3K', 'Bass Balls'): d[1] += ' rshunt=1e12'                     # a capacitor at an open switch
     if n == 'Flock': d.append('.nodeset v(square)=1.45 v(minus2)=5.2 v(vcc)=8.8 v(vref)=4.4')   # its Schmitt trigger has two resting points
     tag = '_'.join(f'{q}{v}' for q, v in k.items()); how = dict(step=2e-6, reltol=1e-4)
-    return cached(f'box_op_{f.stem}_{tag}', u, d, **how) if f.suffix == '.cir' else kept(f'box_op_{n}_{tag}', u, d, **how)   # our own netlists change
+    return cached(f'box_op_{f.stem}_{tag}', u, d, **how) if f.suffix == '.cir' and n != 'Rat' else kept(f'box_op_{n}_{tag}', u, d, **how)   # our own netlists change, and the Rat's is no longer robine-spice's
 
 def opamps():
     """The op-amp pedals against ngspice reading the same files."""
