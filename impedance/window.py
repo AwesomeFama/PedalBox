@@ -1,6 +1,6 @@
 """The window of impedance.py: five steps, then the guitar live."""
 import time, tkinter as tk
-from tkinter import ttk
+from tkinter import ttk, simpledialog
 import numpy as np
 import impedance as im, link
 
@@ -19,6 +19,8 @@ class Window:
         self.a, self.meter, self.audio, self.busy, self.done, self.sent_pk = a, None, None, None, set(), None; self.link = None if a.sim and not a.link else link.Link()
         r = self.root = tk.Tk(); r.title('Guitar impedance'); r.configure(bg=BACK); k = r.winfo_fpixels('1i')/96; r.minsize(round(980*k), round(740*k)); r.option_add('*Font', ('Segoe UI', 10)); r.protocol('WM_DELETE_WINDOW', self.close)
         style = ttk.Style(r); style.theme_use('clam'); style.configure('TButton', background='#3a3d43', foreground=TEXT, borderwidth=0, padding=5); style.map('TButton', background=[('disabled', '#2b2d31'), ('active', '#4a4e56')], foreground=[('disabled', '#6b6a66')])
+        style.configure('TCombobox', fieldbackground=BACK, background='#3a3d43', foreground=TEXT, arrowcolor=TEXT, insertcolor=TEXT, borderwidth=0, padding=4); style.map('TCombobox', fieldbackground=[('readonly', BACK), ('disabled', '#2b2d31')], foreground=[('disabled', '#6b6a66')], background=[('active', '#4a4e56')])
+        r.option_add('*TCombobox*Listbox.background', PANEL); r.option_add('*TCombobox*Listbox.foreground', TEXT); r.option_add('*TCombobox*Listbox.selectBackground', '#3a3d43'); r.option_add('*TCombobox*Listbox.selectForeground', LIVE)
         left = tk.Frame(r, bg=BACK); left.pack(side='left', fill='y', padx=(12, 6), pady=12); right = tk.Frame(r, bg=BACK); right.pack(side='left', fill='both', expand=True, padx=(6, 12), pady=12); self.steps = {}
         for i, k in enumerate(im.STEPS):
             f = tk.Frame(left, bg=PANEL, padx=10, pady=8); f.pack(fill='x', pady=(0, 8)); top = tk.Frame(f, bg=PANEL); top.pack(fill='x')
@@ -30,11 +32,19 @@ class Window:
         tk.Label(pt, text='Pickups', bg=PANEL, fg=TEXT, font=('Segoe UI Semibold', 11)).pack(side='left')
         self.rm_btn = ttk.Button(pt, text='Remove', width=7, command=self.drop_pickup); self.rm_btn.pack(side='right', padx=(4, 0))
         add_btn = ttk.Button(pt, text='Add', width=6, command=lambda: self.begin('extra')); add_btn.pack(side='right')
-        tk.Label(pf, text='Other switch positions or coil splits (6 s each).', bg=PANEL, fg=DIM, justify='left', anchor='w', wraplength='250p').pack(fill='x')
+        tk.Label(pf, text='Other switch positions or coil splits (6 s each). Double-click to rename.', bg=PANEL, fg=DIM, justify='left', anchor='w', wraplength='250p').pack(fill='x')
         self.pk_list = tk.Frame(pf, bg=PANEL); self.pk_list.pack(fill='x', pady=(4, 0)); self.pk_labels = []
         ps = tk.Label(pf, text='', bg=PANEL, fg=DIM, justify='left', anchor='w', wraplength='250p'); ps.pack(fill='x'); self.steps['extra'] = add_btn, ps
         if a.sim: self.pretend(left)
-        self.device = tk.Label(right, text='', bg=BACK, fg=DIM, anchor='w', justify='left', wraplength='525p'); self.device.pack(fill='x'); row = tk.Frame(right, bg=BACK); row.pack(fill='x', pady=8); self.read, self.top = {}, {}
+        self.device = tk.Label(right, text='', bg=BACK, fg=DIM, anchor='w', justify='left', wraplength='525p'); self.device.pack(fill='x')
+        gbar = tk.Frame(right, bg=PANEL, padx=10, pady=6); gbar.pack(fill='x', pady=(6, 0))
+        tk.Label(gbar, text='Guitar', bg=PANEL, fg=TEXT, font=('Segoe UI Semibold', 11)).pack(side='left')
+        self.g_var = tk.StringVar(); self.g_box = ttk.Combobox(gbar, textvariable=self.g_var, width=22); self.g_box.pack(side='left', padx=(8, 6))
+        self.g_box.bind('<<ComboboxSelected>>', lambda _: self.pick_guitar()); self.g_box.bind('<Return>', lambda _: self.save_guitar())
+        self.save_btn = ttk.Button(gbar, text='Save', width=6, command=self.save_guitar); self.save_btn.pack(side='left', padx=(0, 4))
+        self.del_btn = ttk.Button(gbar, text='Delete', width=7, command=self.drop_guitar); self.del_btn.pack(side='left')
+        self.g_note = tk.Label(gbar, text='', bg=PANEL, fg=DIM, anchor='w'); self.g_note.pack(side='left', padx=(8, 0), fill='x', expand=True)
+        row = tk.Frame(right, bg=BACK); row.pack(fill='x', pady=8); self.read, self.top = {}, {}
         for i, k in enumerate(('Volume', 'Tone', 'At 1 kHz')):
             row.columnconfigure(i, weight=1, uniform='read'); f = tk.Frame(row, bg=PANEL, padx=14, pady=6); f.grid(row=0, column=i, sticky='nsew', padx=(0, 8 if i < 2 else 0)); tk.Label(f, text=k, bg=PANEL, fg=DIM).pack(anchor='w'); v = tk.Label(f, text='–', bg=PANEL, fg=TEXT, font=('Segoe UI Semibold', 22)); v.pack(anchor='w'); n = tk.Label(f, text='', bg=PANEL, fg=DIM); n.pack(anchor='w'); self.read[k] = v, n
             if k.lower() in im.TOPS:
@@ -57,15 +67,46 @@ class Window:
         try:
             if a.sim: self.audio = im.Simulated(playing=im.plucks(48000))
             else: self.audio = im.Interface(a.device, a.rate, (a.input, a.copy_input), (a.tone, a.copy))
-        except im.Trouble as e: self.say(self.device, str(e), BAD); [b.state(['disabled']) for b, _ in self.steps.values()]; self.rm_btn.state(['disabled']); return
+        except im.Trouble as e: self.say(self.device, str(e), BAD); [b.state(['disabled']) for b, _ in self.steps.values()]; [w.state(['disabled']) for w in (self.rm_btn, self.g_box, self.save_btn, self.del_btn)]; return
         m = self.meter = im.Meter(self.audio, a.level); self.tops = m.tops(); [self.top[k].set(f'{10*x:.2f}') for k, x in self.tops.items()]; self.ohms.set(f'{m.resistor:g}'); self.say(self.device, self.audio.about)
         if m.calibrated():
             for k in ('open', 'load', 'short'): self.done.add(k); self.say(self.steps[k][1], f'Kept from {m.when}. Repeat after changing a cable or a gain knob.', GOOD)
-        if m.guitar is not None:
-            self.done.add('full'); self.say(self.steps['full'][1], f'Kept from {m.guitar_when}.', GOOD)
-            if m.pot: self.done.add('turn'); self.say(self.steps['turn'][1], f'Kept from {m.guitar_when}.', GOOD)
-            self.refresh_pickups(); self.report(); m.start(m.live); self.tell(link.PLAYING, **m.numbers()); self.sent_pk = m.active
-        else: self.refresh_pickups()
+        self.refresh_guitars(); self.refresh_pickups()
+        if m.guitar is not None: self._show_guitar()
+    def _show_guitar(self):
+        m = self.meter; tag = f'{m.guitar_name} ({m.guitar_when})' if m.guitar_name else m.guitar_when
+        self.done.add('full'); self.say(self.steps['full'][1], f'Kept from {tag}.', GOOD)
+        if m.pot: self.done.add('turn'); self.say(self.steps['turn'][1], f'Kept from {tag}.', GOOD)
+        else: self.done.discard('turn'); self.say(self.steps['turn'][1], '')
+        self.say(self.steps['extra'][1], ''); self.report(); m.start(m.live); self.tell(link.PLAYING, **m.numbers()); self.sent_pk = m.active
+    def refresh_guitars(self):
+        m = self.meter; names = list(m.guitars) if m else []; self.g_box['values'] = names
+        self.g_var.set(m.guitar_name or '' if m else '')
+        can = bool(m and m.calibrated() and not self.busy)
+        self.g_box.state(['!disabled'] if can else ['disabled'])
+        self.save_btn.state(['!disabled'] if can and m.guitar is not None else ['disabled'])
+        self.del_btn.state(['!disabled'] if can and m.guitar_name in m.guitars else ['disabled'])
+        if not m or not m.calibrated(): self.say(self.g_note, '')
+        elif m.guitar_name: self.say(self.g_note, f'Saved ({m.guitar_when})', GOOD)
+        elif m.guitar is not None: self.say(self.g_note, 'Unsaved — type a name and Save', LIVE)
+        elif names: self.say(self.g_note, 'Pick a saved guitar or run step 4', DIM)
+        else: self.say(self.g_note, 'Run steps 4 and 5, then name and Save', DIM)
+    def pick_guitar(self):
+        if self.busy or not self.meter: return
+        name = self.g_var.get()
+        if not self.meter.select_guitar(name): return
+        self.refresh_guitars(); self.refresh_pickups(); self._show_guitar(); self.root.focus()
+    def save_guitar(self):
+        if self.busy or not self.meter or self.meter.guitar is None: return
+        name = self.g_var.get().strip() or next(f'Guitar {i}' for i in range(1, 1000) if f'Guitar {i}' not in self.meter.guitars)
+        self.meter.save_guitar(name); self.refresh_guitars(); self.root.focus()
+    def drop_guitar(self):
+        if self.busy or not self.meter or self.meter.guitar_name not in self.meter.guitars: return
+        self.meter.delete_guitar(self.meter.guitar_name); self.refresh_guitars(); self.refresh_pickups()
+        if self.meter.guitar is not None: self._show_guitar()
+        else:
+            for q in ('full', 'turn', 'extra'): self.done.discard(q); self.say(self.steps[q][1], '')
+            self.told.delete('1.0', 'end'); self.audio.play(np.zeros(1, np.float32)); self.tell(link.NOTHING); self.sent_pk = None; self.draw(None)
     def refresh_pickups(self):
         for w in self.pk_labels: w.destroy()
         self.pk_labels = []; m = self.meter
@@ -75,10 +116,14 @@ class Window:
         for i, p in enumerate(m.pickups):
             g = p['guitar']; active = i == m.active
             lbl = tk.Label(self.pk_list, text=f"{'▸ ' if active else '  '}{p['name']}: {g['henry']:.1f} H, {g['ohms']/1e3:.1f} k", bg=PANEL, fg=LIVE if active else DIM, anchor='w', cursor='hand2')
-            lbl.pack(fill='x'); lbl.bind('<Button-1>', lambda _, i=i: self.pick(i)); self.pk_labels.append(lbl)
+            lbl.pack(fill='x'); lbl.bind('<Button-1>', lambda _, i=i: self.pick(i)); lbl.bind('<Double-Button-1>', lambda _, i=i: self.rename_pickup(i)); self.pk_labels.append(lbl)
     def pick(self, i):
         if self.busy or not self.meter or i == self.meter.active: return
         self.meter.select_pickup(i); self.refresh_pickups(); self.report(); self.tell(link.PLAYING, **self.meter.numbers()); self.sent_pk = i
+    def rename_pickup(self, i):
+        if self.busy or not self.meter or not (0 <= i < len(self.meter.pickups)): return
+        name = simpledialog.askstring('Rename pickup', 'Pickup name:', initialvalue=self.meter.pickups[i]['name'], parent=self.root)
+        if name and name.strip(): self.meter.rename_pickup(i, name); self.refresh_pickups()
     def drop_pickup(self):
         if self.busy or not self.meter or len(self.meter.pickups) <= 1: return
         self.meter.remove_pickup(self.meter.active); self.refresh_pickups(); self.report(); self.tell(link.PLAYING, **self.meter.numbers()); self.sent_pk = self.meter.active
@@ -92,7 +137,7 @@ class Window:
             except (ValueError, AssertionError): self.say(self.steps[k][1], 'Type a number of ohms from 1000 to 200000.', BAD); return
         m = self.meter
         if k != 'turn' and self.link: self.link.tell(link.SWEEPING); time.sleep(.05)   # the plugin falls silent before the first loud tone
-        m.start(m.live if k == 'turn' else m.sweep); self.busy = k, time.monotonic(), []; [b.state(['disabled']) for b, _ in self.steps.values()]; self.rm_btn.state(['disabled'])
+        m.start(m.live if k == 'turn' else m.sweep); self.busy = k, time.monotonic(), []; [b.state(['disabled']) for b, _ in self.steps.values()]; [w.state(['disabled']) for w in (self.rm_btn, self.g_box, self.save_btn, self.del_btn)]
     def finish(self, k, x):
         self.busy = None; [b.state(['!disabled']) for b, _ in self.steps.values()]
         try: told = self.meter.finish(k, x); self.done.add(k); self.say(self.steps[k][1], told, GOOD)
@@ -100,7 +145,7 @@ class Window:
         later = {'open': im.STEPS[1:]+('extra',), 'load': ('short', 'full', 'turn', 'extra'), 'short': ('full', 'turn', 'extra'), 'full': ('turn', 'extra'), 'turn': (), 'extra': ()}[k]   # what rests on this step
         if k in self.done:
             for q in later: self.done.discard(q); self.say(self.steps[q][1], '')
-        self.refresh_pickups()
+        self.refresh_guitars(); self.refresh_pickups()
         if self.meter.guitar is not None: self.report(); self.meter.start(self.meter.live); self.tell(link.PLAYING, **self.meter.numbers(), **(dict(volume=1., tone=1.) if k in ('full', 'extra') else {})); self.sent_pk = self.meter.active
         else: self.audio.play(np.zeros(1, np.float32)); self.tell(link.NOTHING); self.sent_pk = None
     def tell(self, mode, **numbers):

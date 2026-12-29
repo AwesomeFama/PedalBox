@@ -191,8 +191,13 @@ def switching():
         for v in np.r_[np.linspace(1, 0, 150), np.linspace(0, 1, 150)]: s.volume = v; s.run(.04)
         m.feed(); m.finish('turn', m.kept)
         for c in (p1, p2): s.volume, s.tone, s.coil = 1., 1., c; m.start(m.sweep); s.run(im.SECONDS['extra']+1); m.feed(); m.finish('extra', m.kept)
-        m2 = im.Meter(s, -3., 1e4)                                        # persistence round-trip
-        if len(m2.pickups) != 3 or m2.pot is None or abs(m2.pot/m.pot-1) > 1e-6: bad.append(f'reloaded {len(m2.pickups)} pickups, pot={m2.pot}')
+        m.rename_pickup(0, 'Bridge'); m.save_guitar('Les Paul')
+        s.volume, s.tone, s.coil = 1., 1., p1; m.start(m.sweep); s.run(im.SECONDS['full']+1); m.feed(); m.finish('full', m.kept)   # measuring another guitar must not overwrite the saved one
+        if m.guitar_name is not None or 'Les Paul' not in m.guitars or len(m.guitars['Les Paul']['pickups']) != 3: bad.append('step 4 overwrote saved guitar')
+        m.save_guitar('Tele')
+        m2 = im.Meter(s, -3., 1e4)                                        # persistence round-trip with multiple named guitars
+        if set(m2.guitars) != {'Les Paul', 'Tele'} or m2.guitar_name != 'Tele' or len(m2.pickups) != 1: bad.append(f'reloaded guitars {list(m2.guitars)}, current={m2.guitar_name}')
+        if not m2.select_guitar('Les Paul') or len(m2.pickups) != 3 or m2.pickups[0]['name'] != 'Bridge' or m2.pot is None or abs(m2.pot/500e3-1) > .08: bad.append(f'select_guitar Les Paul failed: {len(m2.pickups)} pickups, pot={m2.pot}')
         s.plugged = 'guitar'; s.play_now = True; m2.start(m2.live); m2.select_pickup(0)
         for target in (0, 1, 2, 0, 2, 1):
             s.volume, s.tone, s.coil = 1., 1., coils[target]
@@ -205,8 +210,10 @@ def switching():
             for k in range(int((took+.5)/.04)):
                 s.volume = was+(to-was)*min(k*.04/took, 1); s.run(.04); m2.feed(); a = m2.look()
                 if a and a['pickup'] != 0: bad.append(f'false pickup switch to {a["pickup"]} during volume turn'); break
+        m2.delete_guitar('Tele')
+        if set(m2.guitars) != {'Les Paul'} or m2.guitar_name != 'Les Paul': bad.append(f'delete_guitar left {list(m2.guitars)}')
     finally:
-        for suf in ('', '-guitar', '-tops', '-turn'):
+        for suf in ('', '-guitar', '-guitars', '-tops', '-turn'):
             try: (im.MEASURED/f'{s.key}{suf}.json').unlink()
             except OSError: pass
     return bad

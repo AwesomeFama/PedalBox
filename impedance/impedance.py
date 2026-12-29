@@ -89,37 +89,79 @@ class Trouble(Exception): pass
 class Meter:
     """The line reads r = x + a/(y0 + y): y is the guitar, y0 the box and the input, x what leaks past the resistor. Nothing plugged in, a short and a known resistor give the three unknowns at every tone."""
     def __init__(self, audio, level=-3., resistor=1e4):
-        self.audio, self.level, self.resistor = audio, level, resistor; self.sweep, self.live = Tones(audio.rate, True), Tones(audio.rate, False); self.raw, self.pickups, self.active, self.guitar, self.pot, self.bleed, self.inner = {}, [], 0, None, None, None, 0.; self.guitar_when = None; self.now = None; self.load()
+        self.audio, self.level, self.resistor = audio, level, resistor; self.sweep, self.live = Tones(audio.rate, True), Tones(audio.rate, False); self.raw, self.pickups, self.active, self.guitar, self.pot, self.bleed, self.inner = {}, [], 0, None, None, None, 0.; self.guitars, self.guitar_name, self.guitar_when, self._last_guitar = {}, None, None, None; self.now = None; self.load()
     # what is kept on disk
     def place(self): return MEASURED/f'{self.audio.key}.json'
     def guitar_place(self): return MEASURED/f'{self.audio.key}-guitar.json'
+    def guitars_place(self): return MEASURED/f'{self.audio.key}-guitars.json'
     def about(self): return dict(rate=self.audio.rate, level=self.level, tones=[int(b) for b in self.sweep.bins])
+    def guitar_key(self): return dict(rate=self.audio.rate, tones=[int(b) for b in self.sweep.bins], resistor=self.resistor)
     def save(self):
         if self.audio.steady: MEASURED.mkdir(exist_ok=True); self.place().write_text(json.dumps(dict(about=self.about(), resistor=self.resistor, when=time.strftime('%Y-%m-%d %H:%M'), raw={k: [v.real.tolist(), v.imag.tolist()] for k, v in self.raw.items()}), indent=1))
-    def save_guitar(self):
-        """Steps 4, 5 and any extra pickup positions on disk, reloaded at the next start."""
-        if not self.audio.steady or not self.pickups: return
-        MEASURED.mkdir(exist_ok=True); self.guitar_when = time.strftime('%Y-%m-%d %H:%M')
+    def _pack_guitar(self):
         items = [dict(name=p['name'], guitar=p['guitar'], full=[p['full'].real.tolist(), p['full'].imag.tolist()], inner=float(p['inner'])) for p in self.pickups]
-        self.guitar_place().write_text(json.dumps(dict(about=self.about(), resistor=self.resistor, when=self.guitar_when, pot=self.pot, bleed=list(self.bleed) if self.bleed else None, active=self.active, pickups=items), indent=1))
+        return dict(when=self.guitar_when, pot=self.pot, bleed=list(self.bleed) if self.bleed else None, active=self.active, pickups=items)
+    def _apply_guitar(self, d, name=None):
+        self.pickups = [dict(name=p['name'], guitar=p['guitar'], full=np.array(p['full'][0])+1j*np.array(p['full'][1]), inner=float(p['inner'])) for p in d['pickups']]
+        self.active = min(int(d.get('active', 0)), len(self.pickups)-1); self.pot = d.get('pot'); self.bleed = tuple(d['bleed']) if d.get('bleed') else None; self.guitar_when = d.get('when'); self.guitar_name = name
+        self._sync(); self.know(self.pot or 2*self.guitar['rich'][3], focus=self.active)
+    def _write_guitars(self):
+        if not self.audio.steady: return
+        MEASURED.mkdir(exist_ok=True)
+        self.guitars_place().write_text(json.dumps(dict(about=self.guitar_key(), current=self.guitar_name, last=self._last_guitar, guitars=self.guitars), indent=1))
+    def save_guitar(self, name=None):
+        """Keeps the current guitar (steps 4, 5 and any extra pickups) on disk, under a name if given."""
+        if not self.pickups: return None
+        self.guitar_when = time.strftime('%Y-%m-%d %H:%M')
+        if name is not None:
+            name = name.strip()
+            if not name: raise Trouble('Type a name for this guitar.')
+            self.guitar_name = name; self.guitars[name] = self._pack_guitar(); self._last_guitar = None
+        elif self.guitar_name and self.guitar_name in self.guitars:
+            self.guitars[self.guitar_name] = self._pack_guitar()
+        else:
+            self.guitar_name = None; self._last_guitar = self._pack_guitar()
+        self._write_guitars(); return self.guitar_name
+    def select_guitar(self, name):
+        """Switch to a saved guitar by name."""
+        if not self.calibrated() or name not in self.guitars: return False
+        self._apply_guitar(self.guitars[name], name); self._write_guitars(); return True
+    def delete_guitar(self, name=None):
+        """Delete a saved guitar by name; switches to another saved guitar if one remains."""
+        name = self.guitar_name if name is None else name
+        if name not in self.guitars: return False
+        del self.guitars[name]
+        if self.guitar_name == name:
+            if self.guitars: self._apply_guitar(self.guitars[next(iter(self.guitars))], next(iter(self.guitars)))
+            else: self.clear_guitar(); self._last_guitar = None
+        self._write_guitars(); return True
     def clear_guitar(self):
-        self.pickups, self.active, self.guitar, self.pot, self.bleed, self.inner, self.guitar_when = [], 0, None, None, None, 0., None
-        if self.audio.steady:
-            try: self.guitar_place().unlink()
-            except OSError: pass
+        self.pickups, self.active, self.guitar, self.pot, self.bleed, self.inner, self.guitar_name, self.guitar_when = [], 0, None, None, None, 0., None, None
     def load(self):
         try: d = json.loads(self.place().read_text())
         except (OSError, ValueError): return
         if self.audio.steady and d['about'] == self.about():
             self.resistor = d['resistor']; self.raw = {k: np.array(a)+1j*np.array(b) for k, (a, b) in d['raw'].items()}; self.when = d['when']
-            if self.calibrated(): self.load_guitar()
-    def load_guitar(self):
-        try: d = json.loads(self.guitar_place().read_text())
+            if self.calibrated(): self.load_guitars()
+    def load_guitars(self, activate=True):
+        self.guitars, self._last_guitar = {}, None
+        if not self.audio.steady: return
+        try: d = json.loads(self.guitars_place().read_text())
+        except (OSError, ValueError): d = None
+        if d and d.get('about') == self.guitar_key():
+            self.guitars = {k: v for k, v in (d.get('guitars') or {}).items() if v.get('pickups')}
+            last = d.get('last'); self._last_guitar = last if isinstance(last, dict) and last.get('pickups') else None
+            cur = d.get('current')
+            if activate:
+                if cur in self.guitars: self._apply_guitar(self.guitars[cur], cur)
+                elif self._last_guitar: self._apply_guitar(self._last_guitar, None)
+            return
+        try: old = json.loads(self.guitar_place().read_text())            # migrate single-guitar file from earlier version
         except (OSError, ValueError): return
-        if d.get('about') != self.about() or d.get('resistor') != self.resistor or not d.get('pickups'): return
-        self.pickups = [dict(name=p['name'], guitar=p['guitar'], full=np.array(p['full'][0])+1j*np.array(p['full'][1]), inner=float(p['inner'])) for p in d['pickups']]
-        self.active = min(int(d.get('active', 0)), len(self.pickups)-1); self.pot = d.get('pot'); self.bleed = tuple(d['bleed']) if d.get('bleed') else None; self.guitar_when = d.get('when')
-        self._sync(); self.know(self.pot or 2*self.guitar['rich'][3])
+        a = old.get('about') or {}
+        if a.get('rate') != self.audio.rate or a.get('tones') != [int(b) for b in self.sweep.bins] or old.get('resistor') != self.resistor or not old.get('pickups'): return
+        self._last_guitar = dict(when=old.get('when'), pot=old.get('pot'), bleed=old.get('bleed'), active=old.get('active', 0), pickups=old['pickups'])
+        if activate: self._apply_guitar(self._last_guitar, None)
     def _sync(self):
         if not self.pickups: self.guitar = None; return
         p = self.pickups[self.active]; self.guitar, self.full, self.inner = p['guitar'], p['full'], p['inner']
@@ -176,7 +218,7 @@ class Meter:
             ohms = self.resistor*size(r)/size(self.raw['load'])
             if ohms > max(300, self.resistor/20): raise Trouble(f'Still about {ohms:,.0f} ohms there. Turn the volume to zero, all the way.')
             if self.resistor*float(np.median(sigma[mid]))/size(self.raw['load']) > max(100, self.resistor/50): raise Trouble('Too much noise at zero. Check the cables and try again.')
-            self.raw['short'] = r; self.save(); self.clear_guitar(); ohms, farads = self.input()
+            self.raw['short'] = r; self.save(); self.clear_guitar(); self.load_guitars(activate=False); ohms, farads = self.input()
             return f'Input and box: {ohms/1e6:.2f} M, {farads*1e12:.0f} pF.'
         if not self.calibrated(): raise Trouble('Calibrate first: steps 1 to 3.')
         y, sy = self.admittance(r, sigma); keep = sy < .1*abs(y)
@@ -190,12 +232,17 @@ class Meter:
             self.pickups.append(dict(name=f'Pickup {len(self.pickups)+1}', guitar=g, full=y, inner=inner)); self.active = len(self.pickups)-1
             self._sync(); self.know(self.pot or self.track[0], focus=self.active); self.save_guitar()
             return f"{g['henry']:.1f} H, {g['ohms']/1e3:.1f} k, {g['farads']*1e12:.0f} pF, off by {100*g['off']:.1f} %."
-        self.pickups = [dict(name='Pickup 1', guitar=g, full=y, inner=0.)]; self.active = 0; self.pot = self.bleed = None; self._sync(); self.know(2*g['rich'][3]); self.save_guitar()
+        self.guitar_name = None; self.pickups = [dict(name='Pickup 1', guitar=g, full=y, inner=0.)]; self.active = 0; self.pot = self.bleed = None; self._sync(); self.know(2*g['rich'][3]); self.save_guitar()
         return f"{g['henry']:.1f} H, {g['ohms']/1e3:.1f} k, {g['farads']*1e12:.0f} pF, off by {100*g['off']:.1f} %."
     def select_pickup(self, index):
         """Manually choose one of the measured pickup positions."""
         if not (0 <= index < len(self.pickups)): return
         self.active = index; self._sync(); self.know(self.pot or self.track[0], focus=index); self.save_guitar()
+    def rename_pickup(self, index, name):
+        """Rename one of the measured pickup positions."""
+        name = name.strip()
+        if not name or not (0 <= index < len(self.pickups)): return
+        self.pickups[index]['name'] = name; self.save_guitar()
     def remove_pickup(self, index):
         """Drop a measured pickup position, keeping at least one."""
         if len(self.pickups) <= 1 or not (0 <= index < len(self.pickups)): return
