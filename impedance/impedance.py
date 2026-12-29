@@ -230,16 +230,18 @@ class Meter:
         """Every place of the two knobs and what the tones would find there."""
         f = self.live.f; cable = self.guitar['rich'][2]-WINDING-self.inner; self.own = self.coil_at(pot); self.track = pot, cable
         self.v_places = np.r_[np.linspace(0, .98, 99), np.linspace(.982, 1., 10)]   # 0.002 resolution across 9.8..10.0 where taper(x) is steepest
-        self.places = np.linspace(0, 1, 101); v, t = np.meshgrid(self.v_places, self.places, indexing='ij'); vw = np.gradient(self.v_places); vw /= vw.sum(); self.v_prior = vw[:, None]
+        self.places = np.linspace(0, 1, 101); v, t = np.meshgrid(self.v_places, self.places, indexing='ij'); vw = np.diff(np.r_[0., (self.v_places[:-1]+self.v_places[1:])/2, 1.]); self.v_prior = vw[:, None]
         self.map = guitar(f, self.own, cable, pot, v[..., None], t[..., None], bleed=self.bleed); self.belief = np.broadcast_to(self.v_prior/len(self.places), v.shape).copy(); self._k = {}; self.noise = 0; self.rest = [self.belief]; self.turning = None; self.fresh = 0; self.seen = np.full(len(f), np.inf)
         o, l, c = (self.raw[k][self.sweep.live] for k in ('open', 'load', 'short')); self.short, self.scale = c, self.resistor*(o-l)/(l-c)/(o-c); self.box = 1/self.scale/(o-c); self.ohms = 1/(self.map+self.box)   # ohms at the line = scale*(r-short), with the box and the input beside the guitar
     def _blur(self, b, sv, st):
-        """Gaussian transition in knob space (exact on the refined volume grid)."""
+        """Reflecting Gaussian transition in knob space (stationary on [0, 1], exact on the refined volume grid)."""
         def mat(key, p, sig):
             k = self._k.get(key)
             if k is None:
-                k = np.eye(len(p)) if sig <= 0 else np.exp(-.5*((p[:, None]-p)/(sig*.01))**2)*np.gradient(p)[:, None]
-                if sig > 0: k /= k.sum(0, keepdims=True)
+                if sig <= 0: k = np.eye(len(p))
+                else:
+                    s = sig*.01; wc = np.diff(np.r_[0., (p[:-1]+p[1:])/2, 1.])
+                    k = (np.exp(-.5*((p[:, None]-p)/s)**2)+np.exp(-.5*((p[:, None]+p)/s)**2)+np.exp(-.5*((p[:, None]+p-2)/s)**2))*wc[:, None]; k /= k.sum(0, keepdims=True)
                 self._k[key] = k
             return k
         return mat(('v', sv), self.v_places, sv)@b@mat(('t', st), self.places, st).T
@@ -261,7 +263,7 @@ class Meter:
         elif moving: b = (self._blur(b, 0, 1.5)+.05*self._blur(b, 0, 8)+1e-3*each_t*one+1e-12)*np.exp(-.6*(d-d.min(1, keepdims=True))); self.belief = b/b.sum(1, keepdims=True)*one
         else:
             stirred = bool((abs(z-self.seen) > .004*abs(z)+3*abs(self.scale)*self.noise+10).any()); self.fresh = 12 if stirred else max(self.fresh-1, 0)
-            sv, st = (1.5, .4) if d.flat[b.argmax()]-d.min() > .05 else (.9, .4) if self.fresh else (.2, .1)   # at rest it hardly spreads, or noise and boundary diffusion carry it off, as at volume 0 and tone 10
+            sv, st = (1.5, .4) if d.flat[b.argmax()]-d.min() > .05 else (.9, .4) if self.fresh else (.2, .1)   # at rest it hardly spreads, or noise carries it off, as at volume 0 and tone 10
             if np.ptp(d.min(0)) < 1.: b = (self._blur(b, sv, 0)+1e-4*self.v_prior*other+1e-12)*np.exp(-.6*(d-d.min(0))); self.belief = b/b.sum(0)*other   # tone completely hidden by low volume: preserve last heard tone without drifting
             else: b = (self._blur(b, sv, st)+1e-4*self.v_prior*other+1e-6*one*each_t+1e-9)*np.exp(-.6*(d-d.min())); self.belief = b/b.sum()
         if moving or stirred: self.seen = z
