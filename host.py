@@ -148,7 +148,7 @@ def sound():
     jump = np.abs(np.diff(a)); print(fine(jump[49990:50600].max() < 1.2*jump.max()), 'no click at bypass')
     b = Box(); b.load(pedal('FZ-2')); b.start(); b.run(x[:20000]); b.put(Mode=.5); s = b.run(x[20000:])[0]; q = Box(); q.load(pedal('FZ-2')); q.start(); q.put(Mode=.5); q.v.reset(q.p); q.run(x[:20000]); r = q.run(x[20000:])[0]
     print(fine(diff(s[-40000:], r[-40000:]) < 1e-3), f'switched to Fuzz II while playing against Fuzz II all along, last part: {diff(s[-40000:], r[-40000:]):.1e}')
-    b.load(pedal('Fuzz Face')); s = b.run(x)[0]; r = Box(); r.load(pedal('Fuzz Face')); r.start(); r = r.run(x)[0]; print(fine(diff(s[-40000:], r[-40000:]) < 1e-3 and sorted(b.names()) == sorted(['Bypass', 'Input trim', 'Output trim', 'Volume', 'Fuzz', 'Input cap', 'Transistors', 'Stereo', 'Pickup loading', 'Input gate', 'Guitar volume', 'Guitar tone', 'Double rate'])), f'another pedal put on while playing: {diff(s[-40000:], r[-40000:]):.1e}, knobs {list(b.names())}')
+    b.load(pedal('Fuzz Face')); s = b.run(x)[0]; r = Box(); r.load(pedal('Fuzz Face')); r.start(); r = r.run(x)[0]; print(fine(diff(s[-40000:], r[-40000:]) < 1e-3 and sorted(b.names()) == sorted(['Bypass', 'Plugin bypass', 'Input trim', 'Output trim', 'Volume', 'Fuzz', 'Input cap', 'Transistors', 'Stereo', 'Pickup loading', 'Input gate', 'Guitar volume', 'Guitar tone', 'Double rate'])), f'another pedal put on while playing: {diff(s[-40000:], r[-40000:]):.1e}, knobs {list(b.names())}')
     def flock(moves=(), **k): b = Box(); b.load(pedal('Flock')); b.put(Base=0, Oct1=1, Oct2=0, Track=.1, **k); b.start(); y = b.run((.02*np.sin(2*np.pi*200*np.arange(432000)/48000)).astype(np.float32), 512, moves)[0]; b.close(); return y
     level = lambda y: y-np.convolve(y, np.ones(960)/960, 'same'); pitch = lambda y: (lambda k: 48000*(len(k)-1)/(k[-1]-k[0]))(np.flatnonzero((y[:-1] < 0) & (y[1:] >= 0))); y = flock([(144000, 'Harmony', 6/8), (288000, 'Harmony', 1/8)], Harmony=2/8); hz = [pitch(level(y)[q-19200:q-960]) for q in (144000, 288000, 432000)]
     print(fine(np.allclose(hz, [300, 700, 200], rtol=1e-3)), f'Flock at 200 Hz, Harmony turned from 3 to 7 to 2 while playing: Oct1 at {hz[0]:.1f}, {hz[1]:.1f}, {hz[2]:.1f} Hz')
@@ -325,7 +325,7 @@ def gate():
 
 def state():
     ok = lambda y, t: print('ok ' if y else 'BAD', t); file = lambda s: re.search(rb'\nfile (.*)\n', s)[1].decode()
-    b = Box(); q = Info(); ids = [b.params.info(b.p, i, C.byref(q)) and q.id for i in range(b.params.count(b.p))]; expected = [0, 1, 2, *range(10, 26), 3, 4, 5, 6, 7, *range(26, 42), 8, 100, 101, 102, 103, *range(110, 142), 200, 201, 202, 203, *range(210, 242)]; ok(ids == expected, 'every parameter is in its old place, the newest last')
+    b = Box(); q = Info(); ids = [b.params.info(b.p, i, C.byref(q)) and q.id for i in range(b.params.count(b.p))]; expected = [0, 1, 2, *range(10, 26), 3, 4, 5, 6, 7, *range(26, 42), 8, 100, 101, 102, 103, *range(110, 142), 200, 201, 202, 203, *range(210, 242), 9]; ok(ids == expected, 'every parameter is in its old place, the newest last')
     ok(len(b.names()) > 3, f'opens with the first pedal in the folder: {list(b.names())}, delay {b.latency.get(b.p)}')
     b.load(pedal('FZ-2')); ok(b.names().keys() >= {'Bypass', 'Level', 'Gain', 'Bass', 'Treble', 'Balance', 'Mode'}, f'FZ-2 put on: {list(b.names())}')
     print('   ', {q: b.text(q) for q in b.names()}); b.put(Gain=.33, Mode=.5, Bypass=1, Input_trim=-3.5); s = b.save(); c = Box(); ok(c.load(s) and c.save() == s, f'saved and loaded: the same {len(s)} bytes'); ok(c.text('Mode') == 'Fuzz II' and abs(c.get('Gain')-.33) < 1e-12 and c.get('Bypass') == 1, 'knobs come back')
@@ -348,7 +348,8 @@ def multi():
     d2 = chain('Muff-TS R4', 'Rockerverb 50', stereo=(1, 1))
     b = Box(); ok(b.load(d2), '2-slot PEDALBOX 2 state loads')
     names2 = b.names()
-    ok('1: Bypass' in names2 and '2: Bypass' in names2 and '1: Stereo' in names2 and '2: Stereo' in names2 and '1: Input trim' in names2 and '2: Output trim' in names2, f'2-slot prefixed parameter names exposed ({len(names2)} visible)')
+    ok('1: Bypass' in names2 and '2: Bypass' in names2 and 'Plugin bypass' in names2 and '1: Stereo' in names2 and '2: Stereo' in names2 and '1: Input trim' in names2 and '2: Output trim' in names2, f'2-slot prefixed parameter names exposed ({len(names2)} visible)')
+    ok(not (names2['1: Bypass'].flags & 16) and bool(names2['Plugin bypass'].flags & 16), 'CLAP_PARAM_IS_BYPASS is on Plugin bypass, NOT Slot 1 Bypass')
     s2 = b.save(); c = Box(); ok(c.load(s2) and c.save() == s2, f'2-slot PEDALBOX 2 round-trips byte-exact ({len(s2)} bytes)')
     ok(not c.load(b'PEDALBOX 2\nbroken') and c.save() == s2, 'broken PEDALBOX 2 refused and chain stays')
     c.close()
@@ -380,6 +381,9 @@ def multi():
 
     b = Box(); assert b.load(chain('Muff-TS R4', 'Rockerverb 50', stereo=(1, 1), bypass=(1, 1))); b.start(SR, 128); y_both = b.run(x, 128, right=z); b.close()
     ok(diff(y_both[0][1000:], x[1000-63:-63]) < 1e-5 and diff(y_both[1][1000:], z[1000-63:-63]) < 1e-5, f'both slots bypassed passes dry stereo at exact 63-sample delay: ESR={diff(y_both[0][1000:], x[1000-63:-63]):.1e}')
+
+    b = Box(); assert b.load(chain('Muff-TS R4', 'Rockerverb 50', stereo=(1, 1))); b.put(Plugin_bypass=1); b.start(SR, 128); y_mb = b.run(x, 128, right=z); b.close()
+    ok(same(y_mb[0][63:], x[:-63]) and same(y_mb[1][63:], z[:-63]), 'Plugin bypass passes untouched dry stereo at exact 63-sample delay')
 
     # 3. Mono -> Stereo (Muff-TS R4 mono -> JC-120 stereo)
     b = Box(); assert b.load(chain('Muff-TS R4', 'JC-120', stereo=(0, 1))); b.start(SR, 128); y_ms = b.run(x, 128, right=z); b.close()

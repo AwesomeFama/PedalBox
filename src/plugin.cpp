@@ -27,7 +27,7 @@ using std::string; using std::vector; using box::SLOTS; using box::UNITS;
 // Parameter numbers, fixed for good: projects refer to them.
 // Slot 0 keeps IDs 0..41 unchanged; Slot 1 uses 100..141, Slot 2 uses 200..241.
 enum : uint32_t {
-    ID_OFF = 0, ID_IN = 1, ID_OUT = 2, ID_STEREO = 3, ID_PICKUP = 4, ID_GATE = 5, ID_VOLUME = 6, ID_TONE = 7, ID_TWICE = 8, ID_SLOT = 10,
+    ID_OFF = 0, ID_IN = 1, ID_OUT = 2, ID_STEREO = 3, ID_PICKUP = 4, ID_GATE = 5, ID_VOLUME = 6, ID_TONE = 7, ID_TWICE = 8, ID_MASTER_OFF = 9, ID_SLOT = 10,
     ID_UNIT_STEP = 100
 };
 static constexpr uint32_t unitOff(int u)        { return u == 0 ? ID_OFF    : uint32_t(u*ID_UNIT_STEP+0); }
@@ -117,7 +117,7 @@ struct Box {
     bool builtMultiCore = true;
 
     // shared globals
-    std::atomic<double> pickup{0}, noise{0}, volume{1}, tone{1}, twice{0};
+    std::atomic<double> pickup{0}, noise{0}, volume{1}, tone{1}, twice{0}, masterOff{0};
     std::atomic<ChainPlan*> pendingPlan{nullptr};
     Ring<box::Rig*, 64> trash;
     Ring<ChainPlan*, 16> trashPlans;
@@ -129,6 +129,8 @@ struct Box {
     int audioUnits = 1;
     bool audioPipelined = false;
     int audioOver = 4;
+    double masterGate = 1;
+    bool masterAsleep = false;
     pipe::OuterFilter outer;
     static constexpr int MAX_INT = box::STEP * pedal::OVER;                // 32 * 8 = 256 internal samples per slice
     alignas(64) double ringL[UNITS-1][MAX_INT*2] = {}, ringR[UNITS-1][MAX_INT*2] = {};
@@ -163,7 +165,7 @@ struct Box {
     }
 
     std::atomic<double>* find(uint32_t id) {
-        if (id == ID_PICKUP) return &pickup; if (id == ID_GATE) return &noise; if (id == ID_VOLUME) return &volume; if (id == ID_TONE) return &tone; if (id == ID_TWICE) return &twice;
+        if (id == ID_PICKUP) return &pickup; if (id == ID_GATE) return &noise; if (id == ID_VOLUME) return &volume; if (id == ID_TONE) return &tone; if (id == ID_TWICE) return &twice; if (id == ID_MASTER_OFF) return &masterOff;
         int kind = -1; const int u = decodeUnit(id, kind); if (u < 0) return nullptr;
         if (kind == 0) return &units[u].off; if (kind == 1) return &units[u].in; if (kind == 2) return &units[u].out; if (kind == 3) return &units[u].stereo;
         return kind >= 10 && kind < 10+SLOTS ? &units[u].value[kind-10] : nullptr;
@@ -178,6 +180,7 @@ struct Box {
 
     string text(uint32_t id, double x) const {
         char b[64];
+        if (id == ID_MASTER_OFF) return x > .5 ? "Bypassed" : "Playing";
         if (id == ID_TWICE) return x > .5 ? "On" : "Off";
         if (id == ID_PICKUP) return box::GUITARS[box::guitar(x)].name;
         if (id == ID_GATE) return gateAt(x) ? std::to_string(gateLevel(gateAt(x)))+" dB" : "Off";
@@ -584,7 +587,7 @@ struct Box {
     void playSingle(double (*x)[box::STEP], double (*y)[box::STEP], int n) {
         Unit& s = units[0];
         double at[box::KNOBS]; prepareUnit(0, at);
-        const bool on = s.off < .5, two = s.engine && s.engine->stereo(); const double step = fadeStep; const int late = s.engine ? s.engine->latency() : 0; double wet[2][box::STEP], u[2][box::STEP];
+        const bool on = masterOff.load(std::memory_order_relaxed) < .5 && s.off.load(std::memory_order_relaxed) < .5, two = s.engine && s.engine->stereo(); const double step = fadeStep; const int late = s.engine ? s.engine->latency() : 0; double wet[2][box::STEP], u[2][box::STEP];
         if (s.asleep && s.engine) { if (on) { s.engine->wake(at); s.asleep = false; } else s.engine->keep(at); }
         if (!s.asleep && s.engine) {
             const double inDb = s.in.load(std::memory_order_relaxed), outDb = s.out.load(std::memory_order_relaxed);
@@ -613,11 +616,34 @@ struct Box {
     // Multi-slot 192/384 kHz chunked path with optional anti-SMT multi-core pipelining.
     void playMulti(double (*x)[box::STEP], double (*y)[box::STEP], int n) {
         const int U = audioUnits, ov = audioOver, M = n*ov, R = box::STEP*ov;
+        const bool masterOn = masterOff.load(std::memory_order_relaxed) < .5;
+        const int late = currentLatency();
+        const double step = fadeStep;
         SlotJob jobs[UNITS];
         bool anyStereoIn = false, outStereo = false;
         for (int u = 0; u < U; u++) {
             prepareUnit(u, jobs[u].at);
             if (units[u].engine && (units[u].engine->stereo() || units[u].engine->channels() > 1)) { anyStereoIn = true; outStereo = true; }
+        }
+        if (masterAsleep) {
+            if (masterOn) {
+                outer.reset(0, 0); memset(ringL, 0, sizeof ringL); memset(ringR, 0, sizeof ringR); memset(ringPos, 0, sizeof ringPos);
+                for (int u = 0; u < U; u++) if (units[u].engine) {
+                    if (units[u].off.load(std::memory_order_relaxed) < .5) { units[u].engine->wake(jobs[u].at); units[u].asleep = false; }
+                    else { units[u].engine->keep(jobs[u].at); units[u].asleep = true; }
+                }
+                masterAsleep = false;
+            } else {
+                for (int u = 0; u < U; u++) if (units[u].engine) units[u].engine->keep(jobs[u].at);
+                for (int k = 0; k < n; k++) {
+                    dry[0][dp] = x[0][k]; dry[1][dp] = x[1][k];
+                    const double l = dry[0][(dp-late)&(DRY_LEN-1)], r = dry[1][(dp-late)&(DRY_LEN-1)];
+                    dp = (dp+1)&(DRY_LEN-1);
+                    still = silent > 0 ? std::max(still-step, 0.) : std::min(still+step, 1.); if (silent > 0) silent--;
+                    y[0][k] = still*l; y[1][k] = still*r;
+                }
+                return;
+            }
         }
         double gated[2][box::STEP];
         for (int k = 0; k < n; k++) { gated[0][k] = x[0][k]; gated[1][k] = x[1][k]; }
@@ -686,13 +712,19 @@ struct Box {
 
         double wet[2][box::STEP];
         outer.downsample(dnL, dnR, n, outStereo, wet[0], wet[1]);
-        const double step = fadeStep;
-        if (silent == 0 && still == 1) {
+        if (masterOn && masterGate == 1 && silent == 0 && still == 1) {
             for (int k = 0; k < n; k++) { dry[0][dp] = x[0][k]; dry[1][dp] = x[1][k]; dp = (dp+1)&(DRY_LEN-1); y[0][k] = wet[0][k]; y[1][k] = wet[1][k]; }
         } else for (int k = 0; k < n; k++) {
-            dry[0][dp] = x[0][k]; dry[1][dp] = x[1][k]; dp = (dp+1)&(DRY_LEN-1);
+            dry[0][dp] = x[0][k]; dry[1][dp] = x[1][k];
+            const double l = dry[0][(dp-late)&(DRY_LEN-1)], r = dry[1][(dp-late)&(DRY_LEN-1)];
+            dp = (dp+1)&(DRY_LEN-1);
+            masterGate = masterOn ? std::min(masterGate+step, 1.) : std::max(masterGate-step, 0.);
             still = silent > 0 ? std::max(still-step, 0.) : std::min(still+step, 1.); if (silent > 0) silent--;
-            y[0][k] = still*wet[0][k]; y[1][k] = still*wet[1][k];
+            y[0][k] = still*(l+masterGate*(wet[0][k]-l)); y[1][k] = still*(r+masterGate*(wet[1][k]-r));
+        }
+        if (!masterOn && masterGate == 0) {
+            bool anyLeaving = false; for (int u = 0; u < U; u++) if (units[u].leaving) anyLeaving = true;
+            if (!anyLeaving) masterAsleep = true;
         }
     }
 
@@ -732,6 +764,8 @@ struct Box {
             const Unit& last = units[audioUnits-1];
             outer.reset(last.engine->restOut(0)*last.gainOut, last.engine->restOut(last.engine->channels()-1)*last.gainOut);
         }
+        masterGate = masterOff < .5; masterAsleep = masterOff >= .5;
+        if (audioUnits == 1) { units[0].gate = masterOff < .5 && units[0].off < .5; units[0].asleep = !units[0].gate; }
         memset(dry, 0, sizeof dry); sieve.open(rate); nose.open(rate); sifted = line && box::guitar(pickup); still = 1; silent = missing = 0;
         for (int s = 0; s < 2; s++) { peak[s] = 0; heard[s] = false; door[s] = !gateAt(noise); }
     }
@@ -803,10 +837,12 @@ static const clap_plugin_audio_ports PORTS = {
 static const clap_plugin_render RENDER = {[](const clap_plugin*) { return false; }, [](const clap_plugin* p, int32_t mode) { self(p).offline = mode == 1; return true; }};
 static const clap_plugin_latency LATENCY = {[](const clap_plugin* p) -> uint32_t { return (uint32_t)self(p).currentLatency(); }};
 
-// --- Parameters: Slot 0 keeps its original 41 slots in their exact order; Slots 1 and 2 follow (36 each).
-constexpr uint32_t OLD = 16, BASE_PARAMS = 9+SLOTS, EXTRA_PER_UNIT = 4+SLOTS, TOTAL_PARAMS = BASE_PARAMS+(UNITS-1)*EXTRA_PER_UNIT;
+// --- Parameters: Slot 0 keeps its original 41 slots in their exact order; Slots 1 and 2 follow (36 each); plugin-wide Master bypass is last.
+// Slot 0's Bypass (ID_OFF) does NOT carry CLAP_PARAM_IS_BYPASS so bypassing Slot 1 never triggers the DAW's whole-plugin bypass.
+constexpr uint32_t OLD = 16, BASE_PARAMS = 9+SLOTS, EXTRA_PER_UNIT = 4+SLOTS, TOTAL_PARAMS = BASE_PARAMS+(UNITS-1)*EXTRA_PER_UNIT+1;
 static uint32_t idAt(uint32_t i) {
     if (i < BASE_PARAMS) return i < 3 ? i : i < 3+OLD ? ID_SLOT+i-3 : i == 3+OLD ? ID_STEREO : i == 4+OLD ? ID_PICKUP : i == 5+OLD ? ID_GATE : i == 6+OLD ? ID_VOLUME : i == 7+OLD ? ID_TONE : i < 8+SLOTS ? ID_SLOT+i-8 : ID_TWICE;
+    if (i == TOTAL_PARAMS-1) return ID_MASTER_OFF;
     const uint32_t rem = i-BASE_PARAMS; const int u = 1+int(rem/EXTRA_PER_UNIT), j = int(rem%EXTRA_PER_UNIT);
     return j < 4 ? uint32_t(u*ID_UNIT_STEP+j) : unitSlot(u, j-4);
 }
@@ -815,6 +851,7 @@ static const clap_plugin_params PARAMS = {
     [](const clap_plugin* p, uint32_t i, clap_param_info* o) {
         if (i >= TOTAL_PARAMS) return false;
         Box& b = self(p); *o = {}; o->id = idAt(i); o->flags = CLAP_PARAM_IS_AUTOMATABLE; o->max_value = 1;
+        if (o->id == ID_MASTER_OFF) { o->flags |= CLAP_PARAM_IS_STEPPED|CLAP_PARAM_IS_BYPASS; strcpy(o->name, "Plugin bypass"); return true; }
         if (o->id == ID_TWICE) { o->flags = CLAP_PARAM_IS_STEPPED; strcpy(o->name, "Double rate"); return true; }
         if (o->id == ID_PICKUP) { o->flags = CLAP_PARAM_IS_STEPPED; o->max_value = box::PICKUPS-1; strcpy(o->name, "Pickup loading"); return true; }
         if (o->id == ID_GATE) { o->flags |= CLAP_PARAM_IS_STEPPED; o->max_value = GATES-1; strcpy(o->name, "Input gate"); return true; }
@@ -828,7 +865,7 @@ static const clap_plugin_params PARAMS = {
             else snprintf(o->name, sizeof o->name, "%s", base);
         };
         if (kind == 0) {
-            o->flags |= CLAP_PARAM_IS_STEPPED | (u == 0 ? CLAP_PARAM_IS_BYPASS : 0u);
+            o->flags |= CLAP_PARAM_IS_STEPPED;
             if (!liveUnit) { snprintf(o->name, sizeof o->name, "(slot %d bypass)", u+1); o->flags |= CLAP_PARAM_IS_HIDDEN; }
             else named("Bypass");
         } else if (kind == 1 || kind == 2) {
@@ -852,6 +889,7 @@ static const clap_plugin_params PARAMS = {
     [](const clap_plugin* p, uint32_t id, double x, char* o, uint32_t n) { if (!self(p).find(id)) return false; snprintf(o, n, "%s", self(p).text(id, x).c_str()); return true; },
     [](const clap_plugin* p, uint32_t id, const char* t, double* x) {
         Box& b = self(p); if (!b.find(id)) return false;
+        if (id == ID_MASTER_OFF) { const string s = pedal::low(t); *x = s == "bypassed" || s == "on" || s == "1"; return true; }
         if (id == ID_TWICE) { const string s = pedal::low(t); *x = s == "on" || s == "2x" || s == "1"; return true; }
         if (id == ID_PICKUP) { for (int k = 0; k < box::PICKUPS; k++) if (pedal::low(box::GUITARS[k].name) == pedal::low(t) || std::to_string(k) == t) { *x = k; return true; } return false; }
         if (id == ID_GATE) { for (int k = 0; k < GATES; k++) { const string s = pedal::low(b.text(id, k)); if (s == pedal::low(t) || s == pedal::low(t)+" db" || std::to_string(k) == t) { *x = k; return true; } } return false; }
@@ -873,10 +911,11 @@ static const clap_plugin_state STATE = {
         if (b.unitCount == 1) {
             const Unit& u = b.units[0];
             t = "PEDALBOX 1\nfile "+box::placeOf(b.dir, u.file)+"\nbypass "+num(u.off)+"\ninput "+num(u.in)+"\noutput "+num(u.out)+"\nstereo "+num(u.stereo)+"\npickup "+num(b.pickup)+"\ngate "+num(b.noise)+"\nvolume "+num(b.volume)+"\ntone "+num(b.tone)+"\ndouble "+num(b.twice)+"\n";
+            if (b.masterOff > .5) t += "master 1\n";
             for (size_t k = 0; k < u.pedal.controls.size(); k++) { const auto& c = u.pedal.controls[k]; t += "knob "+(c.isSwitch() ? c.positions[box::position(c, u.value[k])] : num(u.value[k]))+"\t"+c.name+"\n"; }
             t += "text\n"+u.pedal.text;
         } else {
-            t = "PEDALBOX 2\npickup "+num(b.pickup)+"\ngate "+num(b.noise)+"\nvolume "+num(b.volume)+"\ntone "+num(b.tone)+"\ndouble "+num(b.twice)+"\nslots "+std::to_string(b.unitCount)+"\nselected "+std::to_string(b.selected)+"\n";
+            t = "PEDALBOX 2\npickup "+num(b.pickup)+"\ngate "+num(b.noise)+"\nvolume "+num(b.volume)+"\ntone "+num(b.tone)+"\ndouble "+num(b.twice)+"\nmaster "+num(b.masterOff)+"\nslots "+std::to_string(b.unitCount)+"\nselected "+std::to_string(b.selected)+"\n";
             for (int i = 0; i < b.unitCount; i++) {
                 const Unit& u = b.units[i];
                 t += "slot\nfile "+box::placeOf(b.dir, u.file)+"\nbypass "+num(u.off)+"\ninput "+num(u.in)+"\noutput "+num(u.out)+"\nstereo "+num(u.stereo)+"\n";
@@ -893,14 +932,14 @@ static const clap_plugin_state STATE = {
         if (!v1 && !v2) return false;
         struct ParsedSlot { string folder, text; vector<std::pair<string, string>> knobs; double off = 0, in = 0, out = 0, stereo = 0; box::fs::path file; bool changed = false; pedal::Pedal pedal; vector<double> vals; };
         vector<ParsedSlot> slots;
-        double pickup = 0, noise = 0, volume = 1, tone = 1, twice = 0; int sel = 0;
+        double pickup = 0, noise = 0, volume = 1, tone = 1, twice = 0, master = 0; int sel = 0;
         size_t at = 11;
         if (v1) {
             ParsedSlot ps; bool found = false;
             while (at < t.size()) {
                 const size_t e = t.find('\n', at); if (e == string::npos) return false; const string l = t.substr(at, e-at); at = e+1; if (l == "text") { found = true; break; }
                 const size_t c = l.find(' '); if (c == string::npos) continue; const string k = l.substr(0, c), v = l.substr(c+1);
-                if (k == "file") ps.folder = v; else if (k == "bypass") ps.off = atof(v.c_str()); else if (k == "input") ps.in = atof(v.c_str()); else if (k == "output") ps.out = atof(v.c_str()); else if (k == "stereo") ps.stereo = atof(v.c_str()); else if (k == "pickup") pickup = atof(v.c_str()); else if (k == "gate") noise = atof(v.c_str()); else if (k == "volume") volume = atof(v.c_str()); else if (k == "tone") tone = atof(v.c_str()); else if (k == "double") twice = atof(v.c_str());
+                if (k == "file") ps.folder = v; else if (k == "bypass") ps.off = atof(v.c_str()); else if (k == "input") ps.in = atof(v.c_str()); else if (k == "output") ps.out = atof(v.c_str()); else if (k == "stereo") ps.stereo = atof(v.c_str()); else if (k == "pickup") pickup = atof(v.c_str()); else if (k == "gate") noise = atof(v.c_str()); else if (k == "volume") volume = atof(v.c_str()); else if (k == "tone") tone = atof(v.c_str()); else if (k == "double") twice = atof(v.c_str()); else if (k == "master") master = atof(v.c_str());
                 else if (k == "knob") { const size_t m = v.find('\t'); if (m != string::npos) ps.knobs.push_back({v.substr(m+1), v.substr(0, m)}); }
             }
             if (!found) return false;
@@ -927,7 +966,7 @@ static const clap_plugin_state STATE = {
                     slots.push_back(std::move(ps));
                 } else {
                     const size_t c = l.find(' '); if (c == string::npos) continue; const string k = l.substr(0, c), v = l.substr(c+1);
-                    if (k == "pickup") pickup = atof(v.c_str()); else if (k == "gate") noise = atof(v.c_str()); else if (k == "volume") volume = atof(v.c_str()); else if (k == "tone") tone = atof(v.c_str()); else if (k == "double") twice = atof(v.c_str()); else if (k == "slots") expected = atoi(v.c_str()); else if (k == "selected") sel = atoi(v.c_str());
+                    if (k == "pickup") pickup = atof(v.c_str()); else if (k == "gate") noise = atof(v.c_str()); else if (k == "volume") volume = atof(v.c_str()); else if (k == "tone") tone = atof(v.c_str()); else if (k == "double") twice = atof(v.c_str()); else if (k == "master") master = atof(v.c_str()); else if (k == "slots") expected = atoi(v.c_str()); else if (k == "selected") sel = atoi(v.c_str());
                 }
             }
             if (slots.empty() || (expected && expected != (int)slots.size())) return false;
@@ -962,7 +1001,7 @@ static const clap_plugin_state STATE = {
         } catch (...) { return false; }
 
         // Commit atomically
-        b.pickup = gPickup; b.noise = gNoise; b.volume = gVol; b.tone = gTone; b.twice = gTwice;
+        b.pickup = gPickup; b.noise = gNoise; b.volume = gVol; b.tone = gTone; b.twice = gTwice; b.masterOff = master > .5;
         const bool sameCount = b.unitCount == count;
         b.unitCount = count; b.selected = std::clamp(sel, 0, count-1);
         for (int u = 0; u < count; u++) {
