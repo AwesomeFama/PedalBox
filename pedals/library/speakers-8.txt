@@ -1,0 +1,96 @@
+* Reactive 8-ohm speaker load menu on node OUT (connect your output transformer secondary to OUT and 0).
+* Includes the standard Pedal Box Load + Cabinet menu; still needs a cabinet IR after the plugin.
+.switch Load "Guitar 12 inch" "Resistor" "Guitar 12 inch" "Green Beret" "Veteran 30" "Jensen P12R" "Jensen C12N" "Bass 4x12" "Bass 8x10" "Bass 1x15" "Bass 1x18"
+.switch Cabinet "Open back" "Open back" "Closed back"
+.menu Speaker Load Cabinet
+
+.only Load "Resistor"
+RLOAD_SPK OUT 0 8
+.only Load "Guitar 12 inch"
+RSP1 OUT _spa 6.7
+LSP1 _spa _spb 600u
+RSP2 _spa _spb 24
+RSP3 _spb 0 35
+LSP2 _spb 0 15m
+CSP1 _spb 0 187u
+.only Load "Green Beret"
+RSP1 OUT _spa 8.05
+LSP1 _spa _spb 340u
+RSP2 _spa _spb 13.6
+RSP3 _spb 0 56.8
+LSP2 _spb 0 7.57m
+CSP1 _spb 0 232u
+LSP3 _spb _box 15.3m
+RSP4 _spb _box 212
+CSP2 _box 0 120u
+RSP5 _box 0 56.5
+SCAB _box 0 Cabinet "Closed back"
+.only Load "Veteran 30"
+RSP1 OUT _spa 7.99
+LSP1 _spa _spb 350u
+RSP2 _spa _spb 14
+RSP3 _spb 0 124
+LSP2 _spb 0 17.2m
+CSP1 _spb 0 178u
+LSP3 _spb _box 19.7m
+RSP4 _spb _box 231
+CSP2 _box 0 93.4u
+RSP5 _box 0 72.7
+SCAB _box 0 Cabinet "Closed back"
+.only Load "Jensen P12R"
+RSP1 OUT _spa 6.05
+LSP1 _spa _spb 500u
+RSP2 _spa _spb 20
+RSP3 _spb 0 31.6
+LSP2 _spb 0 4.81m
+CSP1 _spb 0 906u
+LSP3 _spb _box 3.43m
+RSP4 _spb _box 38.2
+CSP2 _box 0 537u
+RSP5 _box 0 12.6
+SCAB _box 0 Cabinet "Closed back"
+.only Load "Jensen C12N"
+RSP1 OUT _spa 6.05
+LSP1 _spa _spb 900u
+RSP2 _spa _spb 36
+RSP3 _spb 0 38.6
+LSP2 _spb 0 7.22m
+CSP1 _spb 0 298u
+LSP3 _spb _box 12.2m
+RSP4 _spb _box 157
+CSP2 _box 0 151u
+RSP5 _box 0 44.9
+SCAB _box 0 Cabinet "Closed back"
+.only Load "Bass 4x12"
+RSP1 OUT _spa 6.4
+LSP1 _spa _spb 700u
+RSP2 _spa _spb 28
+RSP3 _spb 0 33
+LSP2 _spb 0 17.5m
+CSP1 _spb 0 257u
+.only Load "Bass 8x10"
+RSP1 OUT _spa 6.4
+LSP1 _spa _spb 500u
+RSP2 _spa _spb 32
+RSP3 _spb 0 28
+LSP2 _spb 0 19.8m
+CSP1 _spb 0 228u
+.only Load "Bass 1x15"
+RSP1 OUT _spa 6.5
+LSP1 _spa _spb 930u
+RSP2 _spa _spb 37
+RSP3 _spb 0 39
+LSP2 _spb 0 11.5m
+CSP1 _spb 0 412u
+LSP3 _spb _box 10.5m
+RSP4 _spb _box 62
+CSP2 _box 0 965u
+RSP5 _box 0 16.5
+.only Load "Bass 1x18"
+RSP1 OUT _spa 6.4
+LSP1 _spa _spb 1m
+RSP2 _spa _spb 32
+RSP3 _spb 0 24
+LSP2 _spb 0 28m
+CSP1 _spb 0 450u
+.always

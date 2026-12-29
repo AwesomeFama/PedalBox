@@ -88,7 +88,7 @@ inline void unpack(const vector<Part>& from, const std::map<string, Block>& bloc
 
 // Between ".spice file" and ".endspice" the text is a robine-spice netlist: its own title line, P and .input lines, the rest is SPICE as everywhere.
 inline Pedal parse(const string& text) {
-    Pedal p; p.text = text; string onlyC, file, input, title, block; vector<int> only; vector<Part> parts; std::map<string, Block> blocks; std::map<string, std::pair<string, bool>> renamed; std::map<string, string> chips; vector<string> output; size_t at = 0; int row = 0, outer = 0; bool spice = false, ended = false, named = false;
+    Pedal p; p.text = text; string onlyC, file, input, title, block; vector<int> only; vector<Part> parts; std::map<string, Block> blocks; std::map<string, std::pair<string, bool>> renamed; std::map<string, string> chips; vector<string> output; vector<std::pair<string, int>> inc; size_t at = 0; int row = 0, outer = 0; bool spice = false, ended = false, named = false;
     auto place = [&](const string& control, const vector<string>& w, size_t from) {   // switch positions by name
         const Control& c = p.controls[p.control(control)]; vector<int> r;
         for (size_t k = from; k < w.size(); k++) { size_t i = 0; while (i < c.positions.size() && low(c.positions[i]) != low(w[k])) i++; if (i == c.positions.size()) throw Error(control+" has no position "+w[k]); r.push_back((int)i); }
@@ -117,6 +117,8 @@ inline Pedal parse(const string& text) {
             auto need = [&](size_t n) { if (w.size() < n) throw Error("too short"); };
             const string k = low(w[0]);
             if (k == ".endspice") { spice = ended = false; file.clear(); row = outer; continue; }
+            if (k == ".incbegin") { need(2); inc.push_back({file, row}); file = w[1]; row = 0; continue; }
+            if (k == ".incend") { if (!inc.empty()) { file = inc.back().first; row = inc.back().second; inc.pop_back(); } continue; }
             if (ended) continue;
             if (k[0] == '.') {
                 if (k == ".model") {
@@ -131,7 +133,7 @@ inline Pedal parse(const string& text) {
                 else if (spice && k == ".output") { need(2); output.assign(w.begin()+1, w.end()); }
                 else if (spice) throw Error("unknown line "+w[0]);
                 else if (k == ".spice") { need(2); spice = true; file = w[1]; outer = row; row = 0; }
-                else if (k == ".circuit") throw Error("the file "+(w.size() > 1 ? w[1] : string())+" has not been read in");
+                else if (k == ".circuit" || k == ".include" || k == ".inc") throw Error("the file "+(w.size() > 1 ? w[1] : string())+" has not been read in");
                 else if (k == ".pedal") { need(2); p.name = w[1]; named = true; }
                 else if (k == ".version") { need(2); p.version = w[1]; }
                 else if (k == ".about") { need(2); p.about = w[1]; }
@@ -274,18 +276,68 @@ inline Pedal parse(const string& text) {
 
 inline string read(const std::filesystem::path& p) { std::ifstream f(p, std::ios::binary); if (!f) { const auto s = p.filename().u8string(); throw Error("cannot open "+string(s.begin(), s.end())); } string s(std::istreambuf_iterator<char>(f), {}); return s.rfind("\xEF\xBB\xBF", 0) == 0 ? s.substr(3) : s; }
 
-// The text of a pedal with the netlists it names put in their places, so that a saved project holds everything. A netlist alone is a pedal too.
-inline string load(const std::filesystem::path& p) {
-    auto netlist = [&](const string& name) { string s = read(p.parent_path()/std::filesystem::path(std::u8string(name.begin(), name.end()))); if (s.empty() || s.back() != '\n') s += '\n'; return ".spice \""+name+"\"\n"+s+".endspice\n"; };
-    if (p.extension() != ".txt") { const auto n = p.filename().u8string(); return netlist(string(n.begin(), n.end())); }
+// Finds an .include target: beside the current file first, then in a library/ folder up the tree (e.g. pedals/library/).
+inline std::filesystem::path findInclude(const std::filesystem::path& from, const string& name) {
+    if (name.empty() || name.find("..") != string::npos || name.find(':') != string::npos || name[0] == '/' || name[0] == '\\')
+        throw Error("bad .include path: "+name);
+    namespace fs = std::filesystem; std::error_code e;
+    const fs::path rel(std::u8string(name.begin(), name.end())), relTxt(std::u8string(name.begin(), name.end())+u8".txt");
+    auto pick = [&](const fs::path& dir) -> fs::path {
+        if (fs::is_regular_file(dir/rel, e)) return dir/rel;
+        if (!rel.has_extension() && fs::is_regular_file(dir/relTxt, e)) return dir/relTxt;
+        return {};
+    };
+    const fs::path base = from.parent_path();
+    if (auto f = pick(base); !f.empty()) return f;
+    fs::path cur = base;
+    for (int up = 0; up < 4; up++) {
+        if (auto f = pick(cur/"library"); !f.empty()) return f;
+        if (auto f = pick(cur/"pedals"/"library"); !f.empty()) return f;
+        const fs::path parent = cur.parent_path(); if (parent == cur) break; cur = parent;
+    }
+    throw Error("cannot open .include "+name);
+}
+
+inline string loadTxt(const std::filesystem::path& p, std::set<string>& seen, int depth) {
+    if (depth > 8) throw Error("too many nested .include files");
+    namespace fs = std::filesystem; std::error_code e;
+    const fs::path norm = fs::weakly_canonical(p, e);
+    const auto u8 = (e ? p : norm).u8string();
+    seen.insert(low(string(u8.begin(), u8.end())));
+    auto netlist = [&](const string& name) { string s = read(p.parent_path()/fs::path(std::u8string(name.begin(), name.end()))); if (s.empty() || s.back() != '\n') s += '\n'; return ".spice \""+name+"\"\n"+s+".endspice\n"; };
     const string s = read(p); string r;
     for (size_t at = 0; at < s.size();) {
-        size_t e = s.find('\n', at); if (e == string::npos) e = s.size(); const string line = s.substr(at, e-at); at = e+1;
-        if (low(line.substr(0, 9)) != ".circuit ") { r += line; if (e < s.size()) r += '\n'; continue; }
-        const vector<string> w = words(line[line.size()-1] == '\r' ? line.substr(0, line.size()-1) : line); if (w.size() != 2 || w[1].empty() || w[1].find_first_of("/\\:") != string::npos) throw Error("write .circuit \"file.cir\", a file in the same folder");
-        r += netlist(w[1]);
+        size_t nl = s.find('\n', at); if (nl == string::npos) nl = s.size();
+        const string line = s.substr(at, nl-at); at = nl+1;
+        const string clean = !line.empty() && line.back() == '\r' ? line.substr(0, line.size()-1) : line;
+        const size_t first = clean.find_first_not_of(" \t");
+        if (first != string::npos && clean[first] == '.') {
+            const string head = low(clean.substr(first, 9));
+            if (head == ".circuit ") {
+                const vector<string> w = words(clean); if (w.size() != 2 || w[1].empty() || w[1].find_first_of("/\\:") != string::npos) throw Error("write .circuit \"file.cir\", a file in the same folder");
+                r += netlist(w[1]); continue;
+            }
+            if (head == ".include " || head.rfind(".inc ", 0) == 0) {
+                const vector<string> w = words(clean); if (w.size() != 2 || w[1].empty()) throw Error("write .include \"file\"");
+                const fs::path target = findInclude(p, w[1]);
+                const fs::path tn = fs::weakly_canonical(target, e);
+                const auto tu8 = (e ? target : tn).u8string();
+                const string key = low(string(tu8.begin(), tu8.end()));
+                if (seen.count(key)) { r += "* (already included)\n"; continue; }
+                const auto fname = target.filename().u8string();
+                string inc = loadTxt(target, seen, depth+1); if (!inc.empty() && inc.back() != '\n') inc += '\n';
+                r += ".incbegin \""+string(fname.begin(), fname.end())+"\"\n"+inc+".incend\n"; continue;
+            }
+        }
+        r += line; if (nl < s.size()) r += '\n';
     }
     return r;
+}
+
+// The text of a pedal with its .circuit and .include files put in their places, so that a saved project holds everything. A netlist alone is a pedal too.
+inline string load(const std::filesystem::path& p) {
+    if (p.extension() != ".txt") { const auto n = p.filename().u8string(); string s = read(p); if (s.empty() || s.back() != '\n') s += '\n'; return ".spice \""+string(n.begin(), n.end())+"\"\n"+s+".endspice\n"; }
+    std::set<string> seen; return loadTxt(p, seen, 0);
 }
 
 // Share of the track below the wiper. A and C: 12 % at noon, exponential. L and M: robine-spice's log and antilog, two straight lines that meet at 10 %.

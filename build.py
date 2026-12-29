@@ -169,7 +169,7 @@ def vst3():
 
 def _tracked_pedals():
     known = subprocess.run(['git', 'ls-files', '-z', 'pedals'], cwd=HERE, capture_output=True, check=True).stdout.decode().split('\0')[:-1]
-    return [f for f in known if f.split('/')[1] not in KEEP_BACK and (f.count('/') == 1 or f.count('/') == 3 and (f.endswith(('/pedal.txt', '/face.png', '.cir'))))]
+    return [f for f in known if f.split('/')[1] not in KEEP_BACK and (f.count('/') == 1 or (f.startswith('pedals/library/') and f.endswith('.txt')) or f.count('/') == 3 and (f.endswith(('/pedal.txt', '/face.png', '.cir'))))]
 
 def _write_path(z, src, arc_prefix):
     if src.is_dir():

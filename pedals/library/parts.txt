@@ -1,0 +1,10 @@
+* Shared Pedal Box parts library — includes all standard device categories.
+* Usage: put `.include "parts"` near the top of your pedal.txt (or include individual files:
+* diodes, bjts, fets, opamps, tubes, special, speakers-8, speakers-16).
+* Any .model or .subckt you define later in pedal.txt overrides the library version.
+.include "diodes"
+.include "bjts"
+.include "fets"
+.include "opamps"
+.include "tubes"
+.include "special"

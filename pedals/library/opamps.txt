@@ -1,0 +1,186 @@
+* Pedal Box shared lightweight 2-diode op-amp models.
+* Standard Pedal Box pin order: (plus minus out vcc vee)
+* Each op-amp uses only 2 junctions (fast real-time solving).
+
+.model opamp_limit D IS=1e-14 N=1
+
+* TL07x / TL082 JFET op-amps (~2.5 MHz, ~2.1 V headroom, 100 ohm out)
+.subckt TL071 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 6.366e-11
+Vhigh vcc top 2.1
+Dhigh stage top opamp_limit
+Vlow bottom vee 2.1
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+
+.subckt TL072 plus minus out vcc vee
+X1 plus minus out vcc vee TL071
+.ends
+
+.subckt TL074 plus minus out vcc vee
+X1 plus minus out vcc vee TL071
+.ends
+
+.subckt TL082 plus minus out vcc vee
+X1 plus minus out vcc vee TL071
+.ends
+
+* TL051 (~3 MHz)
+.subckt TL051 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 5.305e-11
+Vhigh vcc top 2.0
+Dhigh stage top opamp_limit
+Vlow bottom vee 2.0
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+
+* TL022 low-power (~0.5 MHz)
+.subckt TL022 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 3.183e-10
+Vhigh vcc top 1.3
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.3
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01333
+.ends
+
+* JRC4558 / NJM4558 (~3 MHz, ~1.8 V headroom, 100 ohm out)
+.subckt JRC4558 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 5.305e-11
+Vhigh vcc top 1.8
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.8
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+
+.subckt NJM4558 plus minus out vcc vee
+X1 plus minus out vcc vee JRC4558
+.ends
+
+* RC4558 (~3 MHz, ~1.6 V headroom)
+.subckt RC4558 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 5.305e-11
+Vhigh vcc top 1.6
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.6
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+
+* NE5532 (~10 MHz)
+.subckt NE5532 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 1.592e-11
+Vhigh vcc top 2.1
+Dhigh stage top opamp_limit
+Vlow bottom vee 2.1
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+
+* LM308 (~1 MHz)
+.subckt LM308 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 1.592e-10
+Vhigh vcc top 2.0
+Dhigh stage top opamp_limit
+Vlow bottom vee 2.0
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+
+* LM741 / uA741 (~1 MHz, 75 ohm out)
+.subckt LM741 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 1.592e-10
+Vhigh vcc top 2.2
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.9
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01333
+.ends
+
+.subckt UA741 plus minus out vcc vee
+X1 plus minus out vcc vee LM741
+.ends
+
+* LF356 (~5 MHz)
+.subckt LF356 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 3.183e-11
+Vhigh vcc top 2.6
+Dhigh stage top opamp_limit
+Vlow bottom vee 2.6
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+
+* MC33172 (~1.8 MHz)
+.subckt MC33172 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 8.84e-11
+Vhigh vcc top 1.4
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.4
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.003333
+.ends
+
+* OP07 (~0.6 MHz)
+.subckt OP07 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 2.653e-10
+Vhigh vcc top 2.0
+Dhigh stage top opamp_limit
+Vlow bottom vee 2.0
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+
+* OPA2134 (~8 MHz)
+.subckt OPA2134 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 1.989e-11
+Vhigh vcc top 1.5
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.5
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+
+* Generic 3 MHz op-amp
+.subckt OPAMP2 plus minus out vcc vee
+X1 plus minus out vcc vee JRC4558
+.ends

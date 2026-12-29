@@ -1,0 +1,27 @@
+* Pedal Box shared special device models: optocouplers, OTAs, delay chips, spring tanks, logic, iron cores
+
+* Optocoupler & Uni-Vibe filament lamp
+.model VTL5C3 OPTO
+.model BULB   LAMP VOLTS=28 AMPS=40m COLD=105 HEAT=1.83e-5 OHMS=4.8k GAMMA=.605 RISE=2.59e7 TAU=1.67e-4 LAG=.015 S2=1.8 S3=1.5 S4=1.85
+
+* LM13700 dual OTA
+.model LM13700 OTA BF=125 BB=74 HIGH=.8 LOW=.6
+
+* Delay chips (BBD & PT2399) and native spring reverb tank
+.model MN3005   BBD STAGES=4096 SMEAR=.6 K2=.0075 K3=.01 FULL=1.9
+.model MN3007   BBD STAGES=1024 SMEAR=.15 K2=.0075 K3=.01 FULL=2.03 BASE=.46034m SCALE=8.01306n
+.model MN3207   BBD STAGES=1024 SMEAR=.15 K2=.016 K3=.09 FULL=.479 BASE=.7m SCALE=141n
+.model PT2399   ECHO CELLS=44000 BASE=29.7m SCALE=28.65u FULL=1.9 K3=.0015 K3S=.091
+.model SPRING4AB SPRING T1=33m T2=41m DECAY=2.4 FC=4300 CHIRPS=100 A=.75 DAMP=10.6k RIPPLE=.12 HIGH=.008 GAIN=.116
+
+* CMOS logic
+.model CD4093       NAND VP=.59 VN=.39
+.model CD4017       COUNTER OF=10 AT=1
+.model CD4024_Q1    COUNTER OF=2 AT=1 FALL=1
+.model CD4024_Q2    COUNTER OF=4 AT=2 WIDTH=2 FALL=1
+.model CD4046_VCO   VCO C=100n VTO=1.37 KP=150u SWING=.31
+.model CD4046_PHASE PHASE
+
+* Saturating output transformer iron cores
+.model IRON_LARGE CORE VOLTS=178 HERTZ=40 HYST=.5
+.model IRON_SMALL CORE VOLTS=178 HERTZ=80 HYST=.5
