@@ -2492,6 +2492,7 @@ public:
         if (many == 2) dot2(filter.down, lowbuf[0]+lp, lowbuf[1]+lp, L, out[0], out[1]); else out[0] = dot(filter.down, lowbuf[0]+lp, L);
     }
     double sample(double u) { double in[2] = {u, u}, out[2]; sample(in, out); return out[0]; }
+    double restOut(int channel = 0) const { return heard(channel); }
     int latency() const { return over == 1 ? 0 : TAPS-1; }
 
 private:
