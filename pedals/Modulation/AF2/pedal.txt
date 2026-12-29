@@ -1,0 +1,232 @@
+* Ibanez AF2 Airplane Flanger. From Dirk Hendrik's drawing of 18 Feb 2010, rev. P: https://www.dirk-hendrik.com/temp/Ibanez_AF2_Flanger.pdf
+* Part numbers are those of the drawing, which has measured values for the small capacitors. It leaves out C19, all the transistor types and where the two trimmers stand.
+* C19 is taken from the same place in the Boss BF-2 (47n). VR6 is at its full 22k, where Enhance whistles (at 8 kHz) only in the last 2 % of its travel in Taxi, and VR7 is set for a longest delay in Taxi of about 10 ms, as in the BF-2.
+* The switching transistors Q5, Q6 and Q9 and the bypass are not here: the Mode switch puts the parts in their place, with 60 ohms for each transistor. Q7 and Q8, the gate that silences the delay between notes in Taxi, are.
+.pedal "AF2"
+.version 1
+.about "Ibanez Airplane Flanger: Taxi flanges, Takeoff howls"
+.led 0 50.8
+.foot 0 -45.1
+*      name              x mm   y mm  start
+.knob  Speed            -20.32  38.1  0.4
+.knob  Range              0     38.1  0.7
+.knob  Manual           -20.32  12.7  0.5
+.knob  Enhance            0     12.7  0.7
+.knob  "Takeoff Speed"   20.32  12.7  0.5
+.switch Mode             20.32  38.1  "Taxi"  "Taxi" "Takeoff"
+.in SRC
+.out OUT
+
+.model NPN1 NPN IS=1e-14 BF=300 VAF=100 CJE=8p CJC=3p TF=.4n RB=50   ; 2SC1815
+.model PNP1 PNP IS=1.4f BF=200 VAF=19 IKF=80m RB=10 RC=2.5 CJE=8p CJC=9.7p TF=.18n TR=34n   ; 2N3906
+.model 1N4148 D IS=2.52n N=1.752 RS=.568 CJO=4p M=.4 TT=20n
+.model redLED D IS=1.5e-19 N=1.84 RS=3 CJO=30p
+* The 2SK209 has the ratings of the 2SK117 (15 mS, 13 pF, 3 pF) in a smaller case
+.model 2SK209 NJF VTO=-0.4981 BETA=16.20m LAMBDA=4.5m IS=10f CGS=11p CGD=9.3p PB=0.3
+* The BL3207 is a copy of the MN3207. Its clock has the BF-2's 47 pF in Taxi, and 150 pF more in Takeoff
+.model BL3207 BBD STAGES=1024 SMEAR=.15 K2=.016 K3=.09 FULL=.479 BASE=.7m SCALE=141n
+.model BL3207_SLOW BBD STAGES=1024 SMEAR=.15 K2=.016 K3=.09 FULL=.479 BASE=.7m SCALE=591n
+
+* Supplies
+VCC VIN 0 9
+R77 VIN VC 3.3
+C48 VC 0 470u
+R78 VC VB 10k
+R79 VB 0 10k
+C49 VB 0 100u
+R62 VC VL 10k
+R63 VL 0 10k
+C43 VL 0 100u
+VDD VD 0 5
+
+* Input, with the treble lifted
+RSOURCE SRC IN 1k
+R90 IN 0 470k
+R3 IN IN2 1k
+C1 IN2 B1 62n
+R4 B1 VB 470k
+Q1 VC B1 E1 NPN1
+R5 E1 0 10k
+C2 E1 N1 1u
+R6 N1 M1 47k
+C3 N1 N1T 7.5n
+R7 N1T M1 10k
+R8 M1 DRY 47k
+C4 M1 DRY 100p
+XU1A VB M1 DRY VC 0 NJM4560
+
+* Into the delay chip: mixer, limiter and low-pass
+C6 DRY N2 58n
+R9 N2 M3 80k
+C7 N2 N2T 220p
+R10 N2T M3 22k
+R11 M3 LIM 47k
+R12 M3 LIMD 4.7k
+D2 LIMD LIM 1N4148
+D3 LIM LIMD 1N4148
+XU1B VB M3 LIM VC 0 NJM4560
+R13 LIM F1 10k
+R14 F1 B2 10k
+C8 F1 E2 14.3n
+C9 B2 0 150p
+Q2 VC B2 E2 NPN1
+R15 E2 0 10k
+C10 E2 BBDIN 42n
+R16 BBDIN 0 100k   ; the divider behind it only centres the chip, which the model is by itself
+
+* The delay chip. The current through VCLOCK drives its clock.
+.only Mode "Taxi"
+A1 BBDOUT 0 BBDIN 0 BL3207 BY=VCLOCK
+.only Mode "Takeoff"
+A2 BBDOUT 0 BBDIN 0 BL3207_SLOW BY=VCLOCK
+.always
+R19 BBDOUT 0 56k
+
+* Out of the delay chip: two low-passes
+C12 BBDOUT F2 57n
+R20 F2 VB 470k
+R21 F2 F3 10k
+C13 F3 0 5.6n
+R22 F3 F4 10k
+C14 F4 E3 10n
+R23 F4 B3 10k
+C15 B3 0 330p
+Q3 VC B3 E3 NPN1
+R24 E3 0 10k
+R25 E3 F5 10k
+C16 F5 E4 4.7n
+R26 F5 B4 10k
+C17 B4 0 470p
+Q4 0 B4 E4 PNP1
+R27 VC E4 10k
+C18 E4 WET 246n
+
+* Enhance: back into the limiter
+C19 WET ENH_H 47n   ; "xxn" in the drawing
+PENH 0 ENH_W ENH_H 50k B Enhance
+R28 ENH_H ENH_W 10k
+C20 ENH_W ENH_T 60n
+RVR6 ENH_T ENH_R 22k   ; trimmer, 22k: with less than this, Enhance whistles by itself over more of its travel
+R29 ENH_R M3 27k
+
+* The delayed sound on its way out
+R32 WET HALF 22k
+R33 HALF VB 33k
+R34 SW M2 22k
+
+* Takeoff: a strong feedback that howls all the time, and half the delayed sound at the output
+.only Mode "Takeoff"
+R30 WET M3 10.06k
+RQ6 HALF SW 60
+.always
+
+* Taxi: the delayed sound passes Q8 while the gate holds K high
+.only Mode "Taxi"
+J8 WET G8 SW 2SK209
+D12 G8 K 1N4148
+C26 DRY G1 139n
+R40 G1 MG 2.2k
+R41 MG GO 10Meg
+R83 MG GL 4.7k
+DLED3 GL GO redLED
+DLED4 GO GL redLED
+XU2A VB MG GO VC 0 NJM4560
+C28 GO G2 129n
+D7 G2 0 1N4148
+D8 G3 G2 1N4148
+C29 G3 0 42n
+R42 G3 G7 6.8k
+C30 G7 0 138n
+R43 G7 0 100k
+J7 D7N G7 0 2SK209
+R44 VC D7N 30k
+R46 D7N K1 1k
+D10 K1 K 1N4148
+R45 D7N K2 1Meg
+D9 D7N K2 1N4148
+C31 K2 0 1u
+D11 K2 K 1N4148
+R47 K 0 1Meg
+.always
+
+* Dry and delayed sound together, with the treble taken back
+R35 DRY M2 47k
+R36 M2 MIX 47k
+C23 M2 MIX 100p
+R37 M2 M2T 10k
+C24 M2T MIX 7.2n
+XU2B VB M2 MIX VC 0 NJM4560
+C25 MIX MIX2 1u
+R38 MIX2 0 100k
+R39 MIX2 OUT 1k
+RLOAD OUT 0 1Meg
+
+* Sweep in Taxi, round the voltage that Manual sets
+.only Mode "Taxi"
+C41 MT TRI 23.5u   ; two of 47u back to back
+PSPEED RATE RATE SQR 250k 15C Speed
+R55 RATE MT 1k
+XU5B VL MT TRI VC 0 LM324
+R56 TRI PS 33k
+R57 PS SQR 47k
+R54 VL MS 100k
+C39 MS SQR 10n
+XU5A PS MS SQR VC 0 LM324
+R51 VC MAN_H 2.2k
+PMANUAL MAN_L MAN_W MAN_H 50k B Manual
+R52 MAN_L 0 4.7k
+C38 MAN_W 0 140n
+Q13 VC MAN_W CENTRE NPN1
+R53 CENTRE 0 1k
+PRANGE CENTRE SWEEP TRI 50k B Range
+
+* Sweep in Takeoff. U5D's two inputs are the other way round in the drawing, where it could not oscillate
+.only Mode "Takeoff"
+C45 MT TRI 23.5u
+PTAKE RATE RATE SQR 250k 15C "Takeoff Speed"
+R59 RATE MT 1k
+XU5C VL MT TRI VC 0 LM324
+R60 TRI PS 33k
+R61 PS SQR 47k
+R58 VL MS 100k
+XU5D PS MS SQR VC 0 LM324
+R64 TRI SWEEP 22k
+R65 SWEEP 0 33k
+.always
+
+* The current for the clock
+R69 SWEEP CB 330k
+C37 CB 0 22u
+VVR7 TRIM 0 2.2   ; the trimmer VR7 (22k) with R72, between the 5 V and ground
+R71 TRIM CC 100k
+R70 CC CB 4.7k
+Q11 CC CB 0 NPN1
+Q12 C12N CB 0 NPN1
+VCLOCK VPIN C12N 0
+VOX VPIN 0 2.5
+
+.subckt NJM4560 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 1.592e-11
+Vhigh vcc top 1.8
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.8
+Dlow bottom stage opamp_limit
+Gout 0 out stage out .01
+.ends
+.model opamp_limit D IS=1e-14 N=1
+
+* Goes from about 0.6 V to 1.5 V below the supply. Its bandwidth is lowered, so that the sweep turns round over several samples
+.subckt LM324 plus minus out vcc vee
+Rin plus minus 2Meg
+Ggain 0 stage plus minus 2m
+Rgain stage 0 1e8
+Cgain stage 0 15.9n
+Vhigh vcc top 2.2
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.3
+Dlow bottom stage opamp_limit
+Gout 0 out stage out .01333
+.ends

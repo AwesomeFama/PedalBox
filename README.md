@@ -170,6 +170,7 @@ Turn on **Pickup** for these (see [Use](#use)). It matters most for the Fuzz Fac
 | [Phase 90](pedals/Modulation/Phase%2090/pedal.txt) | MXR phaser |
 | [Uni-Vibe](pedals/Modulation/Uni-Vibe/pedal.txt) | Phase shifter from the 1960s, with a lamp and photocells |
 | [BF-2](pedals/Modulation/BF-2/pedal.txt) | Boss flanger, 1980 |
+| [AF2](pedals/Modulation/AF2/pedal.txt) | Ibanez Airplane Flanger with its Taxi and Takeoff modes |
 | [Chorus](pedals/Modulation/Chorus/pedal.txt) | With an MN3007 delay chip |
 | [Tremolo](pedals/Modulation/Tremolo/pedal.txt) | With a JFET |
 | [Optical Tremolo](pedals/Modulation/Optical%20Tremolo/pedal.txt) | With a photocell |
