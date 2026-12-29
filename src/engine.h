@@ -43,8 +43,8 @@ inline double number(const string& s) {
     throw Error("unknown unit: "+s);
 }
 
-struct Control { string name; double x = 0, y = 0, start = .5; vector<string> positions; bool placed = true, dip = false, listed = false; bool isSwitch() const { return !positions.empty(); } };
-struct Menu { string name; double x = 0, y = 0; vector<string> switches; };  // a button on the face that opens the lists of these switches; they are `listed` and have no lever of their own
+struct Control { string name; double x = 0, y = 0, start = .5; vector<string> positions; bool placed = true, dip = false, listed = false, declared = false; bool isSwitch() const { return !positions.empty(); } };
+struct Menu { string name; double x = 0, y = 0; vector<string> switches; bool placed = true; };  // a button on the face that opens the lists of these switches; they are `listed` and have no lever of their own
 struct Part { char kind; string name; vector<string> nodes; double value = 0; string model, control, by; vector<double> range, wave; vector<string> coils; char taper = 'B'; double width = 1; vector<int> at; string onlyControl; vector<int> only; int many = 1; };   // model: also the .subckt of an X and the voltage source an F listens to; width: W/L of a MOSFET
                                                                            // coils: what a K couples; by: the voltage source whose current sets a delay or a frequency; range: shortest and longest delay, lowest and highest frequency; wave: see Wave
 struct Block { vector<string> ports; vector<Part> parts; };                // a .subckt
@@ -95,8 +95,10 @@ inline Pedal parse(const string& text) {
         if (r.empty()) throw Error("which position of "+control+"?");
         return r;
     };
-    auto fresh = [&](const Control& c) {                                   // a .knob or .switch line takes over from the knob a netlist asked for
-        for (size_t k = 0; k < p.controls.size(); k++) if (low(p.controls[k].name) == low(c.name)) { if (p.controls[k].placed) throw Error("there are two "+c.name); Control n = c; if (std::isnan(n.start)) n.start = p.controls[k].start; p.controls.erase(p.controls.begin()+k); p.controls.push_back(n); return; }
+    auto isNum = [](const string& s) { try { number(s); return true; } catch (...) { return false; } };
+    auto fresh = [&](Control c) {                                          // a .knob or .switch line takes over from the knob a netlist asked for
+        c.declared = true;
+        for (size_t k = 0; k < p.controls.size(); k++) if (low(p.controls[k].name) == low(c.name)) { if (p.controls[k].declared) throw Error("there are two "+c.name); if (std::isnan(c.start)) c.start = p.controls[k].start; p.controls.erase(p.controls.begin()+k); p.controls.push_back(c); return; }
         p.controls.push_back(c);
     };
     auto wants = [&](Part& q, double start) {                              // a netlist asks for a knob
@@ -142,12 +144,27 @@ inline Pedal parse(const string& text) {
                 else if (k == ".foot") { need(3); p.footX = number(w[1]); p.footY = number(w[2]); }
                 else if (k == ".chip") { need(3); chips[low(w[1])] = low(w[2]); }  // .chip ATime MN3005: the ideal delay line of a netlist becomes this .model
                 else if (k == ".rename") { need(3); renamed[low(w[1])] = {w[2], false}; }   // .rename R13 Volume: a netlist's own name for a knob, and a better one
-                else if (k == ".knob") { need(4); fresh({w[1], number(w[2]), number(w[3]), w.size() > 4 ? std::clamp(number(w[4]), 0., 1.) : NAN, {}}); }
-                else if (k == ".switch") {                                 // .switch Mode x y start-position "Mk I" "Mk II" ...
-                    need(7); fresh({w[1], number(w[2]), number(w[3]), 0, vector<string>(w.begin()+5, w.end())}); p.controls.back().start = place(w[1], {w[4]}, 0)[0];
+                else if (k == ".knob") {                                   // .knob Name [x y] [start]
+                    need(2); if (w.size() > 5) throw Error("write .knob Name [x y] [start]");
+                    if (w.size() >= 4) fresh({w[1], number(w[2]), number(w[3]), w.size() > 4 ? std::clamp(number(w[4]), 0., 1.) : NAN, {}});
+                    else fresh({w[1], 0, 0, w.size() > 2 ? std::clamp(number(w[2]), 0., 1.) : NAN, {}, false});
                 }
-                else if (k == ".dip") { need(5); fresh({w[1], number(w[2]), number(w[3]), 0, {"Off", "On"}, true, true}); p.controls.back().start = place(w[1], {w[4]}, 0)[0]; }   // .dip Name x y start-position: one lever of a DIP switch
-                else if (k == ".menu") { need(5); p.menus.push_back({w[1], number(w[2]), number(w[3]), vector<string>(w.begin()+4, w.end())}); }   // .menu Speaker x y Load Cabinet: one button for these switches
+                else if (k == ".switch") {                                 // .switch Mode [x y] start-position "Mk I" "Mk II" ...
+                    auto hasPos = [&](size_t s) { for (size_t j = s+1; j < w.size(); j++) if (low(w[j]) == low(w[s])) return true; return false; };
+                    const bool xy = w.size() >= 7 && isNum(w[2]) && isNum(w[3]) && (hasPos(4) || !hasPos(2));
+                    need(xy ? 7 : 5); const size_t s = xy ? 4 : 2;
+                    fresh({w[1], xy ? number(w[2]) : 0, xy ? number(w[3]) : 0, 0, vector<string>(w.begin()+s+1, w.end()), xy}); p.controls.back().start = place(w[1], {w[s]}, 0)[0];
+                }
+                else if (k == ".dip") {                                    // .dip Name [x y] [start-position]: one lever of a DIP switch
+                    need(2); if (w.size() == 4 || w.size() > 5) throw Error("write .dip Name [x y] [start]");
+                    const bool xy = w.size() == 5; const string st = w.size() == 2 ? "Off" : w[xy ? 4 : 2];
+                    fresh({w[1], xy ? number(w[2]) : 0, xy ? number(w[3]) : 0, 0, {"Off", "On"}, xy, true}); p.controls.back().start = place(w[1], {st}, 0)[0];
+                }
+                else if (k == ".menu") {                                   // .menu Speaker [x y] Load Cabinet: one button for these switches
+                    const bool xy = w.size() >= 5 && isNum(w[2]) && isNum(w[3]);
+                    need(xy ? 5 : 3); const size_t s = xy ? 4 : 2;
+                    p.menus.push_back({w[1], xy ? number(w[2]) : 0, xy ? number(w[3]) : 0, vector<string>(w.begin()+s, w.end()), xy});
+                }
                 else if (k == ".only") { need(3); onlyC = w[1]; only = place(w[1], w, 2); }
                 else if (k == ".always") { onlyC.clear(); only.clear(); }
                 else throw Error("unknown line "+w[0]);
@@ -244,10 +261,14 @@ inline Pedal parse(const string& text) {
     for (const Part& q : p.parts) for (const string& c : q.coils) if (!p.coil(c)) throw Error(q.name+": no coil called "+c);
     for (const Part& q : p.parts) if (q.kind == 'A' && q.model.empty() && !q.by.empty()) throw Error(q.name+": by= needs a chip");
     for (const auto& [from, to] : renamed) if (!to.second) throw Error("no circuit after .rename "+from+" has a knob of that name");
-    for (const Menu& m : p.menus) for (const string& n : m.switches) { Control& c = p.controls[p.control(n)]; if (!c.isSwitch() || c.dip) throw Error("only a .switch can be in a .menu: "+n); if (c.listed) throw Error(n+" is in two menus"); c.listed = true; c.x = m.x; c.y = m.y; }
-    int loose = 0, k = 0; double y = p.faceH/2-17; for (Control& c : p.controls) { if (std::isnan(c.start)) c.start = .5; if (c.placed) y = std::min(y, c.y-19); else loose++; }
-    const int wide = loose == 1 ? 1 : loose <= 4 ? 2 : loose <= 9 ? 3 : 4;  // knobs without a .knob line stand in rows
-    for (Control& c : p.controls) if (!c.placed) { const int in = std::min(wide, loose-k/wide*wide); c.x = (k%wide-(in-1)/2.)*(p.faceW-4)/wide; c.y = y-k/wide*19; k++; }
+    for (const Menu& m : p.menus) for (const string& n : m.switches) { Control& c = p.controls[p.control(n)]; if (!c.isSwitch() || c.dip) throw Error("only a .switch can be in a .menu: "+n); if (c.listed) throw Error(n+" is in two menus"); c.listed = true; }
+    int loose = 0, k = 0; double y = p.faceH/2-17;
+    for (Control& c : p.controls) { if (std::isnan(c.start)) c.start = .5; if (c.listed) continue; if (c.placed) y = std::min(y, c.y-19); else loose++; }
+    for (const Menu& m : p.menus) { if (m.placed) y = std::min(y, m.y-19); else loose++; }
+    const int wide = loose == 1 ? 1 : loose <= 4 ? 2 : loose <= 9 ? 3 : 4;  // controls without coordinates stand in rows
+    auto put = [&](double& cx, double& cy) { const int in = std::min(wide, loose-k/wide*wide); cx = (k%wide-(in-1)/2.)*(p.faceW-4)/wide; cy = y-k/wide*19; k++; };
+    for (Control& c : p.controls) if (!c.listed && !c.placed) put(c.x, c.y);
+    for (Menu& m : p.menus) { if (!m.placed) put(m.x, m.y); for (const string& n : m.switches) { Control& c = p.controls[p.control(n)]; c.x = m.x; c.y = m.y; } }
     return p;
 }
 
