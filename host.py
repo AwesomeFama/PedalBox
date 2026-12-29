@@ -97,6 +97,20 @@ def pedal(folder):
     """The project data of a freshly chosen pedal: what the plugin would have saved."""
     return f'PEDALBOX 1\nfile {folder}\nbypass 0\ninput 0\noutput 0\ntext\n'.encode()+re.sub(rb'(?m)^\.circuit "(.+?)"\r?\n', lambda m: b'.spice "'+m[1]+b'"\n'+(where(folder)/m[1].decode()).read_bytes()+b'.endspice\n', (where(folder)/'pedal.txt').read_bytes())
 
+def raw_pedal(folder):
+    return re.sub(rb'(?m)^\.circuit "(.+?)"\r?\n', lambda m: b'.spice "'+m[1]+b'"\n'+(where(folder)/m[1].decode()).read_bytes()+b'.endspice\n', (where(folder)/'pedal.txt').read_bytes())
+
+def chain(*folders, stereo=(), bypass=(), selected=0, twice=0, pickup=0, gate=0):
+    """PEDALBOX 2 project data for 2 or 3 chained models."""
+    out = bytearray(f'PEDALBOX 2\npickup {pickup}\ngate {gate}\nvolume 1\ntone 1\ndouble {twice}\nslots {len(folders)}\nselected {selected}\n'.encode())
+    for i, f in enumerate(folders):
+        txt = raw_pedal(f)
+        st = stereo[i] if i < len(stereo) else 0
+        bp = bypass[i] if i < len(bypass) else 0
+        out.extend(f'slot\nfile {f}\nbypass {bp}\ninput 0\noutput 0\nstereo {st}\ntext {len(txt)}\n'.encode())
+        out.extend(txt)
+    return bytes(out)
+
 def top(folder):
     """Volts that come out as digital full scale."""
     m = re.search(r'(?m)^\.volts\s+(\S+)(?:[ \t]+(\S+))?', (where(folder)/'pedal.txt').read_text(encoding='utf-8')); return float(m[2] or m[1]) if m else 5.
@@ -311,7 +325,7 @@ def gate():
 
 def state():
     ok = lambda y, t: print('ok ' if y else 'BAD', t); file = lambda s: re.search(rb'\nfile (.*)\n', s)[1].decode()
-    b = Box(); q = Info(); ids = [b.params.info(b.p, i, C.byref(q)) and q.id for i in range(b.params.count(b.p))]; ok(ids == [0, 1, 2, *range(10, 26), 3, 4, 5, 6, 7, *range(26, 42), 8], 'every parameter is in its old place, the newest last')
+    b = Box(); q = Info(); ids = [b.params.info(b.p, i, C.byref(q)) and q.id for i in range(b.params.count(b.p))]; expected = [0, 1, 2, *range(10, 26), 3, 4, 5, 6, 7, *range(26, 42), 8, 100, 101, 102, 103, *range(110, 142), 200, 201, 202, 203, *range(210, 242)]; ok(ids == expected, 'every parameter is in its old place, the newest last')
     ok(len(b.names()) > 3, f'opens with the first pedal in the folder: {list(b.names())}, delay {b.latency.get(b.p)}')
     b.load(pedal('FZ-2')); ok(b.names().keys() >= {'Bypass', 'Level', 'Gain', 'Bass', 'Treble', 'Balance', 'Mode'}, f'FZ-2 put on: {list(b.names())}')
     print('   ', {q: b.text(q) for q in b.names()}); b.put(Gain=.33, Mode=.5, Bypass=1, Input_trim=-3.5); s = b.save(); c = Box(); ok(c.load(s) and c.save() == s, f'saved and loaded: the same {len(s)} bytes'); ok(c.text('Mode') == 'Fuzz II' and abs(c.get('Gain')-.33) < 1e-12 and c.get('Bypass') == 1, 'knobs come back')
@@ -321,6 +335,105 @@ def state():
         ok(c.load(s.replace(b'file Fuzzes/FZ-2\n', f'file {name}\n'.encode())) and file(c.save()) == to, f'saved as "{name}": '+(f'found in {to}' if to else 'ignored, plays from the project'))
     for label, d in (('empty', b''), ('other data', b'hello'), ('cut short', s[:60]), ('broken pedal', s[:s.index(b'text\n')+5]+b'.pedal X\nR1 a b\n')): ok(not c.load(d) and c.get('Gain') == b.get('Gain'), f'{label} is refused and the pedal stays')
     c.start(); c.run(np.zeros(2000, np.float32)); c.close(); b.close()
+
+def multi():
+    """Multi-slot chaining (2 and 3 models): bit-exact pipelining vs offline, accuracy vs separate plugins, per-slot bypass/stereo/trim, state save/load, speedup, and UI shots."""
+    ok = lambda y, t: print('ok ' if y else 'BAD', t); same = np.array_equal; SR = 48000
+    raw = np.fromfile(OUT/'bench.in', np.float64) if (OUT/'bench.in').exists() else np.sin(2*np.pi*220*np.arange(96000)/SR)
+    raw = (raw / max(np.abs(raw).max(), 1e-9) * 0.15).astype(np.float32)
+    x = raw[:48000]; z = (np.roll(raw, 17)[:48000] * 0.92).astype(np.float32)
+    CHOICES.unlink(missing_ok=True)
+
+    # 1. 2-slot state, params, latency, bit-exact pipelined vs offline, accuracy vs 2 separate plugins
+    d2 = chain('Muff-TS R4', 'Rockerverb 50', stereo=(1, 1))
+    b = Box(); ok(b.load(d2), '2-slot PEDALBOX 2 state loads')
+    names2 = b.names()
+    ok('1: Bypass' in names2 and '2: Bypass' in names2 and '1: Stereo' in names2 and '2: Stereo' in names2 and '1: Input trim' in names2 and '2: Output trim' in names2, f'2-slot prefixed parameter names exposed ({len(names2)} visible)')
+    s2 = b.save(); c = Box(); ok(c.load(s2) and c.save() == s2, f'2-slot PEDALBOX 2 round-trips byte-exact ({len(s2)} bytes)')
+    ok(not c.load(b'PEDALBOX 2\nbroken') and c.save() == s2, 'broken PEDALBOX 2 refused and chain stays')
+    c.close()
+
+    b.start(SR, 128)
+    late2 = b.latency.get(b.p)
+    ok(late2 == 63, f'2-slot pipelined latency is {late2} samples (expected 63)')
+    y_rt = b.run(x, 128, right=z)
+    b.close()
+    bo = Box(); assert bo.load(d2); bo.render.set(bo.p, 1); bo.start(SR, 128)
+    y_off = bo.run(x, 128, right=z)
+    bo.close()
+    diff_rt_off = float(np.abs(y_rt - y_off).max())
+    ok(diff_rt_off == 0.0, f'2-slot real-time pipelined matches offline sequential bit-for-bit: max_diff={diff_rt_off:.1e}')
+
+    # Reference: two separate 1-slot plugins (latency 31 + 31 = 62)
+    p1 = Box(); assert p1.load(pedal('Muff-TS R4')); p1.put(Stereo=1); p1.start(SR, 128); mid = p1.run(x, 128, right=z); p1.close()
+    p2 = Box(); assert p2.load(pedal('Rockerverb 50')); p2.put(Stereo=1); p2.start(SR, 128); ref2 = p2.run(mid[0], 128, right=mid[1]); p2.close()
+    e2L = diff(y_rt[0][1000:], ref2[0][999:-1]); e2R = diff(y_rt[1][1000:], ref2[1][999:-1])
+    ok(max(e2L, e2R) < 1e-6, f'2-slot Muff-TS R4 -> Rockerverb 50 vs 2 separate plugins: ESR L={e2L:.1e}, R={e2R:.1e}')
+
+    # 2. Per-slot bypass (Slot 1 bypassed -> Slot 2 solo; Slot 2 bypassed -> Slot 1 solo; both bypassed -> dry)
+    b = Box(); assert b.load(chain('Muff-TS R4', 'Rockerverb 50', stereo=(1, 1), bypass=(1, 0))); b.start(SR, 128); y_b1 = b.run(x, 128, right=z); b.close()
+    p2s = Box(); assert p2s.load(pedal('Rockerverb 50')); p2s.put(Stereo=1); p2s.start(SR, 128); r2s = p2s.run(x, 128, right=z); p2s.close()
+    ok(diff(y_b1[0][1000:], r2s[0][968:-32]) < 1e-7, f'Slot 1 bypassed matches Slot 2 solo: ESR={diff(y_b1[0][1000:], r2s[0][968:-32]):.1e}')
+
+    b = Box(); assert b.load(chain('Muff-TS R4', 'Rockerverb 50', stereo=(1, 1), bypass=(0, 1))); b.start(SR, 128); y_b2 = b.run(x, 128, right=z); b.close()
+    ok(diff(y_b2[0][1000:], mid[0][968:-32]) < 1e-7, f'Slot 2 bypassed matches Slot 1 solo: ESR={diff(y_b2[0][1000:], mid[0][968:-32]):.1e}')
+
+    b = Box(); assert b.load(chain('Muff-TS R4', 'Rockerverb 50', stereo=(1, 1), bypass=(1, 1))); b.start(SR, 128); y_both = b.run(x, 128, right=z); b.close()
+    ok(diff(y_both[0][1000:], x[1000-63:-63]) < 1e-5 and diff(y_both[1][1000:], z[1000-63:-63]) < 1e-5, f'both slots bypassed passes dry stereo at exact 63-sample delay: ESR={diff(y_both[0][1000:], x[1000-63:-63]):.1e}')
+
+    # 3. Mono -> Stereo (Muff-TS R4 mono -> JC-120 stereo)
+    b = Box(); assert b.load(chain('Muff-TS R4', 'JC-120', stereo=(0, 1))); b.start(SR, 128); y_ms = b.run(x, 128, right=z); b.close()
+    p1 = Box(); assert p1.load(pedal('Muff-TS R4')); p1.put(Stereo=0); p1.start(SR, 128); m1 = p1.run(x, 128, right=z); p1.close()
+    p2 = Box(); assert p2.load(pedal('JC-120')); p2.put(Stereo=1); p2.start(SR, 128); r_ms = p2.run(m1[0], 128, right=m1[1]); p2.close()
+    ems = max(diff(y_ms[0][1000:], r_ms[0][999:-1]), diff(y_ms[1][1000:], r_ms[1][999:-1]))
+    ok(ems < 1e-5 and not same(y_ms[0], y_ms[1]), f'Mono->Stereo Muff-TS R4 -> JC-120 matches 2 plugins: ESR={ems:.1e}')
+
+    # 4. 3-slot chain (TS9 -> Uni-Vibe -> Rockerverb 50): latency 95, bit-exact RT vs offline, accuracy vs 3 plugins
+    d3 = chain('TS9', 'Uni-Vibe', 'Rockerverb 50', stereo=(1, 1, 1))
+    b = Box(); assert b.load(d3); b.start(SR, 128)
+    late3 = b.latency.get(b.p); ok(late3 == 95, f'3-slot pipelined latency is {late3} samples (expected 95)')
+    y3_rt = b.run(x, 128, right=z)
+    ok(b.load(pedal('FZ-2')) and b.again >= 1, 'loading PEDALBOX 1 while active requests host restart for latency change')
+    b.stop(); b.start(SR, 128)
+    ok(b.latency.get(b.p) == 31 and 'Gain' in b.names(), f'after restart, collapses cleanly back to 1 slot (delay {b.latency.get(b.p)})')
+    b.close()
+    bo3 = Box(); assert bo3.load(d3); bo3.render.set(bo3.p, 1); bo3.start(SR, 128); y3_off = bo3.run(x, 128, right=z); bo3.close()
+    ok(float(np.abs(y3_rt - y3_off).max()) == 0.0, f'3-slot RT pipelined matches offline bit-for-bit: max_diff={float(np.abs(y3_rt - y3_off).max()):.1e}')
+    q1 = Box(); assert q1.load(pedal('TS9')); q1.put(Stereo=1); q1.start(SR, 128); a1 = q1.run(x, 128, right=z); q1.close()
+    q2 = Box(); assert q2.load(pedal('Uni-Vibe')); q2.put(Stereo=1); q2.start(SR, 128); a2 = q2.run(a1[0], 128, right=a1[1]); q2.close()
+    q3 = Box(); assert q3.load(pedal('Rockerverb 50')); q3.put(Stereo=1); q3.start(SR, 128); r3 = q3.run(a2[0], 128, right=a2[1]); q3.close()
+    e3 = max(diff(y3_rt[0][1000:], r3[0][998:-2]), diff(y3_rt[1][1000:], r3[1][998:-2]))
+    ok(e3 < 1e-5, f'3-slot TS9 -> Uni-Vibe -> Rockerverb 50 vs 3 separate plugins: ESR={e3:.1e}')
+
+    # 5. Global 2x in 2-slot mode
+    b = Box(); assert b.load(chain('TS9', 'Rockerverb 50', stereo=(1, 1), twice=1)); b.start(SR, 128); y2x = b.run(x[:16000], 128, right=z[:16000]); b.close()
+    ok(np.isfinite(y2x).all() and np.abs(y2x).max() > 0.01, f'2-slot with global 2x plays cleanly (peak={np.abs(y2x).max():.2f})')
+
+    # 6. Multi-core off fallback (31-sample latency)
+    CHOICES.parent.mkdir(parents=True, exist_ok=True); CHOICES.write_text('guitar 0\nmulticore 0\n')
+    b = Box(); assert b.load(d2); b.start(SR, 128); late_nomc = b.latency.get(b.p); y_nomc = b.run(x[:16000], 128, right=z[:16000]); b.close()
+    CHOICES.unlink(missing_ok=True)
+    ok(late_nomc == 31 and diff(y_nomc[0][1000:], y_rt[0][1032:16000+32][:15000]) < 1e-7, f'Multi-core off falls back to 31-sample single-core chunked (delay={late_nomc})')
+
+    # 7. Speedup check: Uni-Vibe -> Mark IIC+ (stereo, 128-sample blocks, 2.0s)
+    x2 = raw[:96000]; z2 = (np.roll(raw, 17)[:96000] * 0.92).astype(np.float32)
+    sA = Box(); assert sA.load(pedal('Uni-Vibe')); sA.put(Stereo=1); sA.start(SR, 128); sA.run(x2[:4096], 128, right=z2[:4096]); mA = sA.run(x2, 128, right=z2); tA = sA.took; sA.close()
+    sB = Box(); assert sB.load(pedal('Mark IIC+')); sB.put(Stereo=1); sB.start(SR, 128); sB.run(mA[0][:4096], 128, right=mA[1][:4096]); sB.run(mA[0], 128, right=mA[1]); tB = sB.took; sB.close()
+    mAB = Box(); assert mAB.load(chain('Uni-Vibe', 'Mark IIC+', stereo=(1, 1))); mAB.start(SR, 128); mAB.run(x2[:4096], 128, right=z2[:4096]); mAB.run(x2, 128, right=z2); tM = mAB.took; mAB.close()
+    sep_load = 100*(tA+tB)/(len(x2)/SR); pipe_load = 100*tM/(len(x2)/SR)
+    ok(pipe_load < sep_load * 0.85, f'Uni-Vibe -> Mark IIC+ stereo load: {sep_load:.1f}% (2 plugins) -> {pipe_load:.1f}% (1 pipelined plugin, {sep_load/pipe_load:.2f}x faster)')
+
+    # 8. Visual shots of 1-slot, 2-slot, and 3-slot windows (sized cleanly to each chain's active model)
+    def shot_state(data, name):
+        b, send, shot, _, end = window('FZ-2')
+        if data is not None:
+            assert b.load(data); send(0x113)
+            if b.resized:
+                w, h = b.resized; b.gui.set_size(b.p, w, h)
+        shot(name); end()
+    shot_state(None, 'window-1slot')
+    shot_state(chain('Muff-TS R4', 'Rockerverb 50', stereo=(1, 1), selected=1), 'window-2slot')
+    shot_state(chain('TS9', 'Uni-Vibe', 'Rockerverb 50', stereo=(1, 1, 1), bypass=(0, 1, 0), selected=0), 'window-3slot')
 
 def window(folder='FZ-2', size=None, off=False, hover=None):
     from PIL import Image
