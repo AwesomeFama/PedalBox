@@ -3,9 +3,9 @@
 #include "ui_backend.h"
 
 // What the user has chosen under Advanced in the menu. It holds for every project, so it is in a file of the user's own and not in the project.
-static bool guitarToo = false;                                             // show the pickup, volume and tone of the guitar
-static void recall() { try { const auto f = ui::settingsPath(); if (!f.empty()) guitarToo = ("\n"+pedal::read(f)).find("\nguitar 1") != string::npos; } catch (...) {} }
-static void remember() { try { const auto f = ui::settingsPath(); if (f.empty()) return; box::fs::create_directories(f.parent_path()); std::ofstream(f, std::ios::binary) << "guitar " << (guitarToo ? 1 : 0) << "\n"; } catch (...) {} }
+static bool guitarToo = false, autoReload = false;                         // show the pickup, volume and tone of the guitar; watch pedal.txt and reload on save
+static void recall() { try { const auto f = ui::settingsPath(); if (!f.empty()) { const string s = "\n"+pedal::read(f); guitarToo = s.find("\nguitar 1") != string::npos; autoReload = s.find("\nreload 1") != string::npos; } } catch (...) {} }
+static void remember() { try { const auto f = ui::settingsPath(); if (f.empty()) return; box::fs::create_directories(f.parent_path()); std::ofstream(f, std::ios::binary) << "guitar " << (guitarToo ? 1 : 0) << "\nreload " << (autoReload ? 1 : 0) << "\n"; } catch (...) {} }
 
 class View : public ui::Client {
     static constexpr double BAR = 34, FOOT = 26, ROOM = 640, PAD = 14, SIDES = 50, NOISE = 52, FAST = 28, SKIRT = 3.35;   // sizes at 100 %: top bar, bottom line and the guitar's line, height for the pedal, margins, the Mono/Stereo button, the gate button, the 2x button; the enclosure shows this many mm around the face
@@ -14,6 +14,7 @@ class View : public ui::Client {
 
     Box& b; std::unique_ptr<ui::Host> host; std::unique_ptr<ui::Image> face;
     double drawn[SLOTS+13] = {}; string shownPedal, shownNote; bool shownChanged = false, guitar = false;   // guitar: this window has the guitar's line
+    box::fs::path watchedFile; box::fs::file_time_type watchedTime{}; uint64_t nextWatchMs = 0; bool watching = false;   // for auto-reload on save
     int hot = -1, held = -1; double lastY = 0, grip = 0;                   // parameter number under the mouse, and the one being turned
 
     double W() const { return std::max(410., (b.pedal.faceW+2*SKIRT)*mm()+2*PAD); }
@@ -171,10 +172,10 @@ class View : public ui::Client {
         items.push_back({"", 0, false, true, true});
         items.push_back({"Read this pedal's file again", 1000, false, !b.file.empty()});
         items.push_back({"Open the pedals folder", 1001});
-        items.push_back({"Advanced", 0, false, true, false, {{"Show the guitar: pickup, volume and tone", 1002, guitarToo, true}}});
+        items.push_back({"Advanced", 0, false, true, false, {{"Show the guitar: pickup, volume and tone", 1002, guitarToo, true}, {"Auto-reload when pedal file changes", 1003, autoReload, true}}});
         const int c = host->popupMenu(items, 8, BAR);
         if (!host->attached()) return;
-        if (c == 1000) b.open(b.file, true); else if (c == 1001) ui::openFolder(b.dir); else if (c == 1002) { guitarToo = !guitarToo; remember(); } else if (c > 0 && c <= (int)list.size()) b.open(list[c-1].file, false);
+        if (c == 1000) b.open(b.file, true); else if (c == 1001) ui::openFolder(b.dir); else if (c == 1002) { guitarToo = !guitarToo; remember(); } else if (c == 1003) { autoReload = !autoReload; watching = false; remember(); } else if (c > 0 && c <= (int)list.size()) b.open(list[c-1].file, false);
         refresh(true);
     }
 
@@ -215,7 +216,15 @@ class View : public ui::Client {
         try { face = host->loadImage(pedal::read(b.file.parent_path()/box::fs::path(std::u8string(b.pedal.face.begin(), b.pedal.face.end())))); } catch (...) {}
     }
 
-    void onTimer() override { refresh(); }
+    void watchFile() {
+        if (!autoReload || b.file.empty()) { watching = false; return; }
+        const uint64_t now = nowMs(); if (now < nextWatchMs) return; nextWatchMs = now+500;
+        std::error_code e; const auto t = box::fs::last_write_time(b.file, e); if (e) return;
+        if (!watching || watchedFile != b.file) { watchedFile = b.file; watchedTime = t; watching = true; return; }
+        if (t != watchedTime) { watchedTime = t; b.open(b.file, true); refresh(true); }
+    }
+
+    void onTimer() override { watchFile(); refresh(); }
     void onMouseDown(double x, double y, bool dblClick) override {
         const int i = under(x, y); if (i == 900) { menu(); return; }
         if (i == 901) { if (b.changed && !b.file.empty()) { b.open(b.file, true); refresh(true); } return; }
