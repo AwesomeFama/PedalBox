@@ -1,0 +1,278 @@
+* Pedal Box LTspice library (pedalbox.lib)
+* Matches Pedal Box's shared pedals/library/*.txt models so LTspice and Pedal Box agree closely.
+* Place this file and pb_*.asy in the same folder as your .asc schematic (or LTspice's lib/sub folder).
+
+* ============================================================================
+* Potentiometers (pin order: low wiper high — matches Pedal Box P parts)
+* ============================================================================
+.subckt PB_POT_B low wiper high params: Rtot=100k Wiper=0.5
+.param w=limit(Wiper, 1e-4, 0.9999)
+Rlo low wiper {Rtot*w}
+Rhi wiper high {Rtot*(1-w)}
+.ends
+
+.subckt PB_POT_15A low wiper high params: Rtot=100k Wiper=0.5
+.param t=table(limit(Wiper,0,1), 0.05,0, 0.178,0.022, 0.22,0.035, 0.6,0.225, 0.644,0.271, 0.681,0.323, 0.71,0.38, 0.9,0.95, 0.92,0.98, 0.95,1)
+.param w=limit(t, 1e-4, 0.9999)
+Rlo low wiper {Rtot*w}
+Rhi wiper high {Rtot*(1-w)}
+.ends
+
+.subckt PB_POT_15C low wiper high params: Rtot=100k Wiper=0.5
+.param t=1-table(limit(1-Wiper,0,1), 0.05,0, 0.178,0.022, 0.22,0.035, 0.6,0.225, 0.644,0.271, 0.681,0.323, 0.71,0.38, 0.9,0.95, 0.92,0.98, 0.95,1)
+.param w=limit(t, 1e-4, 0.9999)
+Rlo low wiper {Rtot*w}
+Rhi wiper high {Rtot*(1-w)}
+.ends
+
+.subckt PB_POT_A low wiper high params: Rtot=100k Wiper=0.5
+.param t=(pow(53.7777778, limit(Wiper,0,1))-1)/52.7777778
+.param w=limit(t, 1e-4, 0.9999)
+Rlo low wiper {Rtot*w}
+Rhi wiper high {Rtot*(1-w)}
+.ends
+
+.subckt PB_POT_C low wiper high params: Rtot=100k Wiper=0.5
+.param t=1-(pow(53.7777778, limit(1-Wiper,0,1))-1)/52.7777778
+.param w=limit(t, 1e-4, 0.9999)
+Rlo low wiper {Rtot*w}
+Rhi wiper high {Rtot*(1-w)}
+.ends
+
+* ============================================================================
+* Toggle Switch (Closed=1 closed, Closed=0 open)
+* ============================================================================
+.subckt PB_SW a b params: Closed=1
+Rsw a b {if(Closed>0.5, 1m, 1G)}
+.ends
+
+* ============================================================================
+* Lightweight 2-diode Op-Amps
+* PB_* variants use pb_opamp.asy pin order: (plus minus out vcc vee)
+* Plain names use LTspice opamp2.asy pin order: (plus minus vcc vee out)
+* ============================================================================
+.model opamp_limit D(IS=1e-14 N=1)
+
+.subckt PB_TL071 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 6.366e-11
+Vhigh vcc top 2.1
+Dhigh stage top opamp_limit
+Vlow bottom vee 2.1
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+.subckt PB_TL072 plus minus out vcc vee
+X1 plus minus out vcc vee PB_TL071
+.ends
+.subckt PB_TL074 plus minus out vcc vee
+X1 plus minus out vcc vee PB_TL071
+.ends
+.subckt PB_TL082 plus minus out vcc vee
+X1 plus minus out vcc vee PB_TL071
+.ends
+
+.subckt PB_JRC4558 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 5.305e-11
+Vhigh vcc top 1.8
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.8
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+.subckt PB_NJM4558 plus minus out vcc vee
+X1 plus minus out vcc vee PB_JRC4558
+.ends
+.subckt PB_OPAMP2 plus minus out vcc vee
+X1 plus minus out vcc vee PB_JRC4558
+.ends
+
+.subckt PB_RC4558 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 5.305e-11
+Vhigh vcc top 1.6
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.6
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+
+.subckt PB_NE5532 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 1.592e-11
+Vhigh vcc top 2.1
+Dhigh stage top opamp_limit
+Vlow bottom vee 2.1
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+
+.subckt PB_LM308 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 1.592e-10
+Vhigh vcc top 2.0
+Dhigh stage top opamp_limit
+Vlow bottom vee 2.0
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+
+.subckt PB_LM741 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 1.592e-10
+Vhigh vcc top 2.2
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.9
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01333
+.ends
+.subckt PB_UA741 plus minus out vcc vee
+X1 plus minus out vcc vee PB_LM741
+.ends
+
+.subckt PB_OPA2134 plus minus out vcc vee
+Rin plus minus 1e9
+Ggain 0 stage plus minus 1m
+Rgain stage 0 1e8
+Cgain stage 0 1.989e-11
+Vhigh vcc top 1.5
+Dhigh stage top opamp_limit
+Vlow bottom vee 1.5
+Dlow bottom stage opamp_limit
+Gout 0 out stage out 0.01
+.ends
+
+* Standard LTspice opamp2.asy wrappers (plus minus vcc vee out)
+.subckt TL071 plus minus vcc vee out
+X1 plus minus out vcc vee PB_TL071
+.ends
+.subckt TL072 plus minus vcc vee out
+X1 plus minus out vcc vee PB_TL072
+.ends
+.subckt TL074 plus minus vcc vee out
+X1 plus minus out vcc vee PB_TL074
+.ends
+.subckt TL082 plus minus vcc vee out
+X1 plus minus out vcc vee PB_TL082
+.ends
+.subckt JRC4558 plus minus vcc vee out
+X1 plus minus out vcc vee PB_JRC4558
+.ends
+.subckt NJM4558 plus minus vcc vee out
+X1 plus minus out vcc vee PB_NJM4558
+.ends
+.subckt RC4558 plus minus vcc vee out
+X1 plus minus out vcc vee PB_RC4558
+.ends
+.subckt NE5532 plus minus vcc vee out
+X1 plus minus out vcc vee PB_NE5532
+.ends
+.subckt LM308 plus minus vcc vee out
+X1 plus minus out vcc vee PB_LM308
+.ends
+.subckt LM741 plus minus vcc vee out
+X1 plus minus out vcc vee PB_LM741
+.ends
+.subckt OPA2134 plus minus vcc vee out
+X1 plus minus out vcc vee PB_OPA2134
+.ends
+
+* ============================================================================
+* Vacuum Tubes (same equations as Pedal Box native U parts)
+* Triodes:  plate grid cathode
+* Pentodes: plate grid screen cathode
+* ============================================================================
+.subckt PB_12AX7 p g k
+Bc p k I=2.242e-3*pwr(if(3.4*(V(p,k)/103.2+V(g,k))>40, 3.4*(V(p,k)/103.2+V(g,k)), ln(1+exp(min(3.4*(V(p,k)/103.2+V(g,k)),40))))/3.4, 1.26)
+Bi ig 0 V=6.177e-4*pwr(if(9.901*V(g,k)>40, 9.901*V(g,k), ln(1+exp(min(9.901*V(g,k),40))))/9.901, 1.314)+8.025e-8
+Bg g k I=V(ig)
+Bp k p I=V(ig)
+.ends
+.subckt PB_ECC83 p g k
+X1 p g k PB_12AX7
+.ends
+
+.subckt PB_12AT7 p g k
+Be e 0 V=max(V(p,k),0)/267.7*ln(1+exp(min(267.7*(1/71.9+V(g,k)/sqrt(1684+max(V(p,k),0)**2)),200)))
+Bp p k I=2/344.4*pwr(V(e), 1.1)
+Bg g k I=6e-4*pwr(ln(1+exp(min(10*V(g,k),200)))/10, 1.3)
+.ends
+.subckt PB_ECC81 p g k
+X1 p g k PB_12AT7
+.ends
+
+.subckt PB_12AU7 p g k
+Be e 0 V=max(V(p,k),0)/84*ln(1+exp(min(84*(1/21.5+V(g,k)/sqrt(300+max(V(p,k),0)**2)),200)))
+Bp p k I=2/1180*pwr(V(e), 1.3)
+Bg g k I=6e-4*pwr(ln(1+exp(min(10*V(g,k),200)))/10, 1.3)
+.ends
+.subckt PB_ECC82 p g k
+X1 p g k PB_12AU7
+.ends
+
+.subckt PB_EL34 p g s k
+Be e 0 V=max(V(s,k),0)/51.85*if(51.85*(1/11.55+V(g,k)/max(V(s,k),1e-3))>40, 51.85*(1/11.55+V(g,k)/max(V(s,k),1e-3)), ln(1+exp(min(51.85*(1/11.55+V(g,k)/max(V(s,k),1e-3)),40))))
+Bp p k I=2*pwr(V(e),1.35)/650.2*atan(max(V(p,k),0)/25.4)
+Bs s k I=pwr(max(V(s,k)/11.55+V(g,k),0),1.35)/1420 + pi*pwr(V(e),1.35)/650.2/(1+max(V(p,k),0)/8)
+Bg g k I=if(V(g,k)<0, 0, if(V(g,k)>2, (V(g,k)-1)/1e3, pwr(V(g,k),2)/4e3))
+.ends
+
+.subckt PB_6L6 p g s k
+Be e 0 V=max(V(s,k),0)/37.12*if(37.12*(1/10.4+V(g,k)/max(V(s,k),1e-3))>40, 37.12*(1/10.4+V(g,k)/max(V(s,k),1e-3)), ln(1+exp(min(37.12*(1/10.4+V(g,k)/max(V(s,k),1e-3)),40))))
+Bp p k I=2*pwr(V(e),1.248)/785.1*atan(max(V(p,k),0)/35.19)
+Bs s k I=pwr(max(V(s,k)/10.4+V(g,k),0),1.248)/4355 + pi*pwr(V(e),1.248)/785.1/(1+max(V(p,k),0)/4.4)
+Bg g k I=if(V(g,k)<0, 0, if(V(g,k)>2, (V(g,k)-1)/1e3, pwr(V(g,k),2)/4e3))
+.ends
+
+.subckt PB_6V6 p g s k
+Be e 0 V=max(V(s,k),0)/55.22*if(55.22*(1/9.285+V(g,k)/max(V(s,k),1e-3))>40, 55.22*(1/9.285+V(g,k)/max(V(s,k),1e-3)), ln(1+exp(min(55.22*(1/9.285+V(g,k)/max(V(s,k),1e-3)),40))))
+Bp p k I=2*pwr(V(e),1.395)/2720*atan(max(V(p,k),0)/29.79)
+Bs s k I=pwr(max(V(s,k)/9.285+V(g,k),0),1.395)/11000 + pi*pwr(V(e),1.395)/2720/(1+max(V(p,k),0)*(1/74+max(V(p,k),0)/625))
+Bg g k I=if(V(g,k)<0, 0, if(V(g,k)>2, (V(g,k)-1)/1e3, pwr(V(g,k),2)/4e3))
+.ends
+
+.subckt PB_EL84 p g s k
+Be e 0 V=max(V(s,k),0)/131.34*if(131.34*(1/19.56+V(g,k)/max(V(s,k),1e-3))>40, 131.34*(1/19.56+V(g,k)/max(V(s,k),1e-3)), ln(1+exp(min(131.34*(1/19.56+V(g,k)/max(V(s,k),1e-3)),40))))
+Bp p k I=2*pwr(V(e),1.35)/593*atan(max(V(p,k),0)/17.5)
+Bs s k I=pwr(max(V(s,k)/19.56+V(g,k),0),1.35)/1750 + pi*pwr(V(e),1.35)/593/(1+max(V(p,k),0)*(1/8+max(V(p,k),0)/196))
+Bg g k I=if(V(g,k)<0, 0, if(V(g,k)>2, (V(g,k)-1)/1e3, pwr(V(g,k),2)/4e3))
+.ends
+
+* ============================================================================
+* Verified Discrete Parts (matching pedals/library/)
+* ============================================================================
+.model 1N4148    D(IS=2.52n N=1.752 RS=.568 CJO=4p M=.4 TT=20n)
+.model 1N914     D(IS=2.52n N=1.752 RS=.568 CJO=4p M=.4 TT=20n)
+.model 1N4001    D(IS=1e-9 N=1.9 RS=.04 CJO=30p TT=2u)
+.model 1N34A     D(IS=.2u N=1.3 RS=7 CJO=.5p VJ=.1 M=.27)
+.model 1N5817    D(IS=3.2u N=1.04 RS=.05 CJO=190p)
+.model redLED    D(IS=1.5e-19 N=1.84 RS=3 CJO=30p)
+.model greenLED  D(IS=1e-22 N=2.0 RS=4 CJO=30p)
+.model blueLED   D(IS=1e-26 N=2.4 RS=5 CJO=30p)
+
+.model 2N3904  NPN(IS=6.734f VAF=74.03 BF=416.4 NE=1.259 ISE=6.734f IKF=66.78m BR=.7371 NC=2 RC=1 CJC=3.638p MJC=.3085 VJC=.75 CJE=4.493p MJE=.2593 VJE=.75 TR=239.5n TF=301.2p RB=10)
+.model 2N3906  PNP(IS=1.4f BF=200 VAF=19 IKF=80m RB=10 RC=2.5 CJE=8p CJC=9.7p TF=.18n TR=34n)
+.model 2N5088  NPN(IS=5.9e-15 BF=1120 VAF=62 IKF=15m ISE=5.9e-15 NE=1.39 BR=1.27 RB=10 RC=1.6 CJE=5p CJC=4p TF=.82n TR=5n)
+.model 2N5089  NPN(IS=5.911f VAF=62.37 BF=1122 NE=1.394 ISE=5.911f IKF=14.92m BR=1.262 NC=2 RC=1.61 CJC=4.017p MJC=.3174 VJC=.75 CJE=4.973p MJE=.4146 VJE=.75 TR=4.673n TF=821.7p RB=10)
+.model 2N2222A NPN(IS=14.34f BF=255.9 NE=1.307 ISE=14.34f VAF=74.03 IKF=.2847 BR=6.092 NC=2 RC=1 RB=10 CJC=7.306p MJC=.3416 VJC=.75 CJE=22.01p MJE=.377 VJE=.75 TF=411p TR=46.91n)
+.model BC549C  NPN(IS=1.822E-14 BF=600 NF=.9932 ISE=2.894E-16 NE=1.4 IKF=.1357 VAF=82 NR=.9931 ISC=1.784E-14 NC=1.4 BR=10.04 IKR=.105 VAR=17 RB=10 RE=.649 RC=.7014 CJE=1.244E-11 VJE=.7579 MJE=.3656 TF=4.908E-10 CJC=3.347E-12 VJC=.5463 MJC=.391)
+.model 2SC1815 NPN(IS=1e-14 BF=300 VAF=100 CJE=8p CJC=3p TF=.4n RB=50)
+.model AC128   PNP(IS=20.66u BF=229.6 BR=14.66 NF=1.133 NR=1.140 VAF=19.68 VAR=88.28 IKF=463m IKR=241.5m ISE=2.190u NE=1.796 ISC=7.546u NC=1.364 RB=1.885 RE=306.4m RC=1.727u CJE=200p CJC=100p TF=150n TR=500n)
+
+.model J201    NJF(VTO=-.67 BETA=1m LAMBDA=5m IS=30f CGS=4p CGD=4p RD=5 RS=5)
+.model 2N5457  NJF(VTO=-1.372 BETA=1.125m LAMBDA=2.3m IS=181.3f RD=1 RS=1 CGS=5.6p CGD=6.8p PB=.5)
+.model BS170   NMOS(LEVEL=1 VTO=1.824 KP=0.1233 IS=1e-15)
+.model 2N7000  NMOS(LEVEL=1 VTO=1.96 KP=0.109 IS=8e-14)
