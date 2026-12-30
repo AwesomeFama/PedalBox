@@ -873,13 +873,13 @@
   "iterations": 1.253
  },
  "Pharaoh Supreme, 0.4": {
-  "esr": 1.0065739075422846e-06,
-  "band": 0.02858340855498721,
-  "load": 0.06677,
-  "ngspice_load": 5.659449999999305,
+  "esr": 4.0732746594620806e-07,
+  "band": 0.028428294771038448,
+  "load": 0.07619,
+  "ngspice_load": 4.704153731342843,
   "stuck": 0,
-  "worst_iterations": 3,
-  "iterations": 1.004
+  "worst_iterations": 2,
+  "iterations": 1.001
  },
  "Pharaoh Supreme, 0.5": {
   "esr": 0.00017714849273168875,

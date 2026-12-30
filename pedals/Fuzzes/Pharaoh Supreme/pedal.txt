@@ -6,7 +6,7 @@
 * D10 and D11 hang in the air there. They are on the sixth contact here, as the build notes ask for with a wire.
 * Q1 is an MPSA18, as in its parts list. The drawing has a 2N5089 there.
 * Pre gives more gain clockwise. By the lug numbers of both drawings it would be the other way around, but a builder of the stripboard says the original has it this way.
-* Volume is logarithmic. The parts list allows both, and the drawing has it linear, which leaves all of the useful range in the first quarter turn.
+* Volume and Fuzz are logarithmic, as on the stripboard. The parts list allows both, and the drawing has them linear, which leaves all of the useful range of Volume in the first quarter turn and most of that of Fuzz in the first tenth.
 * As drawn, each MOSFET clips through the body diode of the other one, so that position is close to Silicon.
 * Not in the drawing: the models of the parts, which are typical ones, and the lamp's resistor, left out. The 1N34A and the 1N270 have the same model, so Germanium and Asymmetrical differ by one diode. The places of the knobs are those of its board seen from the front.
 .pedal "Pharaoh Supreme"
@@ -18,7 +18,7 @@
 *       name       x mm   y mm   start
 .knob   Tone       -28.5  38     0.5
 .knob   High        0     38     0.5
-.knob   Fuzz        28.5  38     0.7
+.knob   Fuzz        28.5  38     0.82
 .knob   Volume     -28.5   4     0.46
 .switch Clipping    0      8     "Silicon" "Germanium" "Asymmetrical" "Silicon" "MOSFET" "LED" "Bypass"
 .knob   Pre         28.5   4     0.9
@@ -51,7 +51,7 @@ R5 VCC C1 10k
 R4 E1 0 1k
 Q1 C1 B1 E1 MPSA18
 C3 C1 FUZZ_H 470n
-PFUZZ FUZZ_L FUZZ_W FUZZ_H 100k B Fuzz
+PFUZZ FUZZ_L FUZZ_W FUZZ_H 100k 15A Fuzz
 R6 FUZZ_L 0 1k
 
 * First clipping stage
