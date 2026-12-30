@@ -1,0 +1,152 @@
+{
+ "name": "Pharaoh-Supreme",
+ "enclosure": "1590BB",
+ "layout": {
+  "pots": [
+   [
+    -28.5,
+    38
+   ],
+   [
+    0,
+    38
+   ],
+   [
+    28.5,
+    38
+   ],
+   [
+    -28.5,
+    4
+   ],
+   [
+    0,
+    8
+   ],
+   [
+    28.5,
+    4
+   ]
+  ],
+  "led": [
+   0,
+   -26.4
+  ],
+  "footswitch": [
+   0,
+   -45
+  ]
+ },
+ "knob_d": 19.0,
+ "notes": "For the plugin. Positions as in ../pedal.txt. The look is made up, not the real pedal's.",
+ "labels": {
+  "K1": {
+   "text": "TONE",
+   "pos": "above"
+  },
+  "K2": {
+   "text": "HIGH",
+   "pos": "above"
+  },
+  "K3": {
+   "text": "FUZZ",
+   "pos": "above"
+  },
+  "K5": "VOLUME",
+  "K6": "PRE"
+ },
+ "front": {
+  "background": {
+   "gradient": [
+    "#2b2536",
+    "#0f0d14"
+   ],
+   "direction": "vertical"
+  },
+  "grain": 7,
+  "label_color": "#e9cf8d",
+  "items": [
+   {
+    "text": "CLIPPING",
+    "at": [
+     0,
+     23.6
+    ],
+    "cap": 2.3,
+    "color": "#e9cf8d"
+   },
+   {
+    "text": "GERMANIUM",
+    "at": [
+     -11.5,
+     -5
+    ],
+    "cap": 1.8,
+    "color": "#e9cf8d"
+   },
+   {
+    "text": "ASYM",
+    "at": [
+     -14.6,
+     8
+    ],
+    "cap": 1.8,
+    "color": "#e9cf8d"
+   },
+   {
+    "text": "SILICON",
+    "at": [
+     -7.6,
+     19.4
+    ],
+    "cap": 1.8,
+    "color": "#e9cf8d"
+   },
+   {
+    "text": "MOSFET",
+    "at": [
+     7.6,
+     19.4
+    ],
+    "cap": 1.8,
+    "color": "#e9cf8d"
+   },
+   {
+    "text": "LED",
+    "at": [
+     13.8,
+     8
+    ],
+    "cap": 1.8,
+    "color": "#e9cf8d"
+   },
+   {
+    "text": "BYPASS",
+    "at": [
+     9.6,
+     -5
+    ],
+    "cap": 1.8,
+    "color": "#e9cf8d"
+   },
+   {
+    "text": "PHARAOH",
+    "at": [
+     0,
+     -12.6
+    ],
+    "cap": 6.6,
+    "color": "#e9cf8d"
+   },
+   {
+    "text": "SUPREME",
+    "at": [
+     0,
+     -19.3
+    ],
+    "cap": 2.6,
+    "color": "#e9cf8d"
+   }
+  ]
+ }
+}

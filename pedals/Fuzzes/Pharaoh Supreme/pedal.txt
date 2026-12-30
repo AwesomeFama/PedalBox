@@ -1,0 +1,114 @@
+* The Black Arts Toneworks Pharaoh Supreme, from PCB Guitar Mania's Ultimate Pharaoh, version 1.2: https://pcbguitarmania.com/wp-content/uploads/2019/03/Ultimate-Pharaoh-1.2v-Building-Docs.pdf
+* A Big Muff with six ways to clip in its second stage, a Pre knob at the input and a High knob in the tone section. Part names and values as in that schematic. It is a clone, and does not say whether it was traced from a real one.
+* Changed from the drawing:
+* Bypass leaves the diodes out, as the name says. In the drawing that contact puts C9 straight from base to collector, which makes it 18 dB quieter than Silicon.
+* D10 and D11 hang in the air there. They are on the sixth contact here, as the build notes ask for with a wire.
+* Q1 is an MPSA18, as in its parts list. The drawing has a 2N5089 there.
+* Pre gives more gain clockwise. By the drawing's lug numbers it would be the other way around.
+* Volume is logarithmic. The parts list allows both, and the drawing has it linear, which leaves all of the useful range in the first quarter turn.
+* As drawn, each MOSFET clips through the body diode of the other one, so that position is close to Silicon.
+* Not in the drawing: the models of the parts, which are typical ones, and the lamp's resistor, left out. The 1N34A and the 1N270 have the same model, so Germanium and Asymmetrical differ by one diode. The places of the knobs are those of its board seen from the front.
+.pedal "Pharaoh Supreme"
+.version 1
+.about "Big Muff with six kinds of clipping, after Black Arts Toneworks"
+.face face.png 86.3 111.7
+.led 0 -26.4
+.foot 0 -45
+*       name       x mm   y mm   start
+.knob   Tone       -28.5  38     0.5
+.knob   High        0     38     0.5
+.knob   Fuzz        28.5  38     0.7
+.knob   Volume     -28.5   4     0.46
+.switch Clipping    0      8     "Silicon" "Germanium" "Asymmetrical" "Silicon" "MOSFET" "LED" "Bypass"
+.knob   Pre         28.5   4     0.9
+.in SRC
+.out OUT
+
+.model MPSA18 NPN IS=3.358e-14 BF=900 BR=5.774 VAF=100
+.model 2N5089 NPN IS=5.911f VAF=62.37 BF=1122 NE=1.394 ISE=5.911f IKF=14.92m BR=1.262 NC=2 RC=1.61 CJC=4.017p MJC=.3174 VJC=.75 CJE=4.973p MJE=.4146 VJE=.75 TR=4.673n TF=821.7p RB=10
+.model 2N7000 NMOS LEVEL=1 VTO=1.96 KP=0.109 IS=8e-14
+.model 1N4148 D IS=2.52n N=1.752 RS=.568 CJO=4p M=.4 TT=20n
+.model 1N4001 D IS=1e-9 N=1.9 RS=.04 CJO=30p TT=2u
+.model 1N34A D IS=.2u N=1.3 RS=7 CJO=.5p VJ=.1 M=.27
+.model 1N270 D IS=.2u N=1.3 RS=7 CJO=.5p VJ=.1 M=.27
+.model red D IS=1.5e-19 N=1.84 RS=3 CJO=30p
+.model 1N5817 D IS=3.2u N=1.04 RS=.05 CJO=190p
+
+* Supply. No capacitor is drawn
+V9 V9 0 9
+D9 V9 VCC 1N5817
+
+* Input stage
+RSOURCE SRC IN 1k
+R1 IN 0 2Meg
+PPRE PRE PRE IN 500k B Pre
+C1 PRE B1 10u
+R2 B1 0 100k
+R3 B1 C1 470k
+C2 B1 C1 470p
+R5 VCC C1 10k
+R4 E1 0 1k
+Q1 C1 B1 E1 MPSA18
+C3 C1 FUZZ_H 470n
+PFUZZ FUZZ_L FUZZ_W FUZZ_H 100k B Fuzz
+R6 FUZZ_L 0 1k
+
+* First clipping stage
+C4 FUZZ_W CPL2 470n
+R7 CPL2 B2 6.2k
+R8 B2 0 100k
+R10 B2 C2 470k
+C5 B2 C2 470p
+C6 B2 X2 470n
+D1 C2 X2 1N4148
+D2 X2 C2 1N4148
+R11 VCC C2 10k
+R9 E2 0 100
+Q2 C2 B2 E2 2N5089
+
+* Second clipping stage, and what the switch puts between C9 and the collector
+C7 C2 CPL3 470n
+R12 CPL3 B3 6.2k
+R13 B3 0 100k
+R15 B3 C3 470k
+C8 B3 C3 470p
+R18 VCC C3 10k
+R14 E3 0 100
+Q3 C3 B3 E3 2N5089
+.only Clipping "Germanium"
+D10 X3 C3 1N270
+D11 C3 X3 1N270
+.only Clipping "Asymmetrical"
+D5 X3 C3 1N34A
+D7 C3 Y3 1N34A
+D6 Y3 X3 1N34A
+.only Clipping "Silicon"
+D3 X3 C3 1N4001
+D4 C3 X3 1N4001
+.only Clipping "MOSFET"
+M5 X3 X3 C3 C3 2N7000
+M6 C3 C3 X3 X3 2N7000
+.only Clipping "LED"
+D13 X3 C3 red
+D12 C3 X3 red
+.only Clipping "Germanium" "Asymmetrical" "Silicon" "MOSFET" "LED"
+C9 B3 X3 470n
+.always
+
+* Tone: a treble path and a bass path, whose resistor is the High knob
+C10 C3 TONE_H 10n
+R16 TONE_H 0 470k
+PHIGH C3 C3 TONE_L 25k B High
+C11 TONE_L 0 22n
+PTONE TONE_L TONE_W TONE_H 250k B Tone
+
+* Output stage
+C12 TONE_W B4 470n
+R19 VCC B4 470k
+R17 B4 0 100k
+R20 VCC C4 10k
+R21 E4 0 2.2k
+Q4 C4 B4 E4 2N5089
+C13 C4 VOL_H 10u
+PVOLUME 0 OUT VOL_H 100k 15A Volume
+RLOAD OUT 0 1Meg
