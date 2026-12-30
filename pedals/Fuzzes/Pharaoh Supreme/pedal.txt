@@ -1,10 +1,11 @@
 * The Black Arts Toneworks Pharaoh Supreme, from PCB Guitar Mania's Ultimate Pharaoh, version 1.2: https://pcbguitarmania.com/wp-content/uploads/2019/03/Ultimate-Pharaoh-1.2v-Building-Docs.pdf
 * A Big Muff with six ways to clip in its second stage, a Pre knob at the input and a High knob in the tone section. Part names and values as in that schematic. It is a clone, and does not say whether it was traced from a real one.
+* Checked against Rocket88's stripboard layout, https://tagboardeffects.blogspot.com/2015/11/black-arts-toneworks-pharaoh-supreme.html: the same circuit. It has R1 (2.2M) after Pre and 220u on the supply, and neither is heard.
 * Changed from the drawing:
-* Bypass leaves the diodes out, as the name says. In the drawing that contact puts C9 straight from base to collector, which makes it 18 dB quieter than Silicon.
+* Bypass leaves the diodes out, as the name says. In the drawing that contact puts C9 straight from base to collector, which makes it 18 dB quieter than Silicon. The stripboard has the same jumper, and its builders report next to no sound until it is left out.
 * D10 and D11 hang in the air there. They are on the sixth contact here, as the build notes ask for with a wire.
 * Q1 is an MPSA18, as in its parts list. The drawing has a 2N5089 there.
-* Pre gives more gain clockwise. By the drawing's lug numbers it would be the other way around.
+* Pre gives more gain clockwise. By the lug numbers of both drawings it would be the other way around, but a builder of the stripboard says the original has it this way.
 * Volume is logarithmic. The parts list allows both, and the drawing has it linear, which leaves all of the useful range in the first quarter turn.
 * As drawn, each MOSFET clips through the body diode of the other one, so that position is close to Silicon.
 * Not in the drawing: the models of the parts, which are typical ones, and the lamp's resistor, left out. The 1N34A and the 1N270 have the same model, so Germanium and Asymmetrical differ by one diode. The places of the knobs are those of its board seen from the front.
