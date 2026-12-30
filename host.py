@@ -148,7 +148,7 @@ def sound():
     jump = np.abs(np.diff(a)); print(fine(jump[49990:50600].max() < 1.2*jump.max()), 'no click at bypass')
     b = Box(); b.load(pedal('FZ-2')); b.start(); b.run(x[:20000]); b.put(Mode=.5); s = b.run(x[20000:])[0]; q = Box(); q.load(pedal('FZ-2')); q.start(); q.put(Mode=.5); q.v.reset(q.p); q.run(x[:20000]); r = q.run(x[20000:])[0]
     print(fine(diff(s[-40000:], r[-40000:]) < 1e-3), f'switched to Fuzz II while playing against Fuzz II all along, last part: {diff(s[-40000:], r[-40000:]):.1e}')
-    b.load(pedal('Fuzz Face')); s = b.run(x)[0]; r = Box(); r.load(pedal('Fuzz Face')); r.start(); r = r.run(x)[0]; print(fine(diff(s[-40000:], r[-40000:]) < 1e-3 and sorted(b.names()) == sorted(['Bypass', 'Plugin bypass', 'Input trim', 'Output trim', 'Volume', 'Fuzz', 'Input cap', 'Transistors', 'Stereo', 'Pickup loading', 'Input gate', 'Guitar volume', 'Guitar tone', 'Double rate'])), f'another pedal put on while playing: {diff(s[-40000:], r[-40000:]):.1e}, knobs {list(b.names())}')
+    b.load(pedal('Fuzz Face')); s = b.run(x)[0]; r = Box(); r.load(pedal('Fuzz Face')); r.start(); r = r.run(x)[0]; print(fine(diff(s[-40000:], r[-40000:]) < 1e-3 and sorted(b.names()) == sorted(['Bypass', 'Plugin bypass', 'Input trim', 'Output trim', 'Volume', 'Fuzz', 'Input cap', 'Transistors', 'Stereo', 'Pickup loading', 'Input gate', 'Guitar volume', 'Guitar tone', 'Double rate', 'Supply voltage'])), f'another pedal put on while playing: {diff(s[-40000:], r[-40000:]):.1e}, knobs {list(b.names())}')
     def flock(moves=(), **k): b = Box(); b.load(pedal('Flock')); b.put(Base=0, Oct1=1, Oct2=0, Track=.1, **k); b.start(); y = b.run((.02*np.sin(2*np.pi*200*np.arange(432000)/48000)).astype(np.float32), 512, moves)[0]; b.close(); return y
     level = lambda y: y-np.convolve(y, np.ones(960)/960, 'same'); pitch = lambda y: (lambda k: 48000*(len(k)-1)/(k[-1]-k[0]))(np.flatnonzero((y[:-1] < 0) & (y[1:] >= 0))); y = flock([(144000, 'Harmony', 6/8), (288000, 'Harmony', 1/8)], Harmony=2/8); hz = [pitch(level(y)[q-19200:q-960]) for q in (144000, 288000, 432000)]
     print(fine(np.allclose(hz, [300, 700, 200], rtol=1e-3)), f'Flock at 200 Hz, Harmony turned from 3 to 7 to 2 while playing: Oct1 at {hz[0]:.1f}, {hz[1]:.1f}, {hz[2]:.1f} Hz')
@@ -325,7 +325,7 @@ def gate():
 
 def state():
     ok = lambda y, t: print('ok ' if y else 'BAD', t); file = lambda s: re.search(rb'\nfile (.*)\n', s)[1].decode()
-    b = Box(); q = Info(); ids = [b.params.info(b.p, i, C.byref(q)) and q.id for i in range(b.params.count(b.p))]; expected = [0, 1, 2, *range(10, 26), 3, 4, 5, 6, 7, *range(26, 42), 8, 100, 101, 102, 103, *range(110, 142), 200, 201, 202, 203, *range(210, 242), 9]; ok(ids == expected, 'every parameter is in its old place, the newest last')
+    b = Box(); q = Info(); ids = [b.params.info(b.p, i, C.byref(q)) and q.id for i in range(b.params.count(b.p))]; expected = [0, 1, 2, *range(10, 26), 3, 4, 5, 6, 7, *range(26, 42), 8, 100, 101, 102, 103, *range(110, 142), 200, 201, 202, 203, *range(210, 242), 9, 42, 104, 204]; ok(ids == expected, 'every parameter is in its old place, the newest last')
     ok(len(b.names()) > 3, f'opens with the first pedal in the folder: {list(b.names())}, delay {b.latency.get(b.p)}')
     b.load(pedal('FZ-2')); ok(b.names().keys() >= {'Bypass', 'Level', 'Gain', 'Bass', 'Treble', 'Balance', 'Mode'}, f'FZ-2 put on: {list(b.names())}')
     print('   ', {q: b.text(q) for q in b.names()}); b.put(Gain=.33, Mode=.5, Bypass=1, Input_trim=-3.5); s = b.save(); c = Box(); ok(c.load(s) and c.save() == s, f'saved and loaded: the same {len(s)} bytes'); ok(c.text('Mode') == 'Fuzz II' and abs(c.get('Gain')-.33) < 1e-12 and c.get('Bypass') == 1, 'knobs come back')
@@ -438,6 +438,67 @@ def multi():
     shot_state(None, 'window-1slot')
     shot_state(chain('Muff-TS R4', 'Rockerverb 50', stereo=(1, 1), selected=1), 'window-2slot')
     shot_state(chain('TS9', 'Uni-Vibe', 'Rockerverb 50', stereo=(1, 1, 1), bypass=(0, 1, 0), selected=0), 'window-3slot')
+
+def voltage():
+    """Per-slot supply voltage (50%-200%): against render.exe, clickless crossfade while playing, per-slot chain independence, state save/load, and UI shots."""
+    import json, subprocess
+    ok = lambda y, t: print('ok ' if y else 'BAD', t); SR = 48000; S = 'Supply voltage'
+    raw = np.fromfile(OUT/'bench.in', np.float64) if (OUT/'bench.in').exists() else np.sin(2*np.pi*220*np.arange(96000)/SR)
+    x = (raw[:48000] / max(np.abs(raw[:48000]).max(), 1e-9) * 0.2).astype(np.float32)
+    def render_ref(folder, sup):
+        inp, outp = OUT/'volt_in.f64', OUT/'volt_out.f64'
+        np.concatenate([np.zeros(SR//5), x.astype(np.float64)*5]).tofile(inp)
+        r = subprocess.run([str(OUT/'render.exe'), str(where(folder)/'pedal.txt'), str(inp), str(outp), str(SR), f'supply={sup}'], capture_output=True, text=True, check=True)
+        return np.fromfile(outp, np.float64)[SR//5:], json.loads(r.stdout.strip())
+    def one(n, sup=1.0, moves=(), rate=SR):
+        b = Box(); assert b.load(pedal(n)); b.put(Supply_voltage=sup); b.start(rate); b.run(np.zeros(rate//5, np.float32)); y = b.run(x, 512, moves); b.close(); return y[0]
+    b = Box(); b.load(pedal('Fuzz Face')); q = b.names()[S]
+    ok((q.min, q.max, q.default, q.flags) == (.5, 2.0, 1.0, 32) and b.get(S) == 1.0, 'supply voltage goes 50%-200%, defaults to 100%, automatable')
+    ok(b.text(S, .5) == '50 % (4.5 V)' and b.text(S, 1.0) == '100 % (9.0 V)' and b.text(S, 2.0) == '200 % (18.0 V)', f'formatted with volts: {b.text(S, .5)}, {b.text(S, 1.0)}, {b.text(S, 2.0)}')
+    v = dbl()
+    ok(b.params.parse(b.p, q.id, b'75 %', C.byref(v)) and abs(v.value-.75) < 1e-12, 'parsed by percent')
+    ok(b.params.parse(b.p, q.id, b'18 V', C.byref(v)) and abs(v.value-2.0) < 1e-12, 'parsed by volts')
+    b.close()
+    for n in ('Fuzz Face', 'TS9', '1959 Super Lead'):
+        nom = one(n, 1.0)
+        for sup in (0.5, 2.0):
+            y = one(n, sup)
+            ref, st = render_ref(n, sup)
+            e = diff(y[31:], ref[31:]/top(n))
+            ok(e < 1e-9 and not st['stuck'] and diff(y, nom) > 1e-4, f'{n} at {sup:.0%}: matches render.exe ({e:.1e}), differs from 100% by {diff(y, nom):.2e}')
+    # Changed while playing: settles without a loud cap-discharge thump
+    nom, low, hi = one('TS9', 1.0), one('TS9', 0.5), one('TS9', 2.0)
+    y = one('TS9', 1.0, moves=[(10000, S, 0.5), (28000, S, 2.0)])
+    jump = lambda a: float(np.abs(np.diff(a)).max())
+    ok(diff(y[20000:27000], low[20000:27000]) < 1e-3 and diff(y[38000:], hi[38000:]) < 1e-3, f'changed live while playing: {diff(y[20000:27000], low[20000:27000]):.1e}, {diff(y[38000:], hi[38000:]):.1e}')
+    ok(max(jump(y[9900:15000]), jump(y[27900:33000])) < 1.5*max(jump(nom), jump(low), jump(hi)), 'no cap-discharge thump when switching 100% -> 50% -> 200%')
+    # State save/load (1-slot and 2-slot)
+    b = Box(); b.load(pedal('Fuzz Face')); b.put(Supply_voltage=0.65); s = b.save(); c = Box()
+    ok(c.load(s) and abs(c.get(S)-0.65) < 1e-12 and c.save() == s, '1-slot voltage saved and restored byte-exact')
+    c.load(pedal('Fuzz Face')); ok(c.get(S) == 1.0, 'old project without voltage opens at 100%')
+    c.load(s.replace(b'voltage 0.65', b'voltage 99')); ok(c.get(S) == 2.0, 'clamped above 200%')
+    c.load(s.replace(b'voltage 0.65', b'voltage nan')); ok(c.get(S) == 1.0, 'nan falls back to 100%')
+    b.close(); c.close()
+    # Per-slot chain independence
+    d2 = chain('TS9', '1959 Super Lead')
+    b = Box(); assert b.load(d2); b.put(**{'1:_Supply_voltage': 0.5, '2:_Supply_voltage': 1.5}); s2 = b.save()
+    c = Box(); ok(c.load(s2) and abs(c.get('1: Supply voltage')-0.5) < 1e-12 and abs(c.get('2: Supply voltage')-1.5) < 1e-12 and c.save() == s2, '2-slot independent supply voltages save/load byte-exact')
+    b.close(); c.close()
+    # UI interaction + screenshots with Supply strip enabled
+    DOWN, UP, DOUBLE, MOVE = 0x201, 0x202, 0x203, 0x200
+    CHOICES.parent.mkdir(parents=True, exist_ok=True); CHOICES.write_text('guitar 0\nvoltage 1\n')
+    b, send, shot, (w, h), end = window('TS9'); sc = h/726; W_ = w/sc; sy = 687*sc
+    send(DOWN, (W_-128)*sc, sy, 1); send(UP, (W_-128)*sc, sy); ok(abs(b.get(S)-0.5) < 1e-9, '50% preset button sets supply to 50%')
+    send(DOWN, (W_-30)*sc, sy, 1); send(UP, (W_-30)*sc, sy); ok(abs(b.get(S)-2.0) < 1e-9, '200% preset button sets supply to 200%')
+    send(DOWN, (W_-80)*sc, sy, 1); send(UP, (W_-80)*sc, sy); ok(abs(b.get(S)-1.0) < 1e-9, '100% preset button resets supply to 100%')
+    send(DOWN, 70*sc, sy, 1); send(MOVE, 70*sc, sy+55*sc, 1); send(UP, 70*sc, sy+55*sc); ok(0.65 < b.get(S) < 0.76, f'dragging supply dial down: {b.text(S)}')
+    send(DOUBLE, 70*sc, sy, 1); ok(abs(b.get(S)-1.0) < 1e-9, 'double-clicking supply dial resets to 100%')
+    b.put(Supply_voltage=0.55); send(0x113); shot('window-voltage-pedal'); end()
+    b, send, shot, (w, h), end = window('1959 Super Lead'); b.put(Supply_voltage=0.75); send(0x113); shot('window-voltage-amp'); end()
+    b, send, shot, (w, h), end = window('Plate Reverb'); send(0x113); shot('window-voltage-none'); end()
+    CHOICES.write_text('guitar 1\nvoltage 1\n')
+    b, send, shot, (w, h), end = window('TS9'); b.put(Supply_voltage=2.0); send(0x113); shot('window-voltage-guitar'); end()
+    CHOICES.unlink(missing_ok=True)
 
 def window(folder='FZ-2', size=None, off=False, hover=None):
     from PIL import Image

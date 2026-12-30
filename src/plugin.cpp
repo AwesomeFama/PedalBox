@@ -28,24 +28,27 @@ using std::string; using std::vector; using box::SLOTS; using box::UNITS;
 // Slot 0 keeps IDs 0..41 unchanged; Slot 1 uses 100..141, Slot 2 uses 200..241.
 enum : uint32_t {
     ID_OFF = 0, ID_IN = 1, ID_OUT = 2, ID_STEREO = 3, ID_PICKUP = 4, ID_GATE = 5, ID_VOLUME = 6, ID_TONE = 7, ID_TWICE = 8, ID_MASTER_OFF = 9, ID_SLOT = 10,
+    ID_SUPPLY = 42,
     ID_UNIT_STEP = 100
 };
 static constexpr uint32_t unitOff(int u)        { return u == 0 ? ID_OFF    : uint32_t(u*ID_UNIT_STEP+0); }
 static constexpr uint32_t unitIn(int u)         { return u == 0 ? ID_IN     : uint32_t(u*ID_UNIT_STEP+1); }
 static constexpr uint32_t unitOut(int u)        { return u == 0 ? ID_OUT    : uint32_t(u*ID_UNIT_STEP+2); }
 static constexpr uint32_t unitStereo(int u)     { return u == 0 ? ID_STEREO : uint32_t(u*ID_UNIT_STEP+3); }
+static constexpr uint32_t unitSupply(int u)     { return u == 0 ? ID_SUPPLY : uint32_t(u*ID_UNIT_STEP+4); }
 static constexpr uint32_t unitSlot(int u, int k){ return u == 0 ? uint32_t(ID_SLOT+k) : uint32_t(u*ID_UNIT_STEP+10+k); }
 
-// Decode a parameter ID into (unit index 0..UNITS-1, kind): kind 0=off, 1=in, 2=out, 3=stereo, 10+k=control k; returns -1 for global/invalid.
+// Decode a parameter ID into (unit index 0..UNITS-1, kind): kind 0=off, 1=in, 2=out, 3=stereo, 4=supply, 10+k=control k; returns -1 for global/invalid.
 static int decodeUnit(uint32_t id, int& kind) {
     if (id == ID_OFF) { kind = 0; return 0; }
     if (id == ID_IN) { kind = 1; return 0; }
     if (id == ID_OUT) { kind = 2; return 0; }
     if (id == ID_STEREO) { kind = 3; return 0; }
+    if (id == ID_SUPPLY) { kind = 4; return 0; }
     if (id >= ID_SLOT && id < ID_SLOT+SLOTS) { kind = 10+int(id-ID_SLOT); return 0; }
     for (int u = 1; u < UNITS; u++) {
         const uint32_t base = uint32_t(u*ID_UNIT_STEP);
-        if (id >= base && id < base+4) { kind = int(id-base); return u; }
+        if (id >= base && id < base+5) { kind = int(id-base); return u; }
         if (id >= base+10 && id < base+10+SLOTS) { kind = 10+int(id-(base+10)); return u; }
     }
     kind = -1; return -1;
@@ -80,8 +83,9 @@ struct ChainPlan {
 struct alignas(64) Unit {
     // main thread
     pedal::Pedal pedal; box::fs::path file; string problem; bool changed = false; int64_t built = 0;
+    double supplyNominal = 0; bool supplyStarved = false;
     // shared
-    std::atomic<double> value[SLOTS] = {}, in{0}, out{0}, off{0}, stereo{0};
+    std::atomic<double> value[SLOTS] = {}, in{0}, out{0}, off{0}, stereo{0}, supply{1.0};
     std::atomic<box::Rig*> pending{nullptr};
     std::atomic<bool> wanted{false};
     // audio thread (isolated on its own cache line)
@@ -93,12 +97,13 @@ struct alignas(64) Unit {
 
     void clearMain() {
         pedal = {}; file.clear(); problem.clear(); changed = false; built = 0;
+        supplyNominal = 0; supplyStarved = false;
         for (int k = 0; k < SLOTS; k++) value[k] = 0;
-        in = 0; out = 0; off = 0; stereo = 0; wanted = false;
+        in = 0; out = 0; off = 0; stereo = 0; supply = 1.0; wanted = false;
     }
     void copyParamsFrom(const Unit& o) {
         for (int k = 0; k < SLOTS; k++) value[k].store(o.value[k].load());
-        in.store(o.in.load()); out.store(o.out.load()); off.store(o.off.load()); stereo.store(o.stereo.load());
+        in.store(o.in.load()); out.store(o.out.load()); off.store(o.off.load()); stereo.store(o.stereo.load()); supply.store(o.supply.load());
     }
     int early() const { return leaving && engine ? std::max(swap-engine->entry()-engine->fading(), 0) : 0; }
     vector<double> knobs() const { vector<double> r(pedal.controls.size()); for (size_t k = 0; k < r.size(); k++) r[k] = value[k].load(); return r; }
@@ -167,7 +172,7 @@ struct Box {
     std::atomic<double>* find(uint32_t id) {
         if (id == ID_PICKUP) return &pickup; if (id == ID_GATE) return &noise; if (id == ID_VOLUME) return &volume; if (id == ID_TONE) return &tone; if (id == ID_TWICE) return &twice; if (id == ID_MASTER_OFF) return &masterOff;
         int kind = -1; const int u = decodeUnit(id, kind); if (u < 0) return nullptr;
-        if (kind == 0) return &units[u].off; if (kind == 1) return &units[u].in; if (kind == 2) return &units[u].out; if (kind == 3) return &units[u].stereo;
+        if (kind == 0) return &units[u].off; if (kind == 1) return &units[u].in; if (kind == 2) return &units[u].out; if (kind == 3) return &units[u].stereo; if (kind == 4) return &units[u].supply;
         return kind >= 10 && kind < 10+SLOTS ? &units[u].value[kind-10] : nullptr;
     }
     const pedal::Control* control(uint32_t id) const {
@@ -175,8 +180,15 @@ struct Box {
         if (u < 0 || u >= unitCount || kind < 10) return nullptr;
         const int k = kind-10; return k < (int)units[u].pedal.controls.size() ? &units[u].pedal.controls[k] : nullptr;
     }
-    double startOf(uint32_t id) const { const pedal::Control* c = control(id); return c ? box::startOf(*c) : id == ID_VOLUME || id == ID_TONE; }
+    double startOf(uint32_t id) const {
+        int kind = -1; if (decodeUnit(id, kind) >= 0 && kind == 4) return 1.0;
+        const pedal::Control* c = control(id); return c ? box::startOf(*c) : id == ID_VOLUME || id == ID_TONE;
+    }
     static bool isDb(uint32_t id) { int kind = -1; return decodeUnit(id, kind) >= 0 && (kind == 1 || kind == 2); }
+    static bool isSupply(uint32_t id) { int kind = -1; return decodeUnit(id, kind) >= 0 && kind == 4; }
+    static string formatVolts(double v) {
+        char b[32]; snprintf(b, sizeof b, v < 99.95 ? "%.1f V" : "%.0f V", v); return b;
+    }
 
     string text(uint32_t id, double x) const {
         char b[64];
@@ -189,23 +201,30 @@ struct Box {
             if (kind == 0) return x > .5 ? "Bypassed" : "Playing";
             if (kind == 3) return x > .5 ? "Stereo" : "Mono";
             if (kind == 1 || kind == 2) { snprintf(b, sizeof b, "%+.1f dB", x); return b; }
+            if (kind == 4) {
+                if (u < unitCount && units[u].supplyNominal > 0) snprintf(b, sizeof b, "%.0f %% (%s)", 100*x, formatVolts(units[u].supplyNominal*x).c_str());
+                else snprintf(b, sizeof b, "%.0f %%", 100*x);
+                return b;
+            }
         }
         const pedal::Control* c = control(id); if (!c && id != ID_VOLUME && id != ID_TONE) return "-";
         if (c && c->isSwitch()) return c->positions[box::position(*c, x)];
         snprintf(b, sizeof b, "%.0f %%", 100*x); return b;
     }
 
+    double effectiveSupply(int u) const { return units[u].supplyNominal > 0 ? units[u].supply.load(std::memory_order_relaxed) : 1.0; }
     int64_t formOf(int u, bool externalOver) const {
         const int g = u == 0 ? box::guitar(pickup) : 0;
         const uint32_t ser = u == 0 ? serial.load() : 0;
-        return box::Rig::form(units[u].stereo > .5, twice > .5, g, ser, externalOver);
+        return box::Rig::form(units[u].stereo > .5, twice > .5, g, ser, externalOver, effectiveSupply(u));
     }
-    std::unique_ptr<box::Rig> makeUnit(int u, const pedal::Pedal& p, const vector<double>& x, bool externalOver) const {
+    std::unique_ptr<box::Rig> makeUnit(int u, const pedal::Pedal& p, const vector<double>& x, bool externalOver, double supplyOverride = -1.) const {
         const int k = u == 0 ? box::guitar(pickup) : 0;
         const uint32_t ser = u == 0 ? serial.load() : 0;
-        if (live::Block s; k && ser && measured(s)) return std::make_unique<box::Rig>(p, x, rate, units[u].stereo > .5, twice > .5, k, live::guitar(s), s.serial, externalOver);
+        const double sup = supplyOverride > 0 ? supplyOverride : (pedal::supplyNominal(p) > 0 ? units[u].supply.load(std::memory_order_relaxed) : 1.0);
+        if (live::Block s; k && ser && measured(s)) return std::make_unique<box::Rig>(p, x, rate, units[u].stereo > .5, twice > .5, k, live::guitar(s), s.serial, externalOver, sup);
         pedal::Pickup g = box::GUITARS[k].parts; g.volume = volume; g.tone = tone;
-        return std::make_unique<box::Rig>(p, x, rate, units[u].stereo > .5, twice > .5, k, g, 0, externalOver);
+        return std::make_unique<box::Rig>(p, x, rate, units[u].stereo > .5, twice > .5, k, g, 0, externalOver, sup);
     }
     bool real() const { return serial && pickup > .5; }
     static bool measured(live::Block& s) { for (int k = 0; k < 100; k++) { if (live::read(s)) return live::sound(s); std::this_thread::yield(); } return false; }
@@ -215,7 +234,7 @@ struct Box {
     void handUnit(int u, std::unique_ptr<box::Rig> e) {
         const bool piped = usePipeline(unitCount);
         const int late = calcLatency(unitCount, rate, twice > .5, piped);
-        units[u].built = e->form(); empty();
+        units[u].built = e->form(); units[u].supplyStarved = e->starved(); units[u].problem.clear(); empty();
         delete units[u].pending.exchange(active ? e.release() : nullptr);
         if (!active) { delete units[u].engine; delete units[u].leaving; units[u].leaving = nullptr; units[u].engine = e.release(); }
         else if (late != told) host->request_restart(host);
@@ -225,7 +244,7 @@ struct Box {
     void handPlan(std::unique_ptr<ChainPlan> plan) {
         const int late = calcLatency(plan->count, rate, twice > .5, plan->pipelined);
         builtMultiCore = multiCorePref.load(std::memory_order_relaxed);
-        for (int u = 0; u < plan->count; u++) units[u].built = plan->rigs[u]->form();
+        for (int u = 0; u < plan->count; u++) { units[u].built = plan->rigs[u]->form(); units[u].supplyStarved = plan->rigs[u]->starved(); }
         empty();
         if (!active) {
             delete pendingPlan.exchange(nullptr);
@@ -251,17 +270,19 @@ struct Box {
     // Main thread: replace the pedal in slot `u` (keeping chain count unchanged).
     bool wearSlot(int u, const string& text, const box::fs::path& from, const vector<std::pair<string, string>>* saved, bool keep) {
         pedal::Pedal p; vector<double> x; std::unique_ptr<box::Rig> e;
+        const double sup = keep ? units[u].supply.load() : 1.0;
+        double nom = 0;
         try {
-            p = pedal::parse(text);
+            p = pedal::parse(text); nom = pedal::supplyNominal(p);
             for (const pedal::Control& c : p.controls) {
                 double v = box::startOf(c);
                 if (keep) for (size_t k = 0; k < units[u].pedal.controls.size(); k++) if (units[u].pedal.controls[k].name == c.name && units[u].pedal.controls[k].isSwitch() == c.isSwitch()) v = c.isSwitch() ? named(c, units[u].pedal.controls[k].positions[box::position(units[u].pedal.controls[k], units[u].value[k])], v) : units[u].value[k].load();
                 if (saved) for (auto& [n, s] : *saved) if (n == c.name) { if (c.isSwitch()) v = named(c, s, v); else v = std::clamp(atof(s.c_str()), 0., 1.); }
                 x.push_back(v);
             }
-            e = makeUnit(u, p, x, unitCount >= 2);
+            e = makeUnit(u, p, x, unitCount >= 2, nom > 0 ? sup : 1.0);
         } catch (const std::exception& q) { units[u].problem = q.what(); return false; }
-        units[u].pedal = p; units[u].file = from; units[u].problem.clear(); units[u].changed = false;
+        units[u].pedal = p; units[u].file = from; units[u].problem.clear(); units[u].changed = false; units[u].supplyNominal = nom; units[u].supply = sup;
         for (int k = 0; k < SLOTS; k++) units[u].value[k] = k < (int)x.size() ? x[k] : 0;
         handUnit(u, std::move(e));
         if (params) params->rescan(host, CLAP_PARAM_RESCAN_INFO|CLAP_PARAM_RESCAN_VALUES|CLAP_PARAM_RESCAN_TEXT);
@@ -294,7 +315,7 @@ struct Box {
             for (int k = 0; k < SLOTS; k++) units[idx].value[k] = k < (int)x.size() ? x[k] : 0;
             plan->rigs[idx] = makeUnit(idx, p, x, true).release();
         } catch (const std::exception& q) { units[idx].clearMain(); units[selected].problem = q.what(); return false; }
-        units[idx].pedal = p; units[idx].file = f; units[idx].problem.clear(); units[idx].changed = false;
+        units[idx].pedal = p; units[idx].file = f; units[idx].problem.clear(); units[idx].changed = false; units[idx].supplyNominal = pedal::supplyNominal(p);
         unitCount = idx+1; selected = idx;
         handPlan(std::move(plan));
         if (params) params->rescan(host, CLAP_PARAM_RESCAN_INFO|CLAP_PARAM_RESCAN_VALUES|CLAP_PARAM_RESCAN_TEXT);
@@ -306,10 +327,10 @@ struct Box {
     bool removeSlot(int idx) {
         if (unitCount <= 1 || idx < 0 || idx >= unitCount) return false;
         // Snapshot the remaining slots cleanly
-        struct Snap { pedal::Pedal p; box::fs::path f; bool ch; double val[SLOTS], in, out, off, st; };
+        struct Snap { pedal::Pedal p; box::fs::path f; bool ch; double val[SLOTS], in, out, off, st, sup, nom; };
         vector<Snap> keep;
         for (int u = 0; u < unitCount; u++) if (u != idx) {
-            Snap s{units[u].pedal, units[u].file, units[u].changed, {}, units[u].in, units[u].out, units[u].off, units[u].stereo};
+            Snap s{units[u].pedal, units[u].file, units[u].changed, {}, units[u].in, units[u].out, units[u].off, units[u].stereo, units[u].supply, units[u].supplyNominal};
             for (int k = 0; k < SLOTS; k++) s.val[k] = units[u].value[k];
             keep.push_back(std::move(s));
         }
@@ -321,14 +342,15 @@ struct Box {
             for (int u = 0; u < nextCount; u++) {
                 vector<double> x(keep[u].val, keep[u].val+keep[u].p.controls.size());
                 const int g = u == 0 ? box::guitar(pickup) : 0; const uint32_t ser = u == 0 ? serial.load() : 0;
-                if (live::Block b; g && ser && measured(b)) plan->rigs[u] = new box::Rig(keep[u].p, x, rate, keep[u].st > .5, twice > .5, g, live::guitar(b), b.serial, ext);
-                else { pedal::Pickup pk = box::GUITARS[g].parts; pk.volume = volume; pk.tone = tone; plan->rigs[u] = new box::Rig(keep[u].p, x, rate, keep[u].st > .5, twice > .5, g, pk, 0, ext); }
+                const double sup = keep[u].nom > 0 ? keep[u].sup : 1.0;
+                if (live::Block b; g && ser && measured(b)) plan->rigs[u] = new box::Rig(keep[u].p, x, rate, keep[u].st > .5, twice > .5, g, live::guitar(b), b.serial, ext, sup);
+                else { pedal::Pickup pk = box::GUITARS[g].parts; pk.volume = volume; pk.tone = tone; plan->rigs[u] = new box::Rig(keep[u].p, x, rate, keep[u].st > .5, twice > .5, g, pk, 0, ext, sup); }
             }
         } catch (const std::exception& q) { units[selected].problem = q.what(); return false; }
         for (int u = 0; u < nextCount; u++) {
             units[u].pedal = std::move(keep[u].p); units[u].file = std::move(keep[u].f); units[u].changed = keep[u].ch; units[u].problem.clear();
             for (int k = 0; k < SLOTS; k++) units[u].value[k] = keep[u].val[k];
-            units[u].in = keep[u].in; units[u].out = keep[u].out; units[u].off = keep[u].off; units[u].stereo = keep[u].st;
+            units[u].in = keep[u].in; units[u].out = keep[u].out; units[u].off = keep[u].off; units[u].stereo = keep[u].st; units[u].supply = keep[u].sup; units[u].supplyNominal = keep[u].nom;
         }
         for (int u = nextCount; u < UNITS; u++) units[u].clearMain();
         unitCount = nextCount; selected = std::min(selected, unitCount-1);
@@ -346,9 +368,11 @@ struct Box {
         std::swap(units[idx].file, units[other].file);
         std::swap(units[idx].changed, units[other].changed);
         std::swap(units[idx].problem, units[other].problem);
+        std::swap(units[idx].supplyNominal, units[other].supplyNominal);
+        std::swap(units[idx].supplyStarved, units[other].supplyStarved);
         auto swapA = [](std::atomic<double>& a, std::atomic<double>& b) { const double t = a.load(); a.store(b.load()); b.store(t); };
         for (int k = 0; k < SLOTS; k++) swapA(units[idx].value[k], units[other].value[k]);
-        swapA(units[idx].in, units[other].in); swapA(units[idx].out, units[other].out); swapA(units[idx].off, units[other].off); swapA(units[idx].stereo, units[other].stereo);
+        swapA(units[idx].in, units[other].in); swapA(units[idx].out, units[other].out); swapA(units[idx].off, units[other].off); swapA(units[idx].stereo, units[other].stereo); swapA(units[idx].supply, units[other].supply);
         try { handPlan(buildPlan(unitCount)); }
         catch (const std::exception& q) { units[other].problem = q.what(); return false; }
         selected = other;
@@ -374,16 +398,22 @@ struct Box {
             }
         }
         for (int u = 0; u < unitCount; u++) {
-            if ((!units[u].wanted.exchange(false) && formOf(u, ext) == units[u].built) || units[u].pedal.text.empty()) continue;
+            const int64_t want = formOf(u, ext);
+            if ((!units[u].wanted.exchange(false) && want == units[u].built) || units[u].pedal.text.empty()) continue;
             try { handUnit(u, makeUnit(u, units[u].pedal, units[u].knobs(), ext)); }
-            catch (const std::exception& q) { units[u].problem = q.what(); }
+            catch (const std::exception& q) {
+                units[u].built = want;
+                const double sup = effectiveSupply(u);
+                if (std::abs(sup - 1.) > 1e-3) units[u].problem = "Cannot run at " + std::to_string((int)std::lround(100*sup)) + "% supply (" + q.what() + ")";
+                else units[u].problem = q.what();
+            }
         }
     }
 
     void touch(char kind, uint32_t id, double x = 0) {
         if (kind == 'v') if (auto* p = find(id)) p->store(x);
         int k = -1; const int u = decodeUnit(id, k);
-        if (id == ID_PICKUP || id == ID_TWICE || (u >= 0 && k == 3)) reform();
+        if (id == ID_PICKUP || id == ID_TWICE || (u >= 0 && k == 3) || (u >= 0 && k == 4 && kind == 'e')) reform();
         touches.put({kind, id, x});
         if (params) params->request_flush(host);
     }
@@ -397,6 +427,7 @@ struct Box {
         if (e->param_id == ID_GATE) { noise = gateAt(e->value); return; }
         int kind = -1; const int u = decodeUnit(e->param_id, kind);
         if (u >= 0 && kind == 3) { units[u].stereo = e->value > .5; host->request_callback(host); return; }
+        if (u >= 0 && kind == 4) { units[u].supply = std::clamp(e->value, pedal::SUPPLY_MIN, pedal::SUPPLY_MAX); host->request_callback(host); return; }
         if (auto* p = find(e->param_id)) p->store(std::clamp(e->value, isDb(e->param_id) ? -TRIM : 0., isDb(e->param_id) ? TRIM : 1.));
     }
     void tell(const clap_output_events* o) {
@@ -503,6 +534,10 @@ struct Box {
             }
             const bool here = e;
             if (!e && offline && u == 0 && s.engine && s.engine->live()) { double plain[box::KNOBS]; aimUnit(0, plain, false); try { e = s.engine->listed(plain).release(); } catch (...) {} }
+            if (!e && offline && s.engine && s.supplyNominal > 0) {
+                const double wantSup = s.supply.load(std::memory_order_relaxed);
+                if (box::Rig::supplyKey(s.engine->supply()) != box::Rig::supplyKey(wantSup)) try { e = s.engine->atSupply(at, wantSup).release(); } catch (...) {}
+            }
             if (e) { s.leaving = s.engine; s.engine = e; s.asked = false; s.engine->enter(); s.swap = s.engine->entry()+s.engine->fading()+(here ? s.engine->waiting() : 0); aimUnit(u, at); }
         }
         if (s.leaving && s.asleep) dropUnit(s);
@@ -839,12 +874,13 @@ static const clap_plugin_audio_ports PORTS = {
 static const clap_plugin_render RENDER = {[](const clap_plugin*) { return false; }, [](const clap_plugin* p, int32_t mode) { self(p).offline = mode == 1; return true; }};
 static const clap_plugin_latency LATENCY = {[](const clap_plugin* p) -> uint32_t { return (uint32_t)self(p).currentLatency(); }};
 
-// --- Parameters: Slot 0 keeps its original 41 slots in their exact order; Slots 1 and 2 follow (36 each); plugin-wide Master bypass is last.
+// --- Parameters: Slot 0 keeps its original 41 slots in their exact order; Slots 1 and 2 follow (36 each); plugin-wide Master bypass; per-slot Supply voltages last.
 // Slot 0's Bypass (ID_OFF) does NOT carry CLAP_PARAM_IS_BYPASS so bypassing Slot 1 never triggers the DAW's whole-plugin bypass.
-constexpr uint32_t OLD = 16, BASE_PARAMS = 9+SLOTS, EXTRA_PER_UNIT = 4+SLOTS, TOTAL_PARAMS = BASE_PARAMS+(UNITS-1)*EXTRA_PER_UNIT+1;
+constexpr uint32_t OLD = 16, BASE_PARAMS = 9+SLOTS, EXTRA_PER_UNIT = 4+SLOTS, LEGACY_PARAMS = BASE_PARAMS+(UNITS-1)*EXTRA_PER_UNIT+1, TOTAL_PARAMS = LEGACY_PARAMS+UNITS;
 static uint32_t idAt(uint32_t i) {
     if (i < BASE_PARAMS) return i < 3 ? i : i < 3+OLD ? ID_SLOT+i-3 : i == 3+OLD ? ID_STEREO : i == 4+OLD ? ID_PICKUP : i == 5+OLD ? ID_GATE : i == 6+OLD ? ID_VOLUME : i == 7+OLD ? ID_TONE : i < 8+SLOTS ? ID_SLOT+i-8 : ID_TWICE;
-    if (i == TOTAL_PARAMS-1) return ID_MASTER_OFF;
+    if (i == LEGACY_PARAMS-1) return ID_MASTER_OFF;
+    if (i >= LEGACY_PARAMS) return unitSupply(int(i-LEGACY_PARAMS));
     const uint32_t rem = i-BASE_PARAMS; const int u = 1+int(rem/EXTRA_PER_UNIT), j = int(rem%EXTRA_PER_UNIT);
     return j < 4 ? uint32_t(u*ID_UNIT_STEP+j) : unitSlot(u, j-4);
 }
@@ -878,6 +914,10 @@ static const clap_plugin_params PARAMS = {
             o->flags = CLAP_PARAM_IS_STEPPED;
             if (!liveUnit) { snprintf(o->name, sizeof o->name, "(slot %d stereo)", u+1); o->flags |= CLAP_PARAM_IS_HIDDEN; }
             else named("Stereo");
+        } else if (kind == 4) {
+            o->min_value = pedal::SUPPLY_MIN; o->max_value = pedal::SUPPLY_MAX; o->default_value = 1.0;
+            if (!liveUnit) { snprintf(o->name, sizeof o->name, "(slot %d supply)", u+1); o->flags |= CLAP_PARAM_IS_HIDDEN; }
+            else named("Supply voltage");
         } else if (const auto* c = b.control(o->id)) {
             named(c->name.c_str()); o->default_value = box::startOf(*c);
         } else {
@@ -898,6 +938,13 @@ static const clap_plugin_params PARAMS = {
         int kind = -1; const int u = decodeUnit(id, kind);
         if (u >= 0 && kind == 0) { const string s = pedal::low(t); *x = s == "bypassed" || s == "on" || s == "1"; return true; }
         if (u >= 0 && kind == 3) { const string s = pedal::low(t); *x = s == "stereo" || s == "on" || s == "1"; return true; }
+        if (u >= 0 && kind == 4) {
+            char* e; const double v = strtod(t, &e); if (e == t) return false;
+            const string rest = pedal::low(e);
+            if (rest.find('v') != string::npos && u < b.unitCount && b.units[u].supplyNominal > 0) *x = std::clamp(v/b.units[u].supplyNominal, pedal::SUPPLY_MIN, pedal::SUPPLY_MAX);
+            else *x = std::clamp(v/100., pedal::SUPPLY_MIN, pedal::SUPPLY_MAX);
+            return true;
+        }
         if (const auto* c = b.control(id); c && c->isSwitch()) { for (size_t k = 0; k < c->positions.size(); k++) if (pedal::low(c->positions[k]) == pedal::low(t)) { *x = box::place(*c, (int)k); return true; } return false; }
         else if (!c && kind >= 10 && string(t) == "-") { *x = 0; return true; }
         char* e; const double v = strtod(t, &e); if (e == t) return false;
@@ -913,6 +960,7 @@ static const clap_plugin_state STATE = {
         if (b.unitCount == 1) {
             const Unit& u = b.units[0];
             t = "PEDALBOX 1\nfile "+box::placeOf(b.dir, u.file)+"\nbypass "+num(u.off)+"\ninput "+num(u.in)+"\noutput "+num(u.out)+"\nstereo "+num(u.stereo)+"\npickup "+num(b.pickup)+"\ngate "+num(b.noise)+"\nvolume "+num(b.volume)+"\ntone "+num(b.tone)+"\ndouble "+num(b.twice)+"\n";
+            if (std::abs(u.supply - 1.) > 1e-6) t += "voltage "+num(u.supply)+"\n";
             if (b.masterOff > .5) t += "master 1\n";
             for (size_t k = 0; k < u.pedal.controls.size(); k++) { const auto& c = u.pedal.controls[k]; t += "knob "+(c.isSwitch() ? c.positions[box::position(c, u.value[k])] : num(u.value[k]))+"\t"+c.name+"\n"; }
             t += "text\n"+u.pedal.text;
@@ -921,6 +969,7 @@ static const clap_plugin_state STATE = {
             for (int i = 0; i < b.unitCount; i++) {
                 const Unit& u = b.units[i];
                 t += "slot\nfile "+box::placeOf(b.dir, u.file)+"\nbypass "+num(u.off)+"\ninput "+num(u.in)+"\noutput "+num(u.out)+"\nstereo "+num(u.stereo)+"\n";
+                if (std::abs(u.supply - 1.) > 1e-6) t += "voltage "+num(u.supply)+"\n";
                 for (size_t k = 0; k < u.pedal.controls.size(); k++) { const auto& c = u.pedal.controls[k]; t += "knob "+(c.isSwitch() ? c.positions[box::position(c, u.value[k])] : num(u.value[k]))+"\t"+c.name+"\n"; }
                 t += "text "+std::to_string(u.pedal.text.size())+"\n"+u.pedal.text;
             }
@@ -932,7 +981,7 @@ static const clap_plugin_state STATE = {
         Box& b = self(p); string t; char q[4096]; for (int64_t r; (r = s->read(s, q, sizeof q)) != 0;) { if (r < 0 || t.size() > 12000000) return false; t.append(q, (size_t)r); }
         const bool v1 = t.rfind("PEDALBOX 1\n", 0) == 0, v2 = t.rfind("PEDALBOX 2\n", 0) == 0;
         if (!v1 && !v2) return false;
-        struct ParsedSlot { string folder, text; vector<std::pair<string, string>> knobs; double off = 0, in = 0, out = 0, stereo = 0; box::fs::path file; bool changed = false; pedal::Pedal pedal; vector<double> vals; };
+        struct ParsedSlot { string folder, text; vector<std::pair<string, string>> knobs; double off = 0, in = 0, out = 0, stereo = 0, supply = 1.0, nom = 0; box::fs::path file; bool changed = false; pedal::Pedal pedal; vector<double> vals; };
         vector<ParsedSlot> slots;
         double pickup = 0, noise = 0, volume = 1, tone = 1, twice = 0, master = 0; int sel = 0;
         size_t at = 11;
@@ -941,7 +990,7 @@ static const clap_plugin_state STATE = {
             while (at < t.size()) {
                 const size_t e = t.find('\n', at); if (e == string::npos) return false; const string l = t.substr(at, e-at); at = e+1; if (l == "text") { found = true; break; }
                 const size_t c = l.find(' '); if (c == string::npos) continue; const string k = l.substr(0, c), v = l.substr(c+1);
-                if (k == "file") ps.folder = v; else if (k == "bypass") ps.off = atof(v.c_str()); else if (k == "input") ps.in = atof(v.c_str()); else if (k == "output") ps.out = atof(v.c_str()); else if (k == "stereo") ps.stereo = atof(v.c_str()); else if (k == "pickup") pickup = atof(v.c_str()); else if (k == "gate") noise = atof(v.c_str()); else if (k == "volume") volume = atof(v.c_str()); else if (k == "tone") tone = atof(v.c_str()); else if (k == "double") twice = atof(v.c_str()); else if (k == "master") master = atof(v.c_str());
+                if (k == "file") ps.folder = v; else if (k == "bypass") ps.off = atof(v.c_str()); else if (k == "input") ps.in = atof(v.c_str()); else if (k == "output") ps.out = atof(v.c_str()); else if (k == "stereo") ps.stereo = atof(v.c_str()); else if (k == "voltage") ps.supply = atof(v.c_str()); else if (k == "pickup") pickup = atof(v.c_str()); else if (k == "gate") noise = atof(v.c_str()); else if (k == "volume") volume = atof(v.c_str()); else if (k == "tone") tone = atof(v.c_str()); else if (k == "double") twice = atof(v.c_str()); else if (k == "master") master = atof(v.c_str());
                 else if (k == "knob") { const size_t m = v.find('\t'); if (m != string::npos) ps.knobs.push_back({v.substr(m+1), v.substr(0, m)}); }
             }
             if (!found) return false;
@@ -961,7 +1010,7 @@ static const clap_plugin_state STATE = {
                             if (at+len > t.size()) return false;
                             ps.text = t.substr(at, len); at += len; found = true; break;
                         }
-                        if (k == "file") ps.folder = v; else if (k == "bypass") ps.off = atof(v.c_str()); else if (k == "input") ps.in = atof(v.c_str()); else if (k == "output") ps.out = atof(v.c_str()); else if (k == "stereo") ps.stereo = atof(v.c_str());
+                        if (k == "file") ps.folder = v; else if (k == "bypass") ps.off = atof(v.c_str()); else if (k == "input") ps.in = atof(v.c_str()); else if (k == "output") ps.out = atof(v.c_str()); else if (k == "stereo") ps.stereo = atof(v.c_str()); else if (k == "voltage") ps.supply = atof(v.c_str());
                         else if (k == "knob") { const size_t m = v.find('\t'); if (m != string::npos) ps.knobs.push_back({v.substr(m+1), v.substr(0, m)}); }
                     }
                     if (!found) return false;
@@ -988,7 +1037,8 @@ static const clap_plugin_state STATE = {
         try {
             for (int u = 0; u < count; u++) {
                 auto& ps = slots[u];
-                ps.pedal = pedal::parse(ps.text);
+                ps.pedal = pedal::parse(ps.text); ps.nom = pedal::supplyNominal(ps.pedal);
+                ps.supply = std::isfinite(ps.supply) && ps.supply > 0 ? std::clamp(ps.supply, pedal::SUPPLY_MIN, pedal::SUPPLY_MAX) : 1.0;
                 if (const auto f = box::find(b.dir, ps.folder); !f.empty()) { ps.file = f; try { ps.changed = !box::same(pedal::load(f), ps.text); } catch (...) {} }
                 for (const pedal::Control& c : ps.pedal.controls) {
                     double v = box::startOf(c);
@@ -997,8 +1047,9 @@ static const clap_plugin_state STATE = {
                 }
                 const int gk = u == 0 ? (int)gPickup : 0;
                 const uint32_t ser = u == 0 ? b.serial.load() : 0;
-                if (live::Block lb; gk && ser && Box::measured(lb)) plan->rigs[u] = new box::Rig(ps.pedal, ps.vals, b.rate, ps.stereo > .5, gTwice, gk, live::guitar(lb), lb.serial, ext);
-                else { pedal::Pickup pk = box::GUITARS[gk].parts; pk.volume = gVol; pk.tone = gTone; plan->rigs[u] = new box::Rig(ps.pedal, ps.vals, b.rate, ps.stereo > .5, gTwice, gk, pk, 0, ext); }
+                const double sup = ps.nom > 0 ? ps.supply : 1.0;
+                if (live::Block lb; gk && ser && Box::measured(lb)) plan->rigs[u] = new box::Rig(ps.pedal, ps.vals, b.rate, ps.stereo > .5, gTwice, gk, live::guitar(lb), lb.serial, ext, sup);
+                else { pedal::Pickup pk = box::GUITARS[gk].parts; pk.volume = gVol; pk.tone = gTone; plan->rigs[u] = new box::Rig(ps.pedal, ps.vals, b.rate, ps.stereo > .5, gTwice, gk, pk, 0, ext, sup); }
             }
         } catch (...) { return false; }
 
@@ -1009,7 +1060,7 @@ static const clap_plugin_state STATE = {
         for (int u = 0; u < count; u++) {
             auto& ps = slots[u]; Unit& dst = b.units[u];
             dst.pedal = std::move(ps.pedal); dst.file = std::move(ps.file); dst.changed = ps.changed; dst.problem.clear();
-            dst.off = ps.off > .5; dst.in = std::clamp(ps.in, -TRIM, TRIM); dst.out = std::clamp(ps.out, -TRIM, TRIM); dst.stereo = ps.stereo > .5;
+            dst.off = ps.off > .5; dst.in = std::clamp(ps.in, -TRIM, TRIM); dst.out = std::clamp(ps.out, -TRIM, TRIM); dst.stereo = ps.stereo > .5; dst.supply = ps.supply; dst.supplyNominal = ps.nom;
             for (int k = 0; k < SLOTS; k++) dst.value[k] = k < (int)ps.vals.size() ? ps.vals[k] : 0;
         }
         for (int u = count; u < UNITS; u++) b.units[u].clearMain();

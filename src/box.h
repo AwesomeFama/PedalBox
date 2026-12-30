@@ -44,14 +44,14 @@ class Rig {
 public:
     // front: the guitar, number `pickup` of the list; or one that is measured live, the one with this serial number.
     // externalOver: when true (multi-slot chain), Circuit runs directly at hz*over with no built-in FIR so Box shares one outer oversampler.
-    Rig(const pedal::Pedal& p, const vector<double>& x, double sampleRate, bool two, bool twice, int pickup, const pedal::Pickup& front, uint32_t serial = 0, bool externalOver = false)
-        : pedal(p), front(front), hz(sampleRate), sides(1+two), twice(twice), external(externalOver), ov(externalOver ? oversample(sampleRate, twice) : 1), pickup(pickup), serial(serial) {
+    Rig(const pedal::Pedal& p, const vector<double>& x, double sampleRate, bool two, bool twice, int pickup, const pedal::Pickup& front, uint32_t serial = 0, bool externalOver = false, double supply = 1.0)
+        : pedal(p), scaled(pedal::withSupply(p, supply)), front(front), hz(sampleRate), sides(1+two), twice(twice), external(externalOver), ov(externalOver ? oversample(sampleRate, twice) : 1), pickup(pickup), serial(serial), supplyScale(std::clamp(supply, pedal::SUPPLY_MIN, pedal::SUPPLY_MAX)) {
         if (p.controls.size() > SLOTS) throw pedal::Error("too many knobs and switches (limit "+std::to_string(SLOTS)+")");
         for (size_t k = 0; k < p.controls.size(); k++) { at[k] = x[k]; if (p.controls[k].isSwitch()) seat[k] = position(p.controls[k], x[k]); }
         vector<vector<double>> kinds; for (int go = 0; go < 3 && kinds.empty(); go++) { for (size_t k = 0; k < p.controls.size(); k++) fixed[k] = p.controls[k].isSwitch() && (go == 2 || (go == 1 && p.controls[k].listed)); kinds = combine(); }
         at[SLOTS] = front.volume; at[SLOTS+1] = front.tone;
-        for (const auto& v : kinds) all.push_back(std::make_unique<pedal::Circuit>(p, v, external ? hz*ov : hz, sides, front, external ? false : twice));
-        std::copy(at, at+KNOBS, lag); std::copy(at, at+KNOBS, goal); now = chosen(); wait = fade = (int)(.02*hz); lead = (int)(.01*hz); for (int k = 0; k < PACES; k++) glide[k] = 1-std::exp(-(1<<k)/(.01*hz));
+        for (const auto& v : kinds) all.push_back(std::make_unique<pedal::Circuit>(scaled, v, external ? hz*ov : hz, sides, front, external ? false : twice));
+        std::copy(at, at+KNOBS, lag); std::copy(at, at+KNOBS, goal); now = chosen(); starvedFlag = supplyScale < 0.999 && pedal::opampStarved(scaled, *now); wait = fade = (int)(.02*hz); lead = (int)(.01*hz); for (int k = 0; k < PACES; k++) glide[k] = 1-std::exp(-(1<<k)/(.01*hz));
         helper = std::thread([this] {
 #ifdef _WIN32
             SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_HIGHEST);
@@ -67,12 +67,14 @@ public:
 #ifdef __GNUC__
     __attribute__((noinline))                                              // GCC 11 crashes when it puts this into Box::reform
 #endif
-    static int64_t form(bool two, bool twice, int pickup, uint32_t serial, bool externalOver = false) { int64_t guitar = pickup; if (serial && pickup) guitar = PICKUPS+int64_t(serial); return two+2*twice+4*externalOver+8*guitar; }
-    int64_t form() const { return form(sides > 1, twice, pickup, serial, external); } uint32_t live() const { return serial; }   // form: what the settings beside the knobs made of it
+    static int supplyKey(double s) { return (int)std::lround(std::clamp(s, pedal::SUPPLY_MIN, pedal::SUPPLY_MAX)*1000.); }
+    static int64_t form(bool two, bool twice, int pickup, uint32_t serial, bool externalOver = false, double supply = 1.0) { int64_t guitar = pickup; if (serial && pickup) guitar = PICKUPS+int64_t(serial); return int64_t(two)+2*int64_t(twice)+4*int64_t(externalOver)+(int64_t(supplyKey(supply))<<3)+(guitar<<16); }
+    int64_t form() const { return form(sides > 1, twice, pickup, serial, external, supplyScale); } uint32_t live() const { return serial; } double supply() const { return supplyScale; } bool starved() const { return starvedFlag; }   // form: what the settings beside the knobs made of it
     bool stereo() const { return sides > 1; } bool externalOver() const { return external; } int over() const { return ov; } int channels() const { return now->channels(); } double restOut(int ch = 0) const { return now->restOut(ch); } double rate() const { return hz; } double volts() const { return pedal.volts; } double voltsOut() const { return pedal.voltsOut; } int latency() const { return all[0]->latency(); }
     bool fits(const double* target) const { for (size_t k = 0; k < pedal.controls.size(); k++) if (fixed[k] && position(pedal.controls[k], target[k]) != seat[k]) return false; return true; }
-    std::unique_ptr<Rig> another(const double* target) const { return with(target, front, serial); }
-    std::unique_ptr<Rig> listed(const double* target) const { return with(target, GUITARS[pickup].parts, 0); }   // the same, but with the guitar from the list instead of the measured one
+    std::unique_ptr<Rig> another(const double* target) const { return with(target, front, serial, supplyScale); }
+    std::unique_ptr<Rig> listed(const double* target) const { return with(target, GUITARS[pickup].parts, 0, supplyScale); }   // the same, but with the guitar from the list instead of the measured one
+    std::unique_ptr<Rig> atSupply(const double* target, double s) const { return with(target, front, serial, s); }
     void jump(const double* target) { finish(); set(target); ready(*now, at); }   // no gliding: nothing is playing
     // While the pedal is bypassed nothing plays, and the thread gets it ready for the moment when it is switched on: it has only to be woken then.
     void keep(const double* target) { if (busy && !done.try_acquire()) return; busy = false; if (played || !std::equal(at, at+KNOBS, target)) { set(target); begin(now, at); } }
@@ -126,7 +128,7 @@ public:
     }
 
 private:
-    pedal::Pedal pedal; pedal::Pickup front; double hz; int sides; bool twice, external; int ov; int pickup; uint32_t serial; vector<std::unique_ptr<pedal::Circuit>> all; vector<size_t> circuit; int seat[SLOTS] = {}; bool fixed[SLOTS] = {};   // fixed: switches that this rig has only in one position, the one in seat
+    pedal::Pedal pedal, scaled; pedal::Pickup front; double hz; int sides; bool twice, external; int ov; int pickup; uint32_t serial; double supplyScale; bool starvedFlag = false; vector<std::unique_ptr<pedal::Circuit>> all; vector<size_t> circuit; int seat[SLOTS] = {}; bool fixed[SLOTS] = {};   // fixed: switches that this rig has only in one position, the one in seat
     // at: where the knobs are. Each follows lag, which follows goal, so it starts and stops without a jerk. A step is 1, 2, 4... samples, as many as the circuit needs to keep up
     static constexpr int PACES = 7; double at[KNOBS] = {}, lag[KNOBS] = {}, goal[KNOBS] = {}, glide[PACES]; int pace = 0, due = 0; bool gliding = false, played = false;   // played: not at rest any more
     pedal::Circuit *now, *old = nullptr, *next = nullptr; int wait, lead, fade, change = 0, soft = 0;   // samples until a switch is heard, for the new circuit to get going, and to fade over; what is left of all three; of the slow start
@@ -147,7 +149,7 @@ private:
         const double most = 1e-8*hz*now->effort()/3*(1+!!old); for (pace = 0; pace < PACES-1 && (1<<pace) < most; pace++) {} due = (1<<pace)-1;
     }
     pedal::Circuit* chosen() const { size_t s = 0, m = 1; for (size_t k = 0; k < pedal.controls.size(); k++) if (pedal.controls[k].isSwitch() && !fixed[k]) { s += m*position(pedal.controls[k], at[k]); m *= pedal.controls[k].positions.size(); } return all[circuit[s]].get(); }
-    std::unique_ptr<Rig> with(const double* target, pedal::Pickup guitar, uint32_t number) const { guitar.volume = target[SLOTS]; guitar.tone = target[SLOTS+1]; return std::make_unique<Rig>(pedal, vector<double>(target, target+pedal.controls.size()), hz, sides > 1, twice, pickup, guitar, number, external); }
+    std::unique_ptr<Rig> with(const double* target, pedal::Pickup guitar, uint32_t number, double supply) const { guitar.volume = target[SLOTS]; guitar.tone = target[SLOTS+1]; return std::make_unique<Rig>(pedal, vector<double>(target, target+pedal.controls.size()), hz, sides > 1, twice, pickup, guitar, number, external, supply); }
     // The switches that are not fixed, in every combination: which circuit each one takes, and the positions of each circuit. Nothing if there are more than COMBOS circuits.
     vector<vector<double>> combine() {
         constexpr size_t MANY = 65536; const auto& c = pedal.controls; size_t n = 1; for (size_t k = 0; k < c.size(); k++) if (c[k].isSwitch() && !fixed[k]) n = std::min(n*c[k].positions.size(), MANY+1);

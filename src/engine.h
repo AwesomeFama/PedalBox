@@ -274,6 +274,70 @@ inline Pedal parse(const string& text) {
     return p;
 }
 
+constexpr double SUPPLY_MIN = 0.5, SUPPLY_MAX = 2.0;
+
+// Inspects a parsed Pedal's top-level DC voltage sources to find its nominal supply rail (0 if passive/no supply)
+// and returns a copy with supply rails scaled by `scale` in [SUPPLY_MIN, SUPPLY_MAX].
+// Subcircuit internal headroom/offset sources, floating drops (<100 V), 0 V current-sense sources, and waveforms are untouched.
+// Zener and regulated 5 V rails hold their regulated voltage above dropout and only sag if the scaled main rail drops below them.
+inline double supplyAnalyze(const Pedal& p, std::set<string>& sensed, std::set<string>& diodeOnly, double& maxRail) {
+    auto gnd = [](const string& n) { const string s = low(n); return s == "0" || s == "gnd"; };
+    sensed.clear(); diodeOnly.clear(); maxRail = 0;
+    std::map<string, int> touches, diodeTouches;
+    for (const Part& q : p.parts) {
+        if (q.kind == 'F') sensed.insert(low(q.model));
+        if ((q.kind == 'V' || q.kind == 'A') && !q.by.empty()) sensed.insert(low(q.by));
+        if (q.kind == 'V' || q.kind == 'K') continue;
+        for (const string& n : q.nodes) { const string s = low(n); if (s != "0" && s != "gnd") { touches[s]++; if (q.kind == 'D') diodeTouches[s]++; } }
+    }
+    for (const auto& [n, c] : touches) if (c > 0 && c == diodeTouches[n]) diodeOnly.insert(n);
+    double named9 = 0;
+    for (const Part& q : p.parts) {
+        if (q.kind != 'V' || !q.wave.empty() || !q.by.empty() || q.value == 0 || q.name.find('.') != string::npos || sensed.count(low(q.name))) continue;
+        const bool g0 = gnd(q.nodes[0]), g1 = gnd(q.nodes[1]);
+        if (g0 == g1) continue;
+        const string other = low(g0 ? q.nodes[1] : q.nodes[0]);
+        const double av = std::abs(q.value);
+        if (av <= 2.5 && diodeOnly.count(other)) continue;
+        maxRail = std::max(maxRail, av);
+        const string nm = low(q.name);
+        if (nm == "v9" || nm == "vsupply") named9 = av;
+    }
+    if (maxRail < 4.0) { maxRail = 0; return 0; }
+    return named9 > 0 ? named9 : maxRail;
+}
+
+inline double supplyNominal(const Pedal& p) {
+    std::set<string> sensed, diodeOnly; double maxRail = 0;
+    return supplyAnalyze(p, sensed, diodeOnly, maxRail);
+}
+
+inline Pedal withSupply(const Pedal& p, double scale) {
+    scale = std::clamp(scale, SUPPLY_MIN, SUPPLY_MAX);
+    if (std::abs(scale - 1.0) < 1e-9) return p;
+    std::set<string> sensed, diodeOnly; double maxRail = 0;
+    if (supplyAnalyze(p, sensed, diodeOnly, maxRail) <= 0) return p;
+    auto gnd = [](const string& n) { const string s = low(n); return s == "0" || s == "gnd"; };
+    Pedal out = p;
+    for (Part& q : out.parts) {
+        if (q.kind != 'V' || !q.wave.empty() || !q.by.empty() || q.value == 0 || q.name.find('.') != string::npos || sensed.count(low(q.name))) continue;
+        const bool g0 = gnd(q.nodes[0]), g1 = gnd(q.nodes[1]);
+        const double av = std::abs(q.value);
+        if (g0 == g1) {
+            if (!g0 && av >= 100.) q.value *= scale;                       // stacked HV supply (e.g. DR201 VHI)
+            continue;
+        }
+        const string other = low(g0 ? q.nodes[1] : q.nodes[0]), nm = low(q.name);
+        if (av <= 2.5 && diodeOnly.count(other)) continue;                 // fixed low-voltage clamp offset
+        const bool isZener = maxRail >= 8.0 && av < 0.85 * maxRail && (nm.rfind("vz", 0) == 0 || (nm.rfind("vd", 0) == 0 && nm != "vdd") || nm == "vref");
+        const bool isReg5 = maxRail >= 8.0 && av <= 6.0 && (other == "v5" || other == "vd" || other == "half" || other == "vpin" || other == "trim" || other == "x7");
+        if (isZener) q.value *= std::min(1.0, scale * maxRail / av);
+        else if (isReg5) q.value *= std::min(1.0, scale * maxRail / ((other == "v5" || other == "vd") ? av + 1.5 : 6.5));
+        else q.value *= scale;
+    }
+    return out;
+}
+
 inline string read(const std::filesystem::path& p) { std::ifstream f(p, std::ios::binary); if (!f) { const auto s = p.filename().u8string(); throw Error("cannot open "+string(s.begin(), s.end())); } string s(std::istreambuf_iterator<char>(f), {}); return s.rfind("\xEF\xBB\xBF", 0) == 0 ? s.substr(3) : s; }
 
 // Finds an .include target: beside the current file first, then in a library/ folder up the tree (e.g. pedals/library/).
@@ -3331,4 +3395,26 @@ private:
     }
     double guard(double y, int s) { if (finite(y) && std::abs(y) < 1e4) return y; guardStuck++; stuck++; try { rest(true, std::min(s, sides-1)); } catch (...) {} return heard(s); }
 };
+
+// Returns true if any active op-amp subcircuit's rail clamp window has collapsed (V(top) < V(bottom)),
+// meaning the supply voltage is too low for the op-amp to pass signal cleanly.
+inline bool opampStarved(const Pedal& p, const Circuit& c) {
+    if (c.operating.size() < c.nodeNames.size()) return false;
+    std::map<string, double> vnode;
+    for (size_t k = 0; k < c.nodeNames.size(); k++) vnode[low(c.nodeNames[k])] = c.operating[k];
+    std::map<string, double> hi, lo;
+    for (const Part& q : p.parts) {
+        if (q.kind != 'V' || q.nodes.size() < 2) continue;
+        const size_t dot = q.name.rfind('.');
+        if (dot == string::npos) continue;
+        const string pref = low(q.name.substr(0, dot)), tail = low(q.name.substr(dot+1));
+        if (tail == "vhigh") { auto it = vnode.find(low(q.nodes[1])); if (it != vnode.end()) hi[pref] = it->second; }
+        else if (tail == "vlow") { auto it = vnode.find(low(q.nodes[0])); if (it != vnode.end()) lo[pref] = it->second; }
+    }
+    for (const auto& [pref, topV] : hi) {
+        auto it = lo.find(pref);
+        if (it != lo.end() && topV < it->second - 0.05) return true;
+    }
+    return false;
+}
 }

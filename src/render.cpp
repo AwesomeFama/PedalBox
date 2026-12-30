@@ -11,21 +11,23 @@ static double secs(clk::time_point a) { return std::chrono::duration<double>(clk
 int main(int n, char** a) try {
     if (n < 5) { puts("render pedal.txt in.f64 out.f64 rate [knob=value ...]"); return 2; }
     pedal::flushZero();                                                    // very small numbers count as zero
-    const pedal::Pedal p = pedal::parse(pedal::load(a[1])); const double rate = atof(a[4]);
-    std::vector<double> knobs; for (auto& c : p.controls) knobs.push_back(c.start);
-    int moving = -1; double from = 0, to = 0; bool rest = false, twice = false; pedal::Pickup guitar; std::string right;   // right: where the second output goes
+    const pedal::Pedal raw = pedal::parse(pedal::load(a[1])); const double rate = atof(a[4]);
+    std::vector<double> knobs; for (auto& c : raw.controls) knobs.push_back(c.start);
+    int moving = -1; double from = 0, to = 0, supply = 1.0; bool rest = false, twice = false; pedal::Pickup guitar; std::string right;   // right: where the second output goes
     for (int k = 5; k < n; k++) {
         std::string s = a[k]; const size_t e = s.find('='); if (s == "rest") { rest = true; continue; } if (s == "twice") { twice = true; continue; }   // twice: at double the internal rate
         if (e == std::string::npos) throw pedal::Error("write knob=value: "+s);
         std::string key = s.substr(0, e), v = s.substr(e+1);
         if (key == "right") right = v;
-        else if (key == "move") { const size_t c = v.find(':'), d = v.rfind(':'); moving = p.control(v.substr(0, c)); from = atof(v.substr(c+1, d-c-1).c_str()); to = atof(v.substr(d+1).c_str()); knobs[moving] = from; }
+        else if (key == "supply") supply = std::clamp(atof(v.c_str()), pedal::SUPPLY_MIN, pedal::SUPPLY_MAX);
+        else if (key == "move") { const size_t c = v.find(':'), d = v.rfind(':'); moving = raw.control(v.substr(0, c)); from = atof(v.substr(c+1, d-c-1).c_str()); to = atof(v.substr(d+1).c_str()); knobs[moving] = from; }
         else if (key == "pickup" || key == "live") {                       // live: that guitar was heard with its knobs where they are, by an input of so many ohms and farads
             std::vector<double*> q{&guitar.henry, &guitar.ohms, &guitar.farads, &guitar.pots, &guitar.volume, &guitar.tone}; if (key == "live") { q = {&guitar.loss, &guitar.iron, &guitar.edge, &guitar.heardOhms, &guitar.heardFarads}; guitar.live = true; }
             for (double* x : q) if (!v.empty()) { const size_t c = v.find(':'); *x = pedal::number(v.substr(0, c)); v = c == std::string::npos ? "" : v.substr(c+1); }
         }
-        else knobs[p.control(key)] = atof(v.c_str());
+        else knobs[raw.control(key)] = atof(v.c_str());
     }
+    const pedal::Pedal p = pedal::withSupply(raw, supply);
     std::ifstream g(a[2], std::ios::binary|std::ios::ate); if (!g) throw pedal::Error("cannot open the input"); std::vector<double> u(size_t(g.tellg())/8); g.seekg(0); g.read((char*)u.data(), u.size()*8);
     auto t = clk::now(); pedal::Circuit c(p, knobs, rate, 1, guitar, twice); const double start = secs(t);
     double fold = 0; for (size_t k = 0; k < p.controls.size() && !fold; k++) if (!p.controls[k].isSwitch()) { const double x = knobs[k]; t = clk::now(); for (int j = 1; j <= 200; j++) { c.turn((int)k, x+(x > .5 ? -1e-3 : 1e-3)*(j%200)); c.fold(); } fold = secs(t)/200; c.calm(); }   // a knob on its way, and back where it was
