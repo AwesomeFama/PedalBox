@@ -33,7 +33,7 @@ class View : public ui::Client {
     static constexpr double LOAD = 58, LOADW = 100, DIAL = 110;
     static constexpr double DIPW = 2.54, DIPH = 9.6;
     static constexpr double MENUW = 22, MENUH = 10;
-    static constexpr int UI_MENU = 900, UI_NOTE = 901, UI_ADD = 902, MENUS = 910, UI_SEL = 950, UI_BYP = 960, UI_REM = 970, UI_SUP_50 = 980, UI_SUP_100 = 981, UI_SUP_200 = 982;
+    static constexpr int UI_MENU = 900, UI_NOTE = 901, UI_ADD = 902, MENUS = 910, UI_SEL = 950, UI_BYP = 960, UI_REM = 970, UI_SUP_33 = 979, UI_SUP_50 = 980, UI_SUP_100 = 981, UI_SUP_200 = 982;
 
     Box& b; std::unique_ptr<ui::Host> host; std::unique_ptr<ui::Image> face;
     double drawn[SLOTS+18] = {}; string shownPedal, shownNote; bool shownChanged = false, guitar = false, voltage = false; int shownUnits = 1, shownSel = 0; double shownW = 0, shownH = 0;
@@ -47,6 +47,14 @@ class View : public ui::Client {
     double H() const { return BAR+chainH()+ROOM+FOOT*(1+guitar+voltage); }
     double guitarTop() const { return BAR+chainH()+ROOM; }
     double supplyTop() const { return BAR+chainH()+ROOM+(guitar ? FOOT : 0); }
+    static double supplyToNorm(double v) {
+        v = std::clamp(v, pedal::SUPPLY_MIN, pedal::SUPPLY_MAX);
+        return v <= 1. ? .5*(1.-std::log(v)/std::log(pedal::SUPPLY_MIN)) : .5+.5*std::log(v)/std::log(pedal::SUPPLY_MAX);
+    }
+    static double normToSupply(double t) {
+        t = std::clamp(t, 0., 1.);
+        return std::clamp(t <= .5 ? std::pow(pedal::SUPPLY_MIN, 1.-2.*t) : std::pow(pedal::SUPPLY_MAX, 2.*t-1.), pedal::SUPPLY_MIN, pedal::SUPPLY_MAX);
+    }
     double mm() const { return (ROOM-2*PAD)/(cur().pedal.faceH+2*SKIRT); }
     double X(double x) const { return W()/2+x*mm(); }
     double Y(double y) const { return BAR+chainH()+ROOM/2-y*mm(); }
@@ -195,7 +203,7 @@ class View : public ui::Client {
         }
         if (voltage) {
             const double top = supplyTop(); const bool hasSup = U.supplyNominal > 0; const uint32_t supId = unitSupply(u);
-            const double v = U.supply.load(), norm = std::clamp((std::log2(v)+1.)*.5, 0., 1.), a = (-150+300*norm)*pi/180;
+            const double v = U.supply.load(), norm = supplyToNorm(v), a = (-150+300*norm)*pi/180;
             const bool offNom = hasSup && std::abs(v-1.) > .005;
             const auto amber = ui::rgb(232, 163, 61), muted = ui::rgb(92, 92, 98);
             const auto c = !hasSup ? muted : hot == (int)supId || held == (int)supId ? pale : offNom ? amber : dim;
@@ -204,7 +212,7 @@ class View : public ui::Client {
             g.fillDisc(kx, ky, 8, hasSup ? ui::rgb(70, 70, 76) : ui::rgb(44, 44, 48));
             g.strokeRing(kx, ky, 8, hasSup ? (offNom ? amber : ui::rgb(110, 110, 116)) : ui::rgb(66, 66, 70), 1);
             g.drawLine(kx+std::sin(a)*2, ky-std::cos(a)*2, kx+std::sin(a)*6.5, ky-std::cos(a)*6.5, !hasSup ? muted : offNom ? amber : ui::rgb(246, 243, 232), 1.8, true);
-            g.drawText(hasSup ? b.text(supId, v) : "No power supply", kx+13, top, std::max(60., W()-240), FOOT, 11.5, c, -1);
+            g.drawText(hasSup ? b.text(supId, v) : "No power supply", kx+13, top, std::max(60., W()-270), FOOT, 11.5, c, -1);
             if (hasSup) {
                 auto pill = [&](int uid, const char* lbl, double target, double px, double pw) {
                     const bool lit = std::abs(v-target) < .005;
@@ -212,9 +220,10 @@ class View : public ui::Client {
                     g.strokeRoundRect(px, top+4.5, pw, FOOT-9, 4, ui::rgb(92, 92, 98), 1);
                     g.drawText(lbl, px, top, pw, FOOT, 11, lit || hot == uid ? pale : dim);
                 };
-                pill(UI_SUP_200, "200%", 2.0, W()-52, 44);
-                pill(UI_SUP_100, "100%", 1.0, W()-102, 44);
-                pill(UI_SUP_50,  "50%",  0.5, W()-148, 40);
+                pill(UI_SUP_200, "200%", 2.0,               W()-50,  42);
+                pill(UI_SUP_100, "100%", 1.0,               W()-97,  42);
+                pill(UI_SUP_50,  "50%",  0.5,               W()-139, 37);
+                pill(UI_SUP_33,  "33%",  pedal::SUPPLY_MIN, W()-181, 37);
             }
         }
         const bool warn = !U.problem.empty() || ((U.changed || U.supplyStarved) && line() < 0);
@@ -241,7 +250,8 @@ class View : public ui::Client {
         if (!U.problem.empty()) return U.problem;
         if (held < 0) {
             if (hot == UI_ADD) return "Add another pedal or amp to the chain (up to "+std::to_string(UNITS)+").";
-            if (hot == UI_SUP_50) return "Set supply voltage to 50% (starved / dying battery).";
+            if (hot == UI_SUP_33) return "Set supply voltage to 33% (heavily starved, e.g. 3 V).";
+            if (hot == UI_SUP_50) return "Set supply voltage to 50% (dying battery, e.g. 4.5 V).";
             if (hot == UI_SUP_100) return "Reset supply voltage to 100% (nominal).";
             if (hot == UI_SUP_200) return "Set supply voltage to 200% (double headroom, e.g. 18 V).";
             if (hot >= UI_BYP && hot < UI_BYP+b.unitCount) { const int s = hot-UI_BYP; return b.units[s].pedal.name+(b.units[s].off < .5 ? " is on. Click to bypass." : " is bypassed. Click to turn on."); }
@@ -268,7 +278,7 @@ class View : public ui::Client {
         }
         if (b.line == live::SWEEPING && b.pickup > .5) return "Silent while your guitar is measured.";
         if (U.changed) return "Pedal file has changed. Click to use it.";
-        if (U.supplyStarved) return "Supply voltage is below op-amp headroom — output may be silent.";
+        if (U.supplyStarved) return "Below op-amp headroom — may be silent.";
         if (!voltage && U.supplyNominal > 0 && std::abs(U.supply-1.) > .005) return "Supply: "+b.text(unitSupply(u), U.supply)+", set under Advanced.";
         return !guitar && b.real() ? "Your guitar: volume "+b.text(ID_VOLUME, b.realVolume)+", tone "+b.text(ID_TONE, b.realTone) : !guitar && b.pickup > .5 ? "Pickup: "+b.text(ID_PICKUP, b.pickup)+", set under Advanced." : U.pedal.about;
     }
@@ -295,11 +305,12 @@ class View : public ui::Client {
         if (y > H()-FOOT) return x > W()-SIDES-10 ? (int)unitStereo(u) : x > W()-SIDES-NOISE-16 ? (int)ID_GATE : x > wordsEnd()-2 ? (int)ID_TWICE : UI_NOTE;
         if (voltage && y > supplyTop()) {
             if (cur().supplyNominal > 0) {
-                if (x >= W()-52 && x <= W()-8) return UI_SUP_200;
-                if (x >= W()-102 && x <= W()-58) return UI_SUP_100;
-                if (x >= W()-148 && x <= W()-108) return UI_SUP_50;
+                if (x >= W()-50 && x <= W()-8) return UI_SUP_200;
+                if (x >= W()-97 && x <= W()-55) return UI_SUP_100;
+                if (x >= W()-139 && x <= W()-102) return UI_SUP_50;
+                if (x >= W()-181 && x <= W()-144) return UI_SUP_33;
             }
-            return x >= 56 && x < W()-154 ? (int)unitSupply(u) : -1;
+            return x >= 56 && x < W()-186 ? (int)unitSupply(u) : -1;
         }
         if (guitar && y > guitarTop()) return x > W()-DIAL-4 ? (int)ID_TONE : x > W()-2*DIAL-4 ? (int)ID_VOLUME : x > LOAD-4 && x < LOAD+LOADW+4 ? (int)ID_PICKUP : -1;
         const auto& p = cur().pedal; const double m = mm(); if (std::hypot(x-X(p.footX), y-Y(p.footY)) < 7*m) return (int)unitOff(u);
@@ -356,7 +367,7 @@ class View : public ui::Client {
         items.push_back({"Open the pedals folder", 1001});
         items.push_back({"Advanced", 0, false, true, false, {
             {"Show the guitar: pickup, volume and tone", 1002, guitarToo, true},
-            {"Show supply voltage (50% - 200%)", 1005, voltageToo, true},
+            {"Show supply voltage (33% - 200%)", 1005, voltageToo, true},
             {"Auto-reload when pedal file changes", 1003, autoReload, true},
             {"Multi-core pipeline (2+ slots)", 1004, multiCorePref.load(std::memory_order_relaxed), pipeline::topology().physCount >= 2}
         }});
@@ -457,9 +468,9 @@ class View : public ui::Client {
         if (i == UI_MENU) { menu(); return; }
         if (i == UI_ADD) { addMenu(std::min(x, W()-180), b.unitCount > 1 ? BAR+CHAIN : BAR); return; }
         if (i == UI_NOTE) { const int u = sel(); if (b.units[u].changed && !b.units[u].file.empty()) { b.openSlot(u, b.units[u].file, true); refresh(true); } return; }
-        if (i == UI_SUP_50 || i == UI_SUP_100 || i == UI_SUP_200) {
+        if (i == UI_SUP_33 || i == UI_SUP_50 || i == UI_SUP_100 || i == UI_SUP_200) {
             const int u = sel();
-            if (b.units[u].supplyNominal > 0) one(unitSupply(u), i == UI_SUP_50 ? 0.5 : i == UI_SUP_100 ? 1.0 : 2.0);
+            if (b.units[u].supplyNominal > 0) one(unitSupply(u), i == UI_SUP_33 ? pedal::SUPPLY_MIN : i == UI_SUP_50 ? 0.5 : i == UI_SUP_100 ? 1.0 : 2.0);
             refresh(true); return;
         }
         if (i >= UI_SEL && i < UI_SEL+b.unitCount) { b.selected = i-UI_SEL; refresh(true); return; }
@@ -475,15 +486,15 @@ class View : public ui::Client {
         else if (i == (int)ID_GATE) { choose(ID_GATE, GATES, "Off", "The input falls silent below this peak level, measured before the In trim"); return; }
         else if (c && c->isSwitch()) { const int n = (int)c->positions.size(); one((uint32_t)i, box::place(*c, (box::position(*c, *b.find((uint32_t)i))+1)%n)); }
         else if (dblClick) one((uint32_t)i, b.startOf((uint32_t)i));
-        else { held = i; lastY = y; const double curV = b.find((uint32_t)i)->load(); grip = Box::isSupply((uint32_t)i) ? std::log2(curV) : curV; host->setCapture(true); b.touch('b', (uint32_t)i); }
+        else { held = i; lastY = y; const double curV = b.find((uint32_t)i)->load(); grip = Box::isSupply((uint32_t)i) ? supplyToNorm(curV) : curV; host->setCapture(true); b.touch('b', (uint32_t)i); }
         refresh(true);
     }
     void onMouseMove(double x, double y, bool shift) override {
         int hk = -1; const bool heldOff = held >= 0 && decodeUnit((uint32_t)held, hk) >= 0 && hk == 0;
         if (held >= 0 && !heldOff) {
             if (Box::isSupply((uint32_t)held)) {
-                grip = std::clamp(grip+(lastY-y)*2./(shift ? 1600 : 220), -1., 1.); lastY = y;
-                b.touch('v', (uint32_t)held, std::clamp(std::pow(2., grip), pedal::SUPPLY_MIN, pedal::SUPPLY_MAX));
+                grip = std::clamp(grip+(lastY-y)/(shift ? 1600 : 220), 0., 1.); lastY = y;
+                b.touch('v', (uint32_t)held, normToSupply(grip));
             } else {
                 const bool db = Box::isDb((uint32_t)held); const double range = db ? 2*TRIM : 1;
                 grip = std::clamp(grip+(lastY-y)*range/(shift ? 1600 : db ? 500 : 220), db ? -TRIM : 0., db ? TRIM : 1.); lastY = y; b.touch('v', (uint32_t)held, grip);

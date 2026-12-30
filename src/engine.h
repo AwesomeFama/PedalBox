@@ -274,7 +274,7 @@ inline Pedal parse(const string& text) {
     return p;
 }
 
-constexpr double SUPPLY_MIN = 0.5, SUPPLY_MAX = 2.0;
+constexpr double SUPPLY_MIN = 0.33, SUPPLY_MAX = 2.0;
 
 // Inspects a parsed Pedal's top-level DC voltage sources to find its nominal supply rail (0 if passive/no supply)
 // and returns a copy with supply rails scaled by `scale` in [SUPPLY_MIN, SUPPLY_MAX].
