@@ -216,37 +216,37 @@
   "iterations": 1.114
  },
  "Muffin Factory, 1": {
-  "esr": 1.7377749696470397e-08,
-  "band": 0.058686061590565546,
-  "load": 0.13745,
-  "ngspice_load": 10.209424776120029,
+  "esr": 1.7374847938718383e-08,
+  "band": 0.05869058256597784,
+  "load": 0.08722,
+  "ngspice_load": 9.324651641791613,
   "stuck": 0,
   "worst_iterations": 3,
   "iterations": 1.022
  },
  "Muffin Factory, 0.8": {
   "esr": 1.3451320154388012e-08,
-  "band": 0.06093662744125775,
-  "load": 0.14627,
-  "ngspice_load": 9.820660597014019,
+  "band": 0.06093662744125824,
+  "load": 0.08054,
+  "ngspice_load": 8.838888925372938,
   "stuck": 0,
   "worst_iterations": 3,
   "iterations": 1.006
  },
  "Muffin Factory, 0.6": {
-  "esr": 1.11776291261346e-07,
-  "band": 0.04506773796266617,
-  "load": 0.13806,
-  "ngspice_load": 8.65645113432825,
+  "esr": 1.117943184614958e-07,
+  "band": 0.04506850816227436,
+  "load": 0.08137,
+  "ngspice_load": 8.029810298507236,
   "stuck": 0,
   "worst_iterations": 5,
   "iterations": 1.073
  },
  "Muffin Factory, 0.3": {
-  "esr": 9.413776362735478e-07,
-  "band": 0.00818859682509105,
-  "load": 0.12077,
-  "ngspice_load": 7.586579253731353,
+  "esr": 9.413776362759843e-07,
+  "band": 0.008188596820676975,
+  "load": 0.06961,
+  "ngspice_load": 7.258535194030004,
   "stuck": 0,
   "worst_iterations": 8,
   "iterations": 1.044
@@ -808,5 +808,86 @@
   "stuck": 0,
   "worst_iterations": 10,
   "iterations": 1.116
+ },
+ "Muffin Factory, 0.7": {
+  "esr": 6.111360995616537e-08,
+  "band": 0.04217181743226678,
+  "load": 0.08098,
+  "ngspice_load": 7.493547074627713,
+  "stuck": 0,
+  "worst_iterations": 6,
+  "iterations": 1.069
+ },
+ "Pharaoh Supreme, 0": {
+  "esr": 9.754931751165933e-06,
+  "band": 0.02166115070995504,
+  "load": 0.07871,
+  "ngspice_load": 6.017643791043943,
+  "stuck": 0,
+  "worst_iterations": 7,
+  "iterations": 1.105
+ },
+ "Pharaoh Supreme, 1": {
+  "esr": 5.070679667978566e-06,
+  "band": 0.02670780412951898,
+  "load": 0.09207,
+  "ngspice_load": 6.343990925372815,
+  "stuck": 0,
+  "worst_iterations": 9,
+  "iterations": 1.108
+ },
+ "Pharaoh Supreme, 2": {
+  "esr": 2.9607976513033413e-06,
+  "band": 0.03089489888055819,
+  "load": 0.07922,
+  "ngspice_load": 5.891713253731723,
+  "stuck": 0,
+  "worst_iterations": 9,
+  "iterations": 1.109
+ },
+ "Pharaoh Supreme, 3": {
+  "esr": 3.891502702024961e-06,
+  "band": 0.0408730574163953,
+  "load": 0.09785,
+  "ngspice_load": 6.064381641790804,
+  "stuck": 0,
+  "worst_iterations": 9,
+  "iterations": 1.177
+ },
+ "Pharaoh Supreme, 4": {
+  "esr": 3.415826496969913e-06,
+  "band": 0.07768152212150749,
+  "load": 0.08272,
+  "ngspice_load": 5.751927462686635,
+  "stuck": 0,
+  "worst_iterations": 8,
+  "iterations": 1.152
+ },
+ "Pharaoh Supreme, 5": {
+  "esr": 4.0966709928635915e-06,
+  "band": 0.006832032883289801,
+  "load": 0.08832,
+  "ngspice_load": 5.569260865671442,
+  "stuck": 0,
+  "worst_iterations": 7,
+  "iterations": 1.253
+ },
+ "Pharaoh Supreme, 0.4": {
+  "esr": 1.0065739075422846e-06,
+  "band": 0.02858340855498721,
+  "load": 0.06677,
+  "ngspice_load": 5.659449999999305,
+  "stuck": 0,
+  "worst_iterations": 3,
+  "iterations": 1.004
+ },
+ "Pharaoh Supreme, 0.5": {
+  "esr": 0.00017714849273168875,
+  "band": 0.3010147516181954,
+  "load": 0.0904,
+  "ngspice_load": 5.447477194029489,
+  "stuck": 0,
+  "worst_iterations": 2,
+  "iterations": 1.006
  }
 }

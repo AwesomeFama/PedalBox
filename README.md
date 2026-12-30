@@ -133,7 +133,7 @@ Turn on **Pickup** for these (see [Use](#use)). It matters most for the Fuzz Fac
 | [Big Muff Ram's Head](pedals/Fuzzes/Big%20Muff%20Ram%27s%20Head/pedal.txt) | Violet, 1973 |
 | [Big Muff Green Russian](pedals/Fuzzes/Big%20Muff%20Green%20Russian/pedal.txt) | From the nineties |
 | [Kewpie Fuzz](pedals/Fuzzes/Kewpie%20Fuzz/pedal.txt) | Big Muff with three toggles |
-| [Muffin Factory](pedals/Fuzzes/Muffin%20Factory/pedal.txt) | Big Muff with a choice of transistors and diodes and 20 DIP switches. With **Stage 1 Transistor** at Silicon, turn on **Clip 1 Comp**: without it the transistor gets hardly any current |
+| [Muffin Factory](pedals/Fuzzes/Muffin%20Factory/pedal.txt) | Big Muff with a choice of transistors and diodes and 20 DIP switches. Starts close to a Big Muff. With **Stage 1 Transistor** at Silicon, turn on **Clip 1 Comp**: without it the transistor gets hardly any current |
 | [Pharaoh Supreme](pedals/Fuzzes/Pharaoh%20Supreme/pedal.txt) | Big Muff with six kinds of clipping, from germanium to none. LED and Bypass are about 10 dB louder than Silicon |
 | [Pyrocumulus Fuzz](pedals/Fuzzes/Pyrocumulus%20Fuzz/pedal.txt) | Big Muff with bass and treble knobs |
 | [Scythe](pedals/Fuzzes/Scythe/pedal.txt) | Silicon and germanium fuzz |

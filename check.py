@@ -136,6 +136,7 @@ def deck(file, **knobs):
     return out+[f'.model {a} {t}({" ".join(q)})' for a, (t, q) in models.items() if t not in ('TRIODE', 'DZTRIODE', 'CLTRIODE', 'PENTODE', 'BBD', 'SPRING', 'OPTO', 'LAMP', 'CORE', 'OTA', 'COUNTER', 'VCO', 'PHASE', 'NAND')]+([] if name == 'OUT' else [f'EOUT OUT 0 {name} 0 1'])
 
 DIPS = [f'{g} {k}' for g in ('Input', 'Clip 1', 'Clip 2') for k in ('Input', 'Depth', 'Comp', 'Range', 'Gain')]+['Tone High R', 'Tone High C', 'Tone Depth', 'Tone Low R', 'Tone Low C']   # the Muffin Factory's
+DRAWN = {'Stage 1 Transistor': 1, 'Stage 2 Transistor': 1, 'Stage 1 Clipping': 2, 'Stage 2 Clipping': 2, **dict.fromkeys(DIPS, 0)}   # its schematic's own settings: germanium, LEDs in stage 1 and every lever off
 TESTS = {'jfet': [dict(Gain=1), dict(Gain=.4)], 'tube': [dict(Gain=1), dict(Gain=.5)], 'pnp': [dict(Boost=1)], 'diodes': [dict(Sustain=1), dict(Sustain=.4)], 'lm13700': [dict(Drive=1), dict(Drive=.6, Gain=1), dict(Drive=1, Gain=.3)],
          'Figment Preamp': [dict(Volume=.5), dict(Volume=1, Treble=.8, Mid=.2, Bass=.9), dict(Volume=.2, Treble=.1, Mid=1, Bass=.1)],
          'Mofeta': [dict(Brite=.5), dict(Brite=1, Normal=1, Bass=1, Mid=1, Treble=1, Master=1), dict(Brite=.8, Normal=0, Bass=.2, Mid=.3, Treble=.9, Master=.3),
@@ -143,8 +144,8 @@ TESTS = {'jfet': [dict(Gain=1), dict(Gain=.4)], 'tube': [dict(Gain=1), dict(Gain
          'Kewpie Fuzz': [dict(Sustain=1), {'Sustain': .7, 'Mode': 0, 'Doping': 0, '1979': 0}],   # 0 is On
          'Desolate Fuzz': [dict(Onset=1), dict(Onset=.6, Crush=0, Gain=0), dict(Onset=.3, Crush=0, Treble=1)],
          'Beatle Juice Fuzz': [dict(Bias=.5), dict(Bias=0, Tone=1, Volume=1), dict(Bias=1, Tone=0, Volume=.3)],
-         'Muffin Factory': [dict(Sustain=1), {'Sustain': .8, **dict.fromkeys(['Stage 1 Transistor', 'Stage 2 Transistor', 'Stage 1 Clipping', 'Stage 2 Clipping'], 0)}, {'Sustain': .6, **dict.fromkeys(DIPS, 1)}, {'Sustain': .3, 'Tone Section': 0, 'Stage 1 Clipping': 1, 'Stage 2 Clipping': 1, 'Stage 1 Transistor': 0, **dict.fromkeys(DIPS[::2], 1)}],
-         'Pharaoh Supreme': [dict(Clipping=c, Fuzz=1, Pre=1) for c in range(6)]+[dict(Clipping=0, Fuzz=.4, High=0, Tone=0, Pre=0), dict(Clipping=3, Fuzz=0, High=1, Tone=1, Volume=1, Pre=.5)],
+         'Muffin Factory': [{'Sustain': 1, **DRAWN}, {'Sustain': .8, **DRAWN, **dict.fromkeys(['Stage 1 Transistor', 'Stage 2 Transistor', 'Stage 1 Clipping', 'Stage 2 Clipping'], 0)}, {'Sustain': .6, **DRAWN, **dict.fromkeys(DIPS, 1)}, {'Sustain': .3, **DRAWN, 'Tone Section': 0, 'Stage 1 Clipping': 1, 'Stage 2 Clipping': 1, 'Stage 1 Transistor': 0, **dict.fromkeys(DIPS[::2], 1)}, dict(Sustain=.7)],
+         'Pharaoh Supreme': [dict(Clipping=c, Fuzz=1, Pre=1) for c in range(6)]+[dict(Fuzz=.4, Clipping=0, High=0, Tone=0, Pre=0), dict(Pre=.5, Clipping=3, Fuzz=0, High=1, Tone=1, Volume=1)],
          'Nein Fuzz': [dict(Fuzz=.7), dict(Fuzz=1, Input=1, Bias=.2, Volume=1), dict(Fuzz=.3, Input=.4, Bias=.6), dict(Fuzz=.9, Input=.8, Bias=1), dict(Fuzz=0, Input=0, Bias=0)],
          'Blender': [dict(Sustain=1), dict(Sustain=.7, Boost=0), dict(Sustain=.4, Level=1, Tone=1, Blend=.5), dict(Sustain=0, Level=.8, Tone=0, Blend=.8, Boost=0), dict(Sustain=.9, Blend=0)],
          'FZ-2': [dict(Gain=.5), dict(Gain=1, Mode=1), dict(Gain=.7, Mode=2, Bass=.2, Treble=.8), dict(Gain=1, Mode=2, Bass=1, Treble=1, Level=0), dict(Gain=.3, Bass=1, Treble=1, Level=1, Balance=1), dict(Gain=0, Mode=1, Bass=0, Treble=0, Level=.8, Balance=0)],
