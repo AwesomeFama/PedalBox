@@ -145,6 +145,8 @@ Turn on **Pickup** for these (see [Use](#use)). It matters most for the Fuzz Fac
 | [Woolly Mammoth](pedals/Fuzzes/Woolly%20Mammoth/pedal.txt) | Z.Vex, for bass. Pinch gates it |
 | [Brassmaster](pedals/Fuzzes/Brassmaster/pedal.txt) | Maestro, for bass, with an octave and a clean blend |
 | [FZ-2](pedals/Fuzzes/FZ-2/pedal.txt) | Boss, 1993, with an octave and a clean boost |
+| [Multibender](pedals/Fuzzes/Multibender/pedal.txt) | Tone Bender Mk I, Mk 1.5 and Mk II on one toggle, in silicon |
+| [Superpercolator](pedals/Fuzzes/Superpercolator/pedal.txt) | Harmonic Percolator in silicon with a riff and a chord side, each with its own gain and level |
 | [Transformer Octave](pedals/Fuzzes/Transformer%20Octave/pedal.txt) | Octavia |
 | [Blender](pedals/Fuzzes/Blender/pedal.txt) | Octave fuzz with a clean blend |
 | [Insurgent](pedals/Fuzzes/Insurgent/pedal.txt) | Octave fuzz with a gated oscillator |

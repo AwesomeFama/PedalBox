@@ -1,0 +1,16 @@
+{
+  "name": "Multibender",
+  "enclosure": "125B",
+  "layout": {"pots": [[-20.32, 38.1], [0, 38.1], [20.32, 38.1], [-20.32, 12.7], [20.32, 12.7]], "toggles": [[0, 12.7]], "led": [0, -7.62]},
+  "notes": "For the plugin. Controls as seen from the front, positions as in ../pedal.txt.",
+  "labels": {"K1": "INPUT", "K2": "ATTACK", "K3": "BIAS", "K4": "TONE", "K5": "LEVEL", "T1": ["MK I", "MK II"]},
+  "front": {
+    "title": "MULTI\nBENDER",
+    "subtitle": "MK I  /  1.5  /  II",
+    "background": {"gradient": ["#c9702a", "#5a2410"], "direction": "vertical"},
+    "grain": 6,
+    "label_color": "#f6ead2",
+    "title_color": "#f6ead2",
+    "shadow": true
+  }
+}
